@@ -31,9 +31,12 @@ public class PasswordController {
 
     @PostMapping("/change")
     public ResponseEntity<Map<String, String>> change(
-            @AuthenticationPrincipal LedgerFlowUserDetails principal,
+            @AuthenticationPrincipal Object principal,
             @Valid @RequestBody ChangePasswordRequest request) {
-        service.changePassword(principal.getUserId(), request.currentPassword(), request.newPassword());
+        if (!(principal instanceof LedgerFlowUserDetails userDetails)) {
+            throw new InvalidCredentialsException("This account does not have a local password");
+        }
+        service.changePassword(userDetails.getUserId(), request.currentPassword(), request.newPassword());
         return ResponseEntity.ok(Map.of("message", "Password successfully changed."));
     }
 }
