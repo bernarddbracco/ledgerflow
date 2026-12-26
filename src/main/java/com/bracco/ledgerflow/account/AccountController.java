@@ -1,4 +1,3 @@
-
 package com.bracco.ledgerflow.account;
 
 import com.bracco.ledgerflow.account.dto.AccountResponse;
@@ -10,7 +9,6 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -34,9 +32,9 @@ public class AccountController {
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse createAccount(
             @Valid @RequestBody CreateAccountRequest request,
-            @AuthenticationPrincipal OidcUser oidcUser) {
+            @AuthenticationPrincipal Object principal) {
 
-        User owner = currentUserService.getOrCreateUser(oidcUser);
+        User owner = currentUserService.getAuthenticatedUser(principal);
 
         Account account = accountService.createAccount(
                 request.accountNumber(),
@@ -51,9 +49,9 @@ public class AccountController {
     @GetMapping("/{id}")
     public AccountResponse getAccount(
             @PathVariable UUID id,
-            @AuthenticationPrincipal OidcUser oidcUser) {
+            @AuthenticationPrincipal Object principal) {
 
-        User owner = currentUserService.getOrCreateUser(oidcUser);
+        User owner = currentUserService.getAuthenticatedUser(principal);
 
         Account account = accountService.getAccountById(
                 id,
@@ -65,9 +63,9 @@ public class AccountController {
 
     @GetMapping
     public List<AccountResponse> getAllAccounts(
-            @AuthenticationPrincipal OidcUser oidcUser) {
+            @AuthenticationPrincipal Object principal) {
 
-        User owner = currentUserService.getOrCreateUser(oidcUser);
+        User owner = currentUserService.getAuthenticatedUser(principal);
 
         return accountService.getAllAccounts(owner.getId())
                 .stream()
