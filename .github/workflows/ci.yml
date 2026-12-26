@@ -80,6 +80,10 @@ jobs:
       run:
         working-directory: frontend
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+        working-directory: ${{ github.workspace }}
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
