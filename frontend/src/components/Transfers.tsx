@@ -26,9 +26,48 @@ export default function Transfers({
   apiBaseUrl,
   onTransferSuccess,
 }: TransfersProps) {
-  const [sourceAccountId, setSourceAccountId] = useState('')
-  const [destinationAccountId, setDestinationAccountId] = useState('')
-  const [amount, setAmount] = useState('')
+  const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
+  const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
+    try {
+      const stored = sessionStorage.getItem(pendingTransferStorageKey)
+      if (!stored) return null
+
+      const parsed = JSON.parse(stored) as { key?: string; payload?: string }
+      if (!parsed.key || !parsed.payload) return null
+
+      const payload = JSON.parse(parsed.payload) as {
+        sourceAccountId?: string
+        destinationAccountId?: string
+        amount?: number
+      }
+      if (
+        typeof payload.sourceAccountId !== 'string' ||
+        typeof payload.destinationAccountId !== 'string' ||
+        typeof payload.amount !== 'number'
+      ) return null
+
+      return { key: parsed.key, payload: parsed.payload }
+    } catch {
+      try {
+        sessionStorage.removeItem(pendingTransferStorageKey)
+      } catch {
+        // Ignore storage cleanup errors.
+      }
+      return null
+    }
+  })
+  const [sourceAccountId, setSourceAccountId] = useState(() => {
+    if (!pendingRequest) return ''
+    return (JSON.parse(pendingRequest.payload) as { sourceAccountId: string }).sourceAccountId
+  })
+  const [destinationAccountId, setDestinationAccountId] = useState(() => {
+    if (!pendingRequest) return ''
+    return (JSON.parse(pendingRequest.payload) as { destinationAccountId: string }).destinationAccountId
+  })
+  const [amount, setAmount] = useState(() => {
+    if (!pendingRequest) return ''
+    return String((JSON.parse(pendingRequest.payload) as { amount: number }).amount)
+  })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -69,24 +108,42 @@ export default function Transfers({
       return
     }
 
-    if (!sourceAccount || transferAmount > sourceAccount.balance) {
+    if (!sourceAccount || (!pendingRequest && transferAmount > sourceAccount.balance)) {
       setError('Insufficient funds.')
       return
     }
 
+    const payload = { sourceAccountId, destinationAccountId, amount: transferAmount }
+    const serializedPayload = JSON.stringify(payload)
+
+    // An uncertain operation must be retried with its original payload and key.
+    if (pendingRequest && pendingRequest.payload !== serializedPayload) {
+      setError('A previous transfer may still be processing. Retry the restored transfer before starting another one.')
+      return
+    }
+
+    const request = pendingRequest ?? {
+      key: crypto.randomUUID(),
+      payload: serializedPayload,
+    }
+    setPendingRequest(request)
     setLoading(true)
+
+    try {
+      // Persist before sending so a refresh or network timeout cannot lose the key.
+      sessionStorage.setItem(pendingTransferStorageKey, JSON.stringify(request))
+    } catch {
+      // The in-memory request still protects retries until this component is closed.
+    }
 
     try {
       const response = await apiFetch(`${apiBaseUrl}/api/transfers`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': request.key,
         },
-        body: JSON.stringify({
-          sourceAccountId,
-          destinationAccountId,
-          amount: transferAmount,
-        }),
+        body: serializedPayload,
       })
 
       if (!response.ok) {
@@ -101,10 +158,31 @@ export default function Transfers({
           // Keep the HTTP status message.
         }
 
+        // A 4xx response means the API rejected the request without completing it.
+        // Keep the key for 5xx responses because the commit outcome may be uncertain.
+        if (response.status >= 400 && response.status < 500) {
+          setPendingRequest(null)
+          try {
+            sessionStorage.removeItem(pendingTransferStorageKey)
+          } catch {
+            // Ignore storage cleanup errors.
+          }
+        }
+
         throw new Error(message)
       }
 
-      setSuccess('Transfer completed successfully!')
+      setPendingRequest(null)
+      try {
+        sessionStorage.removeItem(pendingTransferStorageKey)
+      } catch {
+        // The transfer is already confirmed; storage cleanup must not report it as failed.
+      }
+      setSuccess(
+        response.status === 200
+          ? 'This transfer had already been completed. No additional funds were moved.'
+          : 'Transfer completed successfully!',
+      )
       setSourceAccountId('')
       setDestinationAccountId('')
       setAmount('')
@@ -162,6 +240,7 @@ export default function Transfers({
                 id="sourceAccount"
                 value={sourceAccountId}
                 onChange={event => setSourceAccountId(event.target.value)}
+                disabled={Boolean(pendingRequest) || loading}
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
@@ -199,6 +278,7 @@ export default function Transfers({
                 onChange={event =>
                   setDestinationAccountId(event.target.value)
                 }
+                disabled={Boolean(pendingRequest) || loading}
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
@@ -227,6 +307,7 @@ export default function Transfers({
                 step="0.01"
                 value={amount}
                 onChange={event => setAmount(event.target.value)}
+                disabled={Boolean(pendingRequest) || loading}
                 required
                 placeholder="0.00"
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -237,6 +318,17 @@ export default function Transfers({
               <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {pendingRequest && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                <AlertCircle size={19} className="mt-0.5 shrink-0" />
+                <span>
+                  A previous transfer has an uncertain result. Its original details and
+                  idempotency key have been restored. Retry this same transfer to safely
+                  confirm the result; the form is locked to prevent a different transfer.
+                </span>
               </div>
             )}
 
@@ -253,7 +345,11 @@ export default function Transfers({
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowDownUp size={18} />
-              {loading ? 'Processing transfer...' : 'Submit Transfer'}
+              {loading
+                ? 'Processing transfer...'
+                : pendingRequest
+                  ? 'Retry Pending Transfer'
+                  : 'Submit Transfer'}
             </button>
 
             {accounts.length < 2 && (
@@ -311,6 +407,10 @@ export default function Transfers({
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
               <CheckCircle2 size={17} className="text-green-400" />
               Account locking
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+              <CheckCircle2 size={17} className="text-green-400" />
+              Idempotency protection against duplicate requests
             </div>
           </div>
 

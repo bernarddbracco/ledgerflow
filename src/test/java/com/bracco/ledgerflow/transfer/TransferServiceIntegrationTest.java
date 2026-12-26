@@ -2,11 +2,17 @@
 package com.bracco.ledgerflow.transfer;
 
 import java.math.BigDecimal;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -89,7 +95,8 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                java.util.UUID.randomUUID().toString()
         );
 
         Account updatedSource = accountRepository
@@ -121,7 +128,8 @@ class TransferServiceIntegrationTest {
                         sourceAccount.getId(),
                         destinationAccount.getId(),
                         new BigDecimal("2000.00"),
-                        testUser
+                        testUser,
+                        java.util.UUID.randomUUID().toString()
                 )
         );
 
@@ -145,7 +153,8 @@ class TransferServiceIntegrationTest {
                         sourceAccount.getId(),
                         sourceAccount.getId(),
                         new BigDecimal("100.00"),
-                        testUser
+                        testUser,
+                        java.util.UUID.randomUUID().toString()
                 )
         );
 
@@ -158,7 +167,8 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         Page<TransferResponse> result = transferService.getTransfers(
@@ -193,14 +203,16 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("50.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         Page<TransferResponse> firstPage = transferService.getTransfers(
@@ -224,4 +236,81 @@ class TransferServiceIntegrationTest {
                 secondPage.getContent().get(0).id()
         );
     }
+
+    @Test
+    void shouldReturnOriginalTransferWithoutDebitingTwiceWhenRequestIsRetried() {
+        String key = java.util.UUID.randomUUID().toString();
+
+        TransferResult first = transferService.transfer(
+                sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+        TransferResult retry = transferService.transfer(
+                sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+
+        assertEquals(false, first.replayed());
+        assertEquals(true, retry.replayed());
+        assertEquals(first.transfer().getId(), retry.transfer().getId());
+        assertEquals(1, transferRepository.count());
+        assertEquals(0, new BigDecimal("900.00").compareTo(
+                accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
+        assertEquals(0, new BigDecimal("600.00").compareTo(
+                accountRepository.findById(destinationAccount.getId()).orElseThrow().getBalance()));
+    }
+
+    @Test
+    void shouldRejectReusingIdempotencyKeyWithDifferentPayload() {
+        String key = java.util.UUID.randomUUID().toString();
+        transferService.transfer(sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+
+        assertThrows(IdempotencyConflictException.class, () ->
+                transferService.transfer(sourceAccount.getId(), destinationAccount.getId(),
+                        new BigDecimal("150.00"), testUser, key));
+
+        assertEquals(1, transferRepository.count());
+        assertEquals(0, new BigDecimal("900.00").compareTo(
+                accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
+    }
+
+
+    @Test
+    void shouldProcessConcurrentRequestsWithSameKeyOnlyOnce() throws Exception {
+        String key = java.util.UUID.randomUUID().toString();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var request = (java.util.concurrent.Callable<TransferResult>) () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start concurrent requests");
+                }
+                return transferService.transfer(
+                        sourceAccount.getId(), destinationAccount.getId(),
+                        new BigDecimal("100.00"), testUser, key);
+            };
+
+            Future<TransferResult> firstFuture = executor.submit(request);
+            Future<TransferResult> secondFuture = executor.submit(request);
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both requests should be ready");
+            start.countDown();
+
+            TransferResult first = firstFuture.get(10, TimeUnit.SECONDS);
+            TransferResult second = secondFuture.get(10, TimeUnit.SECONDS);
+
+            assertEquals(first.transfer().getId(), second.transfer().getId());
+            assertEquals(1, (int) (first.replayed() ? 0 : 1) + (second.replayed() ? 0 : 1));
+            assertEquals(1, transferRepository.count());
+            assertEquals(0, new BigDecimal("900.00").compareTo(
+                    accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
+            assertEquals(0, new BigDecimal("600.00").compareTo(
+                    accountRepository.findById(destinationAccount.getId()).orElseThrow().getBalance()));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
 }

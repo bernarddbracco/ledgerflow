@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
+import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
 import com.bracco.ledgerflow.user.EmailDeliveryException;
 import com.bracco.ledgerflow.user.EmailNotVerifiedException;
@@ -96,6 +97,13 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request.getRequestURI()
         );
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ApiError> handleIdempotencyConflict(
+            IdempotencyConflictException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(InsufficientFundsException.class)
