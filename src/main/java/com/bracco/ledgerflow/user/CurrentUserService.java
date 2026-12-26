@@ -1,6 +1,6 @@
-
 package com.bracco.ledgerflow.user;
 
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +19,28 @@ public class CurrentUserService {
 
         this.userRepository = userRepository;
         this.identityRepository = identityRepository;
+    }
+
+    /**
+     * Resolves the application user represented by the authenticated principal.
+     * Google OIDC users keep the existing identity lookup/creation flow, while
+     * local email/password users are resolved by the UUID stored in their principal.
+     */
+    @Transactional
+    public User getAuthenticatedUser(Object principal) {
+
+        if (principal instanceof OidcUser oidcUser) {
+            return getOrCreateUser(oidcUser);
+        }
+
+        if (principal instanceof LedgerFlowUserDetails localUser) {
+            return userRepository.findById(localUser.getUserId())
+                    .orElseThrow(() -> new UsernameNotFoundException(
+                            "Authenticated LedgerFlow user no longer exists"));
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported authenticated user principal");
     }
 
     @Transactional
@@ -52,7 +74,7 @@ public class CurrentUserService {
         }
 
         final String displayName =
-        (name == null || name.isBlank()) ? email : name;
+                (name == null || name.isBlank()) ? email : name;
 
         return identityRepository
                 .findByProviderAndIssuerAndSubject(
@@ -68,7 +90,7 @@ public class CurrentUserService {
 
                     User user = userRepository.save(
                             new User(displayName, pictureUrl)
-                            );
+                    );
 
                     UserIdentity identity = new UserIdentity(
                             user,
