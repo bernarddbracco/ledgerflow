@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDownUp,
   AlertCircle,
@@ -32,6 +32,7 @@ export default function Transfers({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const idempotencyKey = useRef<string | null>(null)
 
   const sourceAccount = accounts.find(
     account => account.id === sourceAccountId,
@@ -75,12 +76,15 @@ export default function Transfers({
     }
 
     setLoading(true)
+    // Keep the same key when retrying an uncertain request (for example, a network timeout).
+    idempotencyKey.current ??= crypto.randomUUID()
 
     try {
       const response = await apiFetch(`${apiBaseUrl}/api/transfers`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey.current,
         },
         body: JSON.stringify({
           sourceAccountId,
@@ -104,6 +108,7 @@ export default function Transfers({
         throw new Error(message)
       }
 
+      idempotencyKey.current = null
       setSuccess('Transfer completed successfully!')
       setSourceAccountId('')
       setDestinationAccountId('')
@@ -311,6 +316,10 @@ export default function Transfers({
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
               <CheckCircle2 size={17} className="text-green-400" />
               Account locking
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+              <CheckCircle2 size={17} className="text-green-400" />
+              Idempotency protection against duplicate requests
             </div>
           </div>
 
