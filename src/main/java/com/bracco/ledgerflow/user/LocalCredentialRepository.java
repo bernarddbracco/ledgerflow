@@ -12,4 +12,6 @@ public interface LocalCredentialRepository
     Optional<LocalCredential> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    Optional<LocalCredential> findByUserId(UUID userId);
 }

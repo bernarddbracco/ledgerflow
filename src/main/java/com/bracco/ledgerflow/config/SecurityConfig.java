@@ -62,9 +62,11 @@ public class SecurityConfig {
                     "/api/auth/register",
                     "/api/auth/verify-email",
                     "/api/auth/login",
-                    "/api/auth/resend-verification"
+                    "/api/auth/resend-verification",
+                    "/api/auth/password/forgot",
+                    "/api/auth/password/reset"
                 ).permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/auth/logout", "/api/auth/password/change").authenticated()
 
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()

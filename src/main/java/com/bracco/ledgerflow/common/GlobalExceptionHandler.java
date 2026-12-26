@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
         return buildError(
                 HttpStatus.BAD_GATEWAY,
-                "Unable to send verification email",
+                "Unable to send email",
                 request.getRequestURI()
         );
     }
