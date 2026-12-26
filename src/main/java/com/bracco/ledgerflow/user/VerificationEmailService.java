@@ -55,7 +55,7 @@ public class VerificationEmailService {
                 Se você não solicitou esse cadastro, ignore esta mensagem.
 
                 LedgerFlow
-                """.formatted(verificationUrl, verificationUrl, verificationUrl);
+                """.formatted(verificationUrl);
 
         String html = """
                 <!DOCTYPE html>
@@ -75,7 +75,7 @@ public class VerificationEmailService {
                     </div>
                   </body>
                 </html>
-                """.formatted(verificationUrl);
+                """.formatted(verificationUrl, verificationUrl, verificationUrl);
 
         BrevoEmailPayload payload = new BrevoEmailPayload(
                 new BrevoSender(fromName, from),
