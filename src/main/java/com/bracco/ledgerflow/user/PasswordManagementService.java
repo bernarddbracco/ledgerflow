@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.user;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +19,7 @@ import java.util.UUID;
 @Service
 public class PasswordManagementService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger log = LoggerFactory.getLogger(PasswordManagementService.class);
     private final LocalCredentialRepository credentials;
     private final PasswordResetTokenRepository tokens;
     private final PasswordEncoder encoder;
@@ -41,7 +44,12 @@ public class PasswordManagementService {
         tokens.findAllByCredential(credential).forEach(token -> token.markAsUsed(now));
         String token = generateToken();
         tokens.save(new PasswordResetToken(credential, hash(token), now.plus(30, ChronoUnit.MINUTES)));
-        emailService.send(email, token);
+        try {
+            emailService.send(email, token);
+        } catch (EmailDeliveryException exception) {
+            // Keep the public response identical for existing and unknown addresses.
+            log.warn("Password reset email delivery failed for a registered account");
+        }
     }
 
     @Transactional
