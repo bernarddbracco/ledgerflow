@@ -55,7 +55,7 @@ public class VerificationEmailService {
                 Se você não solicitou esse cadastro, ignore esta mensagem.
 
                 LedgerFlow
-                """.formatted(verificationUrl);
+                """.formatted(verificationUrl, verificationUrl, verificationUrl);
 
         String html = """
                 <!DOCTYPE html>
@@ -68,6 +68,8 @@ public class VerificationEmailService {
                       <p style="margin:28px 0;text-align:center;">
                         <a href="%s" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;">Confirmar meu e-mail</a>
                       </p>
+                      <p style="font-size:13px;line-height:1.6;color:#475569;">Se o botão não funcionar, use este link para confirmar seu e-mail:</p>
+                      <p style="font-size:13px;line-height:1.6;word-break:break-all;"><a href="%s" style="color:#2563eb;">%s</a></p>
                       <p style="font-size:13px;line-height:1.6;color:#475569;">Este link é pessoal e expira em 24 horas. Se você não solicitou esse cadastro, ignore esta mensagem.</p>
                       <p style="margin-top:28px;font-size:14px;color:#64748b;">LedgerFlow</p>
                     </div>
