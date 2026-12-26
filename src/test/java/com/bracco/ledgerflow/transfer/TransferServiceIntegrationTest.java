@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -89,7 +90,8 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                java.util.UUID.randomUUID().toString()
         );
 
         Account updatedSource = accountRepository
@@ -224,4 +226,41 @@ class TransferServiceIntegrationTest {
                 secondPage.getContent().get(0).id()
         );
     }
+
+    @Test
+    void shouldReturnOriginalTransferWithoutDebitingTwiceWhenRequestIsRetried() {
+        String key = java.util.UUID.randomUUID().toString();
+
+        TransferResult first = transferService.transfer(
+                sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+        TransferResult retry = transferService.transfer(
+                sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+
+        assertEquals(false, first.replayed());
+        assertEquals(true, retry.replayed());
+        assertEquals(first.transfer().getId(), retry.transfer().getId());
+        assertEquals(1, transferRepository.count());
+        assertEquals(0, new BigDecimal("900.00").compareTo(
+                accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
+        assertEquals(0, new BigDecimal("600.00").compareTo(
+                accountRepository.findById(destinationAccount.getId()).orElseThrow().getBalance()));
+    }
+
+    @Test
+    void shouldRejectReusingIdempotencyKeyWithDifferentPayload() {
+        String key = java.util.UUID.randomUUID().toString();
+        transferService.transfer(sourceAccount.getId(), destinationAccount.getId(),
+                new BigDecimal("100.00"), testUser, key);
+
+        assertThrows(IdempotencyConflictException.class, () ->
+                transferService.transfer(sourceAccount.getId(), destinationAccount.getId(),
+                        new BigDecimal("150.00"), testUser, key));
+
+        assertEquals(1, transferRepository.count());
+        assertEquals(0, new BigDecimal("900.00").compareTo(
+                accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
+    }
+
 }
