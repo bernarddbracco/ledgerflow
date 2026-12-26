@@ -108,7 +108,7 @@ export default function Transfers({
       return
     }
 
-    if (!sourceAccount || transferAmount > sourceAccount.balance) {
+    if (!sourceAccount || (!pendingRequest && transferAmount > sourceAccount.balance)) {
       setError('Insufficient funds.')
       return
     }
