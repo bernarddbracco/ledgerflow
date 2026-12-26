@@ -122,7 +122,8 @@ class TransferServiceIntegrationTest {
                         sourceAccount.getId(),
                         destinationAccount.getId(),
                         new BigDecimal("2000.00"),
-                        testUser
+                        testUser,
+                        java.util.UUID.randomUUID().toString()
                 )
         );
 
@@ -146,7 +147,8 @@ class TransferServiceIntegrationTest {
                         sourceAccount.getId(),
                         sourceAccount.getId(),
                         new BigDecimal("100.00"),
-                        testUser
+                        testUser,
+                        java.util.UUID.randomUUID().toString()
                 )
         );
 
@@ -159,7 +161,8 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         Page<TransferResponse> result = transferService.getTransfers(
@@ -194,14 +197,16 @@ class TransferServiceIntegrationTest {
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("100.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
                 new BigDecimal("50.00"),
-                testUser
+                testUser,
+                        java.util.UUID.randomUUID().toString()
         );
 
         Page<TransferResponse> firstPage = transferService.getTransfers(
