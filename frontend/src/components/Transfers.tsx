@@ -32,7 +32,8 @@ export default function Transfers({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const idempotencyKey = useRef<string | null>(null)
+  const idempotencyKey = useRef<{ key: string; payload: string } | null>(null)
+  const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
 
   const sourceAccount = accounts.find(
     account => account.id === sourceAccountId,
@@ -76,21 +77,44 @@ export default function Transfers({
     }
 
     setLoading(true)
-    // Keep the same key when retrying an uncertain request (for example, a network timeout).
-    idempotencyKey.current ??= crypto.randomUUID()
+    const payload = { sourceAccountId, destinationAccountId, amount: transferAmount }
+    const serializedPayload = JSON.stringify(payload)
+
+    // Restore the pending key after a page reload, but only for the exact same request.
+    if (!idempotencyKey.current) {
+      try {
+        const stored = sessionStorage.getItem(pendingTransferStorageKey)
+        if (stored) {
+          const parsed = JSON.parse(stored) as { key?: string; payload?: string }
+          if (parsed.key && parsed.payload) {
+            idempotencyKey.current = { key: parsed.key, payload: parsed.payload }
+          }
+        }
+      } catch {
+        sessionStorage.removeItem(pendingTransferStorageKey)
+      }
+    }
+
+    if (!idempotencyKey.current || idempotencyKey.current.payload !== serializedPayload) {
+      idempotencyKey.current = { key: crypto.randomUUID(), payload: serializedPayload }
+    }
+
+    const pendingRequest = idempotencyKey.current
+    try {
+      // Persist before sending: a refresh or network timeout must not lose the key.
+      sessionStorage.setItem(pendingTransferStorageKey, JSON.stringify(pendingRequest))
+    } catch {
+      // The in-memory key still protects retries until this component is closed.
+    }
 
     try {
       const response = await apiFetch(`${apiBaseUrl}/api/transfers`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey.current,
+          'Idempotency-Key': pendingRequest.key,
         },
-        body: JSON.stringify({
-          sourceAccountId,
-          destinationAccountId,
-          amount: transferAmount,
-        }),
+        body: serializedPayload,
       })
 
       if (!response.ok) {
@@ -109,6 +133,7 @@ export default function Transfers({
       }
 
       idempotencyKey.current = null
+      sessionStorage.removeItem(pendingTransferStorageKey)
       setSuccess('Transfer completed successfully!')
       setSourceAccountId('')
       setDestinationAccountId('')
