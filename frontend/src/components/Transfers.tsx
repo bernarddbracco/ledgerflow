@@ -91,7 +91,11 @@ export default function Transfers({
           }
         }
       } catch {
-        sessionStorage.removeItem(pendingTransferStorageKey)
+        try {
+          sessionStorage.removeItem(pendingTransferStorageKey)
+        } catch {
+          // Ignore storage cleanup errors and continue with a fresh in-memory key.
+        }
       }
     }
 
@@ -133,7 +137,11 @@ export default function Transfers({
       }
 
       idempotencyKey.current = null
-      sessionStorage.removeItem(pendingTransferStorageKey)
+      try {
+        sessionStorage.removeItem(pendingTransferStorageKey)
+      } catch {
+        // The transfer is already confirmed; storage cleanup must not report it as failed.
+      }
       setSuccess('Transfer completed successfully!')
       setSourceAccountId('')
       setDestinationAccountId('')
