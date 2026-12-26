@@ -57,11 +57,30 @@ public class VerificationEmailService {
                 LedgerFlow
                 """.formatted(verificationUrl);
 
+        String html = """
+                <!DOCTYPE html>
+                <html lang="pt-BR">
+                  <body style="margin:0;padding:32px;background-color:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a;">
+                    <div style="max-width:560px;margin:0 auto;padding:32px;background:#ffffff;border-radius:16px;">
+                      <h1 style="margin:0 0 16px;font-size:24px;">Confirme seu e-mail</h1>
+                      <p style="font-size:15px;line-height:1.6;">Olá!</p>
+                      <p style="font-size:15px;line-height:1.6;">Recebemos uma solicitação de cadastro no LedgerFlow. Para concluir seu cadastro, confirme seu endereço de e-mail clicando no botão abaixo.</p>
+                      <p style="margin:28px 0;text-align:center;">
+                        <a href="%s" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;">Confirmar meu e-mail</a>
+                      </p>
+                      <p style="font-size:13px;line-height:1.6;color:#475569;">Este link é pessoal e expira em 24 horas. Se você não solicitou esse cadastro, ignore esta mensagem.</p>
+                      <p style="margin-top:28px;font-size:14px;color:#64748b;">LedgerFlow</p>
+                    </div>
+                  </body>
+                </html>
+                """.formatted(verificationUrl);
+
         BrevoEmailPayload payload = new BrevoEmailPayload(
                 new BrevoSender(fromName, from),
                 List.of(new BrevoRecipient(email)),
                 "Confirme seu e-mail - LedgerFlow",
-                text
+                text,
+                html
         );
 
         try {
@@ -100,6 +119,7 @@ public class VerificationEmailService {
             BrevoSender sender,
             List<BrevoRecipient> to,
             String subject,
-            String textContent) {
+            String textContent,
+            String htmlContent) {
     }
 }
