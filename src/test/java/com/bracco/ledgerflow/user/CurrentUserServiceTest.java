@@ -71,9 +71,9 @@ class CurrentUserServiceTest {
     }
 
     @Test
-    void shouldResolveGoogleOidcPrincipalThroughExistingFlow() {
+    void shouldResolveGoogleOidcPrincipalThroughExistingFlow() throws Exception {
         OidcUser principal = mock(OidcUser.class);
-        when(principal.getIssuer()).thenReturn(java.net.URI.create("https://accounts.google.com").toURL());
+        when(principal.getIssuer()).thenReturn(new java.net.URL("https://accounts.google.com"));
         when(principal.getSubject()).thenReturn("google-subject");
         when(principal.getEmail()).thenReturn("google@example.com");
         when(principal.getFullName()).thenReturn("Google User");
