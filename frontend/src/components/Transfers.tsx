@@ -56,6 +56,7 @@ export default function Transfers({
       return null
     }
   })
+  const [isRecoveredRequest, setIsRecoveredRequest] = useState(Boolean(pendingRequest))
   const [sourceAccountId, setSourceAccountId] = useState(() => {
     if (!pendingRequest) return ''
     return (JSON.parse(pendingRequest.payload) as { sourceAccountId: string }).sourceAccountId
@@ -127,6 +128,7 @@ export default function Transfers({
       payload: serializedPayload,
     }
     setPendingRequest(request)
+    setIsRecoveredRequest(false)
     setLoading(true)
 
     try {
@@ -173,6 +175,7 @@ export default function Transfers({
       }
 
       setPendingRequest(null)
+      setIsRecoveredRequest(false)
       try {
         sessionStorage.removeItem(pendingTransferStorageKey)
       } catch {
@@ -195,6 +198,7 @@ export default function Transfers({
         )
       }
     } catch (err) {
+      setIsRecoveredRequest(true)
       setError(
         err instanceof Error
           ? err.message
@@ -321,7 +325,7 @@ export default function Transfers({
               </div>
             )}
 
-            {pendingRequest && (
+            {pendingRequest && isRecoveredRequest && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
                 <span>
