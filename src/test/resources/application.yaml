@@ -1,0 +1,24 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:test-google-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:test-google-client-secret}
+
+app:
+  brevo:
+    api-key: ${BREVO_API_KEY:test-brevo-api-key}
+    api-url: ${BREVO_API_URL:https://api.brevo.com}
+    connect-timeout: ${BREVO_CONNECT_TIMEOUT:5s}
+    read-timeout: ${BREVO_READ_TIMEOUT:10s}
+  mail:
+    from: ${MAIL_FROM:ledgerflow.finance@gmail.com}
+    from-name: ${MAIL_FROM_NAME:LedgerFlow}
+  frontend:
+    url: ${FRONTEND_URL:https://ledgerflow.bracco42.workers.dev}

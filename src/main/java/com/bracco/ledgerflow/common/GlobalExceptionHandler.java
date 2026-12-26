@@ -13,6 +13,7 @@ import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
+import com.bracco.ledgerflow.user.EmailDeliveryException;
 import com.bracco.ledgerflow.user.EmailNotVerifiedException;
 import com.bracco.ledgerflow.user.InvalidCredentialsException;
 import com.bracco.ledgerflow.user.InvalidVerificationTokenException;
@@ -21,6 +22,17 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<ApiError> handleEmailDelivery(
+            EmailDeliveryException exception,
+            HttpServletRequest request) {
+        return buildError(
+                HttpStatus.BAD_GATEWAY,
+                "Unable to send verification email",
+                request.getRequestURI()
+        );
+    }
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ApiError> handleDuplicateEmail(
