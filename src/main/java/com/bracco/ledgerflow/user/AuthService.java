@@ -5,6 +5,7 @@ import com.bracco.ledgerflow.user.dto.RegisterRequest;
 import com.bracco.ledgerflow.user.dto.ResendVerificationRequest;
 import com.bracco.ledgerflow.user.dto.VerifyEmailRequest;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -87,13 +88,22 @@ public class AuthService {
                 new User(request.name().trim(), null)
         );
 
-        LocalCredential credential = credentialRepository.save(
-                new LocalCredential(
-                        user,
-                        email,
-                        passwordEncoder.encode(request.password())
-                )
-        );
+        LocalCredential credential;
+        try {
+            credential = credentialRepository.saveAndFlush(
+                    new LocalCredential(
+                            user,
+                            email,
+                            passwordEncoder.encode(request.password())
+                    )
+            );
+        } catch (DataIntegrityViolationException exception) {
+            if (hasConstraint(exception, "uk_local_credentials_email")) {
+                throw new DuplicateEmailException(
+                        "This email is already registered");
+            }
+            throw exception;
+        }
 
         String token = generateToken();
 
@@ -153,6 +163,16 @@ public class AuthService {
         );
         verificationRepository.save(verification);
         emailService.sendVerificationEmail(email, token);
+    }
+
+    private boolean hasConstraint(Throwable exception, String constraintName) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null
+                    && cause.getMessage().contains(constraintName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String normalizeEmail(String email) {
