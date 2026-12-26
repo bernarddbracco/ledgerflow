@@ -112,7 +112,7 @@ class AccountServiceTest {
                 )
         );
 
-        verify(accountRepository, never()).save(any(Account.class));
+        verify(accountRepository, never()).saveAndFlush(any(Account.class));
     }
 
     @Test
