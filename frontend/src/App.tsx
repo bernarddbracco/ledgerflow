@@ -107,7 +107,7 @@ function formatShortDate(value: string): string {
 }
 
 type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated'
-type AuthScreen = 'login' | 'register' | 'resend'
+type AuthScreen = 'login' | 'register' | 'resend' | 'forgot'
 
 async function readApiError(response: Response, fallback: string): Promise<string> {
   try {
@@ -293,6 +293,14 @@ function LoginScreen({
             <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm">
               <button
                 type="button"
+                onClick={() => onScreenChange('forgot')}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                Forgot password?
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onScreenChange('register')}
                 className="font-semibold text-blue-600 hover:text-blue-700"
               >
@@ -324,6 +332,171 @@ function LoginScreen({
         </section>
       </div>
     </main>
+  )
+}
+
+function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const [email, setEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    setSuccess(null)
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/password/forgot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      if (!response.ok) throw new Error(await readApiError(response, 'Unable to request password reset.'))
+      const data = await response.json() as { message?: string }
+      setSuccess(data.message || 'If a verified account exists, a reset link has been sent.')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to request password reset.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
+      <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
+        <h1 className="text-3xl font-bold text-slate-950">Reset your password</h1>
+        <p className="mt-2 text-sm text-slate-500">Enter your account email. If it is registered and verified, we will send a reset link.</p>
+        <form onSubmit={submit} className="mt-7 space-y-5">
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
+            {submitting ? 'Sending...' : 'Send reset link'}
+          </button>
+        </form>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+      </div>
+    </main>
+  )
+}
+
+function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError(null)
+    setSuccess(null)
+    if (!token) { setError('This password reset link is missing its token.'); return }
+    if (password !== confirmPassword) { setError('The passwords do not match.'); return }
+    setSubmitting(true)
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/password/reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, newPassword: password }),
+      })
+      if (!response.ok) throw new Error(await readApiError(response, 'This reset link is invalid or expired.'))
+      const data = await response.json() as { message?: string }
+      setSuccess(data.message || 'Password successfully reset. You can now sign in.')
+      setPassword('')
+      setConfirmPassword('')
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : 'Unable to reset password.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
+      <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
+        <h1 className="text-3xl font-bold text-slate-950">Create a new password</h1>
+        <p className="mt-2 text-sm text-slate-500">Choose a password with at least 12 characters. This link can only be used once and expires after 30 minutes.</p>
+        <form onSubmit={submit} className="mt-7 space-y-5">
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+            <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+            <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <button type="submit" disabled={submitting || Boolean(success)} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
+            {submitting ? 'Saving...' : 'Save new password'}
+          </button>
+        </form>
+        <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+      </div>
+    </main>
+  )
+}
+
+function PasswordSettings() {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError(null)
+    setSuccess(null)
+    if (newPassword !== confirmPassword) { setError('The new passwords do not match.'); return }
+    setSubmitting(true)
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/password/change`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      if (!response.ok) throw new Error(await readApiError(response, 'Unable to change password.'))
+      const data = await response.json() as { message?: string }
+      setSuccess(data.message || 'Password successfully changed.')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (changeError) {
+      setError(changeError instanceof Error ? changeError.message : 'Unable to change password.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+      <div className="flex items-center gap-3">
+        <div className="rounded-xl bg-blue-50 p-3 text-blue-600"><LockKeyhole size={22} /></div>
+        <div><h3 className="text-lg font-bold text-slate-900">Password and security</h3><p className="text-sm text-slate-500">Change the password for your email and password account.</p></div>
+      </div>
+      <form onSubmit={submit} className="mt-7 space-y-5">
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+        {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Current password</span>
+          <input type="password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required maxLength={72} autoComplete="current-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+          <input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+          <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
+        <button type="submit" disabled={submitting} className="h-12 rounded-xl bg-blue-600 px-6 font-semibold text-white disabled:opacity-60">{submitting ? 'Saving...' : 'Change password'}</button>
+      </form>
+    </section>
   )
 }
 
@@ -1385,19 +1558,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         return renderTransactions()
 
       case 'Settings':
-        return (
-          <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center sm:min-h-[420px] sm:p-8">
-            <div className="rounded-2xl bg-blue-50 p-4 text-blue-600">
-              <Settings size={32} />
-            </div>
-            <h3 className="mt-5 text-xl font-bold text-slate-900">
-              Settings
-            </h3>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-              Platform preferences will be available in a future version.
-            </p>
-          </div>
-        )
+        return <PasswordSettings />
     }
   }
 
@@ -1752,9 +1913,10 @@ function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus>('checking')
   const [authScreen, setAuthScreen] = useState<AuthScreen>('login')
   const isVerificationRoute = window.location.pathname === '/verify-email'
+  const isPasswordResetRoute = window.location.pathname === '/reset-password'
 
   useEffect(() => {
-    if (isVerificationRoute) return
+    if (isVerificationRoute || isPasswordResetRoute) return
     let active = true
 
     apiFetch(`${API_BASE_URL}/api/accounts`)
@@ -1770,7 +1932,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [isVerificationRoute])
+  }, [isVerificationRoute, isPasswordResetRoute])
 
   const logout = async () => {
     try {
@@ -1779,6 +1941,18 @@ function App() {
       setAuthStatus('unauthenticated')
       setAuthScreen('login')
     }
+  }
+
+  if (isPasswordResetRoute) {
+    return (
+      <ResetPasswordScreen
+        onGoToLogin={() => {
+          window.history.replaceState({}, '', '/')
+          setAuthStatus('unauthenticated')
+          setAuthScreen('login')
+        }}
+      />
+    )
   }
 
   if (isVerificationRoute) {
@@ -1807,6 +1981,9 @@ function App() {
     }
     if (authScreen === 'resend') {
       return <ResendVerificationScreen onScreenChange={setAuthScreen} />
+    }
+    if (authScreen === 'forgot') {
+      return <ForgotPasswordScreen onScreenChange={setAuthScreen} />
     }
     return (
       <LoginScreen
