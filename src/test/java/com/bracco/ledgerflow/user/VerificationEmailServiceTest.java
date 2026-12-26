@@ -55,6 +55,14 @@ class VerificationEmailServiceTest {
                 .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers
                         .jsonPath("$.textContent", containsString(
                                 "https://ledgerflow.bracco42.workers.dev/verify-email?token=test-token")))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers
+                        .jsonPath("$.htmlContent", containsString(
+                                "<a href=\"https://ledgerflow.bracco42.workers.dev/verify-email?token=test-token\"")))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers
+                        .jsonPath("$.htmlContent", containsString("Confirmar meu e-mail")))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers
+                        .jsonPath("$.htmlContent", containsString(
+                                ">https://ledgerflow.bracco42.workers.dev/verify-email?token=test-token</a>")))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         service.sendVerificationEmail("recipient@example.com", "test-token");
