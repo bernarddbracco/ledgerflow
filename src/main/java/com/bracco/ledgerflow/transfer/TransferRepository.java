@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TransferRepository extends JpaRepository<Transfer, UUID> {
+    @EntityGraph(attributePaths = {"sourceAccount", "destinationAccount"})
     Optional<Transfer> findByOwnerIdAndIdempotencyKey(UUID ownerId, String idempotencyKey);
 
     @EntityGraph(attributePaths = {"sourceAccount", "destinationAccount"})
