@@ -27,9 +27,16 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   RefreshCw,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  LogOut,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
+import { apiFetch } from './api'
 
 type Account = {
   id: string
@@ -99,7 +106,404 @@ function formatShortDate(value: string): string {
   })
 }
 
-function App() {
+type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated'
+type AuthScreen = 'login' | 'register' | 'resend'
+
+async function readApiError(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = await response.json() as { message?: string }
+    return data.message || fallback
+  } catch {
+    return fallback
+  }
+}
+
+function LoginScreen({
+  onAuthenticated,
+  onScreenChange,
+}: {
+  onAuthenticated: () => void
+  onScreenChange: (screen: AuthScreen) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(null)
+
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await readApiError(
+          response,
+          'Unable to sign in. Check your credentials and try again.',
+        ))
+      }
+
+      if (rememberMe) {
+        localStorage.setItem('ledgerflow.rememberEmail', email)
+      } else {
+        localStorage.removeItem('ledgerflow.rememberEmail')
+      }
+      onAuthenticated()
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error
+          ? loginError.message
+          : 'Unable to sign in. Please try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  useEffect(() => {
+    setEmail(localStorage.getItem('ledgerflow.rememberEmail') ?? '')
+  }, [])
+
+  const googleLogin = () => {
+    window.location.assign(`${API_BASE_URL}/oauth2/authorization/google`)
+  }
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-900">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(37,99,235,.28),transparent_32%),radial-gradient(circle_at_85%_75%,rgba(14,165,233,.18),transparent_30%)]" />
+      <div className="relative mx-auto grid min-h-screen max-w-7xl lg:grid-cols-[1fr_520px]">
+        <section className="hidden flex-col justify-between p-12 text-white lg:flex">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600">
+              <Wallet size={24} />
+            </div>
+            <span className="text-xl font-bold">LedgerFlow</span>
+          </div>
+
+          <div className="max-w-xl">
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">
+              Financial platform
+            </p>
+            <h1 className="text-5xl font-bold leading-tight">
+              Accounts and transfers, clear and under control.
+            </h1>
+            <p className="mt-6 text-lg leading-8 text-slate-300">
+              Sign in to monitor balances and keep your financial workspace moving.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm text-slate-400">
+            <ShieldCheck size={17} />
+            Secure session authentication
+          </div>
+        </section>
+
+        <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
+          <div className="w-full max-w-md">
+            <div className="mb-9 flex items-center gap-3 lg:hidden">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <Wallet size={21} />
+              </div>
+              <span className="text-xl font-bold">LedgerFlow</span>
+            </div>
+
+            <div>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-950">
+                Welcome back
+              </h2>
+              <p className="mt-2 text-sm text-slate-500">
+                Sign in to continue to your workspace.
+              </p>
+            </div>
+
+            <form onSubmit={submit} className="mt-8 space-y-5">
+              {error && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-4 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                    placeholder="you@example.com"
+                  />
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+                <div className="relative">
+                  <LockKeyhole className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={event => setPassword(event.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-12 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                    placeholder="Enter your password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(value => !value)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={event => setRememberMe(event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                Remember email
+              </label>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+
+            <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm">
+              <button
+                type="button"
+                onClick={() => onScreenChange('register')}
+                className="font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Create account
+              </button>
+              <button
+                type="button"
+                onClick={() => onScreenChange('resend')}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                Resend verification
+              </button>
+            </div>
+
+            <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-slate-400">
+              <div className="h-px flex-1 bg-slate-200" />
+              or
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            <button
+              type="button"
+              onClick={googleLogin}
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Continue with Google
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  )
+}
+
+function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    setSuccess(null)
+
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await readApiError(response, 'Unable to create account.'))
+      }
+
+      const data = await response.json() as { message?: string }
+      setSuccess(data.message || 'Registration received. Check your email.')
+      setPassword('')
+    } catch (registerError) {
+      setError(registerError instanceof Error ? registerError.message : 'Unable to create account.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
+      <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
+        <div className="mb-8 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <Wallet size={21} />
+          </div>
+          <span className="text-xl font-bold">LedgerFlow</span>
+        </div>
+        <h1 className="text-3xl font-bold text-slate-950">Create account</h1>
+        <p className="mt-2 text-sm text-slate-500">Register and verify your email to sign in.</p>
+
+        <form onSubmit={submit} className="mt-7 space-y-5">
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Name</span>
+            <input value={name} onChange={event => setName(event.target.value)} required maxLength={150} autoComplete="name"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+            <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
+            {submitting ? 'Creating account...' : 'Create account'}
+          </button>
+        </form>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+      </div>
+    </main>
+  )
+}
+
+function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const [email, setEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
+      <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
+        <h1 className="text-3xl font-bold text-slate-950">Resend verification</h1>
+        <p className="mt-2 text-sm text-slate-500">Enter your email to receive a new verification link.</p>
+        <form
+          onSubmit={async event => {
+            event.preventDefault()
+            setSubmitting(true)
+            setError(null)
+            setSuccess(null)
+            try {
+              const response = await apiFetch(`${API_BASE_URL}/api/auth/resend-verification`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email }),
+              })
+              if (!response.ok) throw new Error(await readApiError(response, 'Unable to resend verification email.'))
+              const data = await response.json() as { message?: string }
+              setSuccess(data.message || 'If an unverified account exists, a verification email has been sent.')
+            } catch (resendError) {
+              setError(resendError instanceof Error ? resendError.message : 'Unable to resend verification email.')
+            } finally {
+              setSubmitting(false)
+            }
+          }}
+          className="mt-7 space-y-5"
+        >
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          </label>
+          <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
+            {submitting ? 'Sending...' : 'Resend verification'}
+          </button>
+        </form>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+      </div>
+    </main>
+  )
+}
+
+function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
+  const [message, setMessage] = useState('Verifying your email...')
+  const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
+
+  useEffect(() => {
+    if (!token) {
+      setStatus('error')
+      setMessage('The verification link is missing its token.')
+      return
+    }
+
+    let active = true
+    apiFetch(`${API_BASE_URL}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).then(async response => {
+      if (!active) return
+      if (response.ok) {
+        setStatus('success')
+        setMessage(await readApiError(response, 'Email successfully verified.'))
+      } else {
+        setStatus('error')
+        setMessage(await readApiError(response, 'Invalid or expired verification link.'))
+      }
+    }).catch(() => {
+      if (active) {
+        setStatus('error')
+        setMessage('Unable to verify email. Please try again.')
+      }
+    })
+
+    return () => { active = false }
+  }, [token])
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5">
+      <div className="w-full max-w-md rounded-3xl bg-slate-50 p-8 text-center shadow-2xl">
+        <h1 className="text-2xl font-bold text-slate-950">Email verification</h1>
+        <p className={`mt-5 text-sm ${status === 'error' ? 'text-red-700' : status === 'success' ? 'text-green-700' : 'text-slate-600'}`}>{status === 'loading' ? message : message}</p>
+        {status !== 'loading' && (
+          <button type="button" onClick={onGoToLogin} className="mt-7 h-12 w-full rounded-xl bg-blue-600 font-semibold text-white">Go to sign in</button>
+        )}
+      </div>
+    </main>
+  )
+}
+
+function LedgerApp({ onLogout }: { onLogout: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
   const [accountsError, setAccountsError] = useState<string | null>(null)
@@ -132,7 +536,7 @@ function App() {
     setAccountsError(null)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/accounts`)
+      const response = await apiFetch(`${API_BASE_URL}/api/accounts`)
 
       if (!response.ok) {
         throw new Error(`Failed to load accounts: HTTP ${response.status}`)
@@ -163,7 +567,7 @@ function App() {
         sort: 'createdAt,desc',
       })
 
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/transfers?${params.toString()}`,
       )
 
@@ -198,7 +602,7 @@ function App() {
         sort: 'createdAt,desc',
       })
 
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE_URL}/api/transfers?${params.toString()}`,
       )
 
@@ -312,7 +716,7 @@ function App() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/accounts`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/accounts`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1081,6 +1485,14 @@ function App() {
           <p className="mt-1 text-xs text-slate-500">
             Development environment
           </p>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="mt-4 flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          >
+            <LogOut size={19} />
+            Log out
+          </button>
         </div>
       </aside>
 
@@ -1334,6 +1746,77 @@ function MetricCard({
       </p>
     </div>
   )
+}
+
+function App() {
+  const [authStatus, setAuthStatus] = useState<AuthStatus>('checking')
+  const [authScreen, setAuthScreen] = useState<AuthScreen>('login')
+  const isVerificationRoute = window.location.pathname === '/verify-email'
+
+  useEffect(() => {
+    if (isVerificationRoute) return
+    let active = true
+
+    apiFetch(`${API_BASE_URL}/api/accounts`)
+      .then(response => {
+        if (active) {
+          setAuthStatus(response.ok ? 'authenticated' : 'unauthenticated')
+        }
+      })
+      .catch(() => {
+        if (active) setAuthStatus('unauthenticated')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [isVerificationRoute])
+
+  const logout = async () => {
+    try {
+      await apiFetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST' })
+    } finally {
+      setAuthStatus('unauthenticated')
+      setAuthScreen('login')
+    }
+  }
+
+  if (isVerificationRoute) {
+    return (
+      <VerificationScreen
+        onGoToLogin={() => {
+          window.history.replaceState({}, '', '/')
+          setAuthStatus('unauthenticated')
+          setAuthScreen('login')
+        }}
+      />
+    )
+  }
+
+  if (authStatus === 'checking') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-blue-500" />
+      </main>
+    )
+  }
+
+  if (authStatus === 'unauthenticated') {
+    if (authScreen === 'register') {
+      return <RegisterScreen onScreenChange={setAuthScreen} />
+    }
+    if (authScreen === 'resend') {
+      return <ResendVerificationScreen onScreenChange={setAuthScreen} />
+    }
+    return (
+      <LoginScreen
+        onAuthenticated={() => setAuthStatus('authenticated')}
+        onScreenChange={setAuthScreen}
+      />
+    )
+  }
+
+  return <LedgerApp onLogout={logout} />
 }
 
 export default App

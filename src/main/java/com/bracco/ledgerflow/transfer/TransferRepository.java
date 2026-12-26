@@ -14,5 +14,7 @@ public interface TransferRepository extends JpaRepository<Transfer, UUID> {
             "sourceAccount",
             "destinationAccount"
     })
-    Page<Transfer> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    Page<Transfer> findAllByOwnerIdOrderByCreatedAtDesc(
+            UUID ownerId,
+            Pageable pageable);
 }

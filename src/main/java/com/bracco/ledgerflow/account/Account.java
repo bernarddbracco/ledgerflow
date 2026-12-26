@@ -1,20 +1,32 @@
+
 package com.bracco.ledgerflow.account;
 
+import com.bracco.ledgerflow.user.User;
+import com.github.f4b6a3.uuid.UuidCreator;
+
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import com.github.f4b6a3.uuid.UuidCreator;
 
 @Entity
-@Table(name = "accounts")
+@Table(
+    name = "accounts",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_accounts_owner_account_number",
+            columnNames = {"owner_id", "account_number"}
+        )
+    }
+)
 public class Account {
 
     @Id
     @Column(nullable = false, updatable = false)
     private UUID id = UuidCreator.getTimeOrderedEpoch();
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(name = "account_number", nullable = false, length = 50)
     private String accountNumber;
 
     @Column(nullable = false, length = 150)
@@ -23,17 +35,26 @@ public class Account {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     protected Account() {
     }
 
-    public Account(String accountNumber, String accountHolder,
-            BigDecimal balance) {
+    public Account(
+            String accountNumber,
+            String accountHolder,
+            BigDecimal balance,
+            User owner) {
+
         this.accountNumber = accountNumber;
         this.accountHolder = accountHolder;
         this.balance = balance;
+        this.owner = owner;
     }
 
     @PrePersist
@@ -54,7 +75,6 @@ public class Account {
 
     public void credit(BigDecimal amount) {
         validateAmount(amount);
-
         this.balance = this.balance.add(amount);
     }
 
@@ -79,6 +99,10 @@ public class Account {
 
     public BigDecimal getBalance() {
         return balance;
+    }
+
+    public User getOwner() {
+        return owner;
     }
 
     public Instant getCreatedAt() {

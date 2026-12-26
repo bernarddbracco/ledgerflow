@@ -1,6 +1,9 @@
 
 package com.bracco.ledgerflow.account;
 
+import com.bracco.ledgerflow.user.User;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,37 +24,42 @@ class AccountServiceTest {
     @InjectMocks
     private AccountService accountService;
 
+    private User owner;
+
+    @BeforeEach
+    void setUp() {
+        owner = new User("Test Owner", null);
+    }
+
     @Test
     void shouldCreateAccountSuccessfully() {
-        // Arrange
-        when(accountRepository.existsByAccountNumber("ACC001"))
+        when(accountRepository.existsByAccountNumberAndOwnerId(
+                "ACC001", owner.getId()))
                 .thenReturn(false);
 
         when(accountRepository.save(any(Account.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         Account account = accountService.createAccount(
                 "ACC001",
                 "John Doe",
-                new BigDecimal("1000.00")
+                new BigDecimal("1000.00"),
+                owner
         );
 
-        // Assert
         assertNotNull(account);
         assertEquals("ACC001", account.getAccountNumber());
         assertEquals("John Doe", account.getAccountHolder());
-        assertEquals(
-                new BigDecimal("1000.00"),
-                account.getBalance()
-        );
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+        assertEquals(owner, account.getOwner());
 
         verify(accountRepository).save(any(Account.class));
     }
 
     @Test
-    void shouldRejectDuplicateAccountNumber() {
-        when(accountRepository.existsByAccountNumber("ACC001"))
+    void shouldRejectDuplicateAccountNumberForSameOwner() {
+        when(accountRepository.existsByAccountNumberAndOwnerId(
+                "ACC001", owner.getId()))
                 .thenReturn(true);
 
         assertThrows(
@@ -59,7 +67,8 @@ class AccountServiceTest {
                 () -> accountService.createAccount(
                         "ACC001",
                         "John Doe",
-                        new BigDecimal("1000.00")
+                        new BigDecimal("1000.00"),
+                        owner
                 )
         );
 
@@ -68,7 +77,8 @@ class AccountServiceTest {
 
     @Test
     void shouldRejectNegativeInitialBalance() {
-        when(accountRepository.existsByAccountNumber("ACC002"))
+        when(accountRepository.existsByAccountNumberAndOwnerId(
+                "ACC002", owner.getId()))
                 .thenReturn(false);
 
         assertThrows(
@@ -76,10 +86,26 @@ class AccountServiceTest {
                 () -> accountService.createAccount(
                         "ACC002",
                         "Jane Doe",
-                        new BigDecimal("-100.00")
+                        new BigDecimal("-100.00"),
+                        owner
                 )
         );
 
         verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
+    void shouldRejectAccountWithoutOwner() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> accountService.createAccount(
+                        "ACC003",
+                        "John Doe",
+                        new BigDecimal("100.00"),
+                        null
+                )
+        );
+
+        verifyNoInteractions(accountRepository);
     }
 }

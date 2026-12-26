@@ -12,11 +12,43 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
+import com.bracco.ledgerflow.user.DuplicateEmailException;
+import com.bracco.ledgerflow.user.EmailNotVerifiedException;
+import com.bracco.ledgerflow.user.InvalidCredentialsException;
+import com.bracco.ledgerflow.user.InvalidVerificationTokenException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(DuplicateEmailException.class)
+    public ResponseEntity<ApiError> handleDuplicateEmail(
+            DuplicateEmailException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(
+            InvalidCredentialsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.UNAUTHORIZED, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiError> handleEmailNotVerified(
+            EmailNotVerifiedException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.FORBIDDEN, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvalidVerificationTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidVerificationToken(
+            InvalidVerificationTokenException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, exception.getMessage(), request.getRequestURI());
+    }
 
     @ExceptionHandler(AccountAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleDuplicateAccount(

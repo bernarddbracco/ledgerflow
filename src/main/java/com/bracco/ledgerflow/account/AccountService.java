@@ -1,6 +1,7 @@
 
 package com.bracco.ledgerflow.account;
 
+import com.bracco.ledgerflow.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +22,16 @@ public class AccountService {
     public Account createAccount(
             String accountNumber,
             String accountHolder,
-            BigDecimal initialBalance) {
+            BigDecimal initialBalance,
+            User owner) {
 
-        if (accountRepository.existsByAccountNumber(accountNumber)) {
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException(
+                    "Account owner is required");
+        }
+
+        if (accountRepository.existsByAccountNumberAndOwnerId(
+                accountNumber, owner.getId())) {
             throw new AccountAlreadyExistsException(accountNumber);
         }
 
@@ -35,19 +43,21 @@ public class AccountService {
         Account account = new Account(
                 accountNumber,
                 accountHolder,
-                initialBalance);
+                initialBalance,
+                owner
+        );
 
         return accountRepository.save(account);
     }
 
     @Transactional(readOnly = true)
-    public Account getAccountById(UUID id) {
-        return accountRepository.findById(id)
+    public Account getAccountById(UUID id, UUID ownerId) {
+        return accountRepository.findByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new AccountNotFoundException(id));
     }
 
     @Transactional(readOnly = true)
-    public List<Account> getAllAccounts() {
-        return accountRepository.findAll();
+    public List<Account> getAllAccounts(UUID ownerId) {
+        return accountRepository.findAllByOwnerId(ownerId);
     }
 }

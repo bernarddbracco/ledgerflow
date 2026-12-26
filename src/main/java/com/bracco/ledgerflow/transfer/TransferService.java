@@ -14,6 +14,7 @@ import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
+import com.bracco.ledgerflow.user.User;
 
 @Service
 public class TransferService {
@@ -32,7 +33,12 @@ public class TransferService {
     public Transfer transfer(
             UUID sourceAccountId,
             UUID destinationAccountId,
-            BigDecimal amount) {
+            BigDecimal amount,
+            User owner) {
+
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException("Transfer owner is required");
+        }
 
         if (sourceAccountId == null || destinationAccountId == null) {
             throw new IllegalArgumentException("Account IDs are required");
@@ -55,6 +61,9 @@ public class TransferService {
                     "Transfer amount cannot have more than two decimal places");
         }
 
+        UUID ownerId = owner.getId();
+
+        // Lock accounts in a deterministic order to reduce deadlocks.
         UUID firstId = sourceAccountId.toString()
                 .compareTo(destinationAccountId.toString()) < 0
                 ? sourceAccountId : destinationAccountId;
@@ -62,10 +71,12 @@ public class TransferService {
         UUID secondId = firstId.equals(sourceAccountId)
                 ? destinationAccountId : sourceAccountId;
 
-        Account firstAccount = accountRepository.findByIdForUpdate(firstId)
+        Account firstAccount = accountRepository
+                .findByIdAndOwnerIdForUpdate(firstId, ownerId)
                 .orElseThrow(() -> new AccountNotFoundException(firstId));
 
-        Account secondAccount = accountRepository.findByIdForUpdate(secondId)
+        Account secondAccount = accountRepository
+                .findByIdAndOwnerIdForUpdate(secondId, ownerId)
                 .orElseThrow(() -> new AccountNotFoundException(secondId));
 
         Account sourceAccount = firstId.equals(sourceAccountId)
@@ -84,16 +95,26 @@ public class TransferService {
         Transfer transfer = new Transfer(
                 sourceAccount,
                 destinationAccount,
-                amount
+                amount,
+                owner
         );
 
         return transferRepository.save(transfer);
     }
 
     @Transactional(readOnly = true)
-    public Page<TransferResponse> getTransfers(Pageable pageable) {
+    public Page<TransferResponse> getTransfers(
+            User owner,
+            Pageable pageable) {
+
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException("Transfer owner is required");
+        }
+
         return transferRepository
-                .findAllByOrderByCreatedAtDesc(pageable)
+                .findAllByOwnerIdOrderByCreatedAtDesc(
+                        owner.getId(),
+                        pageable)
                 .map(TransferResponse::from);
     }
 }

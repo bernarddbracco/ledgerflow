@@ -1,12 +1,16 @@
+
 package com.bracco.ledgerflow.transfer;
 
 import com.bracco.ledgerflow.account.Account;
+import com.bracco.ledgerflow.user.User;
+import com.github.f4b6a3.uuid.UuidCreator;
+
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import com.github.f4b6a3.uuid.UuidCreator;
+
 
 @Entity
 @Table(name = "transfers")
@@ -15,6 +19,10 @@ public class Transfer {
     @Id
     @Column(nullable = false, updatable = false)
     private UUID id = UuidCreator.getTimeOrderedEpoch();
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "source_account_id", nullable = false)
@@ -36,10 +44,12 @@ public class Transfer {
     public Transfer(
             Account sourceAccount,
             Account destinationAccount,
-            BigDecimal amount) {
+            BigDecimal amount,
+            User owner) {
         this.sourceAccount = sourceAccount;
         this.destinationAccount = destinationAccount;
         this.amount = amount;
+        this.owner = owner;
     }
 
     @PrePersist
@@ -49,6 +59,10 @@ public class Transfer {
 
     public UUID getId() {
         return id;
+    }
+
+    public User getOwner() {
+        return owner;
     }
 
     public Account getSourceAccount() {

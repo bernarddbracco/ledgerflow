@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -21,6 +23,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
+import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
 
 @Testcontainers
 @SpringBootTest
@@ -28,8 +32,8 @@ class TransferServiceIntegrationTest {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer postgres
-            = new PostgreSQLContainer("postgres:17-alpine");
+    static final PostgreSQLContainer postgres =
+            new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired
     private TransferService transferService;
@@ -40,6 +44,10 @@ class TransferServiceIntegrationTest {
     @Autowired
     private TransferRepository transferRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    private User testUser;
     private Account sourceAccount;
     private Account destinationAccount;
 
@@ -47,12 +55,21 @@ class TransferServiceIntegrationTest {
     void setUp() {
         transferRepository.deleteAll();
         accountRepository.deleteAll();
+        userRepository.deleteAll();
+
+        testUser = userRepository.saveAndFlush(
+                new User(
+                        "Integration Test User",
+                        null
+                )
+        );
 
         sourceAccount = accountRepository.saveAndFlush(
                 new Account(
                         "SRC001",
                         "Source Account",
-                        new BigDecimal("1000.00")
+                        new BigDecimal("1000.00"),
+                        testUser
                 )
         );
 
@@ -60,7 +77,8 @@ class TransferServiceIntegrationTest {
                 new Account(
                         "DST001",
                         "Destination Account",
-                        new BigDecimal("500.00")
+                        new BigDecimal("500.00"),
+                        testUser
                 )
         );
     }
@@ -70,7 +88,8 @@ class TransferServiceIntegrationTest {
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
-                new BigDecimal("100.00")
+                new BigDecimal("100.00"),
+                testUser
         );
 
         Account updatedSource = accountRepository
@@ -101,7 +120,8 @@ class TransferServiceIntegrationTest {
                 () -> transferService.transfer(
                         sourceAccount.getId(),
                         destinationAccount.getId(),
-                        new BigDecimal("2000.00")
+                        new BigDecimal("2000.00"),
+                        testUser
                 )
         );
 
@@ -124,7 +144,8 @@ class TransferServiceIntegrationTest {
                 () -> transferService.transfer(
                         sourceAccount.getId(),
                         sourceAccount.getId(),
-                        new BigDecimal("100.00")
+                        new BigDecimal("100.00"),
+                        testUser
                 )
         );
 
@@ -136,10 +157,12 @@ class TransferServiceIntegrationTest {
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
-                new BigDecimal("100.00")
+                new BigDecimal("100.00"),
+                testUser
         );
 
         Page<TransferResponse> result = transferService.getTransfers(
+                testUser,
                 PageRequest.of(0, 10)
         );
 
@@ -169,20 +192,24 @@ class TransferServiceIntegrationTest {
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
-                new BigDecimal("100.00")
+                new BigDecimal("100.00"),
+                testUser
         );
 
         transferService.transfer(
                 sourceAccount.getId(),
                 destinationAccount.getId(),
-                new BigDecimal("50.00")
+                new BigDecimal("50.00"),
+                testUser
         );
 
         Page<TransferResponse> firstPage = transferService.getTransfers(
+                testUser,
                 PageRequest.of(0, 1)
         );
 
         Page<TransferResponse> secondPage = transferService.getTransfers(
+                testUser,
                 PageRequest.of(1, 1)
         );
 

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   CheckCircle2
 } from 'lucide-react'
+import { apiFetch } from '../api'
 
 interface Account {
   id: string
@@ -76,7 +77,7 @@ export default function Transfers({
     setLoading(true)
 
     try {
-      const response = await fetch(`${apiBaseUrl}/api/transfers`, {
+      const response = await apiFetch(`${apiBaseUrl}/api/transfers`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
