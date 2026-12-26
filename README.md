@@ -2,11 +2,11 @@
 
 **A financial transaction processing platform built with Java, Spring Boot, React, and PostgreSQL.**
 
-LedgerFlow is a personal software engineering project focused on financial systems, account management, transaction processing, data consistency, concurrency control, and reliable backend architecture.
+LedgerFlow is a personal software engineering project focused on financial systems, secure account management, transaction processing, data consistency, concurrency control, and reliable backend architecture.
 
-The project progressively implements engineering practices commonly found in fintech and banking environments, with an emphasis on transactional integrity, maintainable architecture, and automated testing.
+The project demonstrates engineering practices relevant to fintech and banking environments, with an emphasis on transactional integrity, authentication, authorization, idempotency, automated testing, and incremental architectural evolution.
 
-> **Disclaimer:** LedgerFlow is an educational project. It does not process real payments or manage real financial assets. The current demo API does not implement authentication and should not be used with sensitive or real financial data.
+> **Disclaimer:** LedgerFlow is an educational project. It does not process real payments or manage real financial assets. Do not use it with real financial data or credentials.
 
 ## Live Demo
 
@@ -18,41 +18,40 @@ The project progressively implements engineering practices commonly found in fin
 
 ### Implemented
 
-- Spring Boot REST API.
+- Java 25 and Spring Boot 4 REST API.
+- PostgreSQL integration with Spring Data JPA and Hibernate.
 - Account creation and retrieval.
-- PostgreSQL database integration.
-- UUID v7 account and transfer identifiers.
-- Input validation and centralized exception handling.
+- Email and password authentication.
+- Email verification and password recovery flows.
+- Google OAuth 2.0 / OpenID Connect login.
+- Session-based authentication and CSRF protection.
+- Authenticated API endpoints and user ownership controls.
 - Atomic internal account transfers.
-- Database transaction management with `@Transactional`.
-- Pessimistic locking for concurrent transfers.
-- Insufficient funds validation.
-- Paginated transaction history endpoint.
-- Integration tests with Testcontainers and PostgreSQL.
+- Transaction management with `@Transactional`.
+- Pessimistic locking and consistent account-locking order.
+- Transfer idempotency using request keys and payload fingerprints.
+- Safe replay of previously completed transfer requests.
+- Paginated transaction history.
+- Financial dashboard with account and transfer metrics.
 - Responsive React and TypeScript frontend.
-- Financial dashboard with account and transaction metrics.
-- Account listing and account creation interface.
-- Internal transfers interface.
-- Transaction history interface with pagination and search.
-- Dashboard transaction overview and cash flow indicators.
-- Automatic data refresh after successful transfers.
+- Integration tests with JUnit and Testcontainers.
+- CI/CD automation with GitHub Actions.
 - Backend deployment on Render.
 - Frontend deployment on Cloudflare Workers.
+- PostgreSQL hosting with Neon.
 
-### In Progress / Planned
+### Planned
 
-- Spring Security and authentication.
-- User identity and account ownership authorization.
-- Idempotency keys for transfer requests.
-- Transaction status management.
 - Apache Kafka integration.
 - Transactional Outbox Pattern.
+- Asynchronous transfer event processing.
 - Consumer idempotency.
-- Retry mechanisms and Dead Letter Queues.
+- Retry policies and Dead Letter Queues.
 - OpenTelemetry instrumentation.
-- Distributed tracing, metrics, and centralized observability.
-- API documentation with OpenAPI/Swagger.
-- CI/CD pipeline and load testing.
+- Distributed tracing and metrics.
+- Jaeger, Prometheus, and Grafana.
+- OpenAPI / Swagger documentation.
+- Load and performance testing.
 
 ## Architecture
 
@@ -61,63 +60,73 @@ The project progressively implements engineering practices commonly found in fin
 LedgerFlow currently follows a modular monolithic architecture.
 
 ```text
-              React + TypeScript
-                Vite / Frontend
-                      |
-                      | HTTPS / REST
-                      |
-                      v
-               Spring Boot API
-                   Java 25
-                      |
-              Spring Data JPA
-                 Hibernate
-                      |
-                      v
-                  PostgreSQL
-                     Neon
+                 React + TypeScript
+                   Vite / Frontend
+                         |
+                         | HTTPS / REST
+                         |
+                         v
+                  Spring Boot API
+                      Java 25
+                         |
+              Spring Security / OAuth2
+                         |
+                         v
+                 Application Services
+                         |
+                  Spring Data JPA
+                     Hibernate
+                         |
+                         v
+                     PostgreSQL
+                        Neon
 ```
 
-The backend is responsible for account management, transfer processing, and transaction history. The frontend consumes the REST API and displays the financial information.
+The backend is responsible for authentication, authorization, account management, transfer processing, and transaction history. The frontend consumes the REST API and presents financial information to authenticated users.
 
 ### Transfer Processing Flow
 
 ```text
-         User initiates transfer
-                   |
-                   v
-           Transfer REST API
-                   |
-                   v
+          Authenticated user
+                  |
+                  v
+          Transfer REST API
+                  |
+                  v
            Transfer Service
-                   |
+                  |
            Validate request
-                   |
-                   v
-        Lock accounts in stable
+                  |
+                  v
+       Validate idempotency key
+                  |
+                  v
+       Lock accounts in stable
              UUID order
-                   |
-                   v
-         Check available balance
-                   |
-                   v
+                  |
+                  v
+        Check available balance
+                  |
+                  v
          Debit source account
-                   |
-                   v
-        Credit destination account
-                   |
-                   v
-          Persist transfer record
-                   |
-                   v
-         Commit database transaction
+                  |
+                  v
+       Credit destination account
+                  |
+                  v
+         Persist transfer record
+                  |
+                  v
+       Commit database transaction
 ```
 
-The transfer operation runs inside a database transaction.
+The transfer operation runs inside a database transaction. Both account balance updates and transfer persistence share the same transaction, ensuring atomicity.
 
-Both account balance updates and transfer persistence share the same transaction, ensuring that the operation is atomic. Pessimistic locking and a consistent account-locking order help protect against concurrent updates and reduce deadlock risk.
+Pessimistic locking and a consistent account-locking order help protect against concurrent updates and reduce deadlock risk.
 
-This is the current synchronous implementation. Asynchronous event processing through Kafka and the Transactional Outbox Pattern is part of the planned architecture.
+Idempotency keys prevent duplicate processing when clients retry requests after network failures or uncertain responses.
+
+This is the current synchronous implementation. Kafka-based asynchronous processing and the Transactional Outbox Pattern are planned architectural evolutions.
 
 ## Technology Stack
 
@@ -126,6 +135,8 @@ This is the current synchronous implementation. Asynchronous event processing th
 - Java 25
 - Spring Boot 4
 - Spring Web
+- Spring Security
+- Spring Security OAuth2 Client
 - Spring Data JPA
 - Hibernate
 - Bean Validation
@@ -145,6 +156,17 @@ This is the current synchronous implementation. Asynchronous event processing th
 - PostgreSQL
 - Neon
 
+### Authentication and Security
+
+- Email and password authentication
+- Google OAuth 2.0 / OpenID Connect
+- Session-based authentication
+- CSRF protection
+- User ownership and authorization
+- Email verification
+- Password recovery
+- Transfer idempotency
+
 ### Testing
 
 - JUnit
@@ -158,26 +180,42 @@ This is the current synchronous implementation. Asynchronous event processing th
 - Docker Compose
 - Render — backend hosting
 - Cloudflare Workers — frontend hosting
+- Neon — PostgreSQL hosting
+- GitHub Actions — CI/CD
 - GitHub — source code and version control
 
 ### Planned Technologies
 
-- Spring Security
-- OAuth 2.0 / OpenID Connect
 - Apache Kafka
+- Spring Kafka
+- Transactional Outbox
 - OpenTelemetry
+- OpenTelemetry Collector
 - Jaeger
 - Prometheus
 - Grafana
 
 ## Implemented Features
 
-### 1. Account Management
+### 1. Authentication and Security
+
+LedgerFlow provides authentication for registered users through:
+
+- Email and password.
+- Email verification.
+- Password recovery.
+- Google OAuth 2.0 / OpenID Connect.
+
+The backend uses Spring Security with session-based authentication and CSRF protection.
+
+Protected API endpoints require an authenticated user. Account and transfer operations are associated with the authenticated user's ownership context.
+
+### 2. Account Management
 
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/accounts` | Create an account |
-| GET | `/api/accounts` | Retrieve all accounts |
+| GET | `/api/accounts` | Retrieve the authenticated user's accounts |
 
 Account creation supports an initial balance for demonstration and account initialization purposes.
 
@@ -194,12 +232,13 @@ Example request:
 Implemented features:
 
 - Unique account numbers.
-- UUID v7 identifiers.
+- UUID identifiers.
 - Initial balance validation.
 - Request validation.
+- User ownership.
 - Centralized exception handling.
 
-### 2. Internal Account Transfers
+### 3. Internal Account Transfers
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -215,28 +254,40 @@ Example request:
 }
 ```
 
+The endpoint requires an `Idempotency-Key` header.
+
+Example:
+
+```http
+Idempotency-Key: 7d8f3b6e-9a2c-4c1f-bf62-123456789abc
+```
+
 Implemented business rules:
 
 - Source and destination accounts must exist.
+- Both accounts must belong to the authenticated user.
 - Source and destination accounts must be different.
 - Transfer amounts must be positive.
 - Amounts support a maximum of two decimal places.
 - Transfers are rejected when the source account has insufficient funds.
 - Source and destination account updates are performed atomically.
-- Account locking is performed in a stable UUID order to reduce deadlock risk.
+- Account locking follows a stable UUID order.
 - Transfer persistence and balance updates share the same database transaction.
 
-Insufficient funds return HTTP 422.
+**Idempotency behavior:**
 
-Other errors are handled through centralized exception handling, including invalid requests and accounts not found.
+- A new request is processed and recorded with its idempotency key.
+- A repeated request with the same key and same payload returns the original result without moving funds again.
+- Reusing a key with a different payload is rejected.
+- Clients can safely retry requests after uncertain network outcomes using the original key and payload.
 
-### 3. Transaction History
+Insufficient funds return HTTP 422. Reusing an idempotency key with a different payload is rejected as a conflict.
+
+### 4. Transaction History
 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/transfers` | Retrieve paginated transfer history |
-
-The endpoint returns transfer records ordered by creation date when requested.
 
 Example:
 
@@ -244,13 +295,7 @@ Example:
 GET /api/transfers?page=0&size=10&sort=createdAt,desc
 ```
 
-The response uses Spring Data's paginated response structure, including:
-
-- Transfer records.
-- Total number of transactions.
-- Total number of pages.
-- Current page.
-- Page size.
+The endpoint returns transfer records associated with the authenticated user, including pagination metadata.
 
 The frontend provides:
 
@@ -263,7 +308,7 @@ The frontend provides:
 - Search by account number, account holder, or transaction ID within the currently loaded page.
 - Manual refresh.
 
-### 4. Financial Dashboard
+### 5. Financial Dashboard
 
 The dashboard displays financial indicators based on data retrieved from the backend.
 
@@ -279,10 +324,11 @@ Implemented components:
 
 The dashboard loads the latest 100 transfers for its transaction-based visualizations. The transaction count is retrieved from the paginated API response.
 
-### 5. Frontend
+### 6. Frontend
 
 The responsive React application currently provides:
 
+- Authentication interface.
 - Financial dashboard.
 - Account listing.
 - Account creation.
@@ -295,21 +341,19 @@ The responsive React application currently provides:
 
 ## Roadmap
 
-The roadmap prioritizes security, reliable transaction processing, asynchronous integration, and observability.
+The roadmap prioritizes secure financial operations, reliable transaction processing, asynchronous integration, and observability.
 
 ### Phase 1 — Account Management and Transaction Processing
 
 - [x] Spring Boot application.
 - [x] Account entity and repository.
-- [x] Account creation endpoint.
-- [x] Account retrieval endpoint.
+- [x] Account creation and retrieval endpoints.
 - [x] Input validation.
 - [x] Centralized exception handling.
 - [x] PostgreSQL integration.
 - [x] Docker configuration.
 - [x] Backend deployment.
 - [x] Frontend deployment.
-- [x] Transfer entity and persistence.
 - [x] Internal account transfer endpoint.
 - [x] Debit and credit operations.
 - [x] Database transaction management.
@@ -323,22 +367,24 @@ The roadmap prioritizes security, reliable transaction processing, asynchronous 
 
 ### Phase 2 — Authentication and Security
 
-- [ ] Spring Security integration.
-- [ ] Google OAuth 2.0 / OpenID Connect authentication.
-- [ ] User identity and persistence.
-- [ ] Account ownership model.
-- [ ] Authorization rules for account access.
-- [ ] Protection of account and transfer endpoints.
-- [ ] Security-focused integration tests.
+- [x] Spring Security integration.
+- [x] Email and password authentication.
+- [x] Google OAuth 2.0 / OpenID Connect.
+- [x] Email verification.
+- [x] Password recovery.
+- [x] User identity and persistence.
+- [x] Account ownership model.
+- [x] Authorization rules for account access.
+- [x] Protection of account and transfer endpoints.
+- [x] CSRF protection.
 
 ### Phase 3 — Idempotency and Transaction Reliability
 
-- [ ] Idempotency keys for transfer requests.
-- [ ] Persistent idempotency records.
-- [ ] Safe response replay for repeated requests.
-- [ ] Validation of request payloads associated with existing keys.
-- [ ] Transaction status management.
-- [ ] Idempotency and concurrency tests.
+- [x] Idempotency keys for transfer requests.
+- [x] Persistent idempotency records.
+- [x] Safe response replay for repeated requests.
+- [x] Validation of payloads associated with existing keys.
+- [x] Idempotency and concurrency tests.
 
 ### Phase 4 — Asynchronous Processing
 
@@ -367,10 +413,10 @@ The roadmap prioritizes security, reliable transaction processing, asynchronous 
 ### Phase 6 — Quality and Delivery
 
 - [x] Integration testing with Testcontainers.
+- [x] CI/CD automation with GitHub Actions.
 - [ ] Expanded unit and integration test coverage.
-- [ ] API documentation with OpenAPI/Swagger.
+- [ ] API documentation with OpenAPI / Swagger.
 - [ ] Load testing.
-- [ ] CI/CD pipeline with GitHub Actions.
 - [ ] Architecture and deployment documentation.
 
 ## Running Locally
@@ -391,7 +437,7 @@ cd ledgerflow
 
 ### 2. Configure environment variables
 
-Configure the database connection using environment variables:
+Configure the database connection:
 
 ```bash
 export DB_URL="jdbc:postgresql://localhost:5432/ledgerflow"
@@ -399,9 +445,16 @@ export DB_USERNAME="ledgerflow"
 export DB_PASSWORD="your_local_password"
 ```
 
-Use the credentials configured for your local PostgreSQL instance.
+For Google login, configure the OAuth client credentials:
 
-Never commit credentials or `.env` files.
+```bash
+export GOOGLE_CLIENT_ID="your_google_client_id"
+export GOOGLE_CLIENT_SECRET="your_google_client_secret"
+```
+
+Configure the email provider and frontend URL according to the application's environment configuration.
+
+Never commit credentials, API keys, or `.env` files.
 
 ### 3. Start PostgreSQL
 
@@ -467,6 +520,7 @@ npm run build
 | Frontend | Cloudflare Workers |
 | Backend | Render |
 | Database | Neon PostgreSQL |
+| CI/CD | GitHub Actions |
 | Source Code | GitHub |
 
 ## Engineering Principles
@@ -476,13 +530,15 @@ LedgerFlow is designed around the following software engineering principles:
 - Data consistency and integrity.
 - Atomic database transactions.
 - Concurrency control.
+- Idempotent API operations.
+- Authentication and authorization.
 - Separation of concerns.
 - Clear API contracts.
 - Centralized exception handling.
 - Automated integration testing.
 - Reliable transaction processing.
 - Incremental architectural evolution.
-- Security and authorization as explicit architectural concerns.
+- Observability as an essential part of distributed systems.
 
 ## Author
 
