@@ -21,6 +21,9 @@ jobs:
     name: Backend tests (Java 25)
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -43,6 +46,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
