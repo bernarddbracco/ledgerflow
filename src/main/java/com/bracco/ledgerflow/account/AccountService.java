@@ -2,6 +2,7 @@
 package com.bracco.ledgerflow.account;
 
 import com.bracco.ledgerflow.user.User;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,24 @@ public class AccountService {
                 owner
         );
 
-        return accountRepository.save(account);
+        try {
+            return accountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException exception) {
+            if (hasConstraint(exception, "uk_accounts_owner_account_number")) {
+                throw new AccountAlreadyExistsException(accountNumber);
+            }
+            throw exception;
+        }
+    }
+
+    private boolean hasConstraint(Throwable exception, String constraintName) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null
+                    && cause.getMessage().contains(constraintName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional(readOnly = true)
