@@ -21,7 +21,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -184,17 +183,8 @@ public class InvestmentTransactionCorrectionService {
     }
 
     private BigDecimal availableBefore(InvestmentTransaction transaction, java.time.LocalDate tradeDate) {
-        java.sql.Timestamp baselineTimestamp;
-        try {
-            baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
-        } catch (DataAccessException exception) {
-            if (!isMissingLiquibaseHistory(exception)) throw exception;
-            baselineTimestamp = null;
-        }
-        Instant baselineAt = baselineTimestamp == null
-                ? lotRepository.findLegacyOpeningBaselineAt(
-                        transaction.getPortfolio().getId(), transaction.getInstrument().getId())
-                : baselineTimestamp.toInstant();
+        Instant baselineAt = lotRepository.findLegacyOpeningBaselineAt(
+                transaction.getPortfolio().getId(), transaction.getInstrument().getId());
         BigDecimal legacyQuantity = lotRepository.sumLegacyOpeningQuantity(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
         String baselinePredicate = baselineAt == null ? "" : " AND created_at > ?";
@@ -296,15 +286,6 @@ public class InvestmentTransactionCorrectionService {
                 rs.getInt("revision"), rs.getString("action"), rs.getString("actor"),
                 rs.getString("reason"), rs.getTimestamp("occurred_at").toInstant(),
                 rs.getString("before_values"), rs.getString("after_values"));
-    }
-
-    private boolean isMissingLiquibaseHistory(Throwable exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            String message = cause.getMessage();
-            if (message != null && message.contains("databasechangelog")
-                    && message.contains("does not exist")) return true;
-        }
-        return false;
     }
 
     private boolean sameValues(
