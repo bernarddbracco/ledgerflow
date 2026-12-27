@@ -151,7 +151,7 @@ public class InvestmentTransactionCorrectionService {
                 ) VALUES (?, ?, ?, 'CORRECTED', ?, ?, ?, ?::jsonb, ?::jsonb)
                 """,
                 UUID.randomUUID(), transactionId, nextRevision, actor, request.reason().trim(),
-                occurredAt, beforeValues, afterValues);
+                java.sql.Timestamp.from(occurredAt), beforeValues, afterValues);
 
         InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
@@ -230,7 +230,7 @@ public class InvestmentTransactionCorrectionService {
                 previousSide == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
                 previousSettlementDate, originalSignedAmount,
                 "Original cash impact retained for correction audit",
-                transaction.getId(), transaction.getCreatedAt());
+                transaction.getId(), java.sql.Timestamp.from(transaction.getCreatedAt()));
 
         List<CashLedgerEntry> previousEntries = jdbcTemplate.query("""
                 SELECT id, signed_amount, effective_date
