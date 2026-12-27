@@ -6,6 +6,8 @@ import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.config.SaslConfigs;
+import org.apache.kafka.common.config.CommonClientConfigs;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,14 +30,18 @@ import org.springframework.util.backoff.FixedBackOff;
 
 @Configuration
 @EnableKafka
-@ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true", matchIfMissing = false)
 public class KafkaConfiguration {
 
     @Bean
     public ProducerFactory<String, String> producerFactory(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers) {
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
+            @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
+            @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
         properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         properties.put(ProducerConfig.ACKS_CONFIG, "all");
@@ -53,18 +59,29 @@ public class KafkaConfiguration {
 
     @Bean
     public KafkaAdmin kafkaAdmin(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers) {
-        KafkaAdmin admin = new KafkaAdmin(Map.of("bootstrap.servers", bootstrapServers));
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
+            @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
+            @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
+        Map<String, Object> properties = new HashMap<>();
+        properties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
+        KafkaAdmin admin = new KafkaAdmin(properties);
         admin.setFatalIfBrokerNotAvailable(false);
+        admin.setAutoCreate(false);
         return admin;
     }
 
     @Bean
     public ConsumerFactory<String, String> consumerFactory(
             @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
-            @Value("${spring.kafka.consumer.group-id:ledgerflow.domain-events}") String groupId) {
+            @Value("${spring.kafka.consumer.group-id:ledgerflow.domain-events}") String groupId,
+            @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
+            @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
         properties.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         properties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
@@ -72,6 +89,18 @@ public class KafkaConfiguration {
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         properties.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
         return new DefaultKafkaConsumerFactory<>(properties);
+    }
+
+    private static void applySecurityProperties(
+            Map<String, Object> properties,
+            String securityProtocol,
+            String saslMechanism,
+            String jaasConfig) {
+        properties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, securityProtocol);
+        properties.put(SaslConfigs.SASL_MECHANISM, saslMechanism);
+        if (jaasConfig != null && !jaasConfig.isBlank()) {
+            properties.put(SaslConfigs.SASL_JAAS_CONFIG, jaasConfig);
+        }
     }
 
     @Bean
