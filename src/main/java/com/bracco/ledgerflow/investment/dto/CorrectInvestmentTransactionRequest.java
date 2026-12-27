@@ -19,6 +19,6 @@ public record CorrectInvestmentTransactionRequest(
         @NotNull LocalDate settlementDate,
         LotAllocationMethod allocationMethod,
         @NotBlank @Size(max = 500) String reason,
-        boolean confirmShortSelling
+        @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal confirmedShortQuantity
 ) {
 }
