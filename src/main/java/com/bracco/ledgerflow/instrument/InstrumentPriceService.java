@@ -1,5 +1,7 @@
 package com.bracco.ledgerflow.instrument;
 
+import com.bracco.ledgerflow.instrument.dto.InstrumentPriceAuditEntryResponse;
+
 import com.bracco.ledgerflow.outbox.OutboxEventService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
