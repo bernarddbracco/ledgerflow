@@ -69,7 +69,8 @@ public class InstrumentService {
             String issuer,
             String exchange,
             java.time.LocalDate maturityDate) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
         if (!instrument.getCurrency().equals(data.currency())
                 && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
@@ -89,14 +90,16 @@ public class InstrumentService {
 
     @Transactional
     public InvestmentInstrument deactivate(UUID id) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         instrument.deactivate();
         return instrument;
     }
 
     @Transactional
     public InvestmentInstrument activate(UUID id) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         instrument.activate();
         return instrument;
     }
