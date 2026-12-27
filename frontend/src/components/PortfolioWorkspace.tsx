@@ -24,7 +24,7 @@ type AssetClass =
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
-type ShortSaleConfirmation = { message: string; availableQuantity: number; requestedQuantity: number; shortQuantity: number }
+type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -623,7 +623,7 @@ export default function PortfolioWorkspace({
   }
 
   async function confirmShortSale() {
-    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity as unknown as number)
   }
   async function submitLotTerms(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -945,9 +945,9 @@ export default function PortfolioWorkspace({
                     <h4 className="font-bold text-amber-950">Attention: sale exceeds the current position</h4>
                     <p className="mt-1 text-sm text-amber-900">Confirming this operation will open or increase a short position. The platform records the position; it does not verify borrow availability or execute a broker order.</p>
                     <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-                      <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.availableQuantity)}</dd></div>
-                      <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.requestedQuantity)}</dd></div>
-                      <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.shortQuantity)}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.availableQuantity))}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.requestedQuantity))}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.shortQuantity))}</dd></div>
                     </dl>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button type="button" disabled={submitting} onClick={() => setShortSaleConfirmation(null)} className={secondaryButtonClass}>Cancel</button>
