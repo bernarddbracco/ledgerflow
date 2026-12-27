@@ -144,6 +144,7 @@ type PricePolicy = 'PREFER_PERSONAL' | 'OFFICIAL_ONLY' | 'PERSONAL_ONLY'
 type PersonalPrice = { id: string; instrumentId: string; price: number; currency: string; priceType: string; referenceDate: string; recordedAt: string; origin: string; reason: string; supersededAt: string | null }
 type CashEntryType = 'CONTRIBUTION' | 'WITHDRAWAL' | 'DIVIDEND' | 'INTEREST' | 'AMORTIZATION' | 'FEE' | 'TAX' | 'ADJUSTMENT'
 type CashLedgerEntry = { id: string; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; sourceTransactionId: string | null; reversesEntryId: string | null; correctionGroupId: string | null; actor: string; reason: string; createdAt: string }
+type SecuritiesLendingContract = { id: string; portfolioId: string; instrumentId: string; instrumentCode: string; instrumentName: string; accountId: string; accountNumber: string; institutionName: string; direction: 'LEND' | 'BORROW'; quantity: number; annualFeeRate: number; collateralPercent: number | null; startDate: string; endDate: string | null; counterparty: string | null; contractReference: string | null; notes: string | null; status: 'OPEN' | 'CLOSED' | 'CANCELLED'; closeReason: string | null; createdAt: string; closedAt: string | null }
 type CashSnapshot = { referenceDate: string; currency: string; openingBalance: number; inflows: number; outflows: number; closingBalance: number; calculationVersion: number; calculatedAt: string }
 
 type InstrumentPrice = {
@@ -168,7 +169,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash' | 'lending'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -256,6 +257,20 @@ export default function PortfolioWorkspace({
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [cashEntries, setCashEntries] = useState<CashLedgerEntry[]>([])
   const [cashSnapshots, setCashSnapshots] = useState<CashSnapshot[]>([])
+  const [lendingContracts, setLendingContracts] = useState<SecuritiesLendingContract[]>([])
+  const [lendingDirection, setLendingDirection] = useState<'LEND' | 'BORROW'>('LEND')
+  const [lendingInstrumentId, setLendingInstrumentId] = useState('')
+  const [lendingAccountId, setLendingAccountId] = useState('')
+  const [lendingQuantity, setLendingQuantity] = useState('')
+  const [lendingAnnualFeeRate, setLendingAnnualFeeRate] = useState('')
+  const [lendingCollateralPercent, setLendingCollateralPercent] = useState('')
+  const [lendingStartDate, setLendingStartDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [lendingEndDate, setLendingEndDate] = useState('')
+  const [lendingCounterparty, setLendingCounterparty] = useState('')
+  const [lendingContractReference, setLendingContractReference] = useState('')
+  const [lendingNotes, setLendingNotes] = useState('')
+  const [closingLendingContractId, setClosingLendingContractId] = useState<string | null>(null)
+  const [lendingCloseReason, setLendingCloseReason] = useState('')
   const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
   const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
   const [cashCurrency, setCashCurrency] = useState('BRL')
@@ -475,6 +490,21 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedPortfolioId, cashCurrency])
 
+  const loadLendingContracts = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setLendingContracts([])
+      return
+    }
+    try {
+      const contracts = await request<SecuritiesLendingContract[]>(
+        '/api/securities-lending?portfolioId=' + encodeURIComponent(selectedPortfolioId),
+      )
+      setLendingContracts(contracts)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load securities lending contracts.')
+    }
+  }, [request, selectedPortfolioId])
+
   const refreshMasterData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -505,6 +535,10 @@ export default function PortfolioWorkspace({
   useEffect(() => {
     if (tab === 'cash' && selectedPortfolioId) void loadCashData()
   }, [tab, selectedPortfolioId, loadCashData])
+
+  useEffect(() => {
+    if (tab === 'lending') void loadLendingContracts()
+  }, [tab, selectedPortfolioId, loadLendingContracts])
 
   useEffect(() => { setEditingAlias(null) }, [selectedPortfolioId])
 
@@ -934,6 +968,72 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function submitLendingContract(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !lendingInstrumentId || !lendingAccountId) {
+      setFormError('Select a portfolio, stock/ETF and settlement account.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          portfolioId: selectedPortfolioId,
+          instrumentId: lendingInstrumentId,
+          accountId: lendingAccountId,
+          direction: lendingDirection,
+          quantity: lendingQuantity,
+          annualFeeRate: lendingAnnualFeeRate,
+          collateralPercent: lendingCollateralPercent || null,
+          startDate: lendingStartDate,
+          endDate: lendingEndDate || null,
+          counterparty: lendingCounterparty || null,
+          contractReference: lendingContractReference || null,
+          notes: lendingNotes || null,
+        }),
+      })
+      setLendingQuantity('')
+      setLendingAnnualFeeRate('')
+      setLendingCollateralPercent('')
+      setLendingCounterparty('')
+      setLendingContractReference('')
+      setLendingNotes('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract recorded.')
+      onSuccess('Securities lending contract recorded.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitLendingClose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!closingLendingContractId || !lendingCloseReason.trim()) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending/' + closingLendingContractId + '/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: lendingCloseReason }),
+      })
+      setClosingLendingContractId(null)
+      setLendingCloseReason('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract closed with an audit reason.')
+      onSuccess('Securities lending contract closed.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to close securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function showPriceAudit(item: InstrumentPrice) {
     setAuditPriceId(item.id)
     try {
@@ -953,6 +1053,7 @@ export default function PortfolioWorkspace({
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
     { id: 'cash', label: 'Cash & income', icon: <Wallet size={17} /> },
+    { id: 'lending', label: 'Securities lending', icon: <ArrowLeftRight size={17} /> },
   ]
 
   return (
