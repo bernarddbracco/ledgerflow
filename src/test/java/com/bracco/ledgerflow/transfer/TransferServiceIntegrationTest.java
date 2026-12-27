@@ -42,6 +42,10 @@ import com.bracco.ledgerflow.account.AccountType;
 import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.lending.LendingDirection;
+import com.bracco.ledgerflow.lending.SecuritiesLendingService;
+import com.bracco.ledgerflow.lending.SecuritiesLendingStatus;
+import com.bracco.ledgerflow.lending.dto.CreateSecuritiesLendingRequest;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
 import com.bracco.ledgerflow.instrument.InstrumentPriceService;
@@ -122,6 +126,9 @@ class TransferServiceIntegrationTest {
 
     @Autowired
     private InvestmentInstrumentRepository instrumentRepository;
+
+    @Autowired
+    private SecuritiesLendingService securitiesLendingService;
 
     @Autowired
     private InvestmentTransactionRepository investmentTransactionRepository;
@@ -260,6 +267,28 @@ class TransferServiceIntegrationTest {
         assertEquals(new BigDecimal("975.00000000"), correctedHistory.get(2).closingBalance());
         assertEquals(4, portfolioCashLedgerService.getEntries(
                 testPortfolio.getId(), testUser.getId(), "BRL").size());
+    }
+
+    @Test
+    void shouldCreateListAndCloseStockLendingContract() {
+        InvestmentInstrument stock = instrumentRepository.saveAndFlush(new InvestmentInstrument(
+                "LENDSTOCK", "LENDSTOCK", "Lending test stock", AssetClass.EQUITY,
+                "BRL", null, "Test issuer", "B3", null));
+
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        var request = new CreateSecuritiesLendingRequest(
+                testPortfolio.getId(), stock.getId(), sourceAccount.getId(), LendingDirection.LEND,
+                new BigDecimal("100.00000000"), new BigDecimal("2.50000000"),
+                new BigDecimal("105.00000000"), today, today.plusDays(30),
+                "Broker", "LEND-001", "Test stock lending");
+        var created = securitiesLendingService.create(testUser.getId(), request);
+
+        assertEquals(SecuritiesLendingStatus.OPEN, created.getStatus());
+        assertEquals(1, securitiesLendingService.list(testUser.getId(), testPortfolio.getId()).size());
+
+        var closed = securitiesLendingService.close(testUser.getId(), created.getId(), "Contract settled");
+        assertEquals(SecuritiesLendingStatus.CLOSED, closed.getStatus());
+        assertEquals("Contract settled", closed.getCloseReason());
     }
 
     @Test
