@@ -159,6 +159,16 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
+        java.util.UUID shortLotId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_lots (id, owner_id, portfolio_id, instrument_id, "
+                        + "short_opening_transaction_id, origin, acquisition_date, quantity_original, "
+                        + "quantity_remaining, original_cost_basis, remaining_cost_basis, acquisition_unit_price) "
+                        + "VALUES (?, ?, ?, ?, ?, 'SHORT_OPENING', DATE '2026-12-21', 1, 1, 11, 11, 11)",
+                shortLotId, ownerId, portfolioId, instrumentId, sellTransactionId);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM investment_lots WHERE id = ? AND origin = 'SHORT_OPENING'",
+                Integer.class, shortLotId));
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM investment_transaction_audit_logs WHERE actor = 'SYSTEM_MIGRATION' "
                         + "AND action = 'CREATED' AND revision = 1", Integer.class));
