@@ -23,13 +23,19 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
 
     boolean existsByIsin(String isin);
 
+    List<InvestmentInstrument> findAllByStatusOrderByNameAsc(InstrumentStatus status);
+
+    List<InvestmentInstrument> findAllByStatusAndAssetClassOrderByNameAsc(
+            InstrumentStatus status,
+            AssetClass assetClass
+    );
+
     @Query("""
             select instrument
             from InvestmentInstrument instrument
             where instrument.status = :status
               and (:assetClass is null or instrument.assetClass = :assetClass)
-              and (:search is null
-                   or lower(instrument.code) like lower(concat('%', :search, '%'))
+              and (lower(instrument.code) like lower(concat('%', :search, '%'))
                    or lower(instrument.name) like lower(concat('%', :search, '%'))
                    or lower(coalesce(instrument.issuer, '')) like lower(concat('%', :search, '%')))
             order by instrument.name asc
