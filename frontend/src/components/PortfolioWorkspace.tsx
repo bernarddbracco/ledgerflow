@@ -83,6 +83,7 @@ type InvestmentTransaction = {
   tradeDate: string
   settlementDate: string
   status: string
+  revision: number
   createdAt: string
 }
 
