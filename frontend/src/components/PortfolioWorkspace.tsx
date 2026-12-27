@@ -8,6 +8,7 @@ import {
   RefreshCw,
   TrendingDown,
   TrendingUp,
+  Users,
 } from 'lucide-react'
 import { apiFetch } from '../api'
 
@@ -23,6 +24,19 @@ type AssetClass =
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
+type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
+
+type Investor = {
+  id: string
+  type: InvestorType
+  name: string
+  documentNumber: string | null
+  email: string | null
+  phone: string | null
+  status: 'ACTIVE' | 'ARCHIVED'
+  createdAt: string
+  updatedAt: string
+}
 
 type Portfolio = {
   id: string
@@ -30,6 +44,9 @@ type Portfolio = {
   description: string | null
   baseCurrency: string
   status: PortfolioStatus
+  investorId: string | null
+  investorName: string | null
+  investorType: InvestorType | null
   createdAt: string
   updatedAt: string
 }
@@ -105,7 +122,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'instruments' | 'transactions' | 'positions' | 'prices'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -177,11 +194,13 @@ export default function PortfolioWorkspace({
 }) {
   const [tab, setTab] = useState<Tab>('overview')
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
+  const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
+  const [selectedInvestorId, setSelectedInvestorId] = useState('')
   const [selectedInstrumentId, setSelectedInstrumentId] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingTransactions, setLoadingTransactions] = useState(false)
@@ -195,6 +214,11 @@ export default function PortfolioWorkspace({
   const [portfolioName, setPortfolioName] = useState('')
   const [portfolioDescription, setPortfolioDescription] = useState('')
   const [portfolioCurrency, setPortfolioCurrency] = useState('BRL')
+  const [investorType, setInvestorType] = useState<InvestorType>('INDIVIDUAL')
+  const [investorName, setInvestorName] = useState('')
+  const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
+  const [investorEmail, setInvestorEmail] = useState('')
+  const [investorPhone, setInvestorPhone] = useState('')
 
   const [instrumentCode, setInstrumentCode] = useState('')
   const [instrumentName, setInstrumentName] = useState('')
@@ -230,6 +254,11 @@ export default function PortfolioWorkspace({
     const data = await request<Portfolio[]>('/api/portfolios')
     setPortfolios(data)
     setSelectedPortfolioId(current => current || data[0]?.id || '')
+  }, [request])
+
+  const loadInvestors = useCallback(async () => {
+    const data = await request<Investor[]>('/api/investors?status=ACTIVE')
+    setInvestors(data)
   }, [request])
 
   const loadInstruments = useCallback(async () => {
@@ -308,13 +337,13 @@ export default function PortfolioWorkspace({
     setLoading(true)
     setError(null)
     try {
-      await Promise.all([loadPortfolios(), loadInstruments()])
+      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments()])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
     } finally {
       setLoading(false)
     }
-  }, [loadPortfolios, loadInstruments])
+  }, [loadPortfolios, loadInvestors, loadInstruments])
 
   useEffect(() => {
     void refreshMasterData()
@@ -365,6 +394,7 @@ export default function PortfolioWorkspace({
           name: portfolioName,
           description: portfolioDescription || null,
           baseCurrency: portfolioCurrency,
+          investorId: selectedInvestorId || null,
         }),
       })
       setPortfolioName('')
@@ -375,6 +405,37 @@ export default function PortfolioWorkspace({
       onSuccess('Portfolio created successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to create portfolio.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitInvestor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Investor>('/api/investors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: investorType,
+          name: investorName,
+          documentNumber: investorDocumentNumber || null,
+          email: investorEmail || null,
+          phone: investorPhone || null,
+        }),
+      })
+      setInvestorName('')
+      setInvestorDocumentNumber('')
+      setInvestorEmail('')
+      setInvestorPhone('')
+      await loadInvestors()
+      setSelectedInvestorId(created.id)
+      setLocalSuccess('Investor created. The document number is masked in API responses.')
+      onSuccess('Investor created successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create investor.')
     } finally {
       setSubmitting(false)
     }
@@ -488,6 +549,7 @@ export default function PortfolioWorkspace({
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <ChartNoAxesCombined size={17} /> },
     { id: 'portfolios', label: 'Portfolios', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
@@ -536,8 +598,9 @@ export default function PortfolioWorkspace({
         <>
           {tab === 'overview' && (
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <Metric title="Portfolios" value={String(portfolios.length)} detail="Registered portfolios" icon={<BriefcaseBusiness size={19} />} />
+                <Metric title="Investors" value={String(investors.length)} detail="Individual and institutional clients" icon={<Users size={19} />} />
                 <Metric title="Instruments" value={String(instruments.length)} detail="Active catalog instruments" icon={<Building2 size={19} />} />
                 <Metric title="Market value" value={money(totalMarketValue, selectedPortfolio?.baseCurrency)} detail="Base-currency positions only; FX pending" icon={<CircleDollarSign size={19} />} />
                 <Metric title="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} detail="Market value less cost basis" icon={totalUnrealizedPnl >= 0 ? <TrendingUp size={19} /> : <TrendingDown size={19} />} />
@@ -555,6 +618,7 @@ export default function PortfolioWorkspace({
                     <div className="mt-6">
                       <p className="text-2xl font-bold">{selectedPortfolio.name}</p>
                       <p className="mt-1 text-sm text-slate-500">{selectedPortfolio.description || 'No description'}</p>
+                      <p className="mt-2 text-xs text-slate-500">Investor: {selectedPortfolio.investorName || 'Not linked'}</p>
                       <div className="mt-4 flex flex-wrap gap-2 text-xs">
                         <span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-700">{selectedPortfolio.baseCurrency}</span>
                         <span className="rounded-full bg-green-50 px-3 py-1.5 font-semibold text-green-700">{selectedPortfolio.status}</span>
@@ -585,12 +649,12 @@ export default function PortfolioWorkspace({
                 <SectionHeading title="Portfolios" subtitle="Owner-scoped investment portfolios." />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[560px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -604,7 +668,43 @@ export default function PortfolioWorkspace({
                   <Field label="Portfolio name"><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder="Long-term investments" /></Field>
                   <Field label="Description"><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder="Investment objective" /></Field>
                   <Field label="Base currency"><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
+                  <Field label="Investor (optional)"><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">No investor linked</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</option>)}</select></Field>
                   <button disabled={submitting} className={buttonClass}>Create portfolio</button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {tab === 'investors' && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Investors and clients" subtitle="Individual and institutional investor records. CPF/CNPJ is masked after creation." />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Document</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">Status</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {investors.map(item => <tr key={item.id} onClick={() => setSelectedInvestorId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInvestorId === item.id ? 'bg-blue-50/60' : ''}`}>
+                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || 'No email'}</p></td>
+                        <td className="px-5 py-4">{item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</td>
+                        <td className="px-5 py-4 font-mono text-xs">{item.documentNumber || '—'}</td>
+                        <td className="px-5 py-4 text-slate-500">{item.phone || '—'}</td>
+                        <td className="px-5 py-4">{item.status}</td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                  {investors.length === 0 && <EmptyState text="No investors registered yet." />}
+                </div>
+              </section>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="font-bold">Create investor</h3>
+                <p className="mt-1 text-xs text-slate-500">Individuals use CPF; institutions use CNPJ. Document numbers are validated and masked in responses.</p>
+                <form onSubmit={submitInvestor} className="mt-4 space-y-4">
+                  <Field label="Investor type"><select className={inputClass} value={investorType} onChange={event => setInvestorType(event.target.value as InvestorType)}><option value="INDIVIDUAL">Individual</option><option value="INSTITUTIONAL">Institutional</option></select></Field>
+                  <Field label="Name"><input required maxLength={150} className={inputClass} value={investorName} onChange={event => setInvestorName(event.target.value)} placeholder="Investor or institution name" /></Field>
+                  <Field label={investorType === 'INDIVIDUAL' ? 'CPF (optional)' : 'CNPJ (optional)'}><input maxLength={20} className={inputClass} value={investorDocumentNumber} onChange={event => setInvestorDocumentNumber(event.target.value)} placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} /></Field>
+                  <Field label="Email"><input type="email" maxLength={254} className={inputClass} value={investorEmail} onChange={event => setInvestorEmail(event.target.value)} /></Field>
+                  <Field label="Phone"><input maxLength={30} className={inputClass} value={investorPhone} onChange={event => setInvestorPhone(event.target.value)} /></Field>
+                  <button disabled={submitting} className={buttonClass}>Create investor</button>
                 </form>
               </section>
             </div>
