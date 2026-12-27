@@ -2,12 +2,14 @@ package com.bracco.ledgerflow.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.junit.jupiter.Container;
@@ -92,10 +94,12 @@ class LiquibaseBootstrapIntegrationTest {
 
         runLiquibase();
 
-        assertEquals(20, applicationTableCount());
+        assertEquals(21, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
+        assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertEquals(1, jdbc.queryForObject(
@@ -103,11 +107,25 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
-        assertEquals(9, jdbc.queryForObject(
+        assertEquals(11, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
+        java.util.UUID lotId = jdbc.queryForObject(
+                "SELECT id FROM investment_lots WHERE portfolio_id = ?",
+                java.util.UUID.class, portfolioId);
+        jdbc.update(
+                "INSERT INTO investment_lot_terms_audit_logs "
+                        + "(investment_lot_id, changed_by_user_id, previous_terms, new_terms) "
+                        + "VALUES (?, ?, '{}'::jsonb, '{\\"indexer\\":\\"CDI\\"}'::jsonb)",
+                lotId, ownerId);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE investment_lot_terms_audit_logs SET new_terms = '{}'::jsonb WHERE investment_lot_id = ?",
+                lotId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM investment_lot_terms_audit_logs WHERE investment_lot_id = ?",
+                lotId));
     }
 
     private void runLiquibase() throws Exception {
