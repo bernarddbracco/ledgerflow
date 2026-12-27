@@ -67,9 +67,6 @@ public class LotAccountingService {
         }
 
         if (remaining.signum() > 0 && !lotRepository.existsByPurchaseTransactionId(transaction.getId())) {
-            BigDecimal remainingCost = transaction.getNetAmount()
-                    .subtract(totalShortProceedsForPurchase(transaction, totalShortProceeds))
-                    .setScale(SCALE, RoundingMode.HALF_UP);
             BigDecimal remainingCostByQuantity = proportionalAmount(
                     transaction.getNetAmount(), remaining, transaction.getQuantity());
             InvestmentLot lot = new InvestmentLot(transaction, remaining, remainingCostByQuantity);
@@ -144,9 +141,5 @@ public class LotAccountingService {
             return total.setScale(SCALE, RoundingMode.UNNECESSARY);
         }
         return total.multiply(part).divide(whole, SCALE, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal totalShortProceedsForPurchase(InvestmentTransaction transaction, BigDecimal coveredProceeds) {
-        return coveredProceeds;
     }
 }
