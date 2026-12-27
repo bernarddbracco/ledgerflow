@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
@@ -18,8 +20,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.math.BigDecimal;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +33,7 @@ public class InvestmentPositionProjectionService {
     private final PortfolioPositionRepository positionRepository;
     private final InstrumentPriceRepository instrumentPriceRepository;
     private final InvestmentTransactionRepository transactionRepository;
+    private final InvestmentLotRepository lotRepository;
     private final LotAccountingService lotAccountingService;
     private final JdbcTemplate jdbcTemplate;
 
@@ -42,6 +43,7 @@ public class InvestmentPositionProjectionService {
             PortfolioPositionRepository positionRepository,
             InstrumentPriceRepository instrumentPriceRepository,
             InvestmentTransactionRepository transactionRepository,
+            InvestmentLotRepository lotRepository,
             LotAccountingService lotAccountingService,
             JdbcTemplate jdbcTemplate) {
         this.portfolioRepository = portfolioRepository;
@@ -49,6 +51,7 @@ public class InvestmentPositionProjectionService {
         this.positionRepository = positionRepository;
         this.instrumentPriceRepository = instrumentPriceRepository;
         this.transactionRepository = transactionRepository;
+        this.lotRepository = lotRepository;
         this.lotAccountingService = lotAccountingService;
         this.jdbcTemplate = jdbcTemplate;
     }
