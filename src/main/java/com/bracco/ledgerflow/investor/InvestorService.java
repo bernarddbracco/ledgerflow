@@ -35,10 +35,10 @@ public class InvestorService {
                     data.documentNumber(), data.email(), data.phone()));
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_investors_owner_normalized_name")) {
-                throw new InvestorAlreadyExistsException(data.name());
+                throw new InvestorAlreadyExistsException();
             }
             if (hasConstraint(exception, "uk_investors_owner_document")) {
-                throw new InvestorAlreadyExistsException(data.documentNumber());
+                throw new InvestorAlreadyExistsException();
             }
             throw exception;
         }
@@ -84,10 +84,10 @@ public class InvestorService {
             return investorRepository.saveAndFlush(investor);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_investors_owner_normalized_name")) {
-                throw new InvestorAlreadyExistsException(data.name());
+                throw new InvestorAlreadyExistsException();
             }
             if (hasConstraint(exception, "uk_investors_owner_document")) {
-                throw new InvestorAlreadyExistsException(data.documentNumber());
+                throw new InvestorAlreadyExistsException();
             }
             throw exception;
         }
@@ -201,7 +201,7 @@ public class InvestorService {
                             .map(existing -> existing.getNormalizedName().equals(data.normalizedName()))
                             .orElse(false);
             if (!sameInvestor) {
-                throw new InvestorAlreadyExistsException(data.name());
+                throw new InvestorAlreadyExistsException();
             }
         }
         if (data.documentNumber() != null
@@ -211,7 +211,7 @@ public class InvestorService {
                             .map(existing -> data.documentNumber().equals(existing.getDocumentNumber()))
                             .orElse(false);
             if (!sameInvestor) {
-                throw new InvestorAlreadyExistsException(data.documentNumber());
+                throw new InvestorAlreadyExistsException();
             }
         }
     }
