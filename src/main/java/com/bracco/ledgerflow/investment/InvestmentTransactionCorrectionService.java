@@ -1,0 +1,257 @@
+package com.bracco.ledgerflow.investment;
+
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
+import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
+import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InvestmentTransactionCorrectionService {
+    private static final int SCALE = 8;
+
+    private final UserRepository userRepository;
+    private final PortfolioRepository portfolioRepository;
+    private final InvestmentTransactionRepository transactionRepository;
+    private final InvestmentLotRepository lotRepository;
+    private final InvestmentPositionProjectionService projectionService;
+    private final JdbcTemplate jdbcTemplate;
+
+    public InvestmentTransactionCorrectionService(
+            UserRepository userRepository,
+            PortfolioRepository portfolioRepository,
+            InvestmentTransactionRepository transactionRepository,
+            InvestmentLotRepository lotRepository,
+            InvestmentPositionProjectionService projectionService,
+            JdbcTemplate jdbcTemplate) {
+        this.userRepository = userRepository;
+        this.portfolioRepository = portfolioRepository;
+        this.transactionRepository = transactionRepository;
+        this.lotRepository = lotRepository;
+        this.projectionService = projectionService;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Transactional
+    public InvestmentTransaction correct(
+            UUID transactionId, UUID ownerId, CorrectInvestmentTransactionRequest request) {
+        if (transactionId == null || ownerId == null || request == null) {
+            throw new IllegalArgumentException("Transaction, owner and correction request are required");
+        }
+        User owner = userRepository.findByIdForUpdate(ownerId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction owner was not found"));
+        InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerIdForUpdate(
+                        transactionId, ownerId)
+                .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(
+                        transaction.getPortfolio().getId(), ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(transaction.getPortfolio().getId()));
+        if (portfolio.getStatus() != com.bracco.ledgerflow.portfolio.PortfolioStatus.ACTIVE) {
+            throw new PortfolioArchivedException();
+        }
+        if (transaction.getStatus() != InvestmentTransactionStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed investment transactions can be corrected");
+        }
+        if (request.settlementDate().isBefore(request.tradeDate())) {
+            throw new IllegalArgumentException("Settlement date cannot precede trade date");
+        }
+
+        BigDecimal quantity = normalize(request.quantity(), "Quantity", true);
+        BigDecimal unitPrice = normalize(request.unitPrice(), "Unit price", true);
+        BigDecimal fees = normalize(request.fees(), "Fees", false);
+        if (request.side() == InvestmentTransactionSide.BUY && request.allocationMethod() != null) {
+            throw new IllegalArgumentException("Lot allocation method only applies to sell transactions");
+        }
+        if (request.side() == InvestmentTransactionSide.SELL
+                && request.allocationMethod() != null
+                && request.allocationMethod() != LotAllocationMethod.FIFO) {
+            throw new IllegalArgumentException("Unsupported lot allocation method");
+        }
+        if (request.confirmShortSelling() && request.side() != InvestmentTransactionSide.SELL) {
+            throw new IllegalArgumentException("Short-selling confirmation only applies to sales");
+        }
+
+        BigDecimal grossAmount = quantity.multiply(unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+        if (grossAmount.signum() <= 0 || grossAmount.precision() - grossAmount.scale() > 16) {
+            throw new IllegalArgumentException("Corrected gross amount exceeds supported precision");
+        }
+        if (request.side() == InvestmentTransactionSide.SELL && fees.compareTo(grossAmount) >= 0) {
+            throw new IllegalArgumentException("Fees must be lower than gross sale amount");
+        }
+        BigDecimal netAmount = request.side() == InvestmentTransactionSide.BUY
+                ? grossAmount.add(fees).setScale(SCALE, RoundingMode.HALF_UP)
+                : grossAmount.subtract(fees).setScale(SCALE, RoundingMode.HALF_UP);
+        if (netAmount.signum() <= 0 || netAmount.precision() - netAmount.scale() > 16) {
+            throw new IllegalArgumentException("Corrected net amount exceeds supported precision");
+        }
+
+        if (request.side() == InvestmentTransactionSide.SELL) {
+            BigDecimal available = availableBefore(transaction, request.tradeDate());
+            BigDecimal shortQuantity = quantity.subtract(available).max(BigDecimal.ZERO);
+            if (shortQuantity.signum() > 0 && !request.confirmShortSelling()) {
+                throw new ShortSellingConfirmationRequiredException(available, quantity, shortQuantity);
+            }
+        }
+
+        String beforeValues = valuesJson(transaction.getSide(), transaction.getQuantity(),
+                transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
+                transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
+                transaction.getAllocationMethod());
+        int nextRevision = transaction.getRevision() + 1;
+        transaction.correct(request.side(), quantity, unitPrice, fees, grossAmount, netAmount,
+                request.tradeDate(), request.settlementDate(), request.allocationMethod());
+        transactionRepository.saveAndFlush(transaction);
+
+        String afterValues = valuesJson(transaction.getSide(), transaction.getQuantity(),
+                transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
+                transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
+                transaction.getAllocationMethod());
+        Instant occurredAt = Instant.now();
+        String actor = owner.getName() == null || owner.getName().isBlank() ? ownerId.toString() : owner.getName();
+        jdbcTemplate.update("""
+                INSERT INTO public.investment_transaction_audit_logs (
+                    id, investment_transaction_id, revision, action, actor, reason,
+                    occurred_at, before_values, after_values
+                ) VALUES (?, ?, ?, 'CORRECTED', ?, ?, ?, ?::jsonb, ?::jsonb)
+                """,
+                UUID.randomUUID(), transactionId, nextRevision, actor, request.reason().trim(),
+                occurredAt, beforeValues, afterValues);
+
+        projectionService.rebuildAfterTransactionCorrection(
+                ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                transactionId, request.tradeDate(), nextRevision);
+        appendCashCorrection(transaction, occurredAt);
+        return transaction;
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvestmentTransactionAuditEntryResponse> getAuditHistory(UUID transactionId, UUID ownerId) {
+        if (transactionRepository.findByIdAndOwnerId(transactionId, ownerId).isEmpty()) {
+            throw new InvestmentTransactionNotFoundException(transactionId);
+        }
+        return jdbcTemplate.query("""
+                SELECT id, investment_transaction_id, revision, action, actor, reason,
+                       occurred_at, before_values::text AS before_values, after_values::text AS after_values
+                FROM public.investment_transaction_audit_logs
+                WHERE investment_transaction_id = ?
+                ORDER BY revision DESC, occurred_at DESC
+                """,
+                (rs, row) -> mapAudit(rs), transactionId);
+    }
+
+    private BigDecimal availableBefore(InvestmentTransaction transaction, java.time.LocalDate tradeDate) {
+        Instant baselineAt = lotRepository.findLegacyOpeningBaselineAt(
+                transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        BigDecimal legacyQuantity = lotRepository.sumLegacyOpeningQuantity(
+                transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        String baselinePredicate = baselineAt == null ? "" : " AND created_at > ?";
+        String sql = """
+                SELECT COALESCE(SUM(CASE WHEN side = 'BUY' THEN quantity ELSE -quantity END), 0)
+                FROM public.investment_transactions
+                WHERE portfolio_id = ? AND instrument_id = ? AND status = 'CONFIRMED'
+                  AND id <> ? AND trade_date < ?
+                """ + baselinePredicate;
+        BigDecimal net = baselineAt == null
+                ? jdbcTemplate.queryForObject(sql, BigDecimal.class,
+                        transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                        transaction.getId(), tradeDate)
+                : jdbcTemplate.queryForObject(sql, BigDecimal.class,
+                        transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                        transaction.getId(), tradeDate, baselineAt);
+        return (legacyQuantity == null ? BigDecimal.ZERO : legacyQuantity)
+                .add(net == null ? BigDecimal.ZERO : net).max(BigDecimal.ZERO);
+    }
+
+    private void appendCashCorrection(InvestmentTransaction transaction, Instant occurredAt) {
+        List<UUID> previousIds = jdbcTemplate.query("""
+                SELECT id FROM public.portfolio_cash_ledger_entries
+                WHERE source_transaction_id = ?
+                  AND entry_type IN ('INVESTMENT_BUY', 'INVESTMENT_SELL')
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+                """, (rs, row) -> rs.getObject(1, UUID.class), transaction.getId());
+        UUID correctionGroupId = UUID.randomUUID();
+        if (!previousIds.isEmpty()) {
+            UUID previousId = previousIds.get(0);
+            BigDecimal previousAmount = jdbcTemplate.queryForObject(
+                    "SELECT signed_amount FROM public.portfolio_cash_ledger_entries WHERE id = ?",
+                    BigDecimal.class, previousId);
+            jdbcTemplate.update("""
+                    INSERT INTO public.portfolio_cash_ledger_entries (
+                        id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                        signed_amount, description, source_transaction_id, reverses_entry_id,
+                        correction_group_id, created_at
+                    )
+                    VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, NULL, ?, ?, ?)
+                    """,
+                    UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
+                    transaction.getCurrency(), transaction.getSettlementDate(), previousAmount.negate(),
+                    "Reversal of prior cash impact due to transaction correction", previousId,
+                    correctionGroupId, occurredAt);
+        }
+        BigDecimal signedAmount = transaction.getSide() == InvestmentTransactionSide.BUY
+                ? transaction.getNetAmount().negate() : transaction.getNetAmount();
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, source_transaction_id, correction_group_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
+                transaction.getCurrency(),
+                transaction.getSide() == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
+                transaction.getSettlementDate(), signedAmount,
+                "Corrected cash impact for investment transaction revision " + transaction.getRevision(),
+                transaction.getId(), correctionGroupId, occurredAt);
+    }
+
+    private InvestmentTransactionAuditEntryResponse mapAudit(ResultSet rs) throws SQLException {
+        return new InvestmentTransactionAuditEntryResponse(
+                rs.getObject("id", UUID.class),
+                rs.getObject("investment_transaction_id", UUID.class),
+                rs.getInt("revision"), rs.getString("action"), rs.getString("actor"),
+                rs.getString("reason"), rs.getTimestamp("occurred_at").toInstant(),
+                rs.getString("before_values"), rs.getString("after_values"));
+    }
+
+    private BigDecimal normalize(BigDecimal value, String field, boolean positive) {
+        if (value == null || (positive ? value.signum() <= 0 : value.signum() < 0)) {
+            throw new IllegalArgumentException(positive ? field + " must be positive" : field + " cannot be negative");
+        }
+        try {
+            return value.setScale(SCALE, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException(field + " cannot have more than 8 decimal places");
+        }
+    }
+
+    private String valuesJson(InvestmentTransactionSide side, BigDecimal quantity, BigDecimal unitPrice,
+            BigDecimal fees, BigDecimal gross, BigDecimal net, java.time.LocalDate tradeDate,
+            java.time.LocalDate settlementDate, LotAllocationMethod allocationMethod) {
+        return "{\"side\":\"" + side.name() + "\","
+                + "\"quantity\":\"" + quantity.toPlainString() + "\","
+                + "\"unitPrice\":\"" + unitPrice.toPlainString() + "\","
+                + "\"fees\":\"" + fees.toPlainString() + "\","
+                + "\"grossAmount\":\"" + gross.toPlainString() + "\","
+                + "\"netAmount\":\"" + net.toPlainString() + "\","
+                + "\"tradeDate\":\"" + tradeDate + "\","
+                + "\"settlementDate\":\"" + settlementDate + "\","
+                + "\"allocationMethod\":" + (allocationMethod == null ? "null" : "\""+allocationMethod.name()+"\"")
+                + "}";
+    }
+}
