@@ -15,6 +15,9 @@ import com.bracco.ledgerflow.transfer.InsufficientFundsException;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
 import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
+import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.InstrumentInactiveException;
+import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
@@ -140,6 +143,27 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request.getRequestURI()
         );
+    }
+
+    @ExceptionHandler(InvestmentTransactionNotFoundException.class)
+    public ResponseEntity<ApiError> handleInvestmentTransactionNotFound(
+            InvestmentTransactionNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentInactiveException.class)
+    public ResponseEntity<ApiError> handleInactiveInstrument(
+            InstrumentInactiveException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InsufficientPositionException.class)
+    public ResponseEntity<ApiError> handleInsufficientPosition(
+            InsufficientPositionException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(InvestmentTransactionNotFoundException.class)
