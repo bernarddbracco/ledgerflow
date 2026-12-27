@@ -276,7 +276,7 @@ export default function PortfolioWorkspace({
   const [priceValue, setPriceValue] = useState('')
   const [priceSource, setPriceSource] = useState('MANUAL')
   const [manualPriceReason, setManualPriceReason] = useState('')
-  const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Date().toISOString().slice(0, 16))
+  const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
 
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
@@ -672,7 +672,7 @@ export default function PortfolioWorkspace({
           currency: selectedInstrument?.currency ?? 'BRL',
           source: priceSource,
           manualReason: manualPriceReason,
-          effectiveAt: new Date(priceEffectiveAt).toISOString(),
+          effectiveAt: new Date(priceEffectiveAt + 'T12:00:00-03:00').toISOString(),
         }),
       })
       setPriceValue('')
@@ -1099,16 +1099,16 @@ export default function PortfolioWorkspace({
           {tab === 'prices' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <SectionHeading title="Market price history" subtitle="Price snapshots by source and effective timestamp." />
+                <SectionHeading title="Market price history" subtitle="One active price per instrument and market date. Corrections preserve the previous value in audit history." />
                 <div className="border-b border-slate-100 px-5 py-4">
                   <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[600px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Effective at</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th></tr></thead>
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {prices.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateTime(item.effectiveAt)}</td><td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td><td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4">{item.source}</td></tr>)}
+                        {prices.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td><td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td><td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4">{item.source}</td></tr>)}
                       </tbody>
                     </table>
                     {prices.length === 0 && <EmptyState text="No market price snapshots for this instrument." />}
@@ -1124,7 +1124,7 @@ export default function PortfolioWorkspace({
                   <Field label="Currency"><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label="Source"><input required maxLength={40} className={inputClass} value={priceSource} onChange={event => setPriceSource(event.target.value)} /></Field>
                   <Field label="Reason for manual price"><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder="Explain the origin or rationale for this price" /></Field>
-                  <Field label="Effective at"><input required type="datetime-local" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
+                  <Field label="Reference date"><input required type="date" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
                   <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
                 </form>
               </section>
