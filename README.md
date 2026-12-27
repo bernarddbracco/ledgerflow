@@ -23,6 +23,8 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Account creation and retrieval.
 - Owner-scoped portfolio management API (create, list, read, update and archive).
 - Portfolio base-currency validation using ISO 4217 currency codes.
+- Investment instrument catalog with asset-class, currency, issuer, ISIN and maturity metadata.
+- Instrument search and lifecycle management (activate/deactivate).
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
