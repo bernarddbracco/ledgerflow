@@ -40,7 +40,7 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
 import com.bracco.ledgerflow.instrument.InstrumentPriceService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
-import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.ShortSellingConfirmationRequiredException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotAllocation;
@@ -512,7 +512,7 @@ class TransferServiceIntegrationTest {
 
     @Test
     void shouldRejectSaleWhenThereIsNoAvailablePosition() {
-        assertThrows(InsufficientPositionException.class, () ->
+        assertThrows(ShortSellingConfirmationRequiredException.class, () ->
                 createInvestmentTrade(InvestmentTransactionSide.SELL, "1", "20.00", "investment-sell-001"));
 
         assertEquals(0, investmentTransactionRepository.count());
