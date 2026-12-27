@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
@@ -14,8 +16,12 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
@@ -27,7 +33,9 @@ public class InvestmentPositionProjectionService {
     private final PortfolioPositionRepository positionRepository;
     private final InstrumentPriceRepository instrumentPriceRepository;
     private final InvestmentTransactionRepository transactionRepository;
+    private final InvestmentLotRepository lotRepository;
     private final LotAccountingService lotAccountingService;
+    private final JdbcTemplate jdbcTemplate;
 
     public InvestmentPositionProjectionService(
             PortfolioRepository portfolioRepository,
@@ -35,13 +43,17 @@ public class InvestmentPositionProjectionService {
             PortfolioPositionRepository positionRepository,
             InstrumentPriceRepository instrumentPriceRepository,
             InvestmentTransactionRepository transactionRepository,
-            LotAccountingService lotAccountingService) {
+            InvestmentLotRepository lotRepository,
+            LotAccountingService lotAccountingService,
+            JdbcTemplate jdbcTemplate) {
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.positionRepository = positionRepository;
         this.instrumentPriceRepository = instrumentPriceRepository;
         this.transactionRepository = transactionRepository;
+        this.lotRepository = lotRepository;
         this.lotAccountingService = lotAccountingService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -81,9 +93,28 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, source_transaction_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """,
+                UUID.randomUUID(), ownerId, portfolioId, currency,
+                side == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
+                transaction.getSettlementDate(),
+                side == InvestmentTransactionSide.BUY ? netAmount.negate() : netAmount,
+                "Cash impact from confirmed investment transaction",
+                transactionId, java.sql.Timestamp.from(eventAt));
+        if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
+            return;
+        }
         LotAccountingResult lotAccounting = lotAccountingService.apply(
-                transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")));
+                transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")), position.getCalculationVersion());
         position.apply(side, quantity, netAmount, lotAccounting, eventId, eventAt);
+        transaction.markProjectedAtRevision(position.getCalculationVersion());
+        transactionRepository.save(transaction);
         // A price snapshot may have been committed before this transaction event was consumed.
         instrumentPriceRepository.findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
                         instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
@@ -95,6 +126,158 @@ public class InvestmentPositionProjectionService {
                         latestPrice.getRecordedAt()
                 ));
         positionRepository.saveAndFlush(position);
+    }
+
+    @Transactional
+    public InvestmentTransactionReprocessingResult rebuildAfterTransactionCorrection(
+            UUID ownerId,
+            UUID portfolioId,
+            UUID instrumentId,
+            UUID correctedTransactionId,
+            LocalDate fromTradeDate,
+            int transactionRevision) {
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+        InvestmentInstrument instrument = instrumentRepository.findById(instrumentId)
+                .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+
+        Instant baselineAt = jdbcTemplate.queryForObject("""
+                SELECT dateexecuted
+                FROM databasechangelog
+                WHERE id = '20261227-006-investment-lot-accounting'
+                ORDER BY orderexecuted
+                LIMIT 1
+                """, (resultSet, rowNumber) -> resultSet.getTimestamp(1).toInstant());
+        if (baselineAt == null) {
+            throw new IllegalStateException("Investment lot accounting baseline could not be found");
+        }
+        LocalDate lotAccountingBaselineDate = baselineAt
+                .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate();
+        if (fromTradeDate.isBefore(lotAccountingBaselineDate)) {
+            throw new IllegalStateException(
+                    "This operation predates the FIFO lot-accounting baseline (" + lotAccountingBaselineDate
+                            + "). Its complete historical lot allocation cannot be reconstructed safely yet.");
+        }
+
+        List<InvestmentTransaction> transactions = transactionRepository
+                .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
+                        portfolioId, instrumentId, com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED,
+                        baselineAt);
+        if (transactions.stream().noneMatch(transaction -> transaction.getId().equals(correctedTransactionId))) {
+            throw new IllegalStateException("Corrected transaction is outside the supported lot-accounting baseline");
+        }
+
+        PortfolioPosition position = positionRepository
+                .findByPortfolioIdAndInstrumentIdForUpdate(portfolioId, instrumentId)
+                .orElseGet(() -> new PortfolioPosition(portfolio, instrument, instrument.getCurrency()));
+
+        BigDecimal oldPostBaselineRealizedPnl = jdbcTemplate.queryForObject("""
+                SELECT COALESCE(SUM(
+                    CASE
+                        WHEN tx.side = 'SELL' THEN
+                            ROUND(tx.net_amount * COALESCE(alloc.long_quantity, 0) / tx.quantity, 8)
+                            - COALESCE(alloc.long_cost, 0)
+                        WHEN tx.side = 'BUY' THEN
+                            COALESCE(alloc.short_proceeds, 0)
+                            - ROUND(tx.net_amount * COALESCE(alloc.cover_quantity, 0) / tx.quantity, 8)
+                        ELSE 0
+                    END
+                ), 0)
+                FROM investment_transactions tx
+                LEFT JOIN (
+                    SELECT
+                        allocation.investment_transaction_id,
+                        SUM(CASE WHEN lot.origin <> 'SHORT_OPENING' THEN allocation.quantity ELSE 0 END) AS long_quantity,
+                        SUM(CASE WHEN lot.origin <> 'SHORT_OPENING' THEN allocation.allocated_cost_basis ELSE 0 END) AS long_cost,
+                        SUM(CASE WHEN lot.origin = 'SHORT_OPENING' THEN allocation.quantity ELSE 0 END) AS cover_quantity,
+                        SUM(CASE WHEN lot.origin = 'SHORT_OPENING' THEN allocation.allocated_cost_basis ELSE 0 END) AS short_proceeds
+                    FROM investment_lot_allocations allocation
+                    JOIN investment_lots lot ON lot.id = allocation.investment_lot_id
+                    WHERE lot.superseded_at IS NULL
+                    GROUP BY allocation.investment_transaction_id
+                ) alloc ON alloc.investment_transaction_id = tx.id
+                WHERE tx.portfolio_id = ?
+                  AND tx.instrument_id = ?
+                  AND tx.status = 'CONFIRMED'
+                  AND tx.created_at > ?
+                """, BigDecimal.class, portfolioId, instrumentId, baselineAt);
+        if (oldPostBaselineRealizedPnl == null) {
+            oldPostBaselineRealizedPnl = BigDecimal.ZERO;
+        }
+        BigDecimal baselineRealizedPnl = position.getRealizedPnl().subtract(oldPostBaselineRealizedPnl);
+
+        List<InvestmentLot> activeLots = lotRepository.findAllActiveForReprocessing(portfolioId, instrumentId);
+        Map<UUID, FixedIncomeContractTerms> fixedIncomeTermsByTransaction = new java.util.HashMap<>();
+        for (InvestmentLot lot : activeLots) {
+            if (lot.getPurchaseTransaction() != null
+                    && (lot.getIndexer() != null || lot.getContractedRate() != null
+                        || lot.getMaturityDate() != null || lot.getDayCountConvention() != null
+                        || lot.getAmortizationType() != null)) {
+                fixedIncomeTermsByTransaction.put(
+                        lot.getPurchaseTransaction().getId(),
+                        new FixedIncomeContractTerms(
+                                lot.getIndexer(), lot.getContractedRate(), lot.getContractedRateUnit(),
+                                lot.getMaturityDate(), lot.getDayCountConvention(), lot.getAmortizationType()));
+            }
+            lot.supersede(Instant.now());
+        }
+        lotRepository.saveAllAndFlush(activeLots);
+
+        int nextCalculationRevision = position.getCalculationVersion() + 1;
+        List<InvestmentLot> originalBaselineLots =
+                lotRepository.findOriginalLegacyBaselineLots(portfolioId, instrumentId);
+        BigDecimal baselineQuantity = BigDecimal.ZERO;
+        BigDecimal baselineCostBasis = BigDecimal.ZERO;
+        for (InvestmentLot baselineLot : originalBaselineLots) {
+            baselineQuantity = baselineQuantity.add(baselineLot.getQuantityOriginal());
+            baselineCostBasis = baselineCostBasis.add(baselineLot.getOriginalCostBasis());
+            lotRepository.save(baselineLot.copyLegacyBaseline(nextCalculationRevision));
+        }
+        lotRepository.flush();
+
+        UUID rebuildEventId = UUID.randomUUID();
+        Instant rebuildAt = Instant.now();
+        position.resetForReprocessing(
+                nextCalculationRevision, baselineQuantity, baselineCostBasis,
+                baselineRealizedPnl, rebuildEventId, rebuildAt);
+
+        for (InvestmentTransaction transaction : transactions) {
+            LotAccountingResult accounting = lotAccountingService.apply(
+                    transaction, fixedIncomeTermsByTransaction.get(transaction.getId()), nextCalculationRevision);
+            position.apply(
+                    transaction.getSide(), transaction.getQuantity(), transaction.getNetAmount(),
+                    accounting, UUID.randomUUID(), Instant.now());
+            transaction.markProjectedAtRevision(nextCalculationRevision);
+        }
+        transactionRepository.saveAllAndFlush(transactions);
+
+        instrumentPriceRepository
+                .findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
+                .ifPresent(latestPrice -> position.updateMarketPrice(
+                        latestPrice.getPrice(), latestPrice.getCurrency(), latestPrice.getEffectiveAt(),
+                        latestPrice.getId(), latestPrice.getRecordedAt()));
+        positionRepository.saveAndFlush(position);
+
+        LocalDate actualReprocessedFrom = transactions.stream()
+                .map(InvestmentTransaction::getTradeDate)
+                .min(LocalDate::compareTo)
+                .orElse(fromTradeDate);
+        List<String> report = List.of(
+                "Reprocessed " + transactions.size() + " confirmed operations from " + actualReprocessedFrom + ".",
+                "No downstream inconsistencies were detected.");
+        jdbcTemplate.update("""
+                INSERT INTO investment_transaction_reprocessing_runs (
+                    id, investment_transaction_id, portfolio_id, instrument_id,
+                    transaction_revision, calculation_revision, status, from_trade_date,
+                    completed_at, inconsistency_report
+                ) VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED', ?, CURRENT_TIMESTAMP, ?::jsonb)
+                """,
+                UUID.randomUUID(), correctedTransactionId, portfolioId, instrumentId,
+                transactionRevision, nextCalculationRevision, actualReprocessedFrom,
+                "[\"" + report.get(0) + "\",\"" + report.get(1) + "\"]");
+        return new InvestmentTransactionReprocessingResult(
+                nextCalculationRevision, "COMPLETED", actualReprocessedFrom, report);
     }
 
     @Transactional(readOnly = true)

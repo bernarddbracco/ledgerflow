@@ -223,3 +223,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-018-transaction-reprocessing-revisions
+      author: ledgerflow
+      comment: Preserve prior lot projections while rebuilding corrected investment transaction history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-016-transaction-reprocessing-revisions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false

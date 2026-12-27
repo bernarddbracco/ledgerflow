@@ -43,6 +43,9 @@ public class InvestmentLotAllocation {
     @Column(name = "allocated_cost_basis", nullable = false, precision = 24, scale = 8, updatable = false)
     private BigDecimal allocatedCostBasis;
 
+    @Column(name = "calculation_revision", nullable = false, updatable = false)
+    private int calculationRevision = 1;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -51,11 +54,17 @@ public class InvestmentLotAllocation {
 
     public InvestmentLotAllocation(InvestmentTransaction transaction, InvestmentLot lot,
             LotAllocationMethod method, BigDecimal quantity, BigDecimal costBasis) {
+        this(transaction, lot, method, quantity, costBasis, 1);
+    }
+
+    public InvestmentLotAllocation(InvestmentTransaction transaction, InvestmentLot lot,
+            LotAllocationMethod method, BigDecimal quantity, BigDecimal costBasis, int calculationRevision) {
         this.investmentTransaction = transaction;
         this.investmentLot = lot;
         this.allocationMethod = method;
         this.quantity = quantity;
         this.allocatedCostBasis = costBasis;
+        this.calculationRevision = calculationRevision;
     }
 
     @PrePersist
@@ -67,4 +76,5 @@ public class InvestmentLotAllocation {
     public BigDecimal getQuantity() { return quantity; }
     public LotAllocationMethod getAllocationMethod() { return allocationMethod; }
     public InvestmentLot getInvestmentLot() { return investmentLot; }
+    public int getCalculationRevision() { return calculationRevision; }
 }

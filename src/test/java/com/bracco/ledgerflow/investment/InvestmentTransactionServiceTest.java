@@ -79,6 +79,33 @@ class InvestmentTransactionServiceTest {
     }
 
     @Test
+    void shouldIncrementBusinessRevisionWhenTransactionIsCorrected() {
+        InvestmentTransaction transaction = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.BUY,
+                new BigDecimal("10.00000000"), new BigDecimal("20.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("200.00000000"),
+                new BigDecimal("200.00000000"), "BRL",
+                tradeDate, settlementDate, "correction-revision", "fingerprint");
+
+        transaction.correct(
+                InvestmentTransactionSide.SELL,
+                new BigDecimal("3.00000000"),
+                new BigDecimal("25.00000000"),
+                new BigDecimal("1.00000000"),
+                new BigDecimal("75.00000000"),
+                new BigDecimal("74.00000000"),
+                tradeDate.plusDays(1),
+                settlementDate.plusDays(1),
+                LotAllocationMethod.FIFO);
+
+        assertEquals(2, transaction.getRevision());
+        assertEquals(InvestmentTransactionSide.SELL, transaction.getSide());
+        assertEquals(new BigDecimal("3.00000000"), transaction.getQuantity());
+        assertEquals(new BigDecimal("74.00000000"), transaction.getNetAmount());
+        assertEquals(LotAllocationMethod.FIFO, transaction.getAllocationMethod());
+    }
+
+    @Test
     void shouldCreateBuyTransactionAndPublishOutboxEvent() {
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-001"))
                 .thenReturn(Optional.empty());
