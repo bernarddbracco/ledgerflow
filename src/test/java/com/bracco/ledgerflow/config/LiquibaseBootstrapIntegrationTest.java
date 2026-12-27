@@ -138,6 +138,15 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM investment_transaction_audit_logs WHERE actor = 'SYSTEM_MIGRATION' "
                         + "AND action = 'CREATED' AND revision = 1", Integer.class));
+        java.util.UUID buyAuditId = jdbc.queryForObject(
+                "SELECT id FROM investment_transaction_audit_logs WHERE investment_transaction_id = ?",
+                java.util.UUID.class, buyTransactionId);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE investment_transaction_audit_logs SET reason = 'tampered' WHERE id = ?",
+                buyAuditId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM investment_transaction_audit_logs WHERE id = ?",
+                buyAuditId));
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ? "
                         + "AND currency = 'BRL'", Integer.class, portfolioId));
