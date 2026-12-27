@@ -17,6 +17,7 @@ import com.bracco.ledgerflow.investment.ShortSellingConfirmationRequiredExceptio
 import com.bracco.ledgerflow.investment.InvestmentLotNotFoundException;
 import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
+import com.bracco.ledgerflow.investment.InvestmentTransactionRevisionConflictException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.investor.InvestorAlreadyExistsException;
@@ -197,6 +198,13 @@ public class GlobalExceptionHandler {
             InvestmentLotNotFoundException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestmentTransactionRevisionConflictException.class)
+    public ResponseEntity<ApiError> handleInvestmentTransactionRevisionConflict(
+            InvestmentTransactionRevisionConflictException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(InvestmentTransactionNotFoundException.class)
