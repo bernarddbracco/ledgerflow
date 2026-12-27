@@ -17,12 +17,15 @@ import { portfolioRoute } from '../portfolioRoutes'
 type AssetClass =
   | 'FIXED_INCOME'
   | 'EQUITY'
+  | 'FUTURES'
+  | 'OPTIONS'
   | 'INVESTMENT_FUND'
   | 'ETF'
   | 'REAL_ESTATE_FUND'
   | 'CASH'
   | 'OTHER'
 
+type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
@@ -66,6 +69,8 @@ type Instrument = {
   issuer: string | null
   exchange: string | null
   maturityDate: string | null
+  futuresPointValue: number | null
+  fundType: FundType | null
   status: InstrumentStatus
 }
 
@@ -167,7 +172,9 @@ type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactio
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
-  { value: 'EQUITY', label: 'Equity' },
+  { value: 'EQUITY', label: 'Stocks / equity' },
+  { value: 'FUTURES', label: 'Futures' },
+  { value: 'OPTIONS', label: 'Options' },
   { value: 'INVESTMENT_FUND', label: 'Investment fund' },
   { value: 'ETF', label: 'ETF' },
   { value: 'REAL_ESTATE_FUND', label: 'Real estate fund (FII)' },
@@ -301,6 +308,8 @@ export default function PortfolioWorkspace({
   const [instrumentIssuer, setInstrumentIssuer] = useState('')
   const [instrumentExchange, setInstrumentExchange] = useState('')
   const [instrumentMaturity, setInstrumentMaturity] = useState('')
+  const [instrumentFuturesPointValue, setInstrumentFuturesPointValue] = useState('')
+  const [instrumentFundType, setInstrumentFundType] = useState<FundType | ''>('')
 
   const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
   const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
@@ -606,6 +615,8 @@ export default function PortfolioWorkspace({
     setInstrumentIssuer(instrument.issuer ?? '')
     setInstrumentExchange(instrument.exchange ?? '')
     setInstrumentMaturity(instrument.maturityDate ?? '')
+    setInstrumentFuturesPointValue(instrument.futuresPointValue?.toString() ?? '')
+    setInstrumentFundType(instrument.fundType ?? '')
     setFormError(null)
     setLocalSuccess(null)
   }
@@ -620,6 +631,8 @@ export default function PortfolioWorkspace({
     setInstrumentIssuer('')
     setInstrumentExchange('')
     setInstrumentMaturity('')
+    setInstrumentFuturesPointValue('')
+    setInstrumentFundType('')
     setFormError(null)
   }
 
@@ -642,6 +655,8 @@ export default function PortfolioWorkspace({
           issuer: instrumentIssuer || null,
           exchange: instrumentExchange || null,
           maturityDate: instrumentMaturity || null,
+          futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
+          fundType: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundType || null : null,
         }),
       })
       resetInstrumentForm()
@@ -1136,13 +1151,15 @@ export default function PortfolioWorkspace({
                     <Field label="Currency"><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                   </div>
                   <Field label="Name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
-                  <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => setInstrumentClass(event.target.value as AssetClass)}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                  <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => { const next = event.target.value as AssetClass; setInstrumentClass(next); if (next !== 'FUTURES') setInstrumentFuturesPointValue(''); if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('') }}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                   <Field label="ISIN"><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Issuer"><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
                     <Field label="Exchange"><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
                   </div>
                   {instrumentClass === 'FIXED_INCOME' && <Field label="Maturity date"><input type="date" className={inputClass} value={instrumentMaturity} onChange={event => setInstrumentMaturity(event.target.value)} /></Field>}
+                  {instrumentClass === 'FUTURES' && <Field label="Point value / contract multiplier"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="Monetary value per point" /></Field>}
+                  {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label="Fund classification"><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">Select classification</option><option value="EQUITY">Equity</option><option value="FIXED_INCOME">Fixed income</option><option value="MULTIMARKET">Multimarket</option><option value="FOREIGN_EXCHANGE">Foreign exchange</option><option value="INDEX">Index</option><option value="REAL_ESTATE">Real estate</option><option value="COMMODITIES">Commodities</option><option value="OTHER">Other</option></select><span className="mt-1 block text-xs text-slate-500">Economic classification for future tax rules; not a tax treatment calculation.</span></Field>}
                   {editingInstrumentId && <p className="text-xs text-slate-500">Currency cannot be changed after the instrument has price or transaction history.</p>}
                   <button disabled={submitting} className={buttonClass}>{submitting ? 'Saving...' : editingInstrumentId ? 'Save changes' : 'Add instrument'}</button>
                 </form>
