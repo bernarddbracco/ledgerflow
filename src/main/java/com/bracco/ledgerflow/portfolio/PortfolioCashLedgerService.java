@@ -61,7 +61,7 @@ public class PortfolioCashLedgerService {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id, ownerId, portfolioId, currency, request.entryType().name(),
-                request.effectiveDate(), signedAmount, description, ownerId.toString(), reason, createdAt);
+                request.effectiveDate(), signedAmount, description, ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
 
         rebuildCashSnapshots(portfolioId, currency);
         return new PortfolioCashLedgerEntryResponse(
@@ -172,7 +172,7 @@ public class PortfolioCashLedgerService {
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     UUID.randomUUID(), portfolioId, date, currency, opening,
-                    inflows, outflows, closing, version, calculatedAt);
+                    inflows, outflows, closing, version, java.sql.Timestamp.from(calculatedAt));
             opening = closing;
         }
     }
