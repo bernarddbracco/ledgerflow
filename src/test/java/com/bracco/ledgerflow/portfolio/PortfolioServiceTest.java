@@ -42,7 +42,7 @@ class PortfolioServiceTest {
     @Test
     void shouldRejectDuplicatePortfolioNameForSameOwner() {
         User owner = new User("Portfolio Owner", null);
-        when(portfolioRepository.existsByOwnerIdAndNameIgnoreCase(owner.getId(), "Long Term"))
+        when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "long term"))
                 .thenReturn(true);
 
         assertThrows(PortfolioAlreadyExistsException.class, () ->
