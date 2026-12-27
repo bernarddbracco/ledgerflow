@@ -23,4 +23,13 @@ public interface InvestmentLotAllocationRepository extends JpaRepository<Investm
               and allocation.investmentLot.supersededAt is null
             """)
     BigDecimal sumAllocatedCostBasis(@Param("transactionId") UUID transactionId);
+
+    @Query("""
+            select coalesce(sum(allocation.quantity), 0)
+            from InvestmentLotAllocation allocation
+            where allocation.investmentTransaction.id = :transactionId
+              and allocation.investmentLot.supersededAt is null
+            """)
+    BigDecimal sumAllocatedQuantity(@Param("transactionId") UUID transactionId);
+
 }
