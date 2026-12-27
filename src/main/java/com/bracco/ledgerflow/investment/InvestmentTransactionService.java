@@ -190,23 +190,24 @@ public class InvestmentTransactionService {
         }
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
+        java.sql.Timestamp baselineTimestamp;
+        try {
+            baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
+        } catch (DataAccessException exception) {
+            if (!isMissingLiquibaseHistory(exception)) throw exception;
+            baselineTimestamp = null;
+        }
+        if (baselineTimestamp != null
+                && tradeDate.isBefore(baselineTimestamp.toInstant()
+                        .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate())) {
+            throw new IllegalArgumentException(
+                    "Trade date predates the FIFO lot-accounting baseline and cannot be projected safely.");
+        }
+
         if (side == InvestmentTransactionSide.SELL) {
-            java.sql.Timestamp baselineTimestamp;
-            try {
-                baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
-            } catch (DataAccessException exception) {
-                if (!isMissingLiquibaseHistory(exception)) throw exception;
-                baselineTimestamp = null;
-            }
             java.time.Instant legacyBaselineAt = baselineTimestamp == null
                     ? lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId)
                     : baselineTimestamp.toInstant();
-            if (baselineTimestamp != null
-                    && tradeDate.isBefore(baselineTimestamp.toInstant()
-                            .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate())) {
-                throw new IllegalArgumentException(
-                        "Trade date predates the FIFO lot-accounting baseline and cannot be projected safely.");
-            }
             BigDecimal netPosition = legacyBaselineAt == null
                     ? transactionRepository.calculateNetQuantity(
                             portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
