@@ -237,7 +237,8 @@ public class InvestmentTransactionCorrectionService {
                 previousSettlementDate, originalSignedAmount,
                 "Original cash impact retained for correction audit",
                 transaction.getId(), transaction.getOwner().getId().toString(),
-                "Original transaction cash effect retained for audit", transaction.getCreatedAt());
+                "Original transaction cash effect retained for audit",
+                java.sql.Timestamp.from(transaction.getCreatedAt()));
 
         List<CashLedgerEntry> previousEntries = jdbcTemplate.query("""
                 SELECT id, signed_amount, effective_date
