@@ -13,6 +13,18 @@ const PROXY_PATHS = [
   '/logout',
 ];
 
+const HOP_BY_HOP_HEADERS = [
+  'connection',
+  'content-length',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+];
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -30,21 +42,40 @@ export default {
       BACKEND_ORIGIN,
     );
 
-    const headers = new Headers(request.headers);
+    // Clone the original request against the backend URL so method, body, cookies,
+    // content type and other request metadata are preserved consistently.
+    const upstreamRequest = new Request(backendUrl, request);
+    const headers = new Headers(upstreamRequest.headers);
 
+    // The backend must build redirects and absolute links using the public Worker host.
+    headers.delete('host');
+    HOP_BY_HOP_HEADERS.forEach((header) => headers.delete(header));
     headers.set('X-Forwarded-Host', url.host);
-    headers.set('X-Forwarded-Proto', 'https');
+    headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
 
-    const backendRequest = new Request(backendUrl, {
-      method: request.method,
+    const forwardedRequest = new Request(upstreamRequest, {
       headers,
-      body:
-        request.method === 'GET' || request.method === 'HEAD'
-          ? undefined
-          : request.body,
       redirect: 'manual',
     });
 
-    return fetch(backendRequest);
+    try {
+      return await fetch(forwardedRequest);
+    } catch (error) {
+      console.error('LedgerFlow backend proxy request failed', {
+        method: request.method,
+        path: url.pathname,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      return Response.json(
+        { message: 'The LedgerFlow API is temporarily unreachable. Please try again shortly.' },
+        {
+          status: 502,
+          headers: {
+            'Cache-Control': 'no-store',
+          },
+        },
+      );
+    }
   },
 };
