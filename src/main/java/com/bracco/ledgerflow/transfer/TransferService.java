@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.outbox.OutboxEventService;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
@@ -23,12 +24,14 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
     private final UserRepository userRepository;
+    private final OutboxEventService outboxEventService;
 
     public TransferService(AccountRepository accountRepository, TransferRepository transferRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository, OutboxEventService outboxEventService) {
         this.accountRepository = accountRepository;
         this.transferRepository = transferRepository;
         this.userRepository = userRepository;
+        this.outboxEventService = outboxEventService;
     }
 
     @Transactional
@@ -84,9 +87,12 @@ public class TransferService {
         }
         sourceAccount.debit(amount);
         destinationAccount.credit(amount);
-        Transfer transfer = new Transfer(sourceAccount, destinationAccount, amount, lockedOwner,
-                idempotencyKey, fingerprint);
-        return new TransferResult(transferRepository.save(transfer), false);
+        Transfer transfer = transferRepository.save(new Transfer(sourceAccount, destinationAccount, amount,
+                lockedOwner, idempotencyKey, fingerprint));
+
+        // The event is persisted in the same PostgreSQL transaction as the balance changes and transfer.
+        outboxEventService.recordTransferCompleted(transfer);
+        return new TransferResult(transfer, false);
     }
 
     private String fingerprint(UUID sourceId, UUID destinationId, BigDecimal amount) {
