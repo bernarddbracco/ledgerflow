@@ -65,5 +65,6 @@ public class InvestmentLotAllocation {
 
     public BigDecimal getAllocatedCostBasis() { return allocatedCostBasis; }
     public BigDecimal getQuantity() { return quantity; }
+    public LotAllocationMethod getAllocationMethod() { return allocationMethod; }
     public InvestmentLot getInvestmentLot() { return investmentLot; }
 }
