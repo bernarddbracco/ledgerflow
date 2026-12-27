@@ -190,9 +190,9 @@ public class PortfolioCashLedgerService {
 
     @Transactional
     public void rebuildCashSnapshots(UUID portfolioId, String currency) {
-        Integer nextVersion = jdbcTemplate.queryForObject("""
-                SELECT COALESCE(MAX(calculation_version), 0) + 1
-                FROM public.portfolio_cash_snapshots
+        Integer ledgerRevision = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM public.portfolio_cash_ledger_entries
                 WHERE portfolio_id = ? AND currency = ?
                 """, Integer.class, portfolioId, currency);
         List<LocalDate> range = jdbcTemplate.query("""
@@ -232,7 +232,7 @@ public class PortfolioCashLedgerService {
                 portfolioId, currency, today);
 
         BigDecimal opening = BigDecimal.ZERO.setScale(SCALE);
-        int version = nextVersion == null ? 1 : nextVersion;
+        int version = ledgerRevision == null || ledgerRevision == 0 ? 1 : ledgerRevision;
         Instant calculatedAt = Instant.now();
         for (LocalDate date = start; !date.isAfter(today); date = date.plusDays(1)) {
             DailyFlow flow = flows.getOrDefault(date, DailyFlow.ZERO);
