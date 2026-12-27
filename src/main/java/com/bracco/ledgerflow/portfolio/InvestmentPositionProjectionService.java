@@ -5,6 +5,7 @@ import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.LotAccountingService;
+import com.bracco.ledgerflow.investment.LotAccountingResult;
 import com.bracco.ledgerflow.investment.FixedIncomeContractTerms;
 import com.bracco.ledgerflow.investment.ContractedRateUnit;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
@@ -80,9 +81,9 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
-        BigDecimal allocatedCostBasis = lotAccountingService.apply(
+        LotAccountingResult lotAccounting = lotAccountingService.apply(
                 transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")));
-        position.apply(side, quantity, netAmount, allocatedCostBasis, eventId, eventAt);
+        position.apply(side, quantity, netAmount, lotAccounting, eventId, eventAt);
         // A price snapshot may have been committed before this transaction event was consumed.
         instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
                 .ifPresent(latestPrice -> position.updateMarketPrice(

@@ -24,6 +24,7 @@ type AssetClass =
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
+type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -110,7 +111,7 @@ type InvestmentLot = {
   instrumentCode: string
   instrumentName: string
   currency: string
-  origin: 'PURCHASE' | 'LEGACY_OPENING'
+  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING'
   acquisitionDate: string
   quantityOriginal: number
   quantityRemaining: number
@@ -239,6 +240,7 @@ export default function PortfolioWorkspace({
   const [loadingLots, setLoadingLots] = useState(false)
   const [loadingPrices, setLoadingPrices] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [shortSaleConfirmation, setShortSaleConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [localSuccess, setLocalSuccess] = useState<string | null>(null)
@@ -577,61 +579,52 @@ export default function PortfolioWorkspace({
     }
   }
 
-  async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedPortfolioId || !transactionInstrumentId) {
-      setFormError('Select a portfolio and an instrument.')
-      return
-    }
+  async function saveInvestmentTransaction(confirmedShortQuantity: string | null) {
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<InvestmentTransaction>('/api/investment-transactions', {
+      const response = await apiFetch(apiBaseUrl + '/api/investment-transactions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
-        },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
-          portfolioId: selectedPortfolioId,
-          instrumentId: transactionInstrumentId,
-          side: transactionSide,
-          quantity: transactionQuantity,
-          unitPrice: transactionPrice,
-          fees: transactionFees || '0',
-          tradeDate,
-          settlementDate,
+          portfolioId: selectedPortfolioId, instrumentId: transactionInstrumentId, side: transactionSide,
+          quantity: transactionQuantity, unitPrice: transactionPrice, fees: transactionFees || '0',
+          tradeDate, settlementDate, confirmedShortQuantity,
           fixedIncomeTerms: transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY'
-            ? {
-                indexer: fixedIncomeIndexer || null,
-                contractedRate: fixedIncomeRate || null,
-                contractedRateUnit: fixedIncomeRateUnit || null,
-                maturityDate: fixedIncomeMaturity || null,
-                dayCountConvention: fixedIncomeDayCount || null,
-                amortizationType: fixedIncomeAmortization || null,
-              }
+            ? { indexer: fixedIncomeIndexer || null, contractedRate: fixedIncomeRate || null,
+                contractedRateUnit: fixedIncomeRateUnit || null, maturityDate: fixedIncomeMaturity || null,
+                dayCountConvention: fixedIncomeDayCount || null, amortizationType: fixedIncomeAmortization || null }
             : null,
         }),
       })
-      setTransactionQuantity('')
-      setTransactionPrice('')
-      setTransactionFees('0')
-      setFixedIncomeIndexer('')
-      setFixedIncomeRate('')
-      setFixedIncomeRateUnit('')
-      setFixedIncomeMaturity('')
-      setFixedIncomeDayCount('')
-      setFixedIncomeAmortization('')
-      await loadTransactions()
+      const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & { message?: string }
+      if (response.status === 409 && 'shortQuantity' in payload) {
+        setShortSaleConfirmation(payload as ShortSaleConfirmation)
+        return
+      }
+      if (!response.ok) throw new Error(payload.message || ('Request failed: HTTP ' + response.status))
+      setShortSaleConfirmation(null)
+      setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
+      setFixedIncomeIndexer(''); setFixedIncomeRate(''); setFixedIncomeRateUnit('')
+      setFixedIncomeMaturity(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
+      await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
-    } finally {
-      setSubmitting(false)
-    }
+    } finally { setSubmitting(false) }
   }
 
+  async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !transactionInstrumentId) { setFormError('Select a portfolio and an instrument.'); return }
+    setShortSaleConfirmation(null)
+    await saveInvestmentTransaction(null)
+  }
+
+  async function confirmShortSale() {
+    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+  }
   async function submitLotTerms(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingLot) return
@@ -759,7 +752,7 @@ export default function PortfolioWorkspace({
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><h3 className="font-bold text-slate-900">Selected portfolio</h3><p className="mt-1 text-xs text-slate-500">Choose the portfolio for operations and positions.</p></div>
-                    <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}>
+                    <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
                       <option value="">Select portfolio</option>
                       {portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
@@ -779,7 +772,7 @@ export default function PortfolioWorkspace({
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <h3 className="font-bold text-slate-900">Portfolio summary</h3>
                   <div className="mt-4 space-y-3">
-                    <SummaryRow label="Cost basis" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
+                    <SummaryRow label="Long cost basis / short proceeds" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Realized P&L" value={money(totalRealizedPnl, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Open positions" value={String(positions.length)} />
@@ -923,14 +916,14 @@ export default function PortfolioWorkspace({
                     : 'Shared operation workflow for equities, funds, ETFs and other non-fixed-income assets.'}
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => setTransactionInstrumentId(event.target.value)}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
-                  <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => setTransactionSide(event.target.value as TransactionSide)}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
-                  <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => setTransactionQuantity(event.target.value)} /></Field>
-                  <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => setTransactionPrice(event.target.value)} /></Field>
-                  <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => setTransactionFees(event.target.value)} /></Field>
-                  <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></Field>
-                  <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => setSettlementDate(event.target.value)} /></Field>
+                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
+                  <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => { setTradeDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => { setSettlementDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   {transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && (
                     <div className="sm:col-span-2 xl:col-span-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
                       <h4 className="font-semibold text-slate-900">Contractual terms for this purchase</h4>
@@ -947,6 +940,21 @@ export default function PortfolioWorkspace({
                   )}
                   <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId || (transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && Boolean(fixedIncomeRate) !== Boolean(fixedIncomeRateUnit))} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
                 </form>
+                {shortSaleConfirmation && (
+                  <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                    <h4 className="font-bold text-amber-950">Attention: sale exceeds the current position</h4>
+                    <p className="mt-1 text-sm text-amber-900">Confirming this operation will open or increase a short position. The platform records the position; it does not verify borrow availability or execute a broker order.</p>
+                    <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                      <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.availableQuantity))}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.requestedQuantity))}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.shortQuantity))}</dd></div>
+                    </dl>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" disabled={submitting} onClick={() => setShortSaleConfirmation(null)} className={secondaryButtonClass}>Cancel</button>
+                      <button type="button" disabled={submitting} onClick={() => void confirmShortSale()} className={buttonClass}>Confirm short sale</button>
+                    </div>
+                  </div>
+                )}
               </section>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Investment operations" subtitle="Most recent operations for the selected portfolio." action={<button type="button" onClick={() => void loadTransactions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh</button>} />
@@ -971,12 +979,12 @@ export default function PortfolioWorkspace({
               <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
                 <label className="text-xs font-semibold text-slate-500">Portfolio</label>
-                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
                 {loadingPositions && <span className="text-xs text-slate-400">Refreshing...</span>}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost</th><th className="px-5 py-3">Cost basis</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost / short entry</th><th className="px-5 py-3">Cost basis / short proceeds</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
                   </tbody>
@@ -1052,8 +1060,8 @@ export default function PortfolioWorkspace({
                       <th className="px-5 py-3">Acquisition</th>
                       <th className="px-5 py-3">Original quantity</th>
                       <th className="px-5 py-3">Remaining quantity</th>
-                      <th className="px-5 py-3">Original cost</th>
-                      <th className="px-5 py-3">Remaining cost</th>
+                      <th className="px-5 py-3">Original cost / proceeds</th>
+                      <th className="px-5 py-3">Remaining cost / proceeds</th>
                       <th className="px-5 py-3">Unit price</th>
                       <th className="px-5 py-3">Indexer / rate</th>
                       <th className="px-5 py-3">Maturity</th>
@@ -1069,7 +1077,7 @@ export default function PortfolioWorkspace({
                             <p className="font-semibold">{lot.instrumentCode}</p>
                             <p className="text-xs text-slate-500">{lot.instrumentName}</p>
                             <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                              {lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
+                              {lot.origin === 'SHORT_OPENING' ? 'SHORT OPENING' : lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-slate-500">{dateOnly(lot.acquisitionDate)}</td>

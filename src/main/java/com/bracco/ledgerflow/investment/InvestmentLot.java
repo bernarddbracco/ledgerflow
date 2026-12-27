@@ -46,6 +46,10 @@ public class InvestmentLot {
     @JoinColumn(name = "purchase_transaction_id", unique = true, updatable = false)
     private InvestmentTransaction purchaseTransaction;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "short_opening_transaction_id", unique = true, updatable = false)
+    private InvestmentTransaction shortOpeningTransaction;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private InvestmentLotOrigin origin;
@@ -97,6 +101,10 @@ public class InvestmentLot {
     }
 
     public InvestmentLot(InvestmentTransaction transaction) {
+        this(transaction, transaction.getQuantity(), transaction.getNetAmount());
+    }
+
+    public InvestmentLot(InvestmentTransaction transaction, BigDecimal quantity, BigDecimal costBasis) {
         if (transaction == null || transaction.getSide() != InvestmentTransactionSide.BUY) {
             throw new IllegalArgumentException("A purchase transaction is required to create an investment lot");
         }
@@ -106,11 +114,33 @@ public class InvestmentLot {
         this.purchaseTransaction = transaction;
         this.origin = InvestmentLotOrigin.PURCHASE;
         this.acquisitionDate = transaction.getTradeDate();
-        this.quantityOriginal = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.quantityOriginal = quantity.setScale(SCALE, RoundingMode.UNNECESSARY);
         this.quantityRemaining = this.quantityOriginal;
-        this.originalCostBasis = transaction.getNetAmount().setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.originalCostBasis = costBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
         this.remainingCostBasis = this.originalCostBasis;
         this.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
+    }
+
+    public static InvestmentLot shortOpening(
+            InvestmentTransaction transaction, BigDecimal quantity, BigDecimal proceeds) {
+        if (transaction == null || transaction.getSide() != InvestmentTransactionSide.SELL
+                || quantity == null || quantity.signum() <= 0
+                || proceeds == null || proceeds.signum() < 0) {
+            throw new IllegalArgumentException("A valid short sale is required to create a short opening lot");
+        }
+        InvestmentLot lot = new InvestmentLot();
+        lot.owner = transaction.getOwner();
+        lot.portfolio = transaction.getPortfolio();
+        lot.instrument = transaction.getInstrument();
+        lot.shortOpeningTransaction = transaction;
+        lot.origin = InvestmentLotOrigin.SHORT_OPENING;
+        lot.acquisitionDate = transaction.getTradeDate();
+        lot.quantityOriginal = quantity.setScale(SCALE, RoundingMode.UNNECESSARY);
+        lot.quantityRemaining = lot.quantityOriginal;
+        lot.originalCostBasis = proceeds.setScale(SCALE, RoundingMode.UNNECESSARY);
+        lot.remainingCostBasis = lot.originalCostBasis;
+        lot.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
+        return lot;
     }
 
     public BigDecimal allocate(BigDecimal requestedQuantity) {
@@ -166,6 +196,7 @@ public class InvestmentLot {
     public Portfolio getPortfolio() { return portfolio; }
     public InvestmentInstrument getInstrument() { return instrument; }
     public InvestmentTransaction getPurchaseTransaction() { return purchaseTransaction; }
+    public InvestmentTransaction getShortOpeningTransaction() { return shortOpeningTransaction; }
     public InvestmentLotOrigin getOrigin() { return origin; }
     public LocalDate getAcquisitionDate() { return acquisitionDate; }
     public BigDecimal getQuantityOriginal() { return quantityOriginal; }
