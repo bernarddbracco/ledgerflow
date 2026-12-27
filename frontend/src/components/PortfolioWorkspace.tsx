@@ -102,6 +102,28 @@ type PortfolioPosition = {
   updatedAt: string
 }
 
+type InvestmentLot = {
+  id: string
+  portfolioId: string
+  instrumentId: string
+  instrumentCode: string
+  instrumentName: string
+  currency: string
+  origin: 'PURCHASE' | 'LEGACY_OPENING'
+  acquisitionDate: string
+  quantityOriginal: number
+  quantityRemaining: number
+  originalCostBasis: number
+  remainingCostBasis: number
+  acquisitionUnitPrice: number | null
+  indexer: string | null
+  contractedRate: number | null
+  maturityDate: string | null
+  dayCountConvention: string | null
+  amortizationType: string | null
+  purchaseTransactionId: string | null
+}
+
 type InstrumentPrice = {
   id: string
   instrumentId: string
@@ -198,6 +220,7 @@ export default function PortfolioWorkspace({
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
+  const [lots, setLots] = useState<InvestmentLot[]>([])
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
@@ -205,6 +228,7 @@ export default function PortfolioWorkspace({
   const [loading, setLoading] = useState(true)
   const [loadingTransactions, setLoadingTransactions] = useState(false)
   const [loadingPositions, setLoadingPositions] = useState(false)
+  const [loadingLots, setLoadingLots] = useState(false)
   const [loadingPrices, setLoadingPrices] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -311,6 +335,24 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedPortfolioId])
 
+  const loadLots = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setLots([])
+      return
+    }
+    setLoadingLots(true)
+    try {
+      const data = await request<InvestmentLot[]>(
+        `/api/portfolios/${selectedPortfolioId}/lots`,
+      )
+      setLots(data)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load investment lots.')
+    } finally {
+      setLoadingLots(false)
+    }
+  }, [request, selectedPortfolioId])
+
   const loadPrices = useCallback(async () => {
     if (!selectedInstrumentId) {
       setPrices([])
@@ -353,7 +395,8 @@ export default function PortfolioWorkspace({
   useEffect(() => {
     void loadTransactions()
     void loadPositions()
-  }, [loadTransactions, loadPositions])
+    void loadLots()
+  }, [loadTransactions, loadPositions, loadLots])
 
   useEffect(() => {
     void loadPrices()
@@ -569,7 +612,7 @@ export default function PortfolioWorkspace({
             Manage portfolios, instruments, investment operations and mark-to-market positions.
           </p>
         </div>
-        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadPrices() }} className={secondaryButtonClass}>
+        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadLots(); void loadPrices() }} className={secondaryButtonClass}>
           <RefreshCw size={16} /> Refresh workspace
         </button>
       </div>
@@ -805,6 +848,70 @@ export default function PortfolioWorkspace({
                 {positions.length === 0 && <EmptyState text="No positions yet. Record an investment operation to build the portfolio position." />}
               </div>
               <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Market value and unrealized P&L are blank until a market price snapshot is available.</p>
+            </section>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <SectionHeading
+                title="Investment lots / cautelas"
+                subtitle="Each purchase remains an independent lot. Legacy opening lots preserve only the known balance and cost basis."
+                action={<button type="button" onClick={() => void loadLots()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh lots</button>}
+              />
+              <div className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
+                {loadingLots ? 'Loading lots...' : `${lots.length} lot(s) for the selected portfolio`}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1150px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Instrument / origin</th>
+                      <th className="px-5 py-3">Acquisition</th>
+                      <th className="px-5 py-3">Original quantity</th>
+                      <th className="px-5 py-3">Remaining quantity</th>
+                      <th className="px-5 py-3">Original cost</th>
+                      <th className="px-5 py-3">Remaining cost</th>
+                      <th className="px-5 py-3">Unit price</th>
+                      <th className="px-5 py-3">Indexer / rate</th>
+                      <th className="px-5 py-3">Maturity</th>
+                      <th className="px-5 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {lots.map(lot => {
+                      const closed = lot.quantityRemaining <= 0
+                      return (
+                        <tr key={lot.id}>
+                          <td className="px-5 py-4">
+                            <p className="font-semibold">{lot.instrumentCode}</p>
+                            <p className="text-xs text-slate-500">{lot.instrumentName}</p>
+                            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                              {lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-slate-500">{dateOnly(lot.acquisitionDate)}</td>
+                          <td className="px-5 py-4">{quantity(lot.quantityOriginal)}</td>
+                          <td className="px-5 py-4 font-semibold">{quantity(lot.quantityRemaining)}</td>
+                          <td className="px-5 py-4">{money(lot.originalCostBasis, lot.currency)}</td>
+                          <td className="px-5 py-4">{money(lot.remainingCostBasis, lot.currency)}</td>
+                          <td className="px-5 py-4">{money(lot.acquisitionUnitPrice, lot.currency)}</td>
+                          <td className="px-5 py-4">
+                            {lot.indexer ?? '—'}
+                            {lot.contractedRate !== null ? <p className="text-xs text-slate-500">{lot.contractedRate}%</p> : null}
+                          </td>
+                          <td className="px-5 py-4">{lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</td>
+                          <td className="px-5 py-4">
+                            <span className={closed ? 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500' : 'rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700'}>
+                              {closed ? 'CLOSED' : 'OPEN'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {!loadingLots && lots.length === 0 && <EmptyState text="No investment lots found for this portfolio." />}
+              </div>
+              <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+                Missing contractual fields are intentionally shown as —. Historical opening lots do not invent a unit price, indexer, rate or maturity date.
+              </p>
             </section>
           )}
 
