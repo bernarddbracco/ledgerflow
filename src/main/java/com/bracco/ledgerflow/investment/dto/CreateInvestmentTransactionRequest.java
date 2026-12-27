@@ -43,6 +43,10 @@ public record CreateInvestmentTransactionRequest(
 
         LotAllocationMethod allocationMethod,
 
-        FixedIncomeContractTerms fixedIncomeTerms
+        FixedIncomeContractTerms fixedIncomeTerms,
+
+        @DecimalMin("0.00000001")
+        @Digits(integer = 16, fraction = 8)
+        BigDecimal confirmedShortQuantity
 ) {
 }
