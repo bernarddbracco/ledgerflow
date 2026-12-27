@@ -12,7 +12,6 @@ on:
       - feat/price-audit-liquibase
       - feat/investment-lot-accounting
       - feat/fixed-income-purchase-workflow
-      - feat/correction-and-daily-history
   workflow_dispatch:
 
 permissions:
