@@ -1,31 +1,18 @@
+-- Existing rows receive explicit migration provenance without UPDATE statements,
+-- because the append-only trigger is already active from changesets 014/015.
 ALTER TABLE public.portfolio_cash_ledger_entries
-    ADD COLUMN actor varchar(150),
-    ADD COLUMN reason varchar(500);
+    ADD COLUMN actor varchar(150) NOT NULL DEFAULT 'SYSTEM_MIGRATION',
+    ADD COLUMN reason varchar(500) NOT NULL DEFAULT
+        'Existing cash ledger entry imported before actor and reason audit metadata';
 
-UPDATE public.portfolio_cash_ledger_entries
-SET actor = 'SYSTEM_MIGRATION',
-    reason = 'Existing cash ledger entry imported before actor and reason audit metadata'
-WHERE actor IS NULL OR reason IS NULL;
-
+-- Do not keep migration defaults for future application-created entries.
 ALTER TABLE public.portfolio_cash_ledger_entries
-    ALTER COLUMN actor SET NOT NULL,
-    ALTER COLUMN reason SET NOT NULL;
+    ALTER COLUMN actor DROP DEFAULT,
+    ALTER COLUMN reason DROP DEFAULT;
 
-CREATE OR REPLACE FUNCTION public.reject_portfolio_cash_ledger_mutation()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION 'Portfolio cash ledger is append-only; corrections must use compensating entries';
-END;
-$$;
-
-CREATE TRIGGER trg_portfolio_cash_ledger_append_only
-BEFORE UPDATE OR DELETE ON public.portfolio_cash_ledger_entries
-FOR EACH ROW
-EXECUTE FUNCTION public.reject_portfolio_cash_ledger_mutation();
-
+-- Reuse the immutable-ledger guard installed by changeset 014.
+-- Keep the trigger function definition in its own splitStatements=false changeset.
 CREATE TRIGGER trg_portfolio_cash_ledger_no_truncate
 BEFORE TRUNCATE ON public.portfolio_cash_ledger_entries
 FOR EACH STATEMENT
-EXECUTE FUNCTION public.reject_portfolio_cash_ledger_mutation();
+EXECUTE FUNCTION public.prevent_portfolio_cash_ledger_mutation();
