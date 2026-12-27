@@ -630,6 +630,30 @@ class TransferServiceIntegrationTest {
         assertEquals(new BigDecimal("250.00000000"), position.getMarketValue());
     }
 
+
+    @Test
+    void shouldRecalculateMarketValueAfterAdditionalInvestmentTrade() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-first-buy");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "5", "22.00", "valuation-second-buy");
+        OutboxEvent latestTransactionEvent = outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .max(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .orElseThrow();
+        processOutboxEvent(latestTransactionEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("15.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("310.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("375.00000000"), position.getMarketValue());
+        assertEquals(new BigDecimal("65.00000000"), position.getUnrealizedPnl());
+    }
+
     private void createMarketPrice(String price, String source, Instant effectiveAt) {
         instrumentPriceService.create(
                 testInstrument.getId(),
