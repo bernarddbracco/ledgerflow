@@ -165,7 +165,7 @@ public class CvmFundMarketDataService {
                 continue;
             }
             YearMonth month = YearMonth.parse(fileName.substring("inf_diario_fi_".length(), 6 + "inf_diario_fi_".length()),
-                    DateTimeFormatter.ofPattern("yyyyMM"));
+                    DateTimeFormatter.ofPattern("uuuuMM"));
             String modified = resource.path("last_modified").asString("");
             Instant lastModified = modified.isBlank()
                     ? Instant.now()
