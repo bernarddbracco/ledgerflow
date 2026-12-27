@@ -2,8 +2,8 @@ package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.UpdateInvestmentLotTermsRequest;
 import com.bracco.ledgerflow.user.User;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
@@ -129,7 +129,7 @@ public class InvestmentLotTermsService {
     private String toJson(Map<String, Object> value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to serialize investment lot term audit", exception);
         }
     }
