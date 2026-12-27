@@ -23,6 +23,7 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Account creation and retrieval.
 - Owner-scoped portfolio management API (create, list, read, update and archive).
 - Portfolio base-currency validation using ISO 4217 currency codes.
+- Portfolios can be linked to an active investor owned by the authenticated user.
 - Investment instrument catalog with asset-class, currency, issuer, ISIN and maturity metadata.
 - Instrument search and lifecycle management (activate/deactivate).
 - Owner-scoped investment transaction history with BUY/SELL operations, 8-decimal precision, fees and trade/settlement dates.
@@ -33,6 +34,8 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Instrument price history with source, currency and effective timestamp.
 - Event-driven mark-to-market valuation with market value and unrealized P&L.
 - Portfolio position API with owner-scoped access.
+- Investor/client registry for individuals and institutions, including CPF/CNPJ check-digit validation.
+- Owner-scoped investor records with duplicate identity protection and portfolio association.
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
