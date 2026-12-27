@@ -131,6 +131,9 @@ public class InvestmentTransactionService {
         if (side == null) {
             throw new IllegalArgumentException("Investment transaction side is required");
         }
+        if (side != InvestmentTransactionSide.SELL && confirmedShortQuantity != null) {
+            throw new IllegalArgumentException("Short-selling confirmation only applies to sale transactions");
+        }
         if (side != InvestmentTransactionSide.SELL && allocationMethodOverride != null) {
             throw new IllegalArgumentException("Lot allocation method override only applies to sell transactions");
         }
