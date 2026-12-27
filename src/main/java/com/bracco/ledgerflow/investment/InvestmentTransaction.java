@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.user.User;
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -49,6 +50,10 @@ public class InvestmentTransaction {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "instrument_id", nullable = false, updatable = false)
     private InvestmentInstrument instrument;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id", updatable = false)
+    private Account settlementAccount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -119,9 +124,30 @@ public class InvestmentTransaction {
             LocalDate settlementDate,
             String idempotencyKey,
             String requestFingerprint) {
+        this(owner, portfolio, instrument, null, side, quantity, unitPrice, fees, grossAmount,
+                netAmount, currency, tradeDate, settlementDate, idempotencyKey, requestFingerprint);
+    }
+
+    public InvestmentTransaction(
+            User owner,
+            Portfolio portfolio,
+            InvestmentInstrument instrument,
+            Account settlementAccount,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            BigDecimal grossAmount,
+            BigDecimal netAmount,
+            String currency,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            String idempotencyKey,
+            String requestFingerprint) {
         this.owner = owner;
         this.portfolio = portfolio;
         this.instrument = instrument;
+        this.settlementAccount = settlementAccount;
         this.side = side;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
@@ -178,6 +204,7 @@ public class InvestmentTransaction {
     public User getOwner() { return owner; }
     public Portfolio getPortfolio() { return portfolio; }
     public InvestmentInstrument getInstrument() { return instrument; }
+    public Account getSettlementAccount() { return settlementAccount; }
     public InvestmentTransactionSide getSide() { return side; }
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }

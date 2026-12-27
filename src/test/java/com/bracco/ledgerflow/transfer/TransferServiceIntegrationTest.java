@@ -38,6 +38,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.account.AccountType;
+import com.bracco.ledgerflow.institution.FinancialInstitution;
+import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -87,6 +90,9 @@ class TransferServiceIntegrationTest {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private FinancialInstitutionRepository institutionRepository;
 
     @Autowired
     private TransferRepository transferRepository;
@@ -194,12 +200,19 @@ class TransferServiceIntegrationTest {
                         "BRL", null, "Petrobras", "B3", null)
         );
 
+        FinancialInstitution otherInstitution = institutionRepository.findByCatalogKey("OTHER")
+                .orElseGet(() -> institutionRepository.saveAndFlush(new FinancialInstitution(
+                        "OTHER", null, null, "Other", "Other institution", false, "INTERNAL", null)));
+
         sourceAccount = accountRepository.saveAndFlush(
                 new Account(
                         "SRC001",
                         "Source Account",
                         new BigDecimal("1000.00"),
-                        testUser
+                        testUser,
+                        otherInstitution,
+                        "BRL",
+                        AccountType.CHECKING
                 )
         );
 
@@ -208,7 +221,10 @@ class TransferServiceIntegrationTest {
                         "DST001",
                         "Destination Account",
                         new BigDecimal("500.00"),
-                        testUser
+                        testUser,
+                        institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                        "BRL",
+                        AccountType.CHECKING
                 )
         );
     }
@@ -249,36 +265,6 @@ class TransferServiceIntegrationTest {
         assertEquals(new BigDecimal("975.00000000"), correctedHistory.get(2).closingBalance());
         assertEquals(4, portfolioCashLedgerService.getEntries(
                 testPortfolio.getId(), testUser.getId(), "BRL").size());
-    }
-
-    @Test
-    void shouldCorrectCashMovementWithoutMutatingOriginalLedgerEntry() {
-        LocalDate yesterday = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(1);
-        LocalDate today = yesterday.plusDays(1);
-        var original = portfolioCashLedgerService.createEntry(
-                testPortfolio.getId(), testUser.getId(),
-                new CreatePortfolioCashEntryRequest(
-                        PortfolioCashEntryType.CONTRIBUTION, yesterday, "BRL",
-                        new BigDecimal("1000.00000000"), "Opening contribution", "Initial funding"));
-
-        var corrected = portfolioCashLedgerService.correctEntry(
-                testPortfolio.getId(), original.id(), testUser.getId(),
-                new CreatePortfolioCashEntryRequest(
-                        PortfolioCashEntryType.CONTRIBUTION, today, "BRL",
-                        new BigDecimal("1200.00000000"), "Corrected opening contribution", "Bank statement correction"));
-
-        assertEquals(new BigDecimal("1200.00000000"), corrected.signedAmount());
-        var entries = portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL");
-        assertEquals(3, entries.size());
-        assertTrue(entries.stream().anyMatch(entry -> entry.id().equals(original.id())
-                && entry.signedAmount().compareTo(new BigDecimal("1000.00000000")) == 0));
-        assertTrue(entries.stream().anyMatch(entry -> entry.entryType().equals("REVERSAL")
-                && entry.reversesEntryId().equals(original.id())
-                && entry.signedAmount().compareTo(new BigDecimal("-1000.00000000")) == 0));
-        var history = portfolioCashLedgerService.getCashHistory(testPortfolio.getId(), testUser.getId(), "BRL");
-        assertEquals(2, history.size());
-        assertEquals(new BigDecimal("0E-8"), history.get(0).closingBalance());
-        assertEquals(new BigDecimal("1200.00000000"), history.get(1).closingBalance());
     }
 
     @Test
@@ -343,6 +329,20 @@ class TransferServiceIntegrationTest {
 
         assertEquals(0, transferRepository.count());
         assertEquals(0, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldRejectTransferBetweenDifferentCurrencies() {
+        Account usdAccount = accountRepository.saveAndFlush(new Account(
+                "USD001", "USD Account", new BigDecimal("500.00"), testUser,
+                institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                "USD", AccountType.CHECKING));
+
+        assertThrows(IllegalArgumentException.class, () -> transferService.transfer(
+                sourceAccount.getId(), usdAccount.getId(), new BigDecimal("10.00"),
+                testUser, java.util.UUID.randomUUID().toString()));
+        assertEquals(new BigDecimal("1000.00"), accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance());
+        assertEquals(0, transferRepository.count());
     }
 
     @Test

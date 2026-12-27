@@ -12,6 +12,8 @@ interface Account {
   accountNumber: string
   accountHolder: string
   balance: number
+  currency: string
+  institutionName: string
   createdAt: string
 }
 
@@ -89,6 +91,11 @@ export default function Transfers({
 
     if (!sourceAccountId || !destinationAccountId) {
       setError('Please select both accounts.')
+      return
+    }
+
+    if (sourceAccount && destinationAccount && sourceAccount.currency !== destinationAccount.currency) {
+      setError('Transfers between different currencies are not supported.')
       return
     }
 
@@ -251,14 +258,14 @@ export default function Transfers({
                 <option value="">Select source account</option>
                 {accounts.map(account => (
                   <option key={account.id} value={account.id}>
-                    {account.accountHolder} — {account.accountNumber}
+                    {account.accountHolder} — {account.accountNumber} · {account.currency}
                   </option>
                 ))}
               </select>
 
               {sourceAccount && (
                 <p className="mt-2 text-xs text-slate-500">
-                  Available balance: {sourceAccount.balance.toFixed(2)}
+                  Available balance: {sourceAccount.balance.toFixed(2)} {sourceAccount.currency}
                 </p>
               )}
             </div>
@@ -288,7 +295,7 @@ export default function Transfers({
               >
                 <option value="">Select destination account</option>
                 {accounts
-                  .filter(account => account.id !== sourceAccountId)
+                  .filter(account => account.id !== sourceAccountId && (!sourceAccount || account.currency === sourceAccount.currency))
                   .map(account => (
                     <option key={account.id} value={account.id}>
                       {account.accountHolder} — {account.accountNumber}

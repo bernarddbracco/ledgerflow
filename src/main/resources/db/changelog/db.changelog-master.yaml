@@ -289,3 +289,25 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-024-bcb-institution-catalog-accounts
+      author: ledgerflow
+      comment: Add centralized BCB STR/COMPE institution catalog and link bank accounts to institution and currency.
+      changes:
+        - sqlFile:
+            path: sql/20261227-024-bcb-institution-catalog-accounts.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-025-investment-settlement-accounts
+      author: ledgerflow
+      comment: Associate new investment transactions with an owner-owned settlement account.
+      changes:
+        - sqlFile:
+            path: sql/20261227-025-investment-settlement-accounts.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
