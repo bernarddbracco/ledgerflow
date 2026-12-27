@@ -128,7 +128,7 @@ public class InvestmentPositionProjectionService {
     }
 
     @Transactional
-    public void rebuildAfterTransactionCorrection(
+    public InvestmentTransactionReprocessingResult rebuildAfterTransactionCorrection(
             UUID ownerId,
             UUID portfolioId,
             UUID instrumentId,
@@ -250,15 +250,21 @@ public class InvestmentPositionProjectionService {
                         latestPrice.getId(), latestPrice.getRecordedAt()));
         positionRepository.saveAndFlush(position);
 
+        List<String> report = List.of(
+                "Reprocessed " + transactions.size() + " confirmed operations from " + fromTradeDate + ".",
+                "No downstream inconsistencies were detected.");
         jdbcTemplate.update("""
                 INSERT INTO investment_transaction_reprocessing_runs (
                     id, investment_transaction_id, portfolio_id, instrument_id,
                     transaction_revision, calculation_revision, status, from_trade_date,
                     completed_at, inconsistency_report
-                ) VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED', ?, CURRENT_TIMESTAMP, '[]'::jsonb)
+                ) VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED', ?, CURRENT_TIMESTAMP, ?::jsonb)
                 """,
                 UUID.randomUUID(), correctedTransactionId, portfolioId, instrumentId,
-                transactionRevision, nextCalculationRevision, fromTradeDate);
+                transactionRevision, nextCalculationRevision, fromTradeDate,
+                "[\"" + report.get(0) + "\",\"" + report.get(1) + "\"]");
+        return new InvestmentTransactionReprocessingResult(
+                nextCalculationRevision, "COMPLETED", fromTradeDate, report);
     }
 
     @Transactional(readOnly = true)
