@@ -74,6 +74,10 @@ public class InvestmentLot {
     @Column(name = "contracted_rate", precision = 18, scale = 10)
     private BigDecimal contractedRate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "contracted_rate_unit", length = 40)
+    private ContractedRateUnit contractedRateUnit;
+
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
 
@@ -129,6 +133,22 @@ public class InvestmentLot {
         return allocatedCost;
     }
 
+    public void updateContractTerms(
+            String indexer,
+            BigDecimal contractedRate,
+            String contractedRateUnit,
+            LocalDate maturityDate,
+            String dayCountConvention,
+            String amortizationType) {
+        this.indexer = indexer;
+        this.contractedRate = contractedRate;
+        this.contractedRateUnit = contractedRateUnit == null
+                ? null : ContractedRateUnit.valueOf(contractedRateUnit);
+        this.maturityDate = maturityDate;
+        this.dayCountConvention = dayCountConvention;
+        this.amortizationType = amortizationType;
+    }
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -155,6 +175,7 @@ public class InvestmentLot {
     public BigDecimal getAcquisitionUnitPrice() { return acquisitionUnitPrice; }
     public String getIndexer() { return indexer; }
     public BigDecimal getContractedRate() { return contractedRate; }
+    public ContractedRateUnit getContractedRateUnit() { return contractedRateUnit; }
     public LocalDate getMaturityDate() { return maturityDate; }
     public String getDayCountConvention() { return dayCountConvention; }
     public String getAmortizationType() { return amortizationType; }
