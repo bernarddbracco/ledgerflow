@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -124,7 +126,7 @@ class InvestmentTransactionServiceTest {
         assertFalse(first.replayed());
         assertTrue(replay.replayed());
         assertEquals(first.transaction().getId(), replay.transaction().getId());
-        verify(outboxEventService, times(1)).recordInvestmentTransactionCreated(any(), any());
+        verify(outboxEventService, times(1)).recordInvestmentTransactionCreated(any(), nullable(FixedIncomeContractTerms.class));
     }
 
     @Test
@@ -183,7 +185,7 @@ class InvestmentTransactionServiceTest {
                         tradeDate, settlementDate, owner, "sell-001"));
 
         verify(transactionRepository, never()).saveAndFlush(any());
-        verify(outboxEventService, never()).recordInvestmentTransactionCreated(any(), any());
+        verify(outboxEventService, never()).recordInvestmentTransactionCreated(any(), isNull());
     }
 
     @Test
