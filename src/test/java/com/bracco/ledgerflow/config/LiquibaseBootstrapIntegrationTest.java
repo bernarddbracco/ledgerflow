@@ -38,22 +38,25 @@ class LiquibaseBootstrapIntegrationTest {
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
 
-        assertEquals(21, applicationTableCount());
+        assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
         assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(tableExists("investment_transaction_audit_logs"));
+        assertTrue(tableExists("portfolio_cash_ledger_entries"));
+        assertTrue(tableExists("portfolio_position_snapshots"));
+        assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertTrue(columnExists("investment_transactions", "allocation_method"));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM investment_lots", Integer.class));
-        assertEquals(0, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM instrument_price_audit_logs "
-                        + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
-                Integer.class));
-        assertEquals(11, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM investment_transaction_audit_logs", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
+                + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
+        assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
     @Test
@@ -94,11 +97,15 @@ class LiquibaseBootstrapIntegrationTest {
 
         runLiquibase();
 
-        assertEquals(21, applicationTableCount());
+        assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
         assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(tableExists("investment_transaction_audit_logs"));
+        assertTrue(tableExists("portfolio_cash_ledger_entries"));
+        assertTrue(tableExists("portfolio_position_snapshots"));
+        assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
@@ -107,8 +114,7 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
-        assertEquals(11, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
@@ -126,6 +132,9 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM investment_lot_terms_audit_logs WHERE investment_lot_id = ?",
                 lotId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE investment_transaction_audit_logs SET reason = 'tampered' WHERE investment_transaction_id = ?",
+                java.util.UUID.randomUUID()));
     }
 
     private void runLiquibase() throws Exception {
