@@ -138,7 +138,8 @@ type PriceAuditEntry = { id: string; instrumentPriceId: string; action: string; 
 type PricePolicy = 'PREFER_PERSONAL' | 'OFFICIAL_ONLY' | 'PERSONAL_ONLY'
 type PersonalPrice = { id: string; instrumentId: string; price: number; currency: string; priceType: string; referenceDate: string; recordedAt: string; origin: string; reason: string; supersededAt: string | null }
 type CashEntryType = 'CONTRIBUTION' | 'WITHDRAWAL' | 'DIVIDEND' | 'INTEREST' | 'AMORTIZATION' | 'FEE' | 'TAX' | 'ADJUSTMENT'
-type CashLedgerEntry = { id: string; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; sourceTransactionId: string | null; reversesEntryId: string | null; correctionGroupId: string | null; actor: string; reason: string; createdAt: string }
+type CashLedgerEntry = { id: string; instrumentId: string | null; sourceAccountId: string | null; destinationAccountId: string | null; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; sourceTransactionId: string | null; reversesEntryId: string | null; correctionGroupId: string | null; actor: string; reason: string; createdAt: string }
+type BankAccount = { id: string; accountNumber: string; accountHolder: string; balance: number }
 type CashSnapshot = { referenceDate: string; currency: string; openingBalance: number; inflows: number; outflows: number; closingBalance: number; calculationVersion: number; calculatedAt: string }
 
 type InstrumentPrice = {
@@ -248,6 +249,10 @@ export default function PortfolioWorkspace({
   const [contractedRateDraft, setContractedRateDraft] = useState('')
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [cashEntries, setCashEntries] = useState<CashLedgerEntry[]>([])
+  const [cashAccounts, setCashAccounts] = useState<BankAccount[]>([])
+  const [cashInstrumentId, setCashInstrumentId] = useState('')
+  const [cashSourceAccountId, setCashSourceAccountId] = useState('')
+  const [cashDestinationAccountId, setCashDestinationAccountId] = useState('')
   const [cashSnapshots, setCashSnapshots] = useState<CashSnapshot[]>([])
   const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
   const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
@@ -454,12 +459,14 @@ export default function PortfolioWorkspace({
       return
     }
     try {
-      const [entries, snapshots] = await Promise.all([
+      const [entries, snapshots, accounts] = await Promise.all([
         request<CashLedgerEntry[]>(portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId })),
         request<CashSnapshot[]>(`${portfolioRoute('cashHistory', { portfolioId: selectedPortfolioId })}?currency=${encodeURIComponent(cashCurrency)}`),
+        request<BankAccount[]>('/api/accounts'),
       ])
       setCashEntries(entries)
       setCashSnapshots(snapshots)
+      setCashAccounts(accounts)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load cash history.')
     }
@@ -882,6 +889,9 @@ export default function PortfolioWorkspace({
         amount: cashAmount,
         description: cashDescription,
         reason: cashReason,
+        instrumentId: cashInstrumentId || null,
+        sourceAccountId: cashSourceAccountId || null,
+        destinationAccountId: cashDestinationAccountId || null,
       }
       await request<CashLedgerEntry>(
         editingCashEntry
@@ -896,6 +906,9 @@ export default function PortfolioWorkspace({
       setCashAmount('')
       setCashDescription('')
       setCashReason('')
+      setCashInstrumentId('')
+      setCashSourceAccountId('')
+      setCashDestinationAccountId('')
       setEditingCashEntry(null)
       await loadCashData()
       setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
@@ -1538,9 +1551,9 @@ export default function PortfolioWorkspace({
                         <SectionHeading title="Cash ledger" subtitle="Original movements, investment settlements and compensating corrections remain visible." />
                         <div className="overflow-x-auto">
                           <table className="w-full min-w-[850px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Asset</th><th className="px-5 py-3">Source account</th><th className="px-5 py-3">Destination account</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
+                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{instruments.find(item => item.id === entry.instrumentId)?.code ?? '—'}</td><td className="px-5 py-3">{cashAccounts.find(account => account.id === entry.sourceAccountId)?.accountHolder ?? '—'}</td><td className="px-5 py-3">{cashAccounts.find(account => account.id === entry.destinationAccountId)?.accountHolder ?? '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashInstrumentId(entry.instrumentId ?? ''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
                             </tbody>
                           </table>
                           {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
@@ -1564,6 +1577,9 @@ export default function PortfolioWorkspace({
                         <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
                         <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
+                        <Field label="Related asset (optional)"><select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}><option value="">No asset linked</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                        <Field label="Source account (optional)"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">No source account</option>{cashAccounts.map(account => <option key={account.id} value={account.id}>{account.accountHolder} · {account.accountNumber}</option>)}</select></Field>
+                        <Field label="Destination account (optional)"><select className={inputClass} value={cashDestinationAccountId} onChange={event => setCashDestinationAccountId(event.target.value)}><option value="">No destination account</option>{cashAccounts.filter(account => account.id !== cashSourceAccountId).map(account => <option key={account.id} value={account.id}>{account.accountHolder} · {account.accountNumber}</option>)}</select></Field>
                         <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
                         <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason("") }}>Cancel edit</button>}</div>
