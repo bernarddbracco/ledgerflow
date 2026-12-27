@@ -8,5 +8,6 @@ public enum PriceType {
     INDICATIVE,
     BID,
     ASK,
+    MARK_TO_MARKET,
     MODEL
 }
