@@ -216,9 +216,11 @@ public class InstrumentPriceService {
                 previous.getEffectiveAt(),
                 observedAt);
 
-        previous.supersede(replacement.getId());
+        previous.markSuperseded();
         priceRepository.saveAndFlush(previous);
         InstrumentPrice saved = priceRepository.saveAndFlush(replacement);
+        previous.linkReplacement(saved.getId());
+        priceRepository.saveAndFlush(previous);
 
         jdbcTemplate.update("""
                 INSERT INTO public.instrument_price_audit_logs (
