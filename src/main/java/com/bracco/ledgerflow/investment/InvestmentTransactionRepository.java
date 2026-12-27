@@ -46,4 +46,25 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             @Param("status") InvestmentTransactionStatus status,
             @Param("buySide") InvestmentTransactionSide buySide
     );
+    @Query("""
+            select coalesce(sum(
+                case when investmentTransaction.side = :buySide
+                     then investmentTransaction.quantity
+                     else -investmentTransaction.quantity
+                end
+            ), 0)
+            from InvestmentTransaction investmentTransaction
+            where investmentTransaction.portfolio.id = :portfolioId
+              and investmentTransaction.instrument.id = :instrumentId
+              and investmentTransaction.status = :status
+              and investmentTransaction.createdAt > :after
+            """)
+    BigDecimal calculateNetQuantityAfter(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId,
+            @Param("status") InvestmentTransactionStatus status,
+            @Param("buySide") InvestmentTransactionSide buySide,
+            @Param("after") java.time.Instant after
+    );
+
 }
