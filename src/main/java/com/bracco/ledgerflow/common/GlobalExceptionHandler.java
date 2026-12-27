@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
+import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
 import com.bracco.ledgerflow.user.EmailDeliveryException;
@@ -61,6 +63,20 @@ public class GlobalExceptionHandler {
             InvalidVerificationTokenException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.BAD_REQUEST, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInstrument(
+            InstrumentAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentNotFoundException.class)
+    public ResponseEntity<ApiError> handleInstrumentNotFound(
+            InstrumentNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(AccountAlreadyExistsException.class)
