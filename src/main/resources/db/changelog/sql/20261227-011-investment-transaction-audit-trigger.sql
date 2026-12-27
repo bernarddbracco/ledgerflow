@@ -1,0 +1,3 @@
+CREATE TRIGGER trg_investment_transaction_audit_append_only
+BEFORE UPDATE OR DELETE ON public.investment_transaction_audit_logs
+FOR EACH ROW EXECUTE FUNCTION public.prevent_investment_transaction_audit_mutation();
