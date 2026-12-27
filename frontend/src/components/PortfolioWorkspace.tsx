@@ -1126,12 +1126,12 @@ export default function PortfolioWorkspace({
                 <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? 'Edit instrument' : 'Add instrument'}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>Cancel</button>}</div>
                 <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Code"><input required maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
+                    <Field label="Code"><input required={Boolean(editingInstrumentId) || !instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
                     <Field label="Currency"><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                   </div>
                   <Field label="Name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
                   <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => setInstrumentClass(event.target.value as AssetClass)}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
-                  <Field label="ISIN (optional)"><input maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
+                  <Field label="ISIN"><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Issuer"><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
                     <Field label="Exchange"><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>

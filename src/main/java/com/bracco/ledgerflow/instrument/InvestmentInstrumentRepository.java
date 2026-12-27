@@ -23,6 +23,8 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
 
     boolean existsByIsin(String isin);
 
+    Optional<InvestmentInstrument> findByIsin(String isin);
+
     List<InvestmentInstrument> findAllByStatusOrderByNameAsc(InstrumentStatus status);
 
     List<InvestmentInstrument> findAllByStatusAndAssetClassOrderByNameAsc(

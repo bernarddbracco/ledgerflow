@@ -15,14 +15,17 @@ public class InstrumentService {
     private final InvestmentInstrumentRepository repository;
     private final InstrumentPriceRepository priceRepository;
     private final InvestmentTransactionRepository transactionRepository;
+    private final InstrumentIdentifierRepository identifiers;
 
     public InstrumentService(
             InvestmentInstrumentRepository repository,
             InstrumentPriceRepository priceRepository,
-            InvestmentTransactionRepository transactionRepository) {
+            InvestmentTransactionRepository transactionRepository,
+            InstrumentIdentifierRepository identifiers) {
         this.repository = repository;
         this.priceRepository = priceRepository;
         this.transactionRepository = transactionRepository;
+        this.identifiers = identifiers;
     }
 
     @Transactional
@@ -35,12 +38,31 @@ public class InstrumentService {
             String issuer,
             String exchange,
             java.time.LocalDate maturityDate) {
+        boolean hasCode = code != null && !code.isBlank();
+        if (!hasCode && isin != null && !isin.isBlank()) code = "ISIN-" + isin.trim();
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
-        ensureUnique(data, null);
+        var byCode = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+        var byIsin = data.isin() == null ? java.util.Optional.<InvestmentInstrument>empty()
+                : findIdentity(InstrumentIdentifier.Kind.ISIN, data.isin());
+        if (byCode.isPresent() && byIsin.isPresent()
+                && !byCode.get().getId().equals(byIsin.get().getId())) {
+            throw new InstrumentAlreadyExistsException(data.code());
+        }
+        var matched = byCode.isPresent() ? byCode : byIsin;
+        if (matched.isPresent()) {
+            var instrument = matched.get();
+            checkIsinCompatible(instrument, data.isin());
+            if (hasCode) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (data.isin() != null) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.ISIN, data.isin());
+            return instrument;
+        }
         try {
-            return repository.saveAndFlush(new InvestmentInstrument(
+            var instrument = repository.saveAndFlush(new InvestmentInstrument(
                     data.code(), data.normalizedCode(), data.name(), data.assetClass(),
                     data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate()));
+            registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (data.isin() != null) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.ISIN, data.isin());
+            return instrument;
         } catch (DataIntegrityViolationException exception) {
             throw translateConstraint(exception, data.code(), data.isin());
         }
@@ -83,11 +105,25 @@ public class InstrumentService {
                     "Instrument currency cannot be changed after price or transaction history exists");
         }
         ensureUnique(data, id);
+        checkIsinCompatible(instrument, data.isin());
+        var codeIdentity = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+        if (codeIdentity.isPresent() && !codeIdentity.get().getId().equals(id)) {
+            throw new InstrumentAlreadyExistsException(data.code());
+        }
+        if (data.isin() != null) {
+            var isinIdentity = findIdentity(InstrumentIdentifier.Kind.ISIN, data.isin());
+            if (isinIdentity.isPresent() && !isinIdentity.get().getId().equals(id)) {
+                throw new InstrumentAlreadyExistsException(data.isin());
+            }
+        }
         try {
             instrument.updateDetails(
                     data.code(), data.normalizedCode(), data.name(), data.assetClass(),
                     data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate());
-            return repository.saveAndFlush(instrument);
+            var saved = repository.saveAndFlush(instrument);
+            registerIdentifier(id, InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (data.isin() != null) registerIdentifier(id, InstrumentIdentifier.Kind.ISIN, data.isin());
+            return saved;
         } catch (DataIntegrityViolationException exception) {
             throw translateConstraint(exception, data.code(), data.isin());
         }
@@ -172,6 +208,31 @@ public class InstrumentService {
                 throw new InstrumentAlreadyExistsException(data.isin());
             }
         }
+    }
+
+    private java.util.Optional<InvestmentInstrument> findIdentity(InstrumentIdentifier.Kind kind, String value) {
+        var identifier = identifiers.findByKindAndNormalizedValue(kind, value);
+        if (identifier.isPresent()) return repository.findById(identifier.get().getInstrumentId());
+        return kind == InstrumentIdentifier.Kind.CODE
+                ? repository.findByNormalizedCode(value) : repository.findByIsin(value);
+    }
+
+    private void checkIsinCompatible(InvestmentInstrument instrument, String isin) {
+        if (isin == null) return;
+        String known = identifiers.findByInstrumentIdAndKind(instrument.getId(), InstrumentIdentifier.Kind.ISIN)
+                .map(InstrumentIdentifier::getNormalizedValue).orElse(instrument.getIsin());
+        if (known != null && !known.equalsIgnoreCase(isin)) {
+            throw new InstrumentAlreadyExistsException(instrument.getCode());
+        }
+    }
+
+    private void registerIdentifier(UUID id, InstrumentIdentifier.Kind kind, String value) {
+        var existing = identifiers.findByKindAndNormalizedValue(kind, value);
+        if (existing.isPresent()) {
+            if (!existing.get().getInstrumentId().equals(id)) throw new InstrumentAlreadyExistsException(value);
+            return;
+        }
+        identifiers.saveAndFlush(new InstrumentIdentifier(id, kind, value));
     }
 
     private String normalizeOptional(String value, int maxLength, String field) {

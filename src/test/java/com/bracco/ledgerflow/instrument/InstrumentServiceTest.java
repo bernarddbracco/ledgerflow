@@ -2,6 +2,8 @@ package com.bracco.ledgerflow.instrument;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +28,9 @@ class InstrumentServiceTest {
 
     @Mock
     private com.bracco.ledgerflow.investment.InvestmentTransactionRepository transactionRepository;
+
+    @Mock
+    private InstrumentIdentifierRepository identifiers;
 
     @InjectMocks
     private InstrumentService instrumentService;
@@ -55,16 +60,48 @@ class InstrumentServiceTest {
     }
 
     @Test
-    void shouldRejectDuplicateInstrumentCodeIgnoringCase() {
+    void shouldReuseInstrumentForTheSameCodeIgnoringCase() {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
         when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
 
-        assertThrows(InstrumentAlreadyExistsException.class, () ->
-                instrumentService.create(
-                        "petr4", "Petrobras PN", AssetClass.EQUITY,
-                        "BRL", null, "Petrobras", "B3", null));
+        assertSame(existing, instrumentService.create(
+                "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null));
+    }
+
+    @Test
+    void shouldRejectConflictingIsinForTheSameCode() {
+        var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
+                AssetClass.EQUITY, "BRL", "BRPETRACNPR6", null, "B3", null);
+        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        assertThrows(InstrumentAlreadyExistsException.class, () -> instrumentService.create(
+                "PETR4", "Other", AssetClass.EQUITY, "BRL", "BROTHERACN12", null, "B3", null));
+    }
+
+    @Test
+    void shouldCreateUsingIsinWhenCodeIsMissing() {
+        when(repository.saveAndFlush(any(InvestmentInstrument.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var instrument = instrumentService.create(null, "Instrument", AssetClass.EQUITY,
+                "BRL", "BRPETRACNPR6", null, null, null);
+        assertEquals("ISIN-BRPETRACNPR6", instrument.getCode());
+        assertEquals("BRPETRACNPR6", instrument.getIsin());
+    }
+
+    @Test
+    void shouldRegisterAnotherCodeForTheSameIsin() {
+        var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
+                AssetClass.EQUITY, "BRL", "BRPETRACNPR6", null, "B3", null);
+        when(repository.findByIsin("BRPETRACNPR6")).thenReturn(Optional.of(existing));
+        assertSame(existing, instrumentService.create("PETR4.ALT", "Petrobras",
+                AssetClass.EQUITY, "BRL", "BRPETRACNPR6", null, "B3", null));
+        verify(identifiers).saveAndFlush(argThat(identifier ->
+                identifier.getInstrumentId().equals(existing.getId())
+                        && identifier.getKind() == InstrumentIdentifier.Kind.CODE
+                        && identifier.getNormalizedValue().equals("petr4.alt")));
+        verify(repository, never()).saveAndFlush(any(InvestmentInstrument.class));
     }
 
     @Test
