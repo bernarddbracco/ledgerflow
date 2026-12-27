@@ -18,8 +18,12 @@ spring:
     username: ${DB_USERNAME:ledgerflow}
     password: ${DB_PASSWORD:ledgerflow_dev}
     driver-class-name: org.postgresql.Driver
+  liquibase:
+    enabled: ${LIQUIBASE_ENABLED:true}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
   jpa:
     hibernate:
+      # Keep update during staged adoption; switch to validate after all environments are baselined.
       ddl-auto: update
     open-in-view: false
     show-sql: false

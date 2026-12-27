@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-price-audit-schema
+      author: ledgerflow
+      preConditions:
+        onFail: MARK_RAN
+        onError: HALT
+        not:
+          - tableExists:
+              schemaName: public
+              tableName: instrument_prices
+      comment: Existing installations already have instrument_prices; fresh databases bootstrap through Hibernate.
+      changes:
+        - sql:
+            sql: SELECT 1;
+
+  - changeSet:
+      id: 002-price-audit-columns-and-log
+      author: ledgerflow
+      preConditions:
+        onFail: MARK_RAN
+        onError: HALT
+        tableExists:
+          schemaName: public
+          tableName: instrument_prices
+      comment: Add lifecycle state and immutable audit history to market prices.
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE public.instrument_prices
+                ADD COLUMN IF NOT EXISTS status varchar(20) NOT NULL DEFAULT 'ACTIVE',
+                ADD COLUMN IF NOT EXISTS voided_at timestamptz(6),
+                ADD COLUMN IF NOT EXISTS void_reason varchar(500),
+                ADD COLUMN IF NOT EXISTS superseded_by_price_id uuid;
+
+              ALTER TABLE public.instrument_prices
+                DROP CONSTRAINT IF EXISTS uk_instrument_prices_source_effective;
+
+              CREATE INDEX IF NOT EXISTS idx_instrument_prices_active_source_effective
+                ON public.instrument_prices (instrument_id, source, effective_at)
+                WHERE status = 'ACTIVE';
+
+              CREATE INDEX IF NOT EXISTS idx_instrument_prices_superseded_by
+                ON public.instrument_prices (superseded_by_price_id);
+
+              DO $$
+              BEGIN
+                IF NOT EXISTS (
+                  SELECT 1 FROM pg_constraint
+                  WHERE conname = 'fk_instrument_prices_superseded_by'
+                    AND conrelid = 'public.instrument_prices'::regclass
+                ) THEN
+                  ALTER TABLE public.instrument_prices
+                    ADD CONSTRAINT fk_instrument_prices_superseded_by
+                    FOREIGN KEY (superseded_by_price_id)
+                    REFERENCES public.instrument_prices(id);
+                END IF;
+              END $$;
+
+              CREATE TABLE IF NOT EXISTS public.instrument_price_audit_logs (
+                id uuid PRIMARY KEY,
+                instrument_price_id uuid NOT NULL REFERENCES public.instrument_prices(id),
+                action varchar(20) NOT NULL CHECK (action IN ('CREATED', 'CORRECTED', 'VOIDED')),
+                actor varchar(150) NOT NULL,
+                reason varchar(500) NOT NULL,
+                occurred_at timestamptz(6) NOT NULL,
+                previous_price numeric(24, 8),
+                new_price numeric(24, 8),
+                previous_effective_at timestamptz(6),
+                new_effective_at timestamptz(6),
+                related_price_id uuid REFERENCES public.instrument_prices(id),
+                CONSTRAINT ck_instrument_price_audit_action_payload CHECK (
+                  (action = 'CREATED' AND previous_price IS NULL AND new_price IS NOT NULL)
+                  OR (action = 'CORRECTED' AND previous_price IS NOT NULL AND new_price IS NOT NULL)
+                  OR (action = 'VOIDED' AND previous_price IS NOT NULL AND new_price IS NULL)
+                )
+              );
+
+              CREATE INDEX IF NOT EXISTS idx_price_audit_price_occurred
+                ON public.instrument_price_audit_logs (instrument_price_id, occurred_at DESC);
+
+              CREATE OR REPLACE FUNCTION public.prevent_instrument_price_audit_mutation()
+              RETURNS trigger AS $audit$
+              BEGIN
+                RAISE EXCEPTION 'instrument_price_audit_logs is append-only';
+              END;
+              $audit$ LANGUAGE plpgsql;
+
+              DROP TRIGGER IF EXISTS trg_instrument_price_audit_immutable
+                ON public.instrument_price_audit_logs;
+              CREATE TRIGGER trg_instrument_price_audit_immutable
+                BEFORE UPDATE OR DELETE ON public.instrument_price_audit_logs
+                FOR EACH ROW EXECUTE FUNCTION public.prevent_instrument_price_audit_mutation();
