@@ -40,7 +40,10 @@ public class AccountController {
                 request.accountNumber(),
                 request.accountHolder(),
                 request.initialBalance(),
-                owner
+                owner,
+                request.institutionId(),
+                request.currency(),
+                request.accountType()
         );
 
         return AccountResponse.from(account);
