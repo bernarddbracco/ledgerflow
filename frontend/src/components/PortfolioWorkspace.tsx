@@ -752,7 +752,7 @@ export default function PortfolioWorkspace({
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><h3 className="font-bold text-slate-900">Selected portfolio</h3><p className="mt-1 text-xs text-slate-500">Choose the portfolio for operations and positions.</p></div>
-                    <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}>
+                    <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
                       <option value="">Select portfolio</option>
                       {portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
@@ -916,14 +916,14 @@ export default function PortfolioWorkspace({
                     : 'Shared operation workflow for equities, funds, ETFs and other non-fixed-income assets.'}
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => setTransactionInstrumentId(event.target.value)}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
-                  <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => setTransactionSide(event.target.value as TransactionSide)}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
-                  <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => setTransactionQuantity(event.target.value)} /></Field>
-                  <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => setTransactionPrice(event.target.value)} /></Field>
-                  <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => setTransactionFees(event.target.value)} /></Field>
-                  <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></Field>
-                  <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => setSettlementDate(event.target.value)} /></Field>
+                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
+                  <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => { setTradeDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => { setSettlementDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   {transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && (
                     <div className="sm:col-span-2 xl:col-span-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
                       <h4 className="font-semibold text-slate-900">Contractual terms for this purchase</h4>
@@ -979,7 +979,7 @@ export default function PortfolioWorkspace({
               <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
                 <label className="text-xs font-semibold text-slate-500">Portfolio</label>
-                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
                 {loadingPositions && <span className="text-xs text-slate-400">Refreshing...</span>}
               </div>
               <div className="overflow-x-auto">
