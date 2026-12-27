@@ -201,3 +201,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-016-one-active-price-per-instrument-day
+      author: ledgerflow
+      comment: Enforce one active market price per instrument and Sao Paulo market date, regardless of source.
+      changes:
+        - sqlFile:
+            path: sql/20261227-014-one-active-price-per-day.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
