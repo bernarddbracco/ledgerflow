@@ -33,6 +33,9 @@ public class AccountService {
             String accountHolder,
             BigDecimal initialBalance,
             User owner) {
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException("Account owner is required");
+        }
         FinancialInstitution fallback = institutionRepository.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new IllegalStateException("Fallback financial institution is missing"));
         return createAccount(accountNumber, accountHolder, initialBalance, owner,
