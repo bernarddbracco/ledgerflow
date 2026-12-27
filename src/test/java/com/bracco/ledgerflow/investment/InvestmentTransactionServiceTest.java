@@ -132,6 +132,33 @@ class InvestmentTransactionServiceTest {
     }
 
     @Test
+    void shouldApplyFuturesPointValueToGrossAmount() {
+        InvestmentInstrument future = new InvestmentInstrument(
+                "WINFUT", "winfut", "Mini index future", AssetClass.FUTURES,
+                "BRL", null, "B3", "B3", null, new BigDecimal("0.20"), null);
+        when(instrumentRepository.findByIdForUpdate(future.getId())).thenReturn(Optional.of(future));
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "future-001"))
+                .thenReturn(Optional.empty());
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
+        when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+
+        InvestmentTransactionResult result = transactionService.create(
+                portfolio.getId(), future.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("2"), new BigDecimal("100"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "future-001");
+
+        assertEquals(new BigDecimal("40.00000000"), result.transaction().getGrossAmount());
+        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction(), null);
+    }
+
+    @Test
     void shouldReplaySameIdempotencyKeyWithoutPublishingAnotherEvent() {
         AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-replay"))
