@@ -82,3 +82,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261227-006-investment-lot-accounting
+      author: ledgerflow
+      comment: Introduce FIFO lot accounting and preserve current open balances as legacy opening lots.
+      changes:
+        - sqlFile:
+            path: sql/20261227-004-investment-lot-accounting.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
