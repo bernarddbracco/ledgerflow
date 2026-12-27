@@ -49,7 +49,8 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Versioned event envelope with event ID, event type, schema version and aggregate metadata.
 - Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
 - Kafka consumer with manual offset acknowledgement and bounded retry handling.
-- PostgreSQL inbox deduplication using the event ID as a unique key.
+- PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
+- Retry handling with a dedicated Dead Letter Topic after repeated failures.
 - Integration coverage for atomic outbox persistence and duplicate consumer deliveries.
 
 ### Planned
