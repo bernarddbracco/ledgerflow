@@ -42,6 +42,8 @@ import com.bracco.ledgerflow.instrument.InstrumentPriceService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotAllocation;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentLotAllocationRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
