@@ -2,6 +2,7 @@
 package com.bracco.ledgerflow.account;
 
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.institution.FinancialInstitution;
 import com.github.f4b6a3.uuid.UuidCreator;
 
 import jakarta.persistence.*;
@@ -36,6 +37,17 @@ public class Account {
     private BigDecimal balance;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "institution_id", nullable = false)
+    private FinancialInstitution institution;
+
+    @Column(nullable = false, length = 3)
+    private String currency = "BRL";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", nullable = false, length = 20)
+    private AccountType accountType = AccountType.CHECKING;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
@@ -51,10 +63,24 @@ public class Account {
             BigDecimal balance,
             User owner) {
 
+        this(accountNumber, accountHolder, balance, owner, null, "BRL", AccountType.CHECKING);
+    }
+
+    public Account(
+            String accountNumber,
+            String accountHolder,
+            BigDecimal balance,
+            User owner,
+            FinancialInstitution institution,
+            String currency,
+            AccountType accountType) {
         this.accountNumber = accountNumber;
         this.accountHolder = accountHolder;
         this.balance = balance;
         this.owner = owner;
+        this.institution = institution;
+        this.currency = currency;
+        this.accountType = accountType;
     }
 
     @PrePersist
@@ -100,6 +126,12 @@ public class Account {
     public BigDecimal getBalance() {
         return balance;
     }
+
+    public FinancialInstitution getInstitution() { return institution; }
+
+    public String getCurrency() { return currency; }
+
+    public AccountType getAccountType() { return accountType; }
 
     public User getOwner() {
         return owner;
