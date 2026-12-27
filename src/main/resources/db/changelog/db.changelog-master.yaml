@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261227-001-price-audit-history
+      author: ledgerflow
+      comment: Add append-only audit history and lifecycle state to market prices.
+      preConditions:
+        onFail: HALT
+        onError: HALT
+        - tableExists:
+            schemaName: public
+            tableName: instrument_prices
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261227-001-price-audit-history.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
