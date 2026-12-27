@@ -235,7 +235,7 @@ class LiquibaseBootstrapIntegrationTest {
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
         java.util.UUID lotId = jdbc.queryForObject(
-                "SELECT id FROM investment_lots WHERE portfolio_id = ?",
+                "SELECT id FROM investment_lots WHERE portfolio_id = ? AND origin = 'LEGACY_OPENING'",
                 java.util.UUID.class, portfolioId);
         jdbc.update(
                 "INSERT INTO investment_lot_terms_audit_logs "
