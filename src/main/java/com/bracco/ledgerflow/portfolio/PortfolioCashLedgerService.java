@@ -144,6 +144,97 @@ public class PortfolioCashLedgerService {
     }
 
     @Transactional
+    public PortfolioCashLedgerEntryResponse correctEntry(
+            UUID portfolioId, UUID entryId, UUID ownerId, CreatePortfolioCashEntryRequest request) {
+        requireIds(portfolioId, ownerId);
+        if (entryId == null || request == null) {
+            throw new IllegalArgumentException("Cash entry and correction request are required");
+        }
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+        if (portfolio.getStatus() != PortfolioStatus.ACTIVE) {
+            throw new PortfolioArchivedException();
+        }
+
+        List<CashLedgerEntry> originals = jdbcTemplate.query("""
+                SELECT id, entry_type, effective_date, currency, signed_amount,
+                       source_transaction_id
+                FROM public.portfolio_cash_ledger_entries
+                WHERE id = ? AND portfolio_id = ?
+                FOR UPDATE
+                """, (rs, row) -> new CashLedgerEntry(
+                        rs.getObject("id", UUID.class), rs.getBigDecimal("signed_amount"),
+                        rs.getObject("effective_date", LocalDate.class),
+                        rs.getString("entry_type"), rs.getString("currency"),
+                        rs.getObject("source_transaction_id", UUID.class)),
+                entryId, portfolioId);
+        if (originals.isEmpty()) {
+            throw new PortfolioCashLedgerEntryNotFoundException(entryId);
+        }
+        CashLedgerEntry original = originals.get(0);
+        if (original.sourceTransactionId() != null) {
+            throw new IllegalStateException(
+                    "Investment cash entries must be corrected through the investment transaction correction workflow");
+        }
+        if ("REVERSAL".equals(original.entryType())) {
+            throw new IllegalStateException("A reversal entry cannot be corrected directly");
+        }
+        if (request.effectiveDate().isBefore(original.effectiveDate())) {
+            throw new IllegalArgumentException("A corrected cash entry cannot predate the original entry");
+        }
+        Integer existingReversals = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries WHERE reverses_entry_id = ?",
+                Integer.class, entryId);
+        if (existingReversals != null && existingReversals > 0) {
+            throw new IllegalStateException("This cash entry has already been reversed or corrected");
+        }
+
+        String correctedCurrency = normalizeCurrency(request.currency());
+        BigDecimal correctedAmount = normalizeAmount(request.amount());
+        BigDecimal correctedSignedAmount = signedAmount(request.entryType(), correctedAmount);
+        String description = normalizeOptionalText(request.description());
+        String reason = request.reason().trim();
+        UUID correctionGroupId = UUID.randomUUID();
+        Instant createdAt = Instant.now();
+        UUID reversalId = UUID.randomUUID();
+        UUID correctedId = UUID.randomUUID();
+        BigDecimal reversedAmount = original.signedAmount().negate();
+
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, reverses_entry_id, correction_group_id,
+                    actor, reason, created_at
+                )
+                VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                reversalId, ownerId, portfolioId, original.currency(), request.effectiveDate(),
+                reversedAmount, "Correction reversal of cash ledger entry " + entryId,
+                entryId, correctionGroupId, ownerId.toString(),
+                "Correction: " + reason, java.sql.Timestamp.from(createdAt));
+
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, correction_group_id, actor, reason, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                correctedId, ownerId, portfolioId, correctedCurrency, request.entryType().name(),
+                request.effectiveDate(), correctedSignedAmount, description, correctionGroupId,
+                ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
+
+        rebuildCashSnapshots(portfolioId, original.currency());
+        if (!original.currency().equals(correctedCurrency)) {
+            rebuildCashSnapshots(portfolioId, correctedCurrency);
+        }
+        return new PortfolioCashLedgerEntryResponse(
+                correctedId, request.entryType().name(), request.effectiveDate(), correctedCurrency,
+                correctedSignedAmount, description, null, null, correctionGroupId,
+                ownerId.toString(), reason, createdAt);
+    }
+
+    @Transactional
     public List<PortfolioCashSnapshotResponse> getCashHistory(
             UUID portfolioId, UUID ownerId, String requestedCurrency) {
         Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
