@@ -278,3 +278,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-023-cash-ledger-asset-account-links
+      author: ledgerflow
+      comment: Link cash ledger entries to investment instruments and owner bank accounts.
+      changes:
+        - sqlFile:
+            path: sql/20261227-023-cash-ledger-asset-account-links.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
