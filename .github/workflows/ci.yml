@@ -9,6 +9,9 @@ on:
     branches:
       - main
       - dev
+      - feat/price-audit-liquibase
+      - feat/investment-lot-accounting
+      - feat/fixed-income-purchase-workflow
   workflow_dispatch:
 
 permissions:

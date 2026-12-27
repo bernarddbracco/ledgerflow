@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.portfolio.dto;
 
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioStatus;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import com.bracco.ledgerflow.investor.InvestorType;
 import java.time.Instant;
 import java.util.UUID;
@@ -12,6 +13,7 @@ public record PortfolioResponse(
         String description,
         String baseCurrency,
         PortfolioStatus status,
+        LotAllocationMethod defaultLotAllocationMethod,
         UUID investorId,
         String investorName,
         InvestorType investorType,
@@ -26,6 +28,7 @@ public record PortfolioResponse(
                 portfolio.getDescription(),
                 portfolio.getBaseCurrency(),
                 portfolio.getStatus(),
+                portfolio.getDefaultLotAllocationMethod(),
                 portfolio.getInvestor() == null ? null : portfolio.getInvestor().getId(),
                 portfolio.getInvestor() == null ? null : portfolio.getInvestor().getName(),
                 portfolio.getInvestor() == null ? null : portfolio.getInvestor().getType(),

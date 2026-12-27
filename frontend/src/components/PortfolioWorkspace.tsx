@@ -102,6 +102,29 @@ type PortfolioPosition = {
   updatedAt: string
 }
 
+type InvestmentLot = {
+  id: string
+  portfolioId: string
+  instrumentId: string
+  instrumentCode: string
+  instrumentName: string
+  currency: string
+  origin: 'PURCHASE' | 'LEGACY_OPENING'
+  acquisitionDate: string
+  quantityOriginal: number
+  quantityRemaining: number
+  originalCostBasis: number
+  remainingCostBasis: number
+  acquisitionUnitPrice: number | null
+  indexer: string | null
+  contractedRate: number | null
+  contractedRateUnit: 'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | null
+  maturityDate: string | null
+  dayCountConvention: string | null
+  amortizationType: string | null
+  purchaseTransactionId: string | null
+}
+
 type InstrumentPrice = {
   id: string
   instrumentId: string
@@ -198,6 +221,9 @@ export default function PortfolioWorkspace({
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
+  const [lots, setLots] = useState<InvestmentLot[]>([])
+  const [editingLot, setEditingLot] = useState<InvestmentLot | null>(null)
+  const [contractedRateDraft, setContractedRateDraft] = useState('')
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
@@ -205,6 +231,7 @@ export default function PortfolioWorkspace({
   const [loading, setLoading] = useState(true)
   const [loadingTransactions, setLoadingTransactions] = useState(false)
   const [loadingPositions, setLoadingPositions] = useState(false)
+  const [loadingLots, setLoadingLots] = useState(false)
   const [loadingPrices, setLoadingPrices] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -311,6 +338,24 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedPortfolioId])
 
+  const loadLots = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setLots([])
+      return
+    }
+    setLoadingLots(true)
+    try {
+      const data = await request<InvestmentLot[]>(
+        `/api/portfolios/${selectedPortfolioId}/lots`,
+      )
+      setLots(data)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load investment lots.')
+    } finally {
+      setLoadingLots(false)
+    }
+  }, [request, selectedPortfolioId])
+
   const loadPrices = useCallback(async () => {
     if (!selectedInstrumentId) {
       setPrices([])
@@ -353,7 +398,8 @@ export default function PortfolioWorkspace({
   useEffect(() => {
     void loadTransactions()
     void loadPositions()
-  }, [loadTransactions, loadPositions])
+    void loadLots()
+  }, [loadTransactions, loadPositions, loadLots])
 
   useEffect(() => {
     void loadPrices()
@@ -517,6 +563,38 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function submitLotTerms(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingLot) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<InvestmentLot>(
+        '/api/portfolios/' + editingLot.portfolioId + '/lots/' + editingLot.id + '/terms',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            indexer: editingLot.indexer || null,
+            contractedRate: contractedRateDraft === '' ? null : contractedRateDraft,
+            contractedRateUnit: editingLot.contractedRateUnit,
+            maturityDate: editingLot.maturityDate || null,
+            dayCountConvention: editingLot.dayCountConvention,
+            amortizationType: editingLot.amortizationType,
+          }),
+        },
+      )
+      setEditingLot(null)
+      await loadLots()
+      setLocalSuccess('Investment lot contract terms updated. Previous terms were preserved in the audit history.')
+      onSuccess('Investment lot contract terms updated.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to update investment lot terms.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function submitPrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedInstrumentId) {
@@ -569,7 +647,7 @@ export default function PortfolioWorkspace({
             Manage portfolios, instruments, investment operations and mark-to-market positions.
           </p>
         </div>
-        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadPrices() }} className={secondaryButtonClass}>
+        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadLots(); void loadPrices() }} className={secondaryButtonClass}>
           <RefreshCw size={16} /> Refresh workspace
         </button>
       </div>
@@ -652,7 +730,7 @@ export default function PortfolioWorkspace({
                 <SectionHeading title="Portfolios" subtitle="Owner-scoped investment portfolios." />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[560px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th><th className="px-5 py-3">Created</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
@@ -788,6 +866,7 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'positions' && (
+            <>
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -806,6 +885,124 @@ export default function PortfolioWorkspace({
               </div>
               <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Market value and unrealized P&L are blank until a market price snapshot is available.</p>
             </section>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <SectionHeading
+                title="Investment lots / cautelas"
+                subtitle="Each purchase remains an independent lot. Legacy opening lots preserve only the known balance and cost basis."
+                action={<button type="button" onClick={() => void loadLots()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh lots</button>}
+              />
+              {editingLot && (
+                <form onSubmit={submitLotTerms} className="border-y border-blue-100 bg-blue-50/50 p-5">
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-slate-900">Edit contract terms — {editingLot.instrumentCode}</h4>
+                      <p className="mt-1 text-xs text-slate-600">These fields do not change acquisition cost, quantity or FIFO allocations. Every edit is retained in an immutable audit history.</p>
+                    </div>
+                    <button type="button" onClick={() => setEditingLot(null)} className={secondaryButtonClass}>Cancel</button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <Field label="Indexer">
+                      <input maxLength={30} className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value } : current)} placeholder="e.g. CDI, IPCA, PREFIXED" />
+                    </Field>
+                    <Field label="Contracted rate">
+                      <input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRateDraft} onChange={event => setContractedRateDraft(event.target.value)} />
+                    </Field>
+                    <Field label="Rate unit">
+                      <select className={inputClass} value={editingLot.contractedRateUnit ?? ''} onChange={event => setEditingLot(current => current ? { ...current, contractedRateUnit: (event.target.value || null) as InvestmentLot['contractedRateUnit'] } : current)}>
+                        <option value="">Not informed</option>
+                        <option value="PERCENTAGE_POINTS_PER_YEAR">% points per year</option>
+                        <option value="PERCENTAGE_OF_INDEX">% of index (e.g. CDI)</option>
+                      </select>
+                    </Field>
+                    <Field label="Maturity date">
+                      <input type="date" min={editingLot.acquisitionDate} className={inputClass} value={editingLot.maturityDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, maturityDate: event.target.value || null } : current)} />
+                    </Field>
+                    <Field label="Day-count convention">
+                      <select className={inputClass} value={editingLot.dayCountConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, dayCountConvention: event.target.value || null } : current)}>
+                        <option value="">Not informed</option>
+                        <option value="ACT_365">Actual / 365</option>
+                        <option value="ACT_360">Actual / 360</option>
+                        <option value="BUSINESS_252">Business days / 252</option>
+                        <option value="THIRTY_360">30 / 360</option>
+                      </select>
+                    </Field>
+                    <Field label="Amortization">
+                      <select className={inputClass} value={editingLot.amortizationType ?? ''} onChange={event => setEditingLot(current => current ? { ...current, amortizationType: event.target.value || null } : current)}>
+                        <option value="">Not informed</option>
+                        <option value="BULLET">Bullet</option>
+                        <option value="PERIODIC_INTEREST">Periodic interest</option>
+                        <option value="PRICE">Price</option>
+                        <option value="SAC">SAC</option>
+                        <option value="CUSTOM">Custom</option>
+                      </select>
+                    </Field>
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">Rate values are stored as entered. Choose the unit explicitly; no yield or valuation calculation is performed from these fields yet.</p>
+                  <button disabled={submitting} className={buttonClass + ' mt-4'}>Save contract terms</button>
+                </form>
+              )}
+              <div className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
+                {loadingLots ? 'Loading lots...' : `${lots.length} lot(s) for the selected portfolio`}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1150px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Instrument / origin</th>
+                      <th className="px-5 py-3">Acquisition</th>
+                      <th className="px-5 py-3">Original quantity</th>
+                      <th className="px-5 py-3">Remaining quantity</th>
+                      <th className="px-5 py-3">Original cost</th>
+                      <th className="px-5 py-3">Remaining cost</th>
+                      <th className="px-5 py-3">Unit price</th>
+                      <th className="px-5 py-3">Indexer / rate</th>
+                      <th className="px-5 py-3">Maturity</th>
+                      <th className="px-5 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {lots.map(lot => {
+                      const closed = lot.quantityRemaining <= 0
+                      return (
+                        <tr key={lot.id}>
+                          <td className="px-5 py-4">
+                            <p className="font-semibold">{lot.instrumentCode}</p>
+                            <p className="text-xs text-slate-500">{lot.instrumentName}</p>
+                            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                              {lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-slate-500">{dateOnly(lot.acquisitionDate)}</td>
+                          <td className="px-5 py-4">{quantity(lot.quantityOriginal)}</td>
+                          <td className="px-5 py-4 font-semibold">{quantity(lot.quantityRemaining)}</td>
+                          <td className="px-5 py-4">{money(lot.originalCostBasis, lot.currency)}</td>
+                          <td className="px-5 py-4">{money(lot.remainingCostBasis, lot.currency)}</td>
+                          <td className="px-5 py-4">{money(lot.acquisitionUnitPrice, lot.currency)}</td>
+                          <td className="px-5 py-4">
+                            {lot.indexer ?? '—'}
+                            {lot.contractedRate !== null ? <p className="text-xs text-slate-500">Rate: {lot.contractedRate} {lot.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR' ? '% p.a.' : lot.contractedRateUnit === 'PERCENTAGE_OF_INDEX' ? '% of index' : '(unit missing)'}</p> : null}
+                          </td>
+                          <td className="px-5 py-4">{lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</td>
+                          <td className="px-5 py-4">
+                            <span className={closed ? 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500' : 'rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700'}>
+                              {closed ? 'CLOSED' : 'OPEN'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <button type="button" onClick={() => { setEditingLot(lot); setContractedRateDraft(lot.contractedRate === null ? '' : String(lot.contractedRate)) }} className={secondaryButtonClass}>Edit terms</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {!loadingLots && lots.length === 0 && <EmptyState text="No investment lots found for this portfolio." />}
+              </div>
+              <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+                Missing contractual fields are intentionally shown as —. Historical opening lots do not invent a unit price, indexer, rate or maturity date.
+              </p>
+            </section>
+            </>
           )}
 
           {tab === 'prices' && (

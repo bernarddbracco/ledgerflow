@@ -103,8 +103,19 @@ public class PortfolioPosition {
             BigDecimal netAmount,
             UUID eventId,
             Instant eventAt) {
+        apply(side, transactionQuantity, netAmount, null, eventId, eventAt);
+    }
+
+    public void apply(
+            InvestmentTransactionSide side,
+            BigDecimal transactionQuantity,
+            BigDecimal netAmount,
+            BigDecimal allocatedCostBasis,
+            UUID eventId,
+            Instant eventAt) {
         if (transactionQuantity == null || transactionQuantity.signum() <= 0
-                || netAmount == null || netAmount.signum() < 0) {
+                || netAmount == null || netAmount.signum() < 0
+                || (allocatedCostBasis != null && allocatedCostBasis.signum() < 0)) {
             throw new IllegalArgumentException("Invalid investment position event values");
         }
 
@@ -116,8 +127,12 @@ public class PortfolioPosition {
             if (this.quantity.compareTo(transactionQuantity) < 0) {
                 throw new InsufficientPositionException(this.instrument.getId());
             }
-            BigDecimal costRemoved = this.averageCost.multiply(transactionQuantity)
-                    .setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal costRemoved = allocatedCostBasis == null
+                    ? this.averageCost.multiply(transactionQuantity).setScale(SCALE, RoundingMode.HALF_UP)
+                    : allocatedCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+            if (costRemoved.compareTo(this.costBasis) > 0) {
+                throw new IllegalStateException("Allocated cost basis exceeds the portfolio position cost basis");
+            }
             BigDecimal remainingQuantity = this.quantity.subtract(transactionQuantity).setScale(SCALE);
             BigDecimal remainingCostBasis = this.costBasis.subtract(costRemoved).setScale(SCALE, RoundingMode.HALF_UP);
             if (remainingQuantity.signum() == 0) {

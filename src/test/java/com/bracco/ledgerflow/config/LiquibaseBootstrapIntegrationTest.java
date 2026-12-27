@@ -2,12 +2,14 @@ package com.bracco.ledgerflow.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.junit.jupiter.Container;
@@ -36,15 +38,21 @@ class LiquibaseBootstrapIntegrationTest {
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
 
-        assertEquals(18, applicationTableCount());
+        assertEquals(21, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
+        assertTrue(tableExists("investment_lots"));
+        assertTrue(tableExists("investment_lot_allocations"));
+        assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
-        // An empty bootstrap has no legacy prices to backfill into the audit log.
+        assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
+        assertTrue(columnExists("investment_transactions", "allocation_method"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM investment_lots", Integer.class));
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM instrument_price_audit_logs "
                         + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
                 Integer.class));
-        assertEquals(6, jdbc.queryForObject(
+        assertEquals(11, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
@@ -67,17 +75,57 @@ class LiquibaseBootstrapIntegrationTest {
                         + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
                         + "VALUES (?, 'BRL', CURRENT_TIMESTAMP, 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
                 java.util.UUID.randomUUID(), instrumentId);
+
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        java.util.UUID portfolioId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app_users (id, created_at, name) VALUES (?, CURRENT_TIMESTAMP, 'Legacy owner')",
+                ownerId);
+        jdbc.update(
+                "INSERT INTO portfolios (id, base_currency, created_at, name, normalized_name, status, updated_at, owner_id) "
+                        + "VALUES (?, 'BRL', CURRENT_TIMESTAMP, 'Legacy portfolio', 'legacy portfolio', 'ACTIVE', CURRENT_TIMESTAMP, ?)",
+                portfolioId, ownerId);
+        jdbc.update(
+                "INSERT INTO portfolio_positions (id, average_cost, cost_basis, created_at, currency, "
+                        + "last_event_at, last_event_id, quantity, realized_pnl, updated_at, instrument_id, portfolio_id) "
+                        + "VALUES (?, 10.00000000, 30.00000000, CURRENT_TIMESTAMP, 'BRL', CURRENT_TIMESTAMP, ?, "
+                        + "3.00000000, 0, CURRENT_TIMESTAMP, ?, ?)",
+                java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), instrumentId, portfolioId);
+
         runLiquibase();
 
-        assertEquals(18, applicationTableCount());
+        assertEquals(21, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
+        assertTrue(tableExists("investment_lots"));
+        assertTrue(tableExists("investment_lot_allocations"));
+        assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
-        // Liquibase records all six changeSets, including preconditions that mark a changeSet as ran.
-        assertEquals(6, jdbc.queryForObject(
+        assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM investment_lots WHERE origin = 'LEGACY_OPENING' "
+                        + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
+                        + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
+                Integer.class, portfolioId));
+        assertEquals(11, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
+        java.util.UUID lotId = jdbc.queryForObject(
+                "SELECT id FROM investment_lots WHERE portfolio_id = ?",
+                java.util.UUID.class, portfolioId);
+        jdbc.update(
+                "INSERT INTO investment_lot_terms_audit_logs "
+                        + "(investment_lot_id, changed_by_user_id, previous_terms, new_terms) "
+                        + "VALUES (?, ?, '{}'::jsonb, jsonb_build_object('indexer', 'CDI'))",
+                lotId, ownerId);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE investment_lot_terms_audit_logs SET new_terms = '{}'::jsonb WHERE investment_lot_id = ?",
+                lotId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM investment_lot_terms_audit_logs WHERE investment_lot_id = ?",
+                lotId));
     }
 
     private void runLiquibase() throws Exception {

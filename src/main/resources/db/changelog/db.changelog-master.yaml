@@ -82,3 +82,58 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261227-006-investment-lot-accounting
+      author: ledgerflow
+      comment: Introduce FIFO lot accounting and preserve current open balances as legacy opening lots.
+      changes:
+        - sqlFile:
+            path: sql/20261227-004-investment-lot-accounting.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-007-lot-allocation-immutability-function
+      author: ledgerflow
+      comment: Install the database-level guard for immutable lot allocation history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-005-lot-allocation-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-008-lot-allocation-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates and deletes of persisted lot allocation history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-006-lot-allocation-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-009-investment-lot-terms-audit
+      author: ledgerflow
+      comment: Add explicit contracted-rate units and immutable audit history for contract term edits.
+      changes:
+        - sqlFile:
+            path: sql/20261227-007-investment-lot-terms-audit.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-010-investment-lot-terms-audit-immutability
+      author: ledgerflow
+      comment: Prevent updates and deletes of investment lot term audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-008-investment-lot-terms-audit-immutability.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false

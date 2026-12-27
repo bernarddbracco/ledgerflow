@@ -1,6 +1,10 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentTransaction;
+import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
+import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.LotAccountingService;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -19,16 +23,22 @@ public class InvestmentPositionProjectionService {
     private final InvestmentInstrumentRepository instrumentRepository;
     private final PortfolioPositionRepository positionRepository;
     private final InstrumentPriceRepository instrumentPriceRepository;
+    private final InvestmentTransactionRepository transactionRepository;
+    private final LotAccountingService lotAccountingService;
 
     public InvestmentPositionProjectionService(
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
             PortfolioPositionRepository positionRepository,
-            InstrumentPriceRepository instrumentPriceRepository) {
+            InstrumentPriceRepository instrumentPriceRepository,
+            InvestmentTransactionRepository transactionRepository,
+            LotAccountingService lotAccountingService) {
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.positionRepository = positionRepository;
         this.instrumentPriceRepository = instrumentPriceRepository;
+        this.transactionRepository = transactionRepository;
+        this.lotAccountingService = lotAccountingService;
     }
 
     @Transactional
@@ -42,6 +52,7 @@ public class InvestmentPositionProjectionService {
         UUID portfolioId = UUID.fromString(requiredText(data, "portfolioId"));
         UUID instrumentId = UUID.fromString(requiredText(data, "instrumentId"));
         UUID eventId = UUID.fromString(requiredText(event, "eventId"));
+        UUID transactionId = UUID.fromString(requiredText(data, "transactionId"));
         InvestmentTransactionSide side = InvestmentTransactionSide.valueOf(requiredText(data, "side"));
         BigDecimal quantity = new BigDecimal(requiredText(data, "quantity"));
         BigDecimal netAmount = new BigDecimal(requiredText(data, "netAmount"));
@@ -65,7 +76,10 @@ public class InvestmentPositionProjectionService {
             throw new IllegalStateException("A portfolio position cannot mix instrument currencies");
         }
 
-        position.apply(side, quantity, netAmount, eventId, eventAt);
+        InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
+                .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        BigDecimal allocatedCostBasis = lotAccountingService.apply(transaction);
+        position.apply(side, quantity, netAmount, allocatedCostBasis, eventId, eventAt);
         // A price snapshot may have been committed before this transaction event was consumed.
         instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
                 .ifPresent(latestPrice -> position.updateMarketPrice(

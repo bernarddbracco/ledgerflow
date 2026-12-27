@@ -1,0 +1,182 @@
+package com.bracco.ledgerflow.investment;
+
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.user.User;
+import com.github.f4b6a3.uuid.UuidCreator;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+@Entity
+@Table(name = "investment_lots")
+public class InvestmentLot {
+    private static final int SCALE = 8;
+
+    @Id
+    @Column(nullable = false, updatable = false)
+    private UUID id = UuidCreator.getTimeOrderedEpoch();
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false, updatable = false)
+    private User owner;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "portfolio_id", nullable = false, updatable = false)
+    private Portfolio portfolio;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "instrument_id", nullable = false, updatable = false)
+    private InvestmentInstrument instrument;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "purchase_transaction_id", unique = true, updatable = false)
+    private InvestmentTransaction purchaseTransaction;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private InvestmentLotOrigin origin;
+
+    @Column(name = "acquisition_date", nullable = false)
+    private LocalDate acquisitionDate;
+
+    @Column(name = "quantity_original", nullable = false, precision = 24, scale = 8)
+    private BigDecimal quantityOriginal;
+
+    @Column(name = "quantity_remaining", nullable = false, precision = 24, scale = 8)
+    private BigDecimal quantityRemaining;
+
+    @Column(name = "original_cost_basis", nullable = false, precision = 24, scale = 8)
+    private BigDecimal originalCostBasis;
+
+    @Column(name = "remaining_cost_basis", nullable = false, precision = 24, scale = 8)
+    private BigDecimal remainingCostBasis;
+
+    @Column(name = "acquisition_unit_price", precision = 24, scale = 8)
+    private BigDecimal acquisitionUnitPrice;
+
+    @Column(length = 30)
+    private String indexer;
+
+    @Column(name = "contracted_rate", precision = 18, scale = 10)
+    private BigDecimal contractedRate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "contracted_rate_unit", length = 40)
+    private ContractedRateUnit contractedRateUnit;
+
+    @Column(name = "maturity_date")
+    private LocalDate maturityDate;
+
+    @Column(name = "day_count_convention", length = 30)
+    private String dayCountConvention;
+
+    @Column(name = "amortization_type", length = 30)
+    private String amortizationType;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected InvestmentLot() {
+    }
+
+    public InvestmentLot(InvestmentTransaction transaction) {
+        if (transaction == null || transaction.getSide() != InvestmentTransactionSide.BUY) {
+            throw new IllegalArgumentException("A purchase transaction is required to create an investment lot");
+        }
+        this.owner = transaction.getOwner();
+        this.portfolio = transaction.getPortfolio();
+        this.instrument = transaction.getInstrument();
+        this.purchaseTransaction = transaction;
+        this.origin = InvestmentLotOrigin.PURCHASE;
+        this.acquisitionDate = transaction.getTradeDate();
+        this.quantityOriginal = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.quantityRemaining = this.quantityOriginal;
+        this.originalCostBasis = transaction.getNetAmount().setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.remainingCostBasis = this.originalCostBasis;
+        this.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
+    }
+
+    public BigDecimal allocate(BigDecimal requestedQuantity) {
+        if (requestedQuantity == null || requestedQuantity.signum() <= 0
+                || requestedQuantity.compareTo(quantityRemaining) > 0) {
+            throw new IllegalArgumentException("Invalid investment lot allocation quantity");
+        }
+        BigDecimal allocatedCost;
+        if (requestedQuantity.compareTo(quantityRemaining) == 0) {
+            allocatedCost = remainingCostBasis;
+        } else {
+            allocatedCost = remainingCostBasis.multiply(requestedQuantity)
+                    .divide(quantityRemaining, SCALE, RoundingMode.HALF_UP);
+        }
+        quantityRemaining = quantityRemaining.subtract(requestedQuantity).setScale(SCALE, RoundingMode.UNNECESSARY);
+        remainingCostBasis = remainingCostBasis.subtract(allocatedCost).setScale(SCALE, RoundingMode.HALF_UP);
+        if (remainingCostBasis.signum() < 0) {
+            throw new IllegalStateException("Investment lot remaining cost basis cannot be negative");
+        }
+        return allocatedCost;
+    }
+
+    public void updateContractTerms(
+            String indexer,
+            BigDecimal contractedRate,
+            String contractedRateUnit,
+            LocalDate maturityDate,
+            String dayCountConvention,
+            String amortizationType) {
+        this.indexer = indexer;
+        this.contractedRate = contractedRate;
+        this.contractedRateUnit = contractedRateUnit == null
+                ? null : ContractedRateUnit.valueOf(contractedRateUnit);
+        this.maturityDate = maturityDate;
+        this.dayCountConvention = dayCountConvention;
+        this.amortizationType = amortizationType;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public UUID getId() { return id; }
+    public User getOwner() { return owner; }
+    public Portfolio getPortfolio() { return portfolio; }
+    public InvestmentInstrument getInstrument() { return instrument; }
+    public InvestmentTransaction getPurchaseTransaction() { return purchaseTransaction; }
+    public InvestmentLotOrigin getOrigin() { return origin; }
+    public LocalDate getAcquisitionDate() { return acquisitionDate; }
+    public BigDecimal getQuantityOriginal() { return quantityOriginal; }
+    public BigDecimal getQuantityRemaining() { return quantityRemaining; }
+    public BigDecimal getOriginalCostBasis() { return originalCostBasis; }
+    public BigDecimal getRemainingCostBasis() { return remainingCostBasis; }
+    public BigDecimal getAcquisitionUnitPrice() { return acquisitionUnitPrice; }
+    public String getIndexer() { return indexer; }
+    public BigDecimal getContractedRate() { return contractedRate; }
+    public ContractedRateUnit getContractedRateUnit() { return contractedRateUnit; }
+    public LocalDate getMaturityDate() { return maturityDate; }
+    public String getDayCountConvention() { return dayCountConvention; }
+    public String getAmortizationType() { return amortizationType; }
+}

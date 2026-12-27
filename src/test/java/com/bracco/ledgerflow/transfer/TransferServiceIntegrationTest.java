@@ -42,6 +42,10 @@ import com.bracco.ledgerflow.instrument.InstrumentPriceService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotAllocation;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentLotAllocationRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
@@ -114,6 +118,12 @@ class TransferServiceIntegrationTest {
     private InvestmentTransactionRepository investmentTransactionRepository;
 
     @Autowired
+    private InvestmentLotRepository investmentLotRepository;
+
+    @Autowired
+    private InvestmentLotAllocationRepository investmentLotAllocationRepository;
+
+    @Autowired
     private InvestmentTransactionService investmentTransactionService;
 
     @Autowired
@@ -145,6 +155,8 @@ class TransferServiceIntegrationTest {
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
+        investmentLotAllocationRepository.deleteAll();
+        investmentLotRepository.deleteAll();
         investmentTransactionRepository.deleteAll();
         portfolioPositionRepository.deleteAll();
         instrumentPriceRepository.deleteAll();
@@ -754,6 +766,45 @@ class TransferServiceIntegrationTest {
                 testUser,
                 idempotencyKey
         );
+    }
+
+    @Test
+    void shouldAllocateSaleAcrossPurchaseLotsUsingFifoAndPersistHistory() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "5", "10.00", "fifo-buy-oldest");
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "12.00", "fifo-buy-next");
+        createInvestmentTrade(InvestmentTransactionSide.SELL, "8", "13.00", "fifo-sell");
+
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("7.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("84.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("12.00000000"), position.getAverageCost());
+        assertEquals(new BigDecimal("18.00000000"), position.getRealizedPnl());
+
+        var lots = investmentLotRepository.findAll().stream()
+                .sorted(Comparator.comparing(InvestmentLot::getAcquisitionUnitPrice))
+                .toList();
+        assertEquals(2, lots.size());
+        assertEquals(new BigDecimal("0E-8"), lots.get(0).getQuantityRemaining());
+        assertEquals(new BigDecimal("7.00000000"), lots.get(1).getQuantityRemaining());
+        assertEquals(new BigDecimal("84.00000000"), lots.get(1).getRemainingCostBasis());
+
+        var allocations = investmentLotAllocationRepository.findAll().stream()
+                .sorted(Comparator.comparing(InvestmentLotAllocation::getQuantity))
+                .toList();
+        assertEquals(2, allocations.size());
+        assertEquals(new BigDecimal("3.00000000"), allocations.get(0).getQuantity());
+        assertEquals(new BigDecimal("36.00000000"), allocations.get(0).getAllocatedCostBasis());
+        assertEquals(new BigDecimal("5.00000000"), allocations.get(1).getQuantity());
+        assertEquals(new BigDecimal("50.00000000"), allocations.get(1).getAllocatedCostBasis());
+        assertTrue(allocations.stream().allMatch(
+                allocation -> allocation.getAllocationMethod()
+                        == com.bracco.ledgerflow.investment.LotAllocationMethod.FIFO));
     }
 
 }

@@ -16,6 +16,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import java.util.UUID;
 
 @Entity
@@ -43,6 +44,10 @@ public class Portfolio {
 
     @Column(name = "base_currency", nullable = false, length = 3)
     private String baseCurrency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "default_lot_allocation_method", nullable = false, length = 20)
+    private LotAllocationMethod defaultLotAllocationMethod = LotAllocationMethod.FIFO;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -116,6 +121,7 @@ public class Portfolio {
     public String getDescription() { return description; }
     public String getBaseCurrency() { return baseCurrency; }
     public PortfolioStatus getStatus() { return status; }
+    public LotAllocationMethod getDefaultLotAllocationMethod() { return defaultLotAllocationMethod; }
     public User getOwner() { return owner; }
     public Investor getInvestor() { return investor; }
     public Instant getCreatedAt() { return createdAt; }
