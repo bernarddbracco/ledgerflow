@@ -50,6 +50,16 @@ class PortfolioServiceTest {
     }
 
     @Test
+    void shouldPreventChangesAfterPortfolioIsArchived() {
+        User owner = new User("Portfolio Owner", null);
+        Portfolio portfolio = new Portfolio("Long Term", "long term", null, "BRL", owner);
+        portfolio.archive();
+
+        assertThrows(PortfolioArchivedException.class, () ->
+                portfolio.updateDetails("New Name", "new name", null));
+    }
+
+    @Test
     void shouldRejectUnknownCurrency() {
         User owner = new User("Portfolio Owner", null);
 
