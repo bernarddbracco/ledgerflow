@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
@@ -28,12 +30,15 @@ public class InvestmentTransactionController {
 
     private final InvestmentTransactionService transactionService;
     private final CurrentUserService currentUserService;
+    private final InvestmentTransactionCorrectionService correctionService;
 
     public InvestmentTransactionController(
             InvestmentTransactionService transactionService,
-            CurrentUserService currentUserService) {
+            CurrentUserService currentUserService,
+            InvestmentTransactionCorrectionService correctionService) {
         this.transactionService = transactionService;
         this.currentUserService = currentUserService;
+        this.correctionService = correctionService;
     }
 
     @PostMapping
@@ -59,6 +64,23 @@ public class InvestmentTransactionController {
         );
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(InvestmentTransactionResponse.from(result.transaction()));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/corrections")
+    public InvestmentTransactionResponse correct(
+            @PathVariable UUID id,
+            @Valid @RequestBody CorrectInvestmentTransactionRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return InvestmentTransactionResponse.from(correctionService.correct(id, owner.getId(), request));
+    }
+
+    @GetMapping("/{id}/audit")
+    public java.util.List<InvestmentTransactionAuditEntryResponse> getAuditHistory(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return correctionService.getAuditHistory(id, owner.getId());
     }
 
     @GetMapping
