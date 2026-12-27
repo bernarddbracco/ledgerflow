@@ -73,8 +73,15 @@ public class TreasuryDirectMarketDataService {
                 skipped++;
                 continue;
             }
+            InvestmentInstrument instrument;
             try {
-                InvestmentInstrument instrument = resolveInstrument(quote);
+                instrument = resolveInstrument(quote);
+            } catch (IllegalArgumentException exception) {
+                skipped++;
+                log.warn("Skipping unsupported Tesouro Direto title '{}': {}", quote.title(), exception.getMessage());
+                continue;
+            }
+            try {
                 String reference = instrument.getCode() + ":" + quote.referenceDate();
                 priceService.importProviderPrice(
                         instrument.getId(),
