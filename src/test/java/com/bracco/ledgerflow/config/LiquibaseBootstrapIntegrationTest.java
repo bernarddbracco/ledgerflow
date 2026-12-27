@@ -37,7 +37,7 @@ class LiquibaseBootstrapIntegrationTest {
     @Test
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
-        assertEquals(25, applicationTableCount());
+        assertEquals(26, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
@@ -46,8 +46,13 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("portfolio_cash_ledger_entries"));
         assertTrue(tableExists("portfolio_position_snapshots"));
         assertTrue(tableExists("portfolio_cash_snapshots"));
+        assertTrue(tableExists("investment_transaction_reprocessing_runs"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("investment_lots", "short_opening_transaction_id"));
+        assertTrue(columnExists("investment_lots", "superseded_at"));
+        assertTrue(columnExists("investment_lots", "calculation_revision"));
+        assertTrue(columnExists("investment_transactions", "revision"));
+        assertTrue(columnExists("portfolio_positions", "calculation_version"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertTrue(columnExists("investment_transactions", "allocation_method"));
@@ -56,7 +61,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(18, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(19, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
                 Integer.class));
@@ -142,7 +147,7 @@ class LiquibaseBootstrapIntegrationTest {
                         java.util.UUID.class, instrumentId)));
 
 
-        assertEquals(25, applicationTableCount());
+        assertEquals(26, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
@@ -230,7 +235,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(18, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(19, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
