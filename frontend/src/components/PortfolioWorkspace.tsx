@@ -25,6 +25,7 @@ type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
 type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
+type TransactionAuditEntry = { id: string; investmentTransactionId: string; revision: number; action: string; actor: string; reason: string; occurredAt: string; beforeValues: string | null; afterValues: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -245,6 +246,17 @@ export default function PortfolioWorkspace({
   const [loadingPrices, setLoadingPrices] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [shortSaleConfirmation, setShortSaleConfirmation] = useState<ShortSaleConfirmation | null>(null)
+  const [editingTransaction, setEditingTransaction] = useState<InvestmentTransaction | null>(null)
+  const [correctionSide, setCorrectionSide] = useState<TransactionSide>('BUY')
+  const [correctionQuantity, setCorrectionQuantity] = useState('')
+  const [correctionUnitPrice, setCorrectionUnitPrice] = useState('')
+  const [correctionFees, setCorrectionFees] = useState('0')
+  const [correctionTradeDate, setCorrectionTradeDate] = useState('')
+  const [correctionSettlementDate, setCorrectionSettlementDate] = useState('')
+  const [correctionReason, setCorrectionReason] = useState('')
+  const [correctionShortConfirmation, setCorrectionShortConfirmation] = useState<ShortSaleConfirmation | null>(null)
+  const [auditTransactionId, setAuditTransactionId] = useState<string | null>(null)
+  const [transactionAuditEntries, setTransactionAuditEntries] = useState<TransactionAuditEntry[]>([])
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [localSuccess, setLocalSuccess] = useState<string | null>(null)
@@ -666,6 +678,83 @@ export default function PortfolioWorkspace({
     }
   }
 
+  function beginTransactionCorrection(item: InvestmentTransaction) {
+    setEditingTransaction(item)
+    setCorrectionSide(item.side)
+    setCorrectionQuantity(String(item.quantity))
+    setCorrectionUnitPrice(String(item.unitPrice))
+    setCorrectionFees(String(item.fees))
+    setCorrectionTradeDate(item.tradeDate)
+    setCorrectionSettlementDate(item.settlementDate)
+    setCorrectionReason('')
+    setCorrectionShortConfirmation(null)
+    setFormError(null)
+  }
+
+  async function saveTransactionCorrection(confirmShortSelling: boolean) {
+    if (!editingTransaction) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/investment-transactions/${editingTransaction.id}/corrections`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          side: correctionSide,
+          quantity: correctionQuantity,
+          unitPrice: correctionUnitPrice,
+          fees: correctionFees,
+          tradeDate: correctionTradeDate,
+          settlementDate: correctionSettlementDate,
+          allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
+          reason: correctionReason,
+          confirmShortSelling,
+        }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as ShortSaleConfirmation & { message?: string }
+        if (response.status === 409 && body.shortQuantity !== undefined) {
+          setCorrectionShortConfirmation(body)
+          return
+        }
+        throw new Error(body.message || 'Unable to correct investment transaction.')
+      }
+      await response.json()
+      setEditingTransaction(null)
+      setCorrectionShortConfirmation(null)
+      setCorrectionReason('')
+      setAuditTransactionId(null)
+      setTransactionAuditEntries([])
+      await Promise.all([loadTransactions(), loadPositions(), loadLots()])
+      setLocalSuccess('Investment transaction corrected. Positions, FIFO lots and cash history were rebuilt with an immutable audit record.')
+      onSuccess('Investment transaction corrected and portfolio projections rebuilt.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitTransactionCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!correctionReason.trim()) {
+      setFormError('A correction reason is required.')
+      return
+    }
+    await saveTransactionCorrection(false)
+  }
+
+  async function showTransactionAudit(item: InvestmentTransaction) {
+    setAuditTransactionId(item.id)
+    setTransactionAuditEntries([])
+    try {
+      const entries = await request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`)
+      setTransactionAuditEntries(entries)
+    } catch (auditError) {
+      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load transaction audit history.')
+    }
+  }
+
   async function submitPrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedInstrumentId) {
@@ -1003,13 +1092,63 @@ export default function PortfolioWorkspace({
                 <SectionHeading title="Investment operations" subtitle="Most recent operations for the selected portfolio." action={<button type="button" onClick={() => void loadTransactions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh</button>} />
                 {loadingTransactions ? <EmptyState text="Loading investment operations..." /> : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[850px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th></tr></thead>
+                    <table className="w-full min-w-[1050px] text-left text-sm">
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status}</td></tr>)}
+                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
+                  </div>
+                )}
+                {editingTransaction && (
+                  <form onSubmit={submitTransactionCorrection} className="space-y-4 border-t border-slate-100 bg-amber-50/40 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><h3 className="font-bold text-slate-900">Correct investment operation</h3><p className="text-xs text-slate-500">{editingTransaction.instrumentCode} · {dateOnly(editingTransaction.tradeDate)} · Revision {editingTransaction.revision}</p></div>
+                      <button type="button" className={secondaryButtonClass} onClick={() => { setEditingTransaction(null); setCorrectionShortConfirmation(null) }}>Cancel</button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <Field label="Side"><select className={inputClass} value={correctionSide} onChange={event => setCorrectionSide(event.target.value as TransactionSide)}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
+                      <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={correctionQuantity} onChange={event => setCorrectionQuantity(event.target.value)} /></Field>
+                      <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={correctionUnitPrice} onChange={event => setCorrectionUnitPrice(event.target.value)} /></Field>
+                      <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={correctionFees} onChange={event => setCorrectionFees(event.target.value)} /></Field>
+                      <Field label="Trade date"><input required type="date" className={inputClass} value={correctionTradeDate} onChange={event => setCorrectionTradeDate(event.target.value)} /></Field>
+                      <Field label="Settlement date"><input required type="date" min={correctionTradeDate} className={inputClass} value={correctionSettlementDate} onChange={event => setCorrectionSettlementDate(event.target.value)} /></Field>
+                    </div>
+                    <Field label="Reason for correction"><textarea required maxLength={500} rows={3} className={inputClass} value={correctionReason} onChange={event => setCorrectionReason(event.target.value)} placeholder="Explain what was recorded incorrectly and the source of the correction." /></Field>
+                    {correctionShortConfirmation && (
+                      <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+                        <p className="font-semibold text-amber-950">This correction opens or increases a short position.</p>
+                        <p className="mt-1 text-sm text-amber-900">{correctionShortConfirmation.message}</p>
+                        <dl className="mt-3 grid grid-cols-3 gap-3">
+                          <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.availableQuantity))}</dd></div>
+                          <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.requestedQuantity))}</dd></div>
+                          <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.shortQuantity))}</dd></div>
+                        </dl>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => setCorrectionShortConfirmation(null)}>Cancel</button>
+                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(true)}>Confirm correction and short position</button>
+                        </div>
+                      </div>
+                    )}
+                    <button disabled={submitting || !correctionReason.trim()} className={buttonClass}>Save correction</button>
+                    <p className="text-xs text-slate-500">The original values, actor, reason and new revision are preserved. FIFO allocations and later positions are rebuilt; the cash ledger receives compensating entries rather than edits.</p>
+                  </form>
+                )}
+                {auditTransactionId && (
+                  <div className="border-t border-slate-100 bg-slate-50 p-5">
+                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">Immutable transaction audit history</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]) }}>Close</button></div>
+                    <div className="mt-3 space-y-3">
+                      {transactionAuditEntries.map(entry => (
+                        <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="flex flex-wrap justify-between gap-2"><strong>Revision {entry.revision} · {entry.action}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.occurredAt))}</span></div>
+                          <p className="mt-1 text-sm text-slate-700">{entry.reason}</p>
+                          <p className="mt-1 text-xs text-slate-500">Actor: {entry.actor}</p>
+                          <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">View before and after values</summary><div className="mt-2 grid gap-2 md:grid-cols-2"><pre className="overflow-x-auto rounded bg-slate-50 p-2">{entry.beforeValues ? JSON.stringify(JSON.parse(entry.beforeValues), null, 2) : 'No previous version'}</pre><pre className="overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.afterValues), null, 2)}</pre></div></details>
+                        </article>
+                      ))}
+                      {transactionAuditEntries.length === 0 && <p className="text-sm text-slate-500">No audit entries found.</p>}
+                    </div>
                   </div>
                 )}
               </section>
