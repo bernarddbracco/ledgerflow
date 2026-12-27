@@ -76,6 +76,9 @@ public class PortfolioPosition {
     @Column(name = "last_price_event_at")
     private Instant lastPriceEventAt;
 
+    @Column(name = "calculation_version", nullable = false)
+    private int calculationVersion = 1;
+
     @Column(name = "last_event_id", nullable = false)
     private UUID lastEventId;
 
@@ -254,6 +257,33 @@ public class PortfolioPosition {
                 : this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
     }
 
+    public void resetForReprocessing(
+            int newCalculationVersion,
+            BigDecimal baselineQuantity,
+            BigDecimal baselineCostBasis,
+            BigDecimal baselineRealizedPnl,
+            UUID eventId,
+            Instant eventAt) {
+        if (newCalculationVersion <= this.calculationVersion
+                || baselineQuantity == null || baselineQuantity.signum() < 0
+                || baselineCostBasis == null || baselineCostBasis.signum() < 0
+                || baselineRealizedPnl == null || eventId == null || eventAt == null) {
+            throw new IllegalArgumentException("Invalid portfolio position rebuild baseline");
+        }
+        this.calculationVersion = newCalculationVersion;
+        this.quantity = baselineQuantity.setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.costBasis = baselineCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.averageCost = this.quantity.signum() == 0
+                ? BigDecimal.ZERO.setScale(SCALE)
+                : this.costBasis.divide(this.quantity, SCALE, RoundingMode.HALF_UP);
+        this.realizedPnl = baselineRealizedPnl.setScale(SCALE, RoundingMode.HALF_UP);
+        if (this.marketPrice != null) {
+            updateMarketValuation();
+        }
+        this.lastEventId = eventId;
+        this.lastEventAt = eventAt;
+    }
+
     /**
      * Applies a market-price snapshot. Older snapshots are ignored so delayed
      * messages cannot roll a position's valuation backwards.
@@ -312,6 +342,7 @@ public class PortfolioPosition {
     public Instant getPriceAt() { return priceAt; }
     public UUID getLastPriceEventId() { return lastPriceEventId; }
     public Instant getLastPriceEventAt() { return lastPriceEventAt; }
+    public int getCalculationVersion() { return calculationVersion; }
     public UUID getLastEventId() { return lastEventId; }
     public Instant getLastEventAt() { return lastEventAt; }
     public Instant getCreatedAt() { return createdAt; }
