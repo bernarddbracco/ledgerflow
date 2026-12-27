@@ -99,7 +99,8 @@ class InstrumentPriceServiceTest {
         InstrumentPrice previous = new InstrumentPrice(
                 instrument, new BigDecimal("25.00"), "BRL", "MANUAL",
                 Instant.parse("2026-12-26T14:00:00Z"));
-        previous.supersede(java.util.UUID.randomUUID());
+        previous.markSuperseded();
+        previous.linkReplacement(java.util.UUID.randomUUID());
         when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
         when(priceRepository.findByIdAndInstrumentIdForUpdate(previous.getId(), instrument.getId()))
                 .thenReturn(Optional.of(previous));
