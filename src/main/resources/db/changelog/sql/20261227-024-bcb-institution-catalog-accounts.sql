@@ -33,7 +33,7 @@ VALUES
     ('BCB-007', '007', '33657248', 'BNDES', 'Banco Nacional de Desenvolvimento Econômico e Social', FALSE, 'BCB_STR', DATE '2026-12-18'),
     ('BCB-021', '021', '28127603', 'Banestes', 'Banco do Estado do Espírito Santo S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
     ('BCB-033', '033', '90400888', 'Santander', 'Banco Santander (Brasil) S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
-    ('BCB-037', '037', '04902979', 'Banpará', 'Banco do Estado do Pará S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
+    ('BCB-037', '037', '04913711', 'Banpará', 'Banco do Estado do Pará S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
     ('BCB-041', '041', '92702067', 'Banrisul', 'Banco do Estado do Rio Grande do Sul S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
     ('BCB-047', '047', '13009717', 'Banese', 'Banco do Estado de Sergipe S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
     ('BCB-070', '070', '00000208', 'BRB', 'BRB - Banco de Brasília S.A.', TRUE, 'BCB_STR', DATE '2026-12-18'),
