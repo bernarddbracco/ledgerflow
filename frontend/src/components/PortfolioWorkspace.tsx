@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
   CircleDollarSign,
-  Clock3,
   Coins,
   RefreshCw,
   TrendingDown,
@@ -155,7 +154,7 @@ function Field({
   children,
 }: {
   label: string
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <label className="block min-w-0">
@@ -333,21 +332,25 @@ export default function PortfolioWorkspace({
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
 
+  const baseCurrencyPositions = useMemo(
+    () => positions.filter(position => position.currency === selectedPortfolio?.baseCurrency),
+    [positions, selectedPortfolio?.baseCurrency],
+  )
   const totalMarketValue = useMemo(
-    () => positions.reduce((sum, position) => sum + (position.marketValue ?? 0), 0),
-    [positions],
+    () => baseCurrencyPositions.reduce((sum, position) => sum + (position.marketValue ?? 0), 0),
+    [baseCurrencyPositions],
   )
   const totalCostBasis = useMemo(
-    () => positions.reduce((sum, position) => sum + position.costBasis, 0),
-    [positions],
+    () => baseCurrencyPositions.reduce((sum, position) => sum + position.costBasis, 0),
+    [baseCurrencyPositions],
   )
   const totalUnrealizedPnl = useMemo(
-    () => positions.reduce((sum, position) => sum + (position.unrealizedPnl ?? 0), 0),
-    [positions],
+    () => baseCurrencyPositions.reduce((sum, position) => sum + (position.unrealizedPnl ?? 0), 0),
+    [baseCurrencyPositions],
   )
   const totalRealizedPnl = useMemo(
-    () => positions.reduce((sum, position) => sum + position.realizedPnl, 0),
-    [positions],
+    () => baseCurrencyPositions.reduce((sum, position) => sum + position.realizedPnl, 0),
+    [baseCurrencyPositions],
   )
 
   async function submitPortfolio(event: FormEvent<HTMLFormElement>) {
@@ -536,7 +539,7 @@ export default function PortfolioWorkspace({
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric title="Portfolios" value={String(portfolios.length)} detail="Registered portfolios" icon={<BriefcaseBusiness size={19} />} />
                 <Metric title="Instruments" value={String(instruments.length)} detail="Active catalog instruments" icon={<Building2 size={19} />} />
-                <Metric title="Market value" value={money(totalMarketValue, selectedPortfolio?.baseCurrency)} detail="Selected portfolio, priced positions" icon={<CircleDollarSign size={19} />} />
+                <Metric title="Market value" value={money(totalMarketValue, selectedPortfolio?.baseCurrency)} detail="Base-currency positions only; FX pending" icon={<CircleDollarSign size={19} />} />
                 <Metric title="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} detail="Market value less cost basis" icon={totalUnrealizedPnl >= 0 ? <TrendingUp size={19} /> : <TrendingDown size={19} />} />
               </div>
               <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
@@ -569,7 +572,7 @@ export default function PortfolioWorkspace({
                     <SummaryRow label="Investment operations" value={String(transactions.length)} />
                   </div>
                   <p className="mt-4 text-xs leading-5 text-slate-400">
-                    Positions are updated asynchronously from Kafka events. Refresh the workspace after a new operation.
+                    Positions are updated asynchronously from Kafka events. Totals include only positions in the portfolio base currency; FX conversion is not implemented yet.
                   </p>
                 </section>
               </div>
