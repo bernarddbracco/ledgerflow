@@ -59,9 +59,10 @@ class LotAccountingServiceTest {
         when(lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId()))
                 .thenReturn(List.of(oldest, next));
 
-        BigDecimal costRemoved = service.apply(sale);
+        LotAccountingResult accounting = service.apply(sale);
 
-        assertEquals(new BigDecimal("86.00000000"), costRemoved);
+        assertEquals(new BigDecimal("86.00000000"), accounting.longCostRemoved());
+        assertEquals(new BigDecimal("0E-8"), accounting.shortProceeds());
         assertEquals(new BigDecimal("0E-8"), oldest.getQuantityRemaining());
         assertEquals(new BigDecimal("7.00000000"), next.getQuantityRemaining());
         assertEquals(new BigDecimal("84.00000000"), next.getRemainingCostBasis());
@@ -124,7 +125,7 @@ class LotAccountingServiceTest {
         when(allocationRepository.sumAllocatedCostBasis(sale.getId()))
                 .thenReturn(new BigDecimal("9.25000000"));
 
-        assertEquals(new BigDecimal("9.25000000"), service.apply(sale));
+        assertEquals(new BigDecimal("9.25000000"), service.apply(sale).longCostRemoved());
     }
 
     private InvestmentTransaction purchase(
