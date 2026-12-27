@@ -1,6 +1,6 @@
 package com.bracco.ledgerflow.portfolio;
 
-import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.LotAccountingResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -113,52 +113,137 @@ public class PortfolioPosition {
             BigDecimal allocatedCostBasis,
             UUID eventId,
             Instant eventAt) {
+        BigDecimal longCost = allocatedCostBasis;
+        if (side == InvestmentTransactionSide.SELL && longCost == null) {
+            BigDecimal availableLong = quantity.max(BigDecimal.ZERO);
+            BigDecimal longQuantity = transactionQuantity.min(availableLong);
+            longCost = averageCost.multiply(longQuantity).setScale(SCALE, RoundingMode.HALF_UP);
+        }
+        apply(side, transactionQuantity, netAmount,
+                new LotAccountingResult(
+                        longCost == null ? BigDecimal.ZERO.setScale(SCALE) : longCost,
+                        BigDecimal.ZERO.setScale(SCALE)),
+                eventId, eventAt);
+    }
+
+    public void apply(
+            InvestmentTransactionSide side,
+            BigDecimal transactionQuantity,
+            BigDecimal netAmount,
+            LotAccountingResult lotAccounting,
+            UUID eventId,
+            Instant eventAt) {
         if (transactionQuantity == null || transactionQuantity.signum() <= 0
                 || netAmount == null || netAmount.signum() < 0
-                || (allocatedCostBasis != null && allocatedCostBasis.signum() < 0)) {
+                || lotAccounting == null || lotAccounting.longCostRemoved().signum() < 0
+                || lotAccounting.shortProceeds().signum() < 0) {
             throw new IllegalArgumentException("Invalid investment position event values");
         }
 
         if (side == InvestmentTransactionSide.BUY) {
-            this.quantity = this.quantity.add(transactionQuantity).setScale(SCALE, RoundingMode.UNNECESSARY);
-            this.costBasis = this.costBasis.add(netAmount).setScale(SCALE, RoundingMode.UNNECESSARY);
-            this.averageCost = this.costBasis.divide(this.quantity, SCALE, RoundingMode.HALF_UP);
+            applyBuy(transactionQuantity, netAmount, lotAccounting);
         } else if (side == InvestmentTransactionSide.SELL) {
-            if (this.quantity.compareTo(transactionQuantity) < 0) {
-                throw new InsufficientPositionException(this.instrument.getId());
-            }
-            BigDecimal costRemoved = allocatedCostBasis == null
-                    ? this.averageCost.multiply(transactionQuantity).setScale(SCALE, RoundingMode.HALF_UP)
-                    : allocatedCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
-            if (costRemoved.compareTo(this.costBasis) > 0) {
-                throw new IllegalStateException("Allocated cost basis exceeds the portfolio position cost basis");
-            }
-            BigDecimal remainingQuantity = this.quantity.subtract(transactionQuantity).setScale(SCALE);
-            BigDecimal remainingCostBasis = this.costBasis.subtract(costRemoved).setScale(SCALE, RoundingMode.HALF_UP);
-            if (remainingQuantity.signum() == 0) {
-                this.quantity = BigDecimal.ZERO.setScale(SCALE);
-                this.costBasis = BigDecimal.ZERO.setScale(SCALE);
-                this.averageCost = BigDecimal.ZERO.setScale(SCALE);
-            } else {
-                if (remainingCostBasis.signum() < 0) {
-                    throw new IllegalStateException("Position cost basis cannot become negative");
-                }
-                this.quantity = remainingQuantity;
-                this.costBasis = remainingCostBasis;
-                this.averageCost = this.costBasis.divide(this.quantity, SCALE, RoundingMode.HALF_UP);
-            }
-            this.realizedPnl = this.realizedPnl.add(netAmount.subtract(costRemoved))
-                    .setScale(SCALE, RoundingMode.HALF_UP);
+            applySell(transactionQuantity, netAmount, lotAccounting);
         } else {
             throw new IllegalArgumentException("Unsupported investment transaction side: " + side);
         }
 
         if (this.marketPrice != null) {
-            this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
-            this.unrealizedPnl = this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+            updateMarketValuation();
         }
         this.lastEventId = eventId;
         this.lastEventAt = eventAt;
+    }
+
+    private void applyBuy(
+            BigDecimal transactionQuantity,
+            BigDecimal netAmount,
+            LotAccountingResult lotAccounting) {
+        if (this.quantity.signum() >= 0) {
+            this.quantity = this.quantity.add(transactionQuantity).setScale(SCALE, RoundingMode.UNNECESSARY);
+            this.costBasis = this.costBasis.add(netAmount).setScale(SCALE, RoundingMode.UNNECESSARY);
+            this.averageCost = this.costBasis.divide(this.quantity, SCALE, RoundingMode.HALF_UP);
+            return;
+        }
+
+        BigDecimal shortQuantity = this.quantity.abs();
+        BigDecimal coveredQuantity = transactionQuantity.min(shortQuantity);
+        BigDecimal coverProceeds = lotAccounting.shortProceeds().setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal coverCost = proportionalAmount(netAmount, coveredQuantity, transactionQuantity);
+        if (coverProceeds.compareTo(this.costBasis) > 0) {
+            throw new IllegalStateException("Allocated short proceeds exceed the open short position proceeds");
+        }
+        this.realizedPnl = this.realizedPnl.add(coverProceeds.subtract(coverCost))
+                .setScale(SCALE, RoundingMode.HALF_UP);
+
+        BigDecimal remainingShortQuantity = shortQuantity.subtract(coveredQuantity).setScale(SCALE);
+        BigDecimal remainingShortProceeds = this.costBasis.subtract(coverProceeds).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal excessBuyQuantity = transactionQuantity.subtract(coveredQuantity).setScale(SCALE);
+        if (remainingShortQuantity.signum() > 0) {
+            this.quantity = remainingShortQuantity.negate().setScale(SCALE);
+            this.costBasis = remainingShortProceeds;
+            this.averageCost = this.costBasis.divide(remainingShortQuantity, SCALE, RoundingMode.HALF_UP);
+        } else if (excessBuyQuantity.signum() > 0) {
+            BigDecimal excessCost = netAmount.subtract(coverCost).setScale(SCALE, RoundingMode.HALF_UP);
+            this.quantity = excessBuyQuantity;
+            this.costBasis = excessCost;
+            this.averageCost = excessCost.divide(excessBuyQuantity, SCALE, RoundingMode.HALF_UP);
+        } else {
+            this.quantity = BigDecimal.ZERO.setScale(SCALE);
+            this.costBasis = BigDecimal.ZERO.setScale(SCALE);
+            this.averageCost = BigDecimal.ZERO.setScale(SCALE);
+        }
+    }
+
+    private void applySell(
+            BigDecimal transactionQuantity,
+            BigDecimal netAmount,
+            LotAccountingResult lotAccounting) {
+        BigDecimal availableLong = this.quantity.max(BigDecimal.ZERO);
+        BigDecimal longQuantitySold = transactionQuantity.min(availableLong);
+        BigDecimal shortQuantityOpened = transactionQuantity.subtract(longQuantitySold).setScale(SCALE);
+        BigDecimal longCostRemoved = lotAccounting.longCostRemoved().setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal longProceeds = proportionalAmount(netAmount, longQuantitySold, transactionQuantity);
+        BigDecimal shortProceeds = lotAccounting.shortProceeds().setScale(SCALE, RoundingMode.UNNECESSARY);
+
+        if (longCostRemoved.compareTo(this.costBasis) > 0) {
+            throw new IllegalStateException("Allocated cost basis exceeds the portfolio position cost basis");
+        }
+        BigDecimal remainingLongQuantity = availableLong.subtract(longQuantitySold).setScale(SCALE);
+        BigDecimal remainingLongCost = this.costBasis.subtract(longCostRemoved).setScale(SCALE, RoundingMode.HALF_UP);
+        if (remainingLongQuantity.signum() > 0) {
+            this.quantity = remainingLongQuantity;
+            this.costBasis = remainingLongCost;
+            this.averageCost = remainingLongCost.divide(remainingLongQuantity, SCALE, RoundingMode.HALF_UP);
+        } else if (shortQuantityOpened.signum() > 0) {
+            this.quantity = shortQuantityOpened.negate().setScale(SCALE);
+            this.costBasis = shortProceeds;
+            this.averageCost = shortProceeds.divide(shortQuantityOpened, SCALE, RoundingMode.HALF_UP);
+        } else {
+            this.quantity = BigDecimal.ZERO.setScale(SCALE);
+            this.costBasis = BigDecimal.ZERO.setScale(SCALE);
+            this.averageCost = BigDecimal.ZERO.setScale(SCALE);
+        }
+
+        this.realizedPnl = this.realizedPnl.add(longProceeds.subtract(longCostRemoved))
+                .setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal proportionalAmount(BigDecimal total, BigDecimal part, BigDecimal whole) {
+        if (part.signum() == 0) {
+            return BigDecimal.ZERO.setScale(SCALE);
+        }
+        if (part.compareTo(whole) == 0) {
+            return total.setScale(SCALE, RoundingMode.UNNECESSARY);
+        }
+        return total.multiply(part).divide(whole, SCALE, RoundingMode.HALF_UP);
+    }
+
+    private void updateMarketValuation() {
+        this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
+        this.unrealizedPnl = this.quantity.signum() < 0
+                ? this.costBasis.add(this.marketValue).setScale(SCALE, RoundingMode.HALF_UP)
+                : this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
     }
 
     /**
@@ -186,8 +271,7 @@ public class PortfolioPosition {
         }
 
         this.marketPrice = price.setScale(SCALE, RoundingMode.UNNECESSARY);
-        this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
-        this.unrealizedPnl = this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+        updateMarketValuation();
         this.priceAt = effectiveAt;
         this.lastPriceEventId = eventId;
         this.lastPriceEventAt = eventAt;
