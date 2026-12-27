@@ -13,7 +13,7 @@ import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.user.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
