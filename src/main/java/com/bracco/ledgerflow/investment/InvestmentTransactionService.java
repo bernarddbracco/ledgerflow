@@ -109,6 +109,7 @@ public class InvestmentTransactionService {
         if (grossAmount.signum() <= 0) {
             throw new IllegalArgumentException("Gross amount must be greater than zero");
         }
+        ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
         if (side == InvestmentTransactionSide.SELL) {
             BigDecimal availableQuantity = transactionRepository.calculateNetQuantity(
@@ -128,6 +129,7 @@ public class InvestmentTransactionService {
         BigDecimal netAmount = side == InvestmentTransactionSide.BUY
                 ? grossAmount.add(normalizedFees)
                 : grossAmount.subtract(normalizedFees);
+        ensureSupportedMoneyPrecision(netAmount, "Net amount");
 
         InvestmentTransaction transaction = new InvestmentTransaction(
                 lockedOwner,
@@ -213,6 +215,12 @@ public class InvestmentTransactionService {
             return value.setScale(DECIMAL_SCALE, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(field + " cannot have more than 8 decimal places");
+        }
+    }
+
+    private void ensureSupportedMoneyPrecision(BigDecimal amount, String field) {
+        if (amount.precision() - amount.scale() > 16) {
+            throw new IllegalArgumentException(field + " exceeds the supported precision");
         }
     }
 
