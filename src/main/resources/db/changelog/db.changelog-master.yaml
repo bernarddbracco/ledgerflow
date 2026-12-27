@@ -212,3 +212,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-017-short-selling-lots
+      author: ledgerflow
+      comment: Add explicit short-opening lots without changing historical purchase lots.
+      changes:
+        - sqlFile:
+            path: sql/20261227-015-short-selling-lots.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
