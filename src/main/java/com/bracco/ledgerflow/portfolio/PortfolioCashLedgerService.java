@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -227,9 +228,10 @@ public class PortfolioCashLedgerService {
                 WHERE portfolio_id = ? AND currency = ? AND effective_date <= ?
                 GROUP BY effective_date
                 ORDER BY effective_date
-                """, rs -> flows.put(rs.getDate("effective_date").toLocalDate(),
-                        new DailyFlow(rs.getBigDecimal("inflows"), rs.getBigDecimal("outflows"))),
-                portfolioId, currency, today);
+                """, (RowCallbackHandler) rs -> {
+                    flows.put(rs.getDate("effective_date").toLocalDate(),
+                            new DailyFlow(rs.getBigDecimal("inflows"), rs.getBigDecimal("outflows")));
+                }, portfolioId, currency, today);
 
         BigDecimal opening = BigDecimal.ZERO.setScale(SCALE);
         int version = ledgerRevision == null || ledgerRevision == 0 ? 1 : ledgerRevision;
