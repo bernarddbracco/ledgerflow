@@ -88,7 +88,7 @@ public class InvestmentTransactionCorrectionService {
                 && request.allocationMethod() != LotAllocationMethod.FIFO) {
             throw new IllegalArgumentException("Unsupported lot allocation method");
         }
-        if (request.confirmShortSelling() && request.side() != InvestmentTransactionSide.SELL) {
+        if (request.confirmedShortQuantity() != null && request.side() != InvestmentTransactionSide.SELL) {
             throw new IllegalArgumentException("Short-selling confirmation only applies to sales");
         }
 
@@ -109,8 +109,13 @@ public class InvestmentTransactionCorrectionService {
         if (request.side() == InvestmentTransactionSide.SELL) {
             BigDecimal available = availableBefore(transaction, request.tradeDate());
             BigDecimal shortQuantity = quantity.subtract(available).max(BigDecimal.ZERO);
-            if (shortQuantity.signum() > 0 && !request.confirmShortSelling()) {
+            if (shortQuantity.signum() > 0 && (request.confirmedShortQuantity() == null
+                    || request.confirmedShortQuantity().compareTo(shortQuantity) != 0)) {
                 throw new ShortSellingConfirmationRequiredException(available, quantity, shortQuantity);
+            }
+            if (shortQuantity.signum() == 0 && request.confirmedShortQuantity() != null) {
+                throw new IllegalArgumentException(
+                        "The position changed and no short-selling confirmation is required; retry without it");
             }
         }
 
