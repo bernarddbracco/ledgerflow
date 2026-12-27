@@ -23,6 +23,7 @@ import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -228,10 +229,16 @@ class InvestmentTransactionServiceTest {
     void shouldIncludeLegacyOpeningHoldingsWhenCalculatingAvailableQuantity() {
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "sell-legacy"))
                 .thenReturn(Optional.empty());
+        Instant baselineAt = Instant.parse("2026-12-01T00:00:00Z");
+        when(lotRepository.findLegacyOpeningBaselineAt(portfolio.getId(), instrument.getId()))
+                .thenReturn(baselineAt);
         when(transactionRepository.calculateNetQuantity(
                 portfolio.getId(), instrument.getId(),
                 InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
-                .thenReturn(BigDecimal.ZERO);
+                .thenReturn(new BigDecimal("100.00000000"));
+        when(transactionRepository.calculateNetQuantityAfter(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionStatus.CONFIRMED,
+                InvestmentTransactionSide.BUY, baselineAt)).thenReturn(BigDecimal.ZERO);
         when(lotRepository.sumLegacyOpeningQuantity(portfolio.getId(), instrument.getId()))
                 .thenReturn(new BigDecimal("10.00000000"));
 
