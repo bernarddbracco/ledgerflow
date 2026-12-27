@@ -76,8 +76,15 @@ class InvestmentTransactionServiceTest {
     void shouldCreateBuyTransactionAndPublishOutboxEvent() {
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-001"))
                 .thenReturn(Optional.empty());
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
         when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
 
         InvestmentTransactionResult result = transactionService.create(
                 portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
