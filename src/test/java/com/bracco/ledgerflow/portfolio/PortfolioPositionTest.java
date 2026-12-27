@@ -45,6 +45,44 @@ class PortfolioPositionTest {
     }
 
     @Test
+    void shouldCrossFromLongToShortAndBackToLongWithCorrectRealizedPnl() {
+        User owner = new User("Position Owner", null);
+        Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+
+        position.apply(
+                InvestmentTransactionSide.BUY,
+                new BigDecimal("2.00000000"),
+                new BigDecimal("20.00000000"),
+                UUID.randomUUID(), Instant.parse("2026-12-20T12:00:00Z"));
+        position.apply(
+                InvestmentTransactionSide.SELL,
+                new BigDecimal("5.00000000"),
+                new BigDecimal("100.00000000"),
+                new LotAccountingResult(new BigDecimal("20.00000000"), new BigDecimal("60.00000000")),
+                UUID.randomUUID(), Instant.parse("2026-12-21T12:00:00Z"));
+
+        assertEquals(new BigDecimal("-3.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("60.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("20.00000000"), position.getRealizedPnl());
+
+        position.apply(
+                InvestmentTransactionSide.BUY,
+                new BigDecimal("5.00000000"),
+                new BigDecimal("75.00000000"),
+                new LotAccountingResult(BigDecimal.ZERO.setScale(8), new BigDecimal("60.00000000")),
+                UUID.randomUUID(), Instant.parse("2026-12-22T12:00:00Z"));
+
+        assertEquals(new BigDecimal("2.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("30.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("15.00000000"), position.getAverageCost());
+        assertEquals(new BigDecimal("35.00000000"), position.getRealizedPnl());
+    }
+
+    @Test
     void shouldOpenShortPositionAndRealizeProfitWhenCovered() {
         User owner = new User("Position Owner", null);
         Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
