@@ -282,6 +282,27 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    void shouldLinkCashMovementToInstrumentAndOwnerAccounts() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        var entry = portfolioCashLedgerService.createEntry(
+                testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.DIVIDEND, today, "BRL",
+                        new BigDecimal("35.00000000"), "Dividend payment", "Broker statement",
+                        testInstrument.getId(), sourceAccount.getId(), destinationAccount.getId()));
+
+        assertEquals(testInstrument.getId(), entry.instrumentId());
+        assertEquals(sourceAccount.getId(), entry.sourceAccountId());
+        assertEquals(destinationAccount.getId(), entry.destinationAccountId());
+
+        var persisted = portfolioCashLedgerService.getEntries(
+                testPortfolio.getId(), testUser.getId(), "BRL").getFirst();
+        assertEquals(testInstrument.getId(), persisted.instrumentId());
+        assertEquals(sourceAccount.getId(), persisted.sourceAccountId());
+        assertEquals(destinationAccount.getId(), persisted.destinationAccountId());
+    }
+
+    @Test
     void shouldTransferMoneySuccessfully() {
         transferService.transfer(
                 sourceAccount.getId(),
