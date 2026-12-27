@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,14 +20,17 @@ public class InstrumentPriceService {
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InstrumentPriceRepository priceRepository;
     private final OutboxEventService outboxEventService;
+    private final JdbcTemplate jdbcTemplate;
 
     public InstrumentPriceService(
             InvestmentInstrumentRepository instrumentRepository,
             InstrumentPriceRepository priceRepository,
-            OutboxEventService outboxEventService) {
+            OutboxEventService outboxEventService,
+            JdbcTemplate jdbcTemplate) {
         this.instrumentRepository = instrumentRepository;
         this.priceRepository = priceRepository;
         this.outboxEventService = outboxEventService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     /**
@@ -161,12 +165,86 @@ public class InstrumentPriceService {
         }
     }
 
+    @Transactional
+    public InstrumentPrice correctPrice(
+            UUID instrumentId,
+            UUID priceId,
+            BigDecimal correctedPrice,
+            String reason,
+            String actor) {
+        if (instrumentId == null || priceId == null) {
+            throw new IllegalArgumentException("Instrument and price IDs are required");
+        }
+        if (correctedPrice == null || correctedPrice.signum() <= 0) {
+            throw new IllegalArgumentException("Corrected market price must be greater than zero");
+        }
+        BigDecimal normalizedPrice;
+        try {
+            normalizedPrice = correctedPrice.setScale(SCALE, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("Market price cannot have more than 8 decimal places");
+        }
+        if (reason == null || reason.isBlank() || reason.trim().length() > 500) {
+            throw new IllegalArgumentException("A correction reason is required and cannot exceed 500 characters");
+        }
+        if (actor == null || actor.isBlank() || actor.length() > 150) {
+            throw new IllegalArgumentException("A valid correction actor is required");
+        }
+
+        InvestmentInstrument instrument = instrumentRepository.findByIdForUpdate(instrumentId)
+                .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+        InstrumentPrice previous = priceRepository.findByIdAndInstrumentIdForUpdate(priceId, instrumentId)
+                .orElseThrow(() -> new InstrumentPriceNotFoundException(instrumentId));
+        if (previous.getStatus() != InstrumentPriceStatus.ACTIVE) {
+            throw new InstrumentPriceNotEditableException(priceId);
+        }
+        if (previous.getPrice().compareTo(normalizedPrice) == 0) {
+            throw new IllegalArgumentException("Corrected price must differ from the current active price");
+        }
+
+        Instant observedAt = Instant.now();
+        InstrumentPrice replacement = new InstrumentPrice(
+                instrument,
+                normalizedPrice,
+                previous.getCurrency(),
+                previous.getSource(),
+                previous.getOrigin(),
+                previous.getPriceType(),
+                previous.getProviderReference(),
+                previous.getMethodology(),
+                previous.getOrigin() == PriceOrigin.MANUAL ? reason.trim() : previous.getManualReason(),
+                previous.getEffectiveAt(),
+                observedAt);
+
+        previous.supersede(replacement.getId());
+        priceRepository.saveAndFlush(previous);
+        InstrumentPrice saved = priceRepository.saveAndFlush(replacement);
+
+        jdbcTemplate.update("""
+                INSERT INTO public.instrument_price_audit_logs (
+                    id, instrument_price_id, action, actor, reason, occurred_at,
+                    previous_price, new_price, previous_effective_at, new_effective_at,
+                    related_price_id, metadata
+                ) VALUES (
+                    gen_random_uuid(), ?, 'CORRECTED', ?, ?, CURRENT_TIMESTAMP,
+                    ?, ?, ?, ?, ?, jsonb_build_object('correction_type', 'price_replacement')
+                )
+                """,
+                previous.getId(), actor, reason.trim(),
+                previous.getPrice(), saved.getPrice(),
+                previous.getEffectiveAt(), saved.getEffectiveAt(), saved.getId());
+
+        outboxEventService.recordMarketPriceUpdated(saved);
+        return saved;
+    }
+
     @Transactional(readOnly = true)
     public InstrumentPrice getLatest(UUID instrumentId) {
         if (!instrumentRepository.existsById(instrumentId)) {
             throw new InstrumentNotFoundException(instrumentId);
         }
-        return priceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
+        return priceRepository.findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, InstrumentPriceStatus.ACTIVE)
                 .orElseThrow(() -> new InstrumentPriceNotFoundException(instrumentId));
     }
 
