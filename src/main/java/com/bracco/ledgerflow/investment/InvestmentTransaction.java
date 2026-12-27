@@ -82,6 +82,10 @@ public class InvestmentTransaction {
     @Column(nullable = false, length = 20)
     private InvestmentTransactionStatus status = InvestmentTransactionStatus.CONFIRMED;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "allocation_method", length = 20)
+    private LotAllocationMethod allocationMethod;
+
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
 
@@ -145,6 +149,13 @@ public class InvestmentTransaction {
     public LocalDate getTradeDate() { return tradeDate; }
     public LocalDate getSettlementDate() { return settlementDate; }
     public InvestmentTransactionStatus getStatus() { return status; }
+    public LotAllocationMethod getAllocationMethod() { return allocationMethod; }
+    public void setAllocationMethod(LotAllocationMethod allocationMethod) {
+        if (this.side != InvestmentTransactionSide.SELL && allocationMethod != null) {
+            throw new IllegalArgumentException("Lot allocation method only applies to sell transactions");
+        }
+        this.allocationMethod = allocationMethod;
+    }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestFingerprint() { return requestFingerprint; }
     public Instant getCreatedAt() { return createdAt; }
