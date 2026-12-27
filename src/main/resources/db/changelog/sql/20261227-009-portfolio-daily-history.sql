@@ -141,7 +141,7 @@ CREATE TABLE public.portfolio_position_snapshots (
     calculated_at timestamptz(6) NOT NULL,
     CONSTRAINT uk_portfolio_position_snapshot_day
         UNIQUE (portfolio_id, instrument_id, reference_date),
-    CONSTRAINT portfolio_position_snapshot_quantity_check CHECK (quantity >= 0)
+    -- Negative quantities are valid for short positions.
 );
 
 CREATE INDEX idx_portfolio_position_snapshots_history
