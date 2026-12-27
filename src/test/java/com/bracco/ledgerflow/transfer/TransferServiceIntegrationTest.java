@@ -321,6 +321,20 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    void shouldRejectFixedIncomeInstrumentInSecuritiesLendingModule() {
+        InvestmentInstrument bond = instrumentRepository.saveAndFlush(new InvestmentInstrument(
+                "LEND-BOND", "LEND-BOND", "Test fixed income", AssetClass.FIXED_INCOME,
+                "BRL", null, "Issuer", null, null));
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+
+        assertThrows(IllegalArgumentException.class, () -> securitiesLendingService.create(
+                testUser.getId(), new CreateSecuritiesLendingRequest(
+                        testPortfolio.getId(), bond.getId(), sourceAccount.getId(), LendingDirection.BORROW,
+                        new BigDecimal("10.00000000"), new BigDecimal("1.00000000"),
+                        null, today, null, null, null, null)));
+    }
+
+    @Test
     void shouldTransferMoneySuccessfully() {
         transferService.transfer(
                 sourceAccount.getId(),
