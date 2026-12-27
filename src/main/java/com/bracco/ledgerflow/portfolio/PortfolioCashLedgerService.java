@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
+import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.portfolio.dto.PortfolioCashLedgerEntryResponse;
 import com.bracco.ledgerflow.portfolio.dto.PortfolioCashSnapshotResponse;
 import com.bracco.ledgerflow.portfolio.dto.ReversePortfolioCashEntryRequest;
@@ -28,10 +30,18 @@ public class PortfolioCashLedgerService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Sao_Paulo");
 
     private final PortfolioRepository portfolioRepository;
+    private final AccountRepository accountRepository;
+    private final InvestmentInstrumentRepository instrumentRepository;
     private final JdbcTemplate jdbcTemplate;
 
-    public PortfolioCashLedgerService(PortfolioRepository portfolioRepository, JdbcTemplate jdbcTemplate) {
+    public PortfolioCashLedgerService(
+            PortfolioRepository portfolioRepository,
+            AccountRepository accountRepository,
+            InvestmentInstrumentRepository instrumentRepository,
+            JdbcTemplate jdbcTemplate) {
         this.portfolioRepository = portfolioRepository;
+        this.accountRepository = accountRepository;
+        this.instrumentRepository = instrumentRepository;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -59,22 +69,27 @@ public class PortfolioCashLedgerService {
         BigDecimal signedAmount = signedAmount(request.entryType(), amount);
         String description = normalizeOptionalText(request.description());
         String reason = request.reason().trim();
+        validateLinkedReferences(ownerId, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         Instant createdAt = Instant.now();
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, actor, reason, created_at
+                    signed_amount, description, instrument_id, source_account_id, destination_account_id,
+                    actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id, ownerId, portfolioId, currency, request.entryType().name(),
-                request.effectiveDate(), signedAmount, description, ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
+                request.effectiveDate(), signedAmount, description, request.instrumentId(),
+                request.sourceAccountId(), request.destinationAccountId(),
+                ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
 
         rebuildCashSnapshots(portfolioId, currency);
         return new PortfolioCashLedgerEntryResponse(
                 id, request.entryType().name(), request.effectiveDate(), currency,
-                signedAmount, description, null, null, null, ownerId.toString(), reason, createdAt);
+                signedAmount, description, request.instrumentId(), request.sourceAccountId(),
+                request.destinationAccountId(), null, null, null, ownerId.toString(), reason, createdAt);
     }
 
     @Transactional
@@ -88,6 +103,7 @@ public class PortfolioCashLedgerService {
                 .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
         List<CashLedgerEntry> originals = jdbcTemplate.query("""
                 SELECT id, entry_type, effective_date, currency, signed_amount, description,
+                       instrument_id, source_account_id, destination_account_id,
                        source_transaction_id, reverses_entry_id, correction_group_id,
                        actor, reason, created_at
                 FROM public.portfolio_cash_ledger_entries
@@ -97,7 +113,10 @@ public class PortfolioCashLedgerService {
                         rs.getObject("id", UUID.class), rs.getBigDecimal("signed_amount"),
                         rs.getObject("effective_date", LocalDate.class),
                         rs.getString("entry_type"), rs.getString("currency"),
-                        rs.getObject("source_transaction_id", UUID.class)),
+                        rs.getObject("source_transaction_id", UUID.class),
+                        rs.getObject("instrument_id", UUID.class),
+                        rs.getObject("source_account_id", UUID.class),
+                        rs.getObject("destination_account_id", UUID.class)),
                 entryId, portfolioId);
         if (originals.isEmpty()) {
             throw new PortfolioCashLedgerEntryNotFoundException(entryId);
@@ -128,18 +147,20 @@ public class PortfolioCashLedgerService {
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, reverses_entry_id, correction_group_id,
-                    actor, reason, created_at
+                    signed_amount, description, instrument_id, source_account_id, destination_account_id,
+                    reverses_entry_id, correction_group_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 reversalId, ownerId, portfolioId, currency, request.effectiveDate(), reversedAmount,
-                "Reversal of cash ledger entry " + entryId, entryId, correctionGroupId,
+                "Reversal of cash ledger entry " + entryId, original.instrumentId(),
+                original.sourceAccountId(), original.destinationAccountId(), entryId, correctionGroupId,
                 ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
         rebuildCashSnapshots(portfolioId, currency);
         return new PortfolioCashLedgerEntryResponse(
                 reversalId, "REVERSAL", request.effectiveDate(), currency, reversedAmount,
-                "Reversal of cash ledger entry " + entryId, null, entryId, correctionGroupId,
+                "Reversal of cash ledger entry " + entryId, original.instrumentId(),
+                original.sourceAccountId(), original.destinationAccountId(), null, entryId, correctionGroupId,
                 ownerId.toString(), reason, createdAt);
     }
 
@@ -158,7 +179,7 @@ public class PortfolioCashLedgerService {
 
         List<CashLedgerEntry> originals = jdbcTemplate.query("""
                 SELECT id, entry_type, effective_date, currency, signed_amount,
-                       source_transaction_id
+                       source_transaction_id, instrument_id, source_account_id, destination_account_id
                 FROM public.portfolio_cash_ledger_entries
                 WHERE id = ? AND portfolio_id = ?
                 FOR UPDATE
@@ -166,7 +187,10 @@ public class PortfolioCashLedgerService {
                         rs.getObject("id", UUID.class), rs.getBigDecimal("signed_amount"),
                         rs.getObject("effective_date", LocalDate.class),
                         rs.getString("entry_type"), rs.getString("currency"),
-                        rs.getObject("source_transaction_id", UUID.class)),
+                        rs.getObject("source_transaction_id", UUID.class),
+                        rs.getObject("instrument_id", UUID.class),
+                        rs.getObject("source_account_id", UUID.class),
+                        rs.getObject("destination_account_id", UUID.class)),
                 entryId, portfolioId);
         if (originals.isEmpty()) {
             throw new PortfolioCashLedgerEntryNotFoundException(entryId);
@@ -187,6 +211,7 @@ public class PortfolioCashLedgerService {
         }
 
         String correctedCurrency = normalizeCurrency(request.currency());
+        validateLinkedReferences(ownerId, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         BigDecimal correctedAmount = normalizeAmount(request.amount());
         BigDecimal correctedSignedAmount = signedAmount(request.entryType(), correctedAmount);
         String description = normalizeOptionalText(request.description());
@@ -200,25 +225,28 @@ public class PortfolioCashLedgerService {
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, reverses_entry_id, correction_group_id,
-                    actor, reason, created_at
+                    signed_amount, description, instrument_id, source_account_id, destination_account_id,
+                    reverses_entry_id, correction_group_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 reversalId, ownerId, portfolioId, original.currency(), original.effectiveDate(),
                 reversedAmount, "Correction reversal of cash ledger entry " + entryId,
+                original.instrumentId(), original.sourceAccountId(), original.destinationAccountId(),
                 entryId, correctionGroupId, ownerId.toString(),
                 "Correction: " + reason, java.sql.Timestamp.from(createdAt));
 
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, correction_group_id, actor, reason, created_at
+                    signed_amount, description, instrument_id, source_account_id, destination_account_id,
+                    correction_group_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 correctedId, ownerId, portfolioId, correctedCurrency, request.entryType().name(),
-                request.effectiveDate(), correctedSignedAmount, description, correctionGroupId,
+                request.effectiveDate(), correctedSignedAmount, description, request.instrumentId(),
+                request.sourceAccountId(), request.destinationAccountId(), correctionGroupId,
                 ownerId.toString(), reason, java.sql.Timestamp.from(createdAt));
 
         rebuildCashSnapshots(portfolioId, original.currency());
@@ -227,7 +255,8 @@ public class PortfolioCashLedgerService {
         }
         return new PortfolioCashLedgerEntryResponse(
                 correctedId, request.entryType().name(), request.effectiveDate(), correctedCurrency,
-                correctedSignedAmount, description, null, null, correctionGroupId,
+                correctedSignedAmount, description, request.instrumentId(), request.sourceAccountId(),
+                request.destinationAccountId(), null, null, correctionGroupId,
                 ownerId.toString(), reason, createdAt);
     }
 
@@ -258,6 +287,7 @@ public class PortfolioCashLedgerService {
         if (currency == null) {
             return jdbcTemplate.query("""
                     SELECT id, entry_type, effective_date, currency, signed_amount, description,
+                           instrument_id, source_account_id, destination_account_id,
                            source_transaction_id, reverses_entry_id, correction_group_id,
                            actor, reason, created_at
                     FROM public.portfolio_cash_ledger_entries
@@ -268,6 +298,7 @@ public class PortfolioCashLedgerService {
         }
         return jdbcTemplate.query("""
                 SELECT id, entry_type, effective_date, currency, signed_amount, description,
+                       instrument_id, source_account_id, destination_account_id,
                        source_transaction_id, reverses_entry_id, correction_group_id,
                        actor, reason, created_at
                 FROM public.portfolio_cash_ledger_entries
@@ -353,6 +384,23 @@ public class PortfolioCashLedgerService {
         }
     }
 
+    private void validateLinkedReferences(
+            UUID ownerId, UUID instrumentId, UUID sourceAccountId, UUID destinationAccountId) {
+        if (instrumentId != null && !instrumentRepository.existsById(instrumentId)) {
+            throw new IllegalArgumentException("Linked investment instrument was not found");
+        }
+        if (sourceAccountId != null && accountRepository.findByIdAndOwnerId(sourceAccountId, ownerId).isEmpty()) {
+            throw new IllegalArgumentException("Source account was not found for this owner");
+        }
+        if (destinationAccountId != null
+                && accountRepository.findByIdAndOwnerId(destinationAccountId, ownerId).isEmpty()) {
+            throw new IllegalArgumentException("Destination account was not found for this owner");
+        }
+        if (sourceAccountId != null && sourceAccountId.equals(destinationAccountId)) {
+            throw new IllegalArgumentException("Source and destination accounts must be different");
+        }
+    }
+
     private String normalizeCurrency(String value) {
         String currency = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
         try {
@@ -404,6 +452,9 @@ public class PortfolioCashLedgerService {
                 rs.getObject("id", UUID.class), rs.getString("entry_type"),
                 rs.getDate("effective_date").toLocalDate(), rs.getString("currency"),
                 rs.getBigDecimal("signed_amount"), rs.getString("description"),
+                rs.getObject("instrument_id", UUID.class),
+                rs.getObject("source_account_id", UUID.class),
+                rs.getObject("destination_account_id", UUID.class),
                 rs.getObject("source_transaction_id", UUID.class),
                 rs.getObject("reverses_entry_id", UUID.class),
                 rs.getObject("correction_group_id", UUID.class),
@@ -420,7 +471,8 @@ public class PortfolioCashLedgerService {
     }
 
     private record CashLedgerEntry(UUID id, BigDecimal signedAmount, LocalDate effectiveDate,
-            String entryType, String currency, UUID sourceTransactionId) { }
+            String entryType, String currency, UUID sourceTransactionId,
+            UUID instrumentId, UUID sourceAccountId, UUID destinationAccountId) { }
 
     private record DailyFlow(BigDecimal inflows, BigDecimal outflows) {
         private static final DailyFlow ZERO =
