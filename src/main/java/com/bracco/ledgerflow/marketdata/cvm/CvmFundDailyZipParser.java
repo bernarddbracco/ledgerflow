@@ -1,9 +1,13 @@
 package com.bracco.ledgerflow.marketdata.cvm;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -21,7 +25,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads the CVM monthly Informe Diário ZIP and extracts NAV observations only
- * for fund instruments already registered in LedgerFlow.
+ * for fund instruments already registered in LedgerFlow. CSV rows are streamed
+ * to avoid retaining the full monthly file in memory.
  */
 @Component
 public class CvmFundDailyZipParser {
@@ -36,37 +41,64 @@ public class CvmFundDailyZipParser {
             return List.of();
         }
 
-        String csv = extractCsv(zipBytes);
-        String[] lines = csv.split("\\R");
-        if (lines.length < 2) {
-            throw new IllegalArgumentException("CVM Informe Diário CSV contains no data rows");
-        }
-
-        List<String> header = splitLine(lines[0]);
-        Map<String, Integer> columns = indexColumns(header);
         Set<String> normalizedCodes = new HashSet<>();
         registeredInstrumentCodes.forEach(code -> normalizedCodes.add(code.toLowerCase(Locale.ROOT)));
+        try {
+            return parseZip(zipBytes, normalizedCodes, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException exception) {
+            return parseZip(zipBytes, normalizedCodes, StandardCharsets.ISO_8859_1);
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Unable to read CVM Informe Diário ZIP", exception);
+        }
+    }
 
+    private List<CvmFundDailyQuote> parseZip(byte[] zipBytes, Set<String> registeredCodes, Charset charset)
+            throws IOException {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(zip, charset))) {
+                        return parseCsv(reader, registeredCodes);
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("CVM Informe Diário ZIP does not contain a CSV file");
+    }
+
+    private List<CvmFundDailyQuote> parseCsv(BufferedReader reader, Set<String> registeredCodes)
+            throws IOException {
+        String headerLine = reader.readLine();
+        if (headerLine == null || headerLine.isBlank()) {
+            throw new IllegalArgumentException("CVM Informe Diário CSV contains no header");
+        }
+        List<String> header = splitLine(headerLine);
+        Map<String, Integer> columns = indexColumns(header);
         Map<String, CvmFundDailyQuote> quotesByKey = new HashMap<>();
-        for (int lineNumber = 1; lineNumber < lines.length; lineNumber++) {
-            String line = lines[lineNumber];
-            if (line == null || line.isBlank()) {
+
+        String line;
+        int lineNumber = 1;
+        while ((line = reader.readLine()) != null) {
+            lineNumber++;
+            if (line.isBlank()) {
                 continue;
             }
             List<String> values = splitLine(line);
             if (values.size() != header.size()) {
-                throw new IllegalArgumentException("Invalid CVM CSV column count at line " + (lineNumber + 1));
+                throw new IllegalArgumentException("Invalid CVM CSV column count at line " + lineNumber);
             }
 
-            String cnpj = normalizeIdentifier(value(values, columns, columns.containsKey("CNPJ_FUNDO_CLASSE")
-                    ? "CNPJ_FUNDO_CLASSE" : "CNPJ_FUNDO"));
+            String cnpjColumn = columns.containsKey("CNPJ_FUNDO_CLASSE")
+                    ? "CNPJ_FUNDO_CLASSE" : "CNPJ_FUNDO";
+            String cnpj = normalizeIdentifier(value(values, columns, cnpjColumn));
             if (cnpj.isBlank()) {
                 continue;
             }
             String subclassId = columns.containsKey("ID_SUBCLASSE")
                     ? normalizeIdentifier(value(values, columns, "ID_SUBCLASSE")) : "";
             String instrumentCode = "CVM-" + cnpj + (subclassId.isBlank() ? "" : "-" + subclassId);
-            if (!normalizedCodes.contains(instrumentCode.toLowerCase(Locale.ROOT))) {
+            if (!registeredCodes.contains(instrumentCode.toLowerCase(Locale.ROOT))) {
                 continue;
             }
 
@@ -79,25 +111,6 @@ public class CvmFundDailyZipParser {
             quotesByKey.put(instrumentCode + "|" + referenceDate, quote);
         }
         return List.copyOf(quotesByKey.values());
-    }
-
-    private String extractCsv(byte[] zipBytes) {
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
-                    ByteArrayOutputStream output = new ByteArrayOutputStream();
-                    zip.transferTo(output);
-                    byte[] bytes = output.toByteArray();
-                    String utf8 = new String(bytes, StandardCharsets.UTF_8);
-                    return utf8.indexOf('\uFFFD') >= 0
-                            ? new String(bytes, StandardCharsets.ISO_8859_1) : utf8;
-                }
-            }
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("Unable to read CVM Informe Diário ZIP", exception);
-        }
-        throw new IllegalArgumentException("CVM Informe Diário ZIP does not contain a CSV file");
     }
 
     private Map<String, Integer> indexColumns(List<String> header) {
@@ -131,7 +144,7 @@ public class CvmFundDailyZipParser {
                     ? LocalDate.parse(value, BRAZILIAN_DATE)
                     : LocalDate.parse(value);
         } catch (DateTimeParseException exception) {
-            throw new IllegalArgumentException("Invalid CVM competence date at line " + (lineNumber + 1), exception);
+            throw new IllegalArgumentException("Invalid CVM competence date at line " + lineNumber, exception);
         }
     }
 
@@ -146,7 +159,7 @@ public class CvmFundDailyZipParser {
         try {
             return new BigDecimal(normalized);
         } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Invalid CVM NAV at line " + (lineNumber + 1), exception);
+            throw new IllegalArgumentException("Invalid CVM NAV at line " + lineNumber, exception);
         }
     }
 
