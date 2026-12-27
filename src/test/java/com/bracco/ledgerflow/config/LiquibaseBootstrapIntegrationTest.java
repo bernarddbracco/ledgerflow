@@ -37,20 +37,6 @@ class LiquibaseBootstrapIntegrationTest {
     @Test
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
-
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'ACTIVE'",
-                Integer.class, instrumentId));
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED' "
-                        + "AND superseded_by_price_id = ?",
-                Integer.class, instrumentId, duplicatePriceId));
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM instrument_price_audit_logs WHERE instrument_price_id = ? "
-                        + "AND action = 'CORRECTED' AND actor = 'SYSTEM_MIGRATION'",
-                Integer.class, jdbc.queryForObject(
-                        "SELECT id FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED'",
-                        java.util.UUID.class, instrumentId)));
         assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
@@ -141,6 +127,20 @@ class LiquibaseBootstrapIntegrationTest {
                 sellTransactionId, instrumentId, ownerId, portfolioId);
 
         runLiquibase();
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'ACTIVE'",
+                Integer.class, instrumentId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED' "
+                        + "AND superseded_by_price_id = ?",
+                Integer.class, instrumentId, duplicatePriceId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_price_audit_logs WHERE instrument_price_id = ? "
+                        + "AND action = 'CORRECTED' AND actor = 'SYSTEM_MIGRATION'",
+                Integer.class, jdbc.queryForObject(
+                        "SELECT id FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED'",
+                        java.util.UUID.class, instrumentId)));
+
 
         assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
