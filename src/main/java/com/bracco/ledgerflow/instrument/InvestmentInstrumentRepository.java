@@ -13,6 +13,8 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
 
     Optional<InvestmentInstrument> findByNormalizedCode(String normalizedCode);
 
+    boolean existsByIsin(String isin);
+
     @Query("""
             select instrument
             from InvestmentInstrument instrument
