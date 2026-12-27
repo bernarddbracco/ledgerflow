@@ -156,7 +156,7 @@ public class InvestmentTransactionCorrectionService {
         InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
-        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate);
+        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate, request.reason().trim());
         outboxEventService.recordInvestmentTransactionCorrected(
                 transaction, nextRevision, actor, request.reason().trim(), beforeValues, afterValues);
         return new CorrectInvestmentTransactionResponse(
@@ -217,15 +217,16 @@ public class InvestmentTransactionCorrectionService {
             Instant occurredAt,
             InvestmentTransactionSide previousSide,
             BigDecimal previousNetAmount,
-            java.time.LocalDate previousSettlementDate) {
+            java.time.LocalDate previousSettlementDate,
+            String correctionReason) {
         BigDecimal originalSignedAmount = previousSide == InvestmentTransactionSide.BUY
                 ? previousNetAmount.negate() : previousNetAmount;
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, source_transaction_id, created_at
+                    signed_amount, description, source_transaction_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT DO NOTHING
                 """,
                 UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
@@ -233,7 +234,8 @@ public class InvestmentTransactionCorrectionService {
                 previousSide == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
                 previousSettlementDate, originalSignedAmount,
                 "Original cash impact retained for correction audit",
-                transaction.getId(), transaction.getCreatedAt());
+                transaction.getId(), transaction.getOwner().getId().toString(),
+                "Original transaction cash effect retained for audit", transaction.getCreatedAt());
 
         List<CashLedgerEntry> previousEntries = jdbcTemplate.query("""
                 SELECT id, signed_amount, effective_date
@@ -254,30 +256,32 @@ public class InvestmentTransactionCorrectionService {
                     INSERT INTO public.portfolio_cash_ledger_entries (
                         id, owner_id, portfolio_id, currency, entry_type, effective_date,
                         signed_amount, description, source_transaction_id, reverses_entry_id,
-                        correction_group_id, created_at
+                        correction_group_id, actor, reason, created_at
                     )
-                    VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, NULL, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, NULL, ?, ?, ?, ?, ?)
                     """,
                     UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                     transaction.getCurrency(), previous.effectiveDate(), previous.signedAmount().negate(),
                     "Reversal of prior cash impact due to transaction correction", previous.id(),
-                    correctionGroupId, occurredAt);
+                    correctionGroupId, transaction.getOwner().getId().toString(), correctionReason, occurredAt);
         }
         BigDecimal signedAmount = transaction.getSide() == InvestmentTransactionSide.BUY
                 ? transaction.getNetAmount().negate() : transaction.getNetAmount();
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, source_transaction_id, correction_group_id, created_at
+                    signed_amount, description, source_transaction_id, correction_group_id,
+                    actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                 transaction.getCurrency(),
                 transaction.getSide() == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
                 transaction.getSettlementDate(), signedAmount,
                 "Corrected cash impact for investment transaction revision " + transaction.getRevision(),
-                transaction.getId(), correctionGroupId, occurredAt);
+                transaction.getId(), correctionGroupId, transaction.getOwner().getId().toString(),
+                correctionReason, occurredAt);
     }
 
     private record CashLedgerEntry(UUID id, BigDecimal signedAmount, java.time.LocalDate effectiveDate) { }
