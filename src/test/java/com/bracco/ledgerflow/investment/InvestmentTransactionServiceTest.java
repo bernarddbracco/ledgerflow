@@ -68,7 +68,7 @@ class InvestmentTransactionServiceTest {
         lenient().when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
         lenient().when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
                 .thenReturn(Optional.of(portfolio));
-        lenient().when(instrumentRepository.findById(instrument.getId()))
+        lenient().when(instrumentRepository.findByIdForUpdate(instrument.getId()))
                 .thenReturn(Optional.of(instrument));
     }
 
