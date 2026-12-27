@@ -839,7 +839,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     refreshAccounts().catch(() => undefined)
-    refreshInstitutions().catch(error => setAccountsError(error instanceof Error ? error.message : 'Unable to load institutions.'))
+    refreshInstitutions().catch(error => setCreateAccountError(error instanceof Error ? error.message : 'Unable to load institutions.'))
     refreshTransactionData()
   }, [refreshAccounts, refreshInstitutions, refreshTransactionData])
 
