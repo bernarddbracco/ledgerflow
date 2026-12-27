@@ -1,0 +1,78 @@
+package com.bracco.ledgerflow.investment;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.math.RoundingMode;
+import java.util.Set;
+
+/**
+ * Contractual terms supplied at acquisition time. These values are stored on the
+ * resulting investment lot; they are not used for yield or valuation calculations.
+ */
+public record FixedIncomeContractTerms(
+        String indexer,
+        BigDecimal contractedRate,
+        ContractedRateUnit contractedRateUnit,
+        LocalDate maturityDate,
+        String dayCountConvention,
+        String amortizationType
+) {
+    private static final Set<String> DAY_COUNTS =
+            Set.of("ACT_365", "ACT_360", "BUSINESS_252", "THIRTY_360");
+    private static final Set<String> AMORTIZATION_TYPES =
+            Set.of("BULLET", "PERIODIC_INTEREST", "PRICE", "SAC", "CUSTOM");
+
+    public boolean isEmpty() {
+        return (indexer == null || indexer.isBlank())
+                && contractedRate == null
+                && contractedRateUnit == null
+                && maturityDate == null
+                && (dayCountConvention == null || dayCountConvention.isBlank())
+                && (amortizationType == null || amortizationType.isBlank());
+    }
+
+    public void validate(LocalDate tradeDate) {
+        if ((contractedRate == null) != (contractedRateUnit == null)) {
+            throw new IllegalArgumentException("Contracted rate and rate unit must be provided together");
+        }
+        if (contractedRate != null && contractedRate.signum() < 0) {
+            throw new IllegalArgumentException("Contracted rate cannot be negative");
+        }
+        if (contractedRate != null) {
+            try {
+                contractedRate.setScale(10, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException exception) {
+                throw new IllegalArgumentException("Contracted rate cannot have more than 10 decimal places");
+            }
+            if (contractedRate.precision() - contractedRate.scale() > 8) {
+                throw new IllegalArgumentException("Contracted rate exceeds the supported precision");
+            }
+        }
+        if (indexer != null && indexer.trim().length() > 30) {
+            throw new IllegalArgumentException("Indexer cannot exceed 30 characters");
+        }
+        if (maturityDate != null && maturityDate.isBefore(tradeDate)) {
+            throw new IllegalArgumentException("Maturity date cannot precede the purchase date");
+        }
+        if (dayCountConvention != null && !dayCountConvention.isBlank()
+                && !DAY_COUNTS.contains(dayCountConvention)) {
+            throw new IllegalArgumentException("Unsupported day-count convention");
+        }
+        if (amortizationType != null && !amortizationType.isBlank()
+                && !AMORTIZATION_TYPES.contains(amortizationType)) {
+            throw new IllegalArgumentException("Unsupported amortization type");
+        }
+    }
+
+    public String normalizedIndexer() {
+        return indexer == null || indexer.isBlank() ? null : indexer.trim().toUpperCase();
+    }
+
+    public String normalizedDayCountConvention() {
+        return dayCountConvention == null || dayCountConvention.isBlank() ? null : dayCountConvention;
+    }
+
+    public String normalizedAmortizationType() {
+        return amortizationType == null || amortizationType.isBlank() ? null : amortizationType;
+    }
+}

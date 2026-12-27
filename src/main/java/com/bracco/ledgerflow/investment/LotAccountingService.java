@@ -28,9 +28,27 @@ public class LotAccountingService {
      */
     @Transactional
     public BigDecimal apply(InvestmentTransaction transaction) {
+        return apply(transaction, null);
+    }
+
+    @Transactional
+    public BigDecimal apply(
+            InvestmentTransaction transaction,
+            FixedIncomeContractTerms fixedIncomeTerms) {
         if (transaction.getSide() == InvestmentTransactionSide.BUY) {
             if (!lotRepository.existsByPurchaseTransactionId(transaction.getId())) {
-                lotRepository.saveAndFlush(new InvestmentLot(transaction));
+                InvestmentLot lot = new InvestmentLot(transaction);
+                if (fixedIncomeTerms != null) {
+                    lot.updateContractTerms(
+                            fixedIncomeTerms.normalizedIndexer(),
+                            fixedIncomeTerms.contractedRate(),
+                            fixedIncomeTerms.contractedRateUnit() == null
+                                    ? null : fixedIncomeTerms.contractedRateUnit().name(),
+                            fixedIncomeTerms.maturityDate(),
+                            fixedIncomeTerms.normalizedDayCountConvention(),
+                            fixedIncomeTerms.normalizedAmortizationType());
+                }
+                lotRepository.saveAndFlush(lot);
             }
             return BigDecimal.ZERO.setScale(SCALE);
         }

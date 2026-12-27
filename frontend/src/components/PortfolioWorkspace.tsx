@@ -24,6 +24,7 @@ type AssetClass =
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
+type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
 type Investor = {
@@ -256,6 +257,7 @@ export default function PortfolioWorkspace({
   const [instrumentExchange, setInstrumentExchange] = useState('')
   const [instrumentMaturity, setInstrumentMaturity] = useState('')
 
+  const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
   const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
   const [transactionInstrumentId, setTransactionInstrumentId] = useState('')
   const [transactionQuantity, setTransactionQuantity] = useState('')
@@ -263,6 +265,12 @@ export default function PortfolioWorkspace({
   const [transactionFees, setTransactionFees] = useState('0')
   const [tradeDate, setTradeDate] = useState(new Date().toISOString().slice(0, 10))
   const [settlementDate, setSettlementDate] = useState(new Date().toISOString().slice(0, 10))
+  const [fixedIncomeIndexer, setFixedIncomeIndexer] = useState('')
+  const [fixedIncomeRate, setFixedIncomeRate] = useState('')
+  const [fixedIncomeRateUnit, setFixedIncomeRateUnit] = useState<'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | ''>('')
+  const [fixedIncomeMaturity, setFixedIncomeMaturity] = useState('')
+  const [fixedIncomeDayCount, setFixedIncomeDayCount] = useState('')
+  const [fixedIncomeAmortization, setFixedIncomeAmortization] = useState('')
 
   const [priceValue, setPriceValue] = useState('')
   const [priceSource, setPriceSource] = useState('MANUAL')
@@ -407,6 +415,16 @@ export default function PortfolioWorkspace({
 
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+  const transactionInstruments = instruments.filter(item =>
+    transactionAssetGroup === 'FIXED_INCOME'
+      ? item.assetClass === 'FIXED_INCOME'
+      : item.assetClass !== 'FIXED_INCOME',
+  )
+  useEffect(() => {
+    if (!transactionInstruments.some(item => item.id === transactionInstrumentId)) {
+      setTransactionInstrumentId(transactionInstruments[0]?.id ?? '')
+    }
+  }, [transactionInstruments, transactionInstrumentId])
 
   const baseCurrencyPositions = useMemo(
     () => positions.filter(position => position.currency === selectedPortfolio?.baseCurrency),
@@ -548,11 +566,27 @@ export default function PortfolioWorkspace({
           fees: transactionFees || '0',
           tradeDate,
           settlementDate,
+          fixedIncomeTerms: transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY'
+            ? {
+                indexer: fixedIncomeIndexer || null,
+                contractedRate: fixedIncomeRate || null,
+                contractedRateUnit: fixedIncomeRateUnit || null,
+                maturityDate: fixedIncomeMaturity || null,
+                dayCountConvention: fixedIncomeDayCount || null,
+                amortizationType: fixedIncomeAmortization || null,
+              }
+            : null,
         }),
       })
       setTransactionQuantity('')
       setTransactionPrice('')
       setTransactionFees('0')
+      setFixedIncomeIndexer('')
+      setFixedIncomeRate('')
+      setFixedIncomeRateUnit('')
+      setFixedIncomeMaturity('')
+      setFixedIncomeDayCount('')
+      setFixedIncomeAmortization('')
       await loadTransactions()
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
@@ -836,16 +870,45 @@ export default function PortfolioWorkspace({
             <div className="space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">BUY and SELL operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
+                <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                  <button type="button" onClick={() => setTransactionAssetGroup('FIXED_INCOME')}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${transactionAssetGroup === 'FIXED_INCOME' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                    Fixed income purchase
+                  </button>
+                  <button type="button" onClick={() => setTransactionAssetGroup('OTHER')}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${transactionAssetGroup === 'OTHER' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                    Other assets
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {transactionAssetGroup === 'FIXED_INCOME'
+                    ? 'Dedicated workflow for fixed-income purchases. Contract terms are saved on the individual purchase lot.'
+                    : 'Shared operation workflow for equities, funds, ETFs and other non-fixed-income assets.'}
+                </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => setTransactionInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => setTransactionInstrumentId(event.target.value)}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
                   <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => setTransactionSide(event.target.value as TransactionSide)}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
                   <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => setTransactionQuantity(event.target.value)} /></Field>
                   <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => setTransactionPrice(event.target.value)} /></Field>
                   <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => setTransactionFees(event.target.value)} /></Field>
                   <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></Field>
                   <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => setSettlementDate(event.target.value)} /></Field>
-                  <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
+                  {transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && (
+                    <div className="sm:col-span-2 xl:col-span-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
+                      <h4 className="font-semibold text-slate-900">Contractual terms for this purchase</h4>
+                      <p className="mt-1 text-xs text-slate-600">These details belong to this specific lot. Leave unknown terms blank; they can be completed later with an audited edit. No yield or valuation is calculated from these fields yet.</p>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        <Field label="Indexer"><input maxLength={30} className={inputClass} value={fixedIncomeIndexer} onChange={event => setFixedIncomeIndexer(event.target.value)} placeholder="CDI, IPCA, PREFIXED..." /></Field>
+                        <Field label="Contracted rate"><input type="number" min="0" step="0.0000000001" className={inputClass} value={fixedIncomeRate} onChange={event => setFixedIncomeRate(event.target.value)} placeholder="e.g. 110" /></Field>
+                        <Field label="Rate unit"><select className={inputClass} value={fixedIncomeRateUnit} onChange={event => setFixedIncomeRateUnit(event.target.value as typeof fixedIncomeRateUnit)}><option value="">Not informed</option><option value="PERCENTAGE_POINTS_PER_YEAR">% points per year (e.g. 12.5%)</option><option value="PERCENTAGE_OF_INDEX">% of index (e.g. 110% CDI)</option></select></Field>
+                        <Field label="Maturity date"><input type="date" min={tradeDate} className={inputClass} value={fixedIncomeMaturity} onChange={event => setFixedIncomeMaturity(event.target.value)} /></Field>
+                        <Field label="Day-count convention"><select className={inputClass} value={fixedIncomeDayCount} onChange={event => setFixedIncomeDayCount(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></Field>
+                        <Field label="Amortization"><select className={inputClass} value={fixedIncomeAmortization} onChange={event => setFixedIncomeAmortization(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></Field>
+                      </div>
+                    </div>
+                  )}
+                  <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId || (transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && Boolean(fixedIncomeRate) !== Boolean(fixedIncomeRateUnit))} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
                 </form>
               </section>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">

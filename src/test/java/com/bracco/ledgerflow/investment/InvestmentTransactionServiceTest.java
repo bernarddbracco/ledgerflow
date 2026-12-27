@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -95,7 +97,7 @@ class InvestmentTransactionServiceTest {
         assertEquals(new BigDecimal("205.00000000"), result.transaction().getGrossAmount());
         assertEquals(new BigDecimal("206.25000000"), result.transaction().getNetAmount());
         assertEquals("BRL", result.transaction().getCurrency());
-        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction());
+        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction(), null);
     }
 
     @Test
@@ -124,7 +126,47 @@ class InvestmentTransactionServiceTest {
         assertFalse(first.replayed());
         assertTrue(replay.replayed());
         assertEquals(first.transaction().getId(), replay.transaction().getId());
-        verify(outboxEventService, times(1)).recordInvestmentTransactionCreated(any());
+        verify(outboxEventService, times(1)).recordInvestmentTransactionCreated(any(), nullable(FixedIncomeContractTerms.class));
+    }
+
+    @Test
+    void shouldPublishFixedIncomeContractTermsWithPurchaseEvent() {
+        InvestmentInstrument fixedIncome = new InvestmentInstrument(
+                "CDB-TEST", "cdb-test", "CDB Test", AssetClass.FIXED_INCOME,
+                "BRL", null, "Test Bank", null, null);
+        when(instrumentRepository.findByIdForUpdate(fixedIncome.getId())).thenReturn(Optional.of(fixedIncome));
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-fixed-001"))
+                .thenReturn(Optional.empty());
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
+        when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "CDI", new BigDecimal("110"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
+                LocalDate.of(2029, 12, 31), "BUSINESS_252", "BULLET");
+
+        InvestmentTransactionResult result = transactionService.create(
+                portfolio.getId(), fixedIncome.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("10"), new BigDecimal("100"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "buy-fixed-001", null, terms);
+
+        assertFalse(result.replayed());
+        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction(), terms);
+    }
+
+    @Test
+    void shouldRejectFixedIncomeTermsWhenRateUnitIsMissing() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "CDI", new BigDecimal("110"), null, null, null, null);
+        assertThrows(IllegalArgumentException.class, () -> transactionService.create(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("1"), new BigDecimal("10"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "bad-fixed-terms", null, terms));
     }
 
     @Test
@@ -143,7 +185,7 @@ class InvestmentTransactionServiceTest {
                         tradeDate, settlementDate, owner, "sell-001"));
 
         verify(transactionRepository, never()).saveAndFlush(any());
-        verify(outboxEventService, never()).recordInvestmentTransactionCreated(any());
+        verify(outboxEventService, never()).recordInvestmentTransactionCreated(any(), isNull());
     }
 
     @Test
