@@ -2,14 +2,22 @@
 
 ## Existing providers
 
-The CVM scheduler imports fund NAVs for already registered instruments whose codes
-match the CVM class CNPJ and, when present, subclass identifier. It does not create
-the fund catalog automatically. The Treasury scheduler resolves titles from the
+The CVM NAV scheduler imports fund NAVs for registered instruments whose codes
+match the CVM class CNPJ and, when present, subclass identifier. A separate catalog
+scheduler creates missing active classes and subclasses from the public CVM
+registration archive. Existing instrument metadata is left unchanged. Legacy
+fund-only records are outside this initial catalog importer. The Treasury scheduler resolves titles from the
 Treasury Transparency dataset and imports their mark-to-market prices.
 
 Both schedulers are conditional on their respective `app.market-data.cvm.enabled`
 and `app.market-data.treasury-direct.enabled` properties. Confirm deployment
 configuration and provider availability before enabling them.
+
+Catalog scheduling is separately opt-in through
+`MARKET_DATA_CVM_CATALOG_ENABLED=true`. The default schedule is Tuesday through
+Saturday at 08:30 America/Sao_Paulo, configurable with `CVM_CATALOG_CRON`.
+The catalog currently uses the existing shared instrument table. Review the
+planned personal/universal instrument migration before enabling it in production.
 
 - [CVM fund datasets](https://dados.cvm.gov.br/dataset/fi-cad)
 - [Treasury prices and rates](https://www.tesourodireto.com.br/produtos/dados-sobre-titulos/historico-de-precos-e-taxas)
