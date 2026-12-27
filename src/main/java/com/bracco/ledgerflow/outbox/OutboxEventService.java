@@ -64,6 +64,12 @@ public class OutboxEventService {
     }
 
     public OutboxEvent recordInvestmentTransactionCreated(InvestmentTransaction transaction) {
+        return recordInvestmentTransactionCreated(transaction, null);
+    }
+
+    public OutboxEvent recordInvestmentTransactionCreated(
+            InvestmentTransaction transaction,
+            com.bracco.ledgerflow.investment.FixedIncomeContractTerms fixedIncomeTerms) {
         Instant occurredAt = Instant.now();
         var eventId = UuidCreator.getTimeOrderedEpoch();
 
@@ -84,6 +90,18 @@ public class OutboxEventService {
         data.put("currency", transaction.getCurrency());
         data.put("tradeDate", transaction.getTradeDate());
         data.put("settlementDate", transaction.getSettlementDate());
+        if (fixedIncomeTerms != null) {
+            Map<String, Object> terms = new LinkedHashMap<>();
+            terms.put("indexer", fixedIncomeTerms.normalizedIndexer());
+            terms.put("contractedRate", fixedIncomeTerms.contractedRate() == null
+                    ? null : fixedIncomeTerms.contractedRate().toPlainString());
+            terms.put("contractedRateUnit", fixedIncomeTerms.contractedRateUnit() == null
+                    ? null : fixedIncomeTerms.contractedRateUnit().name());
+            terms.put("maturityDate", fixedIncomeTerms.maturityDate());
+            terms.put("dayCountConvention", fixedIncomeTerms.normalizedDayCountConvention());
+            terms.put("amortizationType", fixedIncomeTerms.normalizedAmortizationType());
+            data.put("fixedIncomeTerms", terms);
+        }
 
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("eventId", eventId);
