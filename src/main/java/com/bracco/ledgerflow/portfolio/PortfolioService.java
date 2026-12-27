@@ -62,8 +62,15 @@ public class PortfolioService {
                 && portfolioRepository.existsByOwnerIdAndNormalizedName(ownerId, normalizedKey)) {
             throw new PortfolioAlreadyExistsException(normalizedName);
         }
-        portfolio.updateDetails(normalizedName, normalizedKey, normalizeDescription(description));
-        return portfolio;
+        try {
+            portfolio.updateDetails(normalizedName, normalizedKey, normalizeDescription(description));
+            return portfolioRepository.saveAndFlush(portfolio);
+        } catch (DataIntegrityViolationException exception) {
+            if (hasConstraint(exception, "uk_portfolios_owner_name")) {
+                throw new PortfolioAlreadyExistsException(normalizedName);
+            }
+            throw exception;
+        }
     }
 
     @Transactional
