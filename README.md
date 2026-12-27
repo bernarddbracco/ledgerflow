@@ -36,6 +36,7 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Portfolio position API with owner-scoped access.
 - Investor/client registry for individuals and institutions, including CPF/CNPJ check-digit validation.
 - Owner-scoped investor records with duplicate identity protection and portfolio association.
+- CPF/CNPJ values are masked in API responses and omitted from duplicate-error messages. The demo still stores normalized document digits in PostgreSQL; field-level encryption and key management are required before production use.
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
