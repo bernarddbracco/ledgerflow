@@ -61,7 +61,7 @@ public class InvestmentTransactionService {
             User owner,
             String idempotencyKey) {
         return create(portfolioId, instrumentId, side, quantity, unitPrice, fees,
-                tradeDate, settlementDate, owner, idempotencyKey, null);
+                tradeDate, settlementDate, owner, idempotencyKey, null, null);
     }
 
     @Transactional
@@ -77,6 +77,24 @@ public class InvestmentTransactionService {
             User owner,
             String idempotencyKey,
             LotAllocationMethod allocationMethodOverride) {
+        return create(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride, null);
+    }
+
+    @Transactional
+    public InvestmentTransactionResult create(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms) {
 
         requireOwner(owner);
         validateIdempotencyKey(idempotencyKey);
@@ -97,6 +115,13 @@ public class InvestmentTransactionService {
             throw new IllegalArgumentException("Unsupported lot allocation method: " + allocationMethodOverride);
         }
 
+        if (fixedIncomeTerms != null && side != InvestmentTransactionSide.BUY) {
+            throw new IllegalArgumentException("Fixed-income contract terms can only be supplied for purchases");
+        }
+        if (fixedIncomeTerms != null) {
+            fixedIncomeTerms.validate(tradeDate);
+        }
+
         // The user lock serializes idempotency-key reservation across all portfolios owned by this user.
         User lockedOwner = userRepository.findByIdForUpdate(owner.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Investment transaction owner was not found"));
@@ -107,7 +132,7 @@ public class InvestmentTransactionService {
 
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
-                normalizedFees, tradeDate, settlementDate, allocationMethodOverride);
+                normalizedFees, tradeDate, settlementDate, allocationMethodOverride, fixedIncomeTerms);
         var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
@@ -125,6 +150,9 @@ public class InvestmentTransactionService {
                 .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
         if (instrument.getStatus() != InstrumentStatus.ACTIVE) {
             throw new InstrumentInactiveException(instrumentId);
+        }
+        if (fixedIncomeTerms != null && instrument.getAssetClass() != com.bracco.ledgerflow.instrument.AssetClass.FIXED_INCOME) {
+            throw new IllegalArgumentException("Contract terms can only be supplied for fixed-income instruments");
         }
 
         BigDecimal grossAmount = normalizedQuantity.multiply(normalizedUnitPrice)
@@ -180,7 +208,7 @@ public class InvestmentTransactionService {
 
         InvestmentTransaction saved = transactionRepository.saveAndFlush(transaction);
         // Persist the event in the same PostgreSQL transaction as the investment transaction.
-        outboxEventService.recordInvestmentTransactionCreated(saved);
+        outboxEventService.recordInvestmentTransactionCreated(saved, fixedIncomeTerms);
         // Re-fetch with the repository entity graph so the API response has portfolio and instrument metadata loaded.
         InvestmentTransaction responseReady = transactionRepository.findByIdAndOwnerId(
                 saved.getId(), lockedOwner.getId())
@@ -267,11 +295,17 @@ public class InvestmentTransactionService {
             BigDecimal fees,
             LocalDate tradeDate,
             LocalDate settlementDate,
-            LotAllocationMethod allocationMethodOverride) {
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms) {
         String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
+        String termsSelection = fixedIncomeTerms == null ? "" : "|FIXED_INCOME:"
+                + fixedIncomeTerms.normalizedIndexer() + "|" + fixedIncomeTerms.contractedRate() + "|"
+                + fixedIncomeTerms.contractedRateUnit() + "|" + fixedIncomeTerms.maturityDate() + "|"
+                + fixedIncomeTerms.normalizedDayCountConvention() + "|" + fixedIncomeTerms.normalizedAmortizationType();
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
-                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate + allocationSelection;
+                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate
+                + allocationSelection + termsSelection;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
