@@ -1,0 +1,41 @@
+package com.bracco.ledgerflow.instrument.dto;
+
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.InstrumentStatus;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record InstrumentResponse(
+        UUID id,
+        String code,
+        String name,
+        AssetClass assetClass,
+        String currency,
+        String isin,
+        String issuer,
+        String exchange,
+        LocalDate maturityDate,
+        InstrumentStatus status,
+        Instant createdAt,
+        Instant updatedAt
+) {
+
+    public static InstrumentResponse from(InvestmentInstrument instrument) {
+        return new InstrumentResponse(
+                instrument.getId(),
+                instrument.getCode(),
+                instrument.getName(),
+                instrument.getAssetClass(),
+                instrument.getCurrency(),
+                instrument.getIsin(),
+                instrument.getIssuer(),
+                instrument.getExchange(),
+                instrument.getMaturityDate(),
+                instrument.getStatus(),
+                instrument.getCreatedAt(),
+                instrument.getUpdatedAt()
+        );
+    }
+}
