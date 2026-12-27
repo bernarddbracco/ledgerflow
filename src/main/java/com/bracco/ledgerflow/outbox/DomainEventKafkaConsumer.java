@@ -1,27 +1,26 @@
 package com.bracco.ledgerflow.outbox;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @ConditionalOnProperty(name = "app.kafka.consumer.enabled", havingValue = "true", matchIfMissing = true)
 public class DomainEventKafkaConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(DomainEventKafkaConsumer.class);
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final ProcessedDomainEventService processedEventService;
 
     public DomainEventKafkaConsumer(
-            ObjectMapper objectMapper,
+            JsonMapper jsonMapper,
             ProcessedDomainEventService processedEventService) {
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.processedEventService = processedEventService;
     }
 
@@ -29,8 +28,8 @@ public class DomainEventKafkaConsumer {
             topics = "${app.kafka.topics.domain-events:ledgerflow.domain-events}",
             groupId = "${spring.kafka.consumer.group-id:ledgerflow-domain-events}"
     )
-    public void consume(String payload) throws IOException {
-        JsonNode event = objectMapper.readTree(payload);
+    public void consume(String payload) {
+        JsonNode event = jsonMapper.readTree(payload);
         UUID eventId = UUID.fromString(requiredText(event, "eventId"));
         String eventType = requiredText(event, "eventType");
         String aggregateId = requiredText(event, "aggregateId");
@@ -47,9 +46,9 @@ public class DomainEventKafkaConsumer {
 
     private String requiredText(JsonNode event, String field) {
         JsonNode value = event.get(field);
-        if (value == null || !value.isTextual() || value.asText().isBlank()) {
+        if (value == null || !value.isString() || value.asString().isBlank()) {
             throw new IllegalArgumentException("Domain event field '" + field + "' is required");
         }
-        return value.asText();
+        return value.asString();
     }
 }
