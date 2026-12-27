@@ -210,15 +210,23 @@ public class PortfolioPosition {
             throw new IllegalStateException("Allocated cost basis exceeds the portfolio position cost basis");
         }
         BigDecimal remainingLongQuantity = availableLong.subtract(longQuantitySold).setScale(SCALE);
-        BigDecimal remainingLongCost = this.costBasis.subtract(longCostRemoved).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal remainingLongCost = this.quantity.signum() > 0
+                ? this.costBasis.subtract(longCostRemoved).setScale(SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(SCALE);
         if (remainingLongQuantity.signum() > 0) {
             this.quantity = remainingLongQuantity;
             this.costBasis = remainingLongCost;
             this.averageCost = remainingLongCost.divide(remainingLongQuantity, SCALE, RoundingMode.HALF_UP);
         } else if (shortQuantityOpened.signum() > 0) {
-            this.quantity = shortQuantityOpened.negate().setScale(SCALE);
-            this.costBasis = shortProceeds;
-            this.averageCost = shortProceeds.divide(shortQuantityOpened, SCALE, RoundingMode.HALF_UP);
+            BigDecimal existingShortQuantity = this.quantity.signum() < 0
+                    ? this.quantity.abs() : BigDecimal.ZERO.setScale(SCALE);
+            BigDecimal existingShortProceeds = this.quantity.signum() < 0
+                    ? this.costBasis : BigDecimal.ZERO.setScale(SCALE);
+            BigDecimal totalShortQuantity = existingShortQuantity.add(shortQuantityOpened).setScale(SCALE);
+            BigDecimal totalShortProceeds = existingShortProceeds.add(shortProceeds).setScale(SCALE, RoundingMode.HALF_UP);
+            this.quantity = totalShortQuantity.negate().setScale(SCALE);
+            this.costBasis = totalShortProceeds;
+            this.averageCost = totalShortProceeds.divide(totalShortQuantity, SCALE, RoundingMode.HALF_UP);
         } else {
             this.quantity = BigDecimal.ZERO.setScale(SCALE);
             this.costBasis = BigDecimal.ZERO.setScale(SCALE);
