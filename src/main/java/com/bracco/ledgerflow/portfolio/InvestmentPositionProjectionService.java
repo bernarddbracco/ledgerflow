@@ -5,6 +5,8 @@ import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.LotAccountingService;
+import com.bracco.ledgerflow.investment.FixedIncomeContractTerms;
+import com.bracco.ledgerflow.investment.ContractedRateUnit;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -78,7 +80,8 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
-        BigDecimal allocatedCostBasis = lotAccountingService.apply(transaction);
+        BigDecimal allocatedCostBasis = lotAccountingService.apply(
+                transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")));
         position.apply(side, quantity, netAmount, allocatedCostBasis, eventId, eventAt);
         // A price snapshot may have been committed before this transaction event was consumed.
         instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
@@ -100,6 +103,31 @@ public class InvestmentPositionProjectionService {
         portfolioRepository.findByIdAndOwnerId(portfolioId, ownerId)
                 .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
         return positionRepository.findAllByPortfolioAndOwner(portfolioId, ownerId);
+    }
+
+    private FixedIncomeContractTerms readFixedIncomeTerms(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        String indexer = optionalText(node, "indexer");
+        String rate = optionalText(node, "contractedRate");
+        String rateUnit = optionalText(node, "contractedRateUnit");
+        String maturity = optionalText(node, "maturityDate");
+        String dayCount = optionalText(node, "dayCountConvention");
+        String amortization = optionalText(node, "amortizationType");
+        return new FixedIncomeContractTerms(
+                indexer,
+                rate == null ? null : new BigDecimal(rate),
+                rateUnit == null ? null : ContractedRateUnit.valueOf(rateUnit),
+                maturity == null ? null : java.time.LocalDate.parse(maturity),
+                dayCount,
+                amortization
+        );
+    }
+
+    private String optionalText(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        return value == null || value.isNull() ? null : value.asString();
     }
 
     private String requiredText(JsonNode node, String field) {
