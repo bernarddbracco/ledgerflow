@@ -36,8 +36,11 @@ public class MarketPriceProjectionService {
         Instant effectiveAt = Instant.parse(requiredText(data, "effectiveAt"));
         Instant eventAt = Instant.parse(requiredText(event, "occurredAt"));
 
-        instrumentRepository.findById(instrumentId)
+        InvestmentInstrument instrument = instrumentRepository.findById(instrumentId)
                 .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+        if (!instrument.getCurrency().equals(currency)) {
+            throw new IllegalStateException("Market price currency does not match the instrument currency");
+        }
 
         var positions = positionRepository.findAllByInstrumentIdForUpdate(instrumentId);
         for (PortfolioPosition position : positions) {
