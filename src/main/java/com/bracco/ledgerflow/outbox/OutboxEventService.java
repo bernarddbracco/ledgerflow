@@ -33,7 +33,13 @@ public class OutboxEventService {
         data.put("price", price.getPrice().toPlainString());
         data.put("currency", price.getCurrency());
         data.put("source", price.getSource());
+        data.put("origin", price.getOrigin().name());
+        data.put("priceType", price.getPriceType().name());
+        data.put("providerReference", price.getProviderReference());
+        data.put("methodology", price.getMethodology());
+        data.put("manualReason", price.getManualReason());
         data.put("effectiveAt", price.getEffectiveAt());
+        data.put("observedAt", price.getObservedAt());
         data.put("recordedAt", price.getRecordedAt());
 
         Map<String, Object> envelope = new LinkedHashMap<>();

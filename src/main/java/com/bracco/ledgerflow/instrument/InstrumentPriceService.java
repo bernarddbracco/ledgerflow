@@ -29,6 +29,10 @@ public class InstrumentPriceService {
         this.outboxEventService = outboxEventService;
     }
 
+    /**
+     * Compatibility entry point retained for existing internal callers.
+     * New API requests must provide an explicit audit reason.
+     */
     @Transactional
     public InstrumentPrice create(
             UUID instrumentId,
@@ -36,6 +40,75 @@ public class InstrumentPriceService {
             String currency,
             String source,
             Instant effectiveAt) {
+        return createManual(instrumentId, price, currency, source, PriceType.MANUAL,
+                "Manual price entry through the legacy service method", effectiveAt);
+    }
+
+    @Transactional
+    public InstrumentPrice createManual(
+            UUID instrumentId,
+            BigDecimal price,
+            String currency,
+            String source,
+            PriceType priceType,
+            String manualReason,
+            Instant effectiveAt) {
+        if (source == null || !"MANUAL".equalsIgnoreCase(source.trim())) {
+            throw new IllegalArgumentException("Manual price entries must use source MANUAL");
+        }
+        if (manualReason == null || manualReason.isBlank() || manualReason.trim().length() > 500) {
+            throw new IllegalArgumentException("A manual price reason is required and cannot exceed 500 characters");
+        }
+        return persistPrice(instrumentId, price, currency, "MANUAL", PriceOrigin.MANUAL,
+                priceType == null ? PriceType.MANUAL : priceType, null, null,
+                manualReason.trim(), effectiveAt, Instant.now());
+    }
+
+    /**
+     * Shared ingestion entry point for trusted market-data adapters.
+     * Provider adapters must supply the provider's observation timestamp and reference.
+     */
+    @Transactional
+    public InstrumentPrice importProviderPrice(
+            UUID instrumentId,
+            BigDecimal price,
+            String currency,
+            String provider,
+            String providerReference,
+            PriceOrigin origin,
+            PriceType priceType,
+            String methodology,
+            Instant effectiveAt,
+            Instant observedAt) {
+        if (origin != PriceOrigin.OFFICIAL_PROVIDER && origin != PriceOrigin.LICENSED_PROVIDER) {
+            throw new IllegalArgumentException("Provider price origin must identify an official or licensed provider");
+        }
+        if (providerReference == null || providerReference.isBlank()
+                || providerReference.trim().length() > 120) {
+            throw new IllegalArgumentException("Provider reference is required and cannot exceed 120 characters");
+        }
+        if (priceType == null || priceType == PriceType.MANUAL) {
+            throw new IllegalArgumentException("A provider price type is required");
+        }
+        if (methodology != null && methodology.length() > 100) {
+            throw new IllegalArgumentException("Pricing methodology cannot exceed 100 characters");
+        }
+        return persistPrice(instrumentId, price, currency, provider, origin, priceType,
+                providerReference.trim(), methodology, null, effectiveAt, observedAt);
+    }
+
+    private InstrumentPrice persistPrice(
+            UUID instrumentId,
+            BigDecimal price,
+            String currency,
+            String source,
+            PriceOrigin origin,
+            PriceType priceType,
+            String providerReference,
+            String methodology,
+            String manualReason,
+            Instant effectiveAt,
+            Instant observedAt) {
         if (instrumentId == null) {
             throw new IllegalArgumentException("Instrument ID is required");
         }
@@ -48,8 +121,8 @@ public class InstrumentPriceService {
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException("Market price cannot have more than 8 decimal places");
         }
-        if (effectiveAt == null) {
-            throw new IllegalArgumentException("Price effective timestamp is required");
+        if (effectiveAt == null || observedAt == null) {
+            throw new IllegalArgumentException("Price effective and observation timestamps are required");
         }
         if (source == null || source.isBlank() || source.trim().length() > 40) {
             throw new IllegalArgumentException("Price source is required and cannot exceed 40 characters");
@@ -71,7 +144,9 @@ public class InstrumentPriceService {
 
         try {
             InstrumentPrice saved = priceRepository.saveAndFlush(new InstrumentPrice(
-                    instrument, normalizedPrice, normalizedCurrency, normalizedSource, effectiveAt));
+                    instrument, normalizedPrice, normalizedCurrency, normalizedSource,
+                    origin, priceType, providerReference, methodology, manualReason,
+                    effectiveAt, observedAt));
             // Price history and the market-price event share one PostgreSQL transaction.
             outboxEventService.recordMarketPriceUpdated(saved);
             return saved;
