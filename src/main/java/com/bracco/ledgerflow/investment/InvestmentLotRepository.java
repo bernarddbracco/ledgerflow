@@ -21,6 +21,17 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             @Param("portfolioId") UUID portfolioId,
             @Param("instrumentId") UUID instrumentId);
 
+    @Query("""
+            select max(lot.createdAt)
+            from InvestmentLot lot
+            where lot.portfolio.id = :portfolioId
+              and lot.instrument.id = :instrumentId
+              and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.LEGACY_OPENING
+            """)
+    java.time.Instant findLegacyOpeningBaselineAt(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
+
     boolean existsByPurchaseTransactionId(UUID transactionId);
 
     boolean existsByShortOpeningTransactionId(UUID transactionId);
