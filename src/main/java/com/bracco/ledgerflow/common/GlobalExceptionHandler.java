@@ -17,6 +17,9 @@ import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
+import com.bracco.ledgerflow.investor.InvestorAlreadyExistsException;
+import com.bracco.ledgerflow.investor.InvestorArchivedException;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentPriceAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentPriceNotFoundException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
@@ -97,6 +100,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InstrumentAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleDuplicateInstrument(
             InstrumentAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInvestor(
+            InvestorAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorNotFoundException.class)
+    public ResponseEntity<ApiError> handleInvestorNotFound(
+            InvestorNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorArchivedException.class)
+    public ResponseEntity<ApiError> handleArchivedInvestor(
+            InvestorArchivedException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }

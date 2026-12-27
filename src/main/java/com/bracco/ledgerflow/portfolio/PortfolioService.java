@@ -1,6 +1,11 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorArchivedException;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorStatus;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -13,16 +18,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class PortfolioService {
 
     private final PortfolioRepository portfolioRepository;
+    private final InvestorRepository investorRepository;
 
-    public PortfolioService(PortfolioRepository portfolioRepository) {
+    public PortfolioService(PortfolioRepository portfolioRepository, InvestorRepository investorRepository) {
         this.portfolioRepository = portfolioRepository;
+        this.investorRepository = investorRepository;
     }
 
     @Transactional
     public Portfolio create(String name, String description, String baseCurrency, User owner) {
+        return create(name, description, baseCurrency, null, owner);
+    }
+
+    @Transactional
+    public Portfolio create(
+            String name,
+            String description,
+            String baseCurrency,
+            UUID investorId,
+            User owner) {
         requireOwner(owner);
         String normalizedName = normalizeName(name);
         String normalizedCurrency = normalizeCurrency(baseCurrency);
+
+        Investor investor = null;
+        if (investorId != null) {
+            investor = investorRepository.findByIdAndOwnerId(investorId, owner.getId())
+                    .orElseThrow(() -> new InvestorNotFoundException(investorId));
+            if (investor.getStatus() != InvestorStatus.ACTIVE) {
+                throw new InvestorArchivedException();
+            }
+        }
 
         String normalizedKey = normalizedKey(normalizedName);
         if (portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), normalizedKey)) {
@@ -31,7 +57,7 @@ public class PortfolioService {
 
         try {
             return portfolioRepository.saveAndFlush(
-                    new Portfolio(normalizedName, normalizedKey, normalizeDescription(description), normalizedCurrency, owner));
+                    new Portfolio(normalizedName, normalizedKey, normalizeDescription(description), normalizedCurrency, owner, investor));
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_portfolios_owner_name")) {
                 throw new PortfolioAlreadyExistsException(normalizedName);

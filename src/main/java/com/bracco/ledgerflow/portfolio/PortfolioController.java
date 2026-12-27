@@ -41,7 +41,7 @@ public class PortfolioController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return PortfolioResponse.from(portfolioService.create(
-                request.name(), request.description(), request.baseCurrency(), owner));
+                request.name(), request.description(), request.baseCurrency(), request.investorId(), owner));
     }
 
     @GetMapping

@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.portfolio;
 
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.investor.Investor;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -51,6 +52,10 @@ public class Portfolio {
     @JoinColumn(name = "owner_id", nullable = false, updatable = false)
     private User owner;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "investor_id", updatable = false)
+    private Investor investor;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -61,11 +66,22 @@ public class Portfolio {
     }
 
     public Portfolio(String name, String normalizedName, String description, String baseCurrency, User owner) {
+        this(name, normalizedName, description, baseCurrency, owner, null);
+    }
+
+    public Portfolio(
+            String name,
+            String normalizedName,
+            String description,
+            String baseCurrency,
+            User owner,
+            Investor investor) {
         this.name = name;
         this.normalizedName = normalizedName;
         this.description = description;
         this.baseCurrency = baseCurrency;
         this.owner = owner;
+        this.investor = investor;
         this.status = PortfolioStatus.ACTIVE;
     }
 
@@ -101,6 +117,7 @@ public class Portfolio {
     public String getBaseCurrency() { return baseCurrency; }
     public PortfolioStatus getStatus() { return status; }
     public User getOwner() { return owner; }
+    public Investor getInvestor() { return investor; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
