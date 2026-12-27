@@ -93,7 +93,7 @@ class LotAccountingServiceTest {
                 " CDI ", new BigDecimal("110"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
                 LocalDate.of(2029, 12, 31), "BUSINESS_252", "BULLET");
 
-        when(lotRepository.existsByPurchaseTransactionId(purchase.getId())).thenReturn(false);
+        when(lotRepository.existsActivePurchaseLot(purchase.getId())).thenReturn(false);
         service.apply(purchase, terms);
 
         ArgumentCaptor<InvestmentLot> captor = ArgumentCaptor.forClass(InvestmentLot.class);
@@ -145,7 +145,7 @@ class LotAccountingServiceTest {
                 "short-open-1", "fingerprint");
         sale.setAllocationMethod(LotAllocationMethod.FIFO);
         when(lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId())).thenReturn(List.of());
-        when(lotRepository.existsByShortOpeningTransactionId(sale.getId())).thenReturn(false);
+        when(lotRepository.existsActiveShortOpeningLot(sale.getId())).thenReturn(false);
 
         LotAccountingResult result = service.apply(sale);
 
@@ -178,7 +178,7 @@ class LotAccountingServiceTest {
         when(allocationRepository.existsByInvestmentTransactionId(sale.getId())).thenReturn(false);
         when(lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId()))
                 .thenReturn(List.of(longLot));
-        when(lotRepository.existsByShortOpeningTransactionId(sale.getId())).thenReturn(false);
+        when(lotRepository.existsActiveShortOpeningLot(sale.getId())).thenReturn(false);
 
         LotAccountingResult result = service.apply(sale);
 
