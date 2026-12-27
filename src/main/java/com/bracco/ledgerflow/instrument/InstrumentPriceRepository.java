@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.instrument;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Collection;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice, UUID> {
 
     boolean existsByInstrumentId(UUID instrumentId);
+
+    Optional<InstrumentPrice> findFirstByInstrumentIdAndStatusAndOriginInAndEffectiveAtLessThanEqualOrderByEffectiveAtDescRecordedAtDesc(
+            UUID instrumentId, InstrumentPriceStatus status, Collection<PriceOrigin> origins, Instant effectiveAt);
 
     @Query(value = """
             SELECT EXISTS (
