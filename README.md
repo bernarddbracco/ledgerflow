@@ -40,9 +40,19 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Frontend deployment on Cloudflare Workers.
 - PostgreSQL hosting with Neon.
 
+### Implemented (event-driven foundation)
+
+- Apache Kafka producer configuration with idempotent producer settings.
+- PostgreSQL Transactional Outbox persisted atomically with completed transfers.
+- Scheduled outbox publisher with row-level batch locking using SKIP LOCKED.
+- Retry scheduling with bounded exponential backoff and retained failure details.
+- Versioned event envelope with event ID, event type, schema version and aggregate metadata.
+- Domain event topic: ledgerflow.domain-events.
+- Integration coverage proving successful transfers create one outbox event and rejected transfers create none.
+
 ### Planned
 
-- Apache Kafka integration.
+- Kafka consumers with durable idempotent processing and retry / dead-letter handling.
 - Transactional Outbox Pattern.
 - Asynchronous transfer event processing.
 - Consumer idempotency.
