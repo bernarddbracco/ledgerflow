@@ -700,6 +700,7 @@ export default function PortfolioWorkspace({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          expectedRevision: editingTransaction.revision,
           side: correctionSide,
           quantity: correctionQuantity,
           unitPrice: correctionUnitPrice,
