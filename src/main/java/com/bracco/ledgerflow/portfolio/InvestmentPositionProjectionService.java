@@ -256,7 +256,8 @@ public class InvestmentPositionProjectionService {
         transactionRepository.saveAllAndFlush(transactions);
 
         instrumentPriceRepository
-                .findLatestActiveByInstrumentId(instrumentId)
+                .findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
                 .ifPresent(latestPrice -> position.updateMarketPrice(
                         latestPrice.getPrice(), latestPrice.getCurrency(), latestPrice.getEffectiveAt(),
                         latestPrice.getId(), latestPrice.getRecordedAt()));
