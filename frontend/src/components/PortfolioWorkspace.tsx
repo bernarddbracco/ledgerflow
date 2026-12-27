@@ -250,7 +250,6 @@ export default function PortfolioWorkspace({
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
-  const [transactionAccountId, setTransactionAccountId] = useState('')
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
   const [selectedAssetClass, setSelectedAssetClass] = useState<AssetClass | 'ALL'>('ALL')
