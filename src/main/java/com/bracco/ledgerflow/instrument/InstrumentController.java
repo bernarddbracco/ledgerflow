@@ -33,7 +33,8 @@ public class InstrumentController {
     public InstrumentResponse create(@Valid @RequestBody CreateInstrumentRequest request) {
         return InstrumentResponse.from(instrumentService.create(
                 request.code(), request.name(), request.assetClass(), request.currency(),
-                request.isin(), request.issuer(), request.exchange(), request.maturityDate()));
+                request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
+                request.futuresPointValue(), request.fundType()));
     }
 
     @GetMapping
@@ -57,7 +58,8 @@ public class InstrumentController {
             @Valid @RequestBody UpdateInstrumentRequest request) {
         return InstrumentResponse.from(instrumentService.update(
                 id, request.code(), request.name(), request.assetClass(), request.currency(),
-                request.isin(), request.issuer(), request.exchange(), request.maturityDate()));
+                request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
+                request.futuresPointValue(), request.fundType()));
     }
 
     @PatchMapping("/{id}/deactivate")

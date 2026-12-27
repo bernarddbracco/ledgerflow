@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.instrument;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -38,9 +40,24 @@ public class InstrumentService {
             String issuer,
             String exchange,
             java.time.LocalDate maturityDate) {
+        return create(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, null, null);
+    }
+
+    @Transactional
+    public InvestmentInstrument create(
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
         boolean hasCode = code != null && !code.isBlank();
         if (!hasCode && isin != null && !isin.isBlank()) code = "ISIN-" + isin.trim();
-        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
+        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
         var byCode = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
         var byIsin = data.isin() == null ? java.util.Optional.<InvestmentInstrument>empty()
                 : findIdentity(InstrumentIdentifier.Kind.ISIN, data.isin());
@@ -59,7 +76,8 @@ public class InstrumentService {
         try {
             var instrument = repository.saveAndFlush(new InvestmentInstrument(
                     data.code(), data.normalizedCode(), data.name(), data.assetClass(),
-                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate()));
+                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate(),
+                    data.futuresPointValue(), data.fundType()));
             registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
             if (data.isin() != null) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.ISIN, data.isin());
             return instrument;
@@ -96,9 +114,25 @@ public class InstrumentService {
             String issuer,
             String exchange,
             java.time.LocalDate maturityDate) {
+        return update(id, code, name, assetClass, currency, isin, issuer, exchange, maturityDate, null, null);
+    }
+
+    @Transactional
+    public InvestmentInstrument update(
+            UUID id,
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
-        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
+        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
         if (!instrument.getCurrency().equals(data.currency())
                 && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
             throw new IllegalArgumentException(
@@ -119,7 +153,8 @@ public class InstrumentService {
         try {
             instrument.updateDetails(
                     data.code(), data.normalizedCode(), data.name(), data.assetClass(),
-                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate());
+                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate(),
+                    data.futuresPointValue(), data.fundType());
             var saved = repository.saveAndFlush(instrument);
             registerIdentifier(id, InstrumentIdentifier.Kind.CODE, data.normalizedCode());
             if (data.isin() != null) registerIdentifier(id, InstrumentIdentifier.Kind.ISIN, data.isin());
@@ -153,7 +188,9 @@ public class InstrumentService {
             String isin,
             String issuer,
             String exchange,
-            java.time.LocalDate maturityDate) {
+            java.time.LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
         if (code == null || code.isBlank() || code.trim().length() > 40) {
             throw new IllegalArgumentException("Instrument code is required and must not exceed 40 characters");
         }
@@ -162,6 +199,29 @@ public class InstrumentService {
         }
         if (assetClass == null) {
             throw new IllegalArgumentException("Instrument asset class is required");
+        }
+
+        boolean futures = assetClass == AssetClass.FUTURES;
+        if (futures) {
+            if (futuresPointValue == null || futuresPointValue.signum() <= 0) {
+                throw new IllegalArgumentException("Futures point value must be greater than zero");
+            }
+            try {
+                futuresPointValue = futuresPointValue.setScale(8, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException exception) {
+                throw new IllegalArgumentException("Futures point value cannot have more than 8 decimal places");
+            }
+        } else if (futuresPointValue != null) {
+            throw new IllegalArgumentException("Futures point value only applies to futures instruments");
+        }
+
+        boolean fund = assetClass == AssetClass.INVESTMENT_FUND
+                || assetClass == AssetClass.ETF || assetClass == AssetClass.REAL_ESTATE_FUND;
+        if (fund && fundType == null) {
+            throw new IllegalArgumentException("Fund type is required for fund instruments");
+        }
+        if (!fund && fundType != null) {
+            throw new IllegalArgumentException("Fund type only applies to fund instruments");
         }
 
         String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
@@ -191,7 +251,9 @@ public class InstrumentService {
                 normalizedIsin,
                 normalizeOptional(issuer, 150, "Issuer"),
                 normalizeOptional(exchange, 30, "Exchange"),
-                maturityDate
+                maturityDate,
+                futuresPointValue,
+                fundType
         );
     }
 
@@ -270,6 +332,8 @@ public class InstrumentService {
             String isin,
             String issuer,
             String exchange,
-            java.time.LocalDate maturityDate) {
+            java.time.LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
     }
 }

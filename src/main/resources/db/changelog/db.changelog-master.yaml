@@ -267,3 +267,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-022-typed-investment-assets
+      author: ledgerflow
+      comment: Add futures point value and fund classification metadata with asset-class constraints.
+      changes:
+        - sqlFile:
+            path: sql/20261227-022-typed-investment-assets.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false

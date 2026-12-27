@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -150,6 +151,31 @@ class InstrumentServiceTest {
                 instrumentService.update(
                         existing.getId(), "PETR4", "Petrobras PN", AssetClass.EQUITY,
                         "USD", null, "Petrobras", "B3", null));
+    }
+
+    @Test
+    void shouldRequirePositivePointValueForFuturesOnly() {
+        assertThrows(IllegalArgumentException.class, () -> instrumentService.create(
+                "WINFUT", "Mini Ibovespa", AssetClass.FUTURES,
+                "BRL", null, null, "B3", null, null, null));
+
+        assertThrows(IllegalArgumentException.class, () -> instrumentService.create(
+                "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null, new BigDecimal("1"), null));
+    }
+
+    @Test
+    void shouldRequireFundClassificationForFundAssets() {
+        assertThrows(IllegalArgumentException.class, () -> instrumentService.create(
+                "FUND1", "Example fund", AssetClass.INVESTMENT_FUND,
+                "BRL", null, null, null, null, null, null));
+
+        when(repository.saveAndFlush(any(InvestmentInstrument.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var fund = instrumentService.create(
+                "FUND2", "Example fund", AssetClass.INVESTMENT_FUND,
+                "BRL", null, null, null, null, null, FundType.MULTIMARKET);
+        assertEquals(FundType.MULTIMARKET, fund.getFundType());
     }
 
     @Test

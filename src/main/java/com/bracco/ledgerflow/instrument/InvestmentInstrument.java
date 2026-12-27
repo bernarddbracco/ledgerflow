@@ -10,6 +10,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -56,6 +57,13 @@ public class InvestmentInstrument {
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
 
+    @Column(name = "futures_point_value", precision = 24, scale = 8)
+    private BigDecimal futuresPointValue;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fund_type", length = 30)
+    private FundType fundType;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private InstrumentStatus status = InstrumentStatus.ACTIVE;
@@ -79,6 +87,22 @@ public class InvestmentInstrument {
             String issuer,
             String exchange,
             LocalDate maturityDate) {
+        this(code, normalizedCode, name, assetClass, currency, isin, issuer, exchange,
+                maturityDate, null, null);
+    }
+
+    public InvestmentInstrument(
+            String code,
+            String normalizedCode,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
         this.code = code;
         this.normalizedCode = normalizedCode;
         this.name = name;
@@ -88,9 +112,10 @@ public class InvestmentInstrument {
         this.issuer = issuer;
         this.exchange = exchange;
         this.maturityDate = maturityDate;
+        this.futuresPointValue = futuresPointValue;
+        this.fundType = fundType;
         this.status = InstrumentStatus.ACTIVE;
     }
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -113,6 +138,22 @@ public class InvestmentInstrument {
             String issuer,
             String exchange,
             LocalDate maturityDate) {
+        updateDetails(code, normalizedCode, name, assetClass, currency, isin, issuer,
+                exchange, maturityDate, null, null);
+    }
+
+    public void updateDetails(
+            String code,
+            String normalizedCode,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType) {
         this.code = code;
         this.normalizedCode = normalizedCode;
         this.name = name;
@@ -122,6 +163,8 @@ public class InvestmentInstrument {
         this.issuer = issuer;
         this.exchange = exchange;
         this.maturityDate = maturityDate;
+        this.futuresPointValue = futuresPointValue;
+        this.fundType = fundType;
     }
 
     public void deactivate() {
@@ -142,6 +185,8 @@ public class InvestmentInstrument {
     public String getIssuer() { return issuer; }
     public String getExchange() { return exchange; }
     public LocalDate getMaturityDate() { return maturityDate; }
+    public BigDecimal getFuturesPointValue() { return futuresPointValue; }
+    public FundType getFundType() { return fundType; }
     public InstrumentStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
