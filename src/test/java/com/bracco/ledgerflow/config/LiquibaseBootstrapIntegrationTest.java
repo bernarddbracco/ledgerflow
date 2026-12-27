@@ -147,8 +147,6 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(11, jdbc.queryForObject(
                 "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
                 java.math.BigDecimal.class, sellTransactionId).intValueExact());
-        assertEquals(2, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
