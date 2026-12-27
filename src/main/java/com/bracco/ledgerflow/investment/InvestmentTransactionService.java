@@ -190,7 +190,16 @@ public class InvestmentTransactionService {
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
         if (side == InvestmentTransactionSide.SELL) {
-            java.time.Instant legacyBaselineAt = lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
+            java.sql.Timestamp baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
+            java.time.Instant legacyBaselineAt = baselineTimestamp == null
+                    ? lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId)
+                    : baselineTimestamp.toInstant();
+            if (baselineTimestamp != null
+                    && tradeDate.isBefore(baselineTimestamp.toInstant()
+                            .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate())) {
+                throw new IllegalArgumentException(
+                        "Trade date predates the FIFO lot-accounting baseline and cannot be projected safely.");
+            }
             BigDecimal netPosition = legacyBaselineAt == null
                     ? transactionRepository.calculateNetQuantity(
                             portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
