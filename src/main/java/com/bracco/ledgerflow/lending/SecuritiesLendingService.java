@@ -8,6 +8,8 @@ import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentStatus;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.lending.dto.CreateSecuritiesLendingRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
@@ -28,6 +30,7 @@ public class SecuritiesLendingService {
     private final PortfolioRepository portfolioRepository;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final AccountRepository accountRepository;
+    private final InvestmentLotRepository lotRepository;
     private final SecuritiesLendingContractRepository contractRepository;
 
     public SecuritiesLendingService(
@@ -35,11 +38,13 @@ public class SecuritiesLendingService {
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
             AccountRepository accountRepository,
+            InvestmentLotRepository lotRepository,
             SecuritiesLendingContractRepository contractRepository) {
         this.userRepository = userRepository;
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.accountRepository = accountRepository;
+        this.lotRepository = lotRepository;
         this.contractRepository = contractRepository;
     }
 
@@ -68,6 +73,17 @@ public class SecuritiesLendingService {
                 .orElseThrow(() -> new AccountNotFoundException(request.accountId()));
         if (!account.getCurrency().equals(instrument.getCurrency())) {
             throw new IllegalArgumentException("Settlement account currency must match the instrument currency");
+        }
+        if (request.direction() == LendingDirection.LEND) {
+            List<InvestmentLot> openLots = lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId());
+            BigDecimal ownedQuantity = openLots.stream()
+                    .map(InvestmentLot::getQuantityRemaining)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal alreadyLent = contractRepository.sumOpenLentQuantity(ownerId, portfolio.getId(), instrument.getId());
+            BigDecimal availableToLend = ownedQuantity.subtract(alreadyLent == null ? BigDecimal.ZERO : alreadyLent);
+            if (request.quantity() == null || request.quantity().compareTo(availableToLend) > 0) {
+                throw new IllegalArgumentException("Lending quantity exceeds the available unencumbered position");
+            }
         }
         if (request.direction() == null || request.startDate() == null) {
             throw new IllegalArgumentException("Lending direction and start date are required");
