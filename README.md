@@ -27,12 +27,16 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Investment instrument catalog with asset-class, currency, issuer, ISIN and maturity metadata.
 - Instrument search and lifecycle management (activate/deactivate).
 - Owner-scoped investment transaction history with BUY/SELL operations, 8-decimal precision, fees and trade/settlement dates.
-- Idempotent investment transaction creation with portfolio-level locking and insufficient-position protection.
+- Idempotent investment transaction creation with portfolio-level locking, short-selling support, and exact-quantity confirmation when a sale opens or increases a short position.
 - Transactional Outbox events for investment transaction creation.
 - Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
 - Event-driven portfolio position projection with FIFO lot-based realized P&L and consolidated cost basis.
-- Investment lot accounting with one lot per purchase, FIFO sale allocations, per-sale strategy snapshots and immutable allocation history.
-- Legacy open positions are adopted as opening lots without reconstructing unknown historical trades or contract terms.
+- Investment lot accounting with versioned FIFO lot allocations, short-opening lots, short coverage, per-sale strategy snapshots and immutable allocation history.
+- Audited corrections of confirmed investment transactions with expected-revision concurrency checks, mandatory reason, actor ID, before/after values, dedicated outbox event, and deterministic downstream projection rebuild.
+- Cash ledger with investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes and signed adjustments.
+- Append-only cash ledger with compensating reversal entries and daily per-currency closing-balance snapshots.
+- Legacy open positions are adopted as opening lots without reconstructing unknown historical trades or contract terms. Transaction corrections are limited to dates on or after the lot-accounting baseline until full pre-baseline lot history can be reconstructed safely.
+- Daily cash history is calculated independently per currency; no FX conversion is implied. Opening cash that predates the ledger must be entered as an opening contribution or signed adjustment.
 - Instrument price history with source, currency and effective timestamp.
 - Event-driven mark-to-market valuation with market value and unrealized P&L.
 - Portfolio position API with owner-scoped access.
@@ -57,6 +61,15 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Backend deployment on Render.
 - Frontend deployment on Cloudflare Workers.
 - PostgreSQL hosting with Neon.
+
+### Portfolio cash ledger API
+
+- `POST /api/portfolios/{portfolioId}/cash-ledger-entries` — append a contribution, withdrawal, dividend, interest, amortization, fee, tax or signed adjustment. Every entry requires a reason and records the authenticated actor.
+- `GET /api/portfolios/{portfolioId}/cash-ledger-entries` — read the append-only cash ledger, including investment settlements and compensating reversals.
+- `POST /api/portfolios/{portfolioId}/cash-ledger-entries/{entryId}/reversals` — reverse a manual cash entry without changing the original record. Investment settlements must be corrected through the investment transaction workflow.
+- `GET /api/portfolios/{portfolioId}/cash-history?currency=BRL` — rebuild and return daily opening balance, inflows, outflows and closing balance for the requested currency.
+
+Cash snapshots are derived and rebuildable. The ledger is the source of truth; the database rejects updates and deletes. The first recorded balance starts at zero, so an existing opening balance must be represented explicitly.
 
 ### Implemented (event-driven foundation)
 
