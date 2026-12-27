@@ -179,8 +179,11 @@ public class InvestmentTransactionCorrectionService {
     }
 
     private BigDecimal availableBefore(InvestmentTransaction transaction, java.time.LocalDate tradeDate) {
-        Instant baselineAt = lotRepository.findLegacyOpeningBaselineAt(
-                transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        java.sql.Timestamp baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
+        Instant baselineAt = baselineTimestamp == null
+                ? lotRepository.findLegacyOpeningBaselineAt(
+                        transaction.getPortfolio().getId(), transaction.getInstrument().getId())
+                : baselineTimestamp.toInstant();
         BigDecimal legacyQuantity = lotRepository.sumLegacyOpeningQuantity(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
         String baselinePredicate = baselineAt == null ? "" : " AND created_at > ?";
