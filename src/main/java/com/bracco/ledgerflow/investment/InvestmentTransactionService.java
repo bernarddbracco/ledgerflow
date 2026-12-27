@@ -97,7 +97,7 @@ public class InvestmentTransactionService {
             FixedIncomeContractTerms fixedIncomeTerms) {
         return create(portfolioId, instrumentId, side, quantity, unitPrice, fees,
                 tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
-                fixedIncomeTerms, false);
+                fixedIncomeTerms, null);
     }
 
     @Transactional
@@ -114,7 +114,7 @@ public class InvestmentTransactionService {
             String idempotencyKey,
             LotAllocationMethod allocationMethodOverride,
             FixedIncomeContractTerms fixedIncomeTerms,
-            boolean confirmShortSelling) {
+            BigDecimal confirmedShortQuantity) {
 
         requireOwner(owner);
         validateIdempotencyKey(idempotencyKey);
@@ -153,7 +153,7 @@ public class InvestmentTransactionService {
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
                 normalizedFees, tradeDate, settlementDate, allocationMethodOverride, fixedIncomeTerms,
-                confirmShortSelling);
+                confirmedShortQuantity);
         var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
@@ -193,7 +193,8 @@ public class InvestmentTransactionService {
             BigDecimal availableQuantity = netPosition == null
                     ? BigDecimal.ZERO : netPosition.max(BigDecimal.ZERO);
             BigDecimal shortQuantity = normalizedQuantity.subtract(availableQuantity).max(BigDecimal.ZERO);
-            if (shortQuantity.signum() > 0 && !confirmShortSelling) {
+            if (shortQuantity.signum() > 0 && (confirmedShortQuantity == null
+                    || confirmedShortQuantity.compareTo(shortQuantity) != 0)) {
                 throw new ShortSellingConfirmationRequiredException(
                         availableQuantity, normalizedQuantity, shortQuantity);
             }
@@ -322,7 +323,7 @@ public class InvestmentTransactionService {
             LocalDate settlementDate,
             LotAllocationMethod allocationMethodOverride,
             FixedIncomeContractTerms fixedIncomeTerms,
-            boolean confirmShortSelling) {
+            BigDecimal confirmedShortQuantity) {
         String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
         String termsSelection = fixedIncomeTerms == null ? "" : "|FIXED_INCOME:"
                 + fixedIncomeTerms.normalizedIndexer() + "|" + fixedIncomeTerms.contractedRate() + "|"
@@ -331,7 +332,8 @@ public class InvestmentTransactionService {
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
                 + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate
-                + allocationSelection + termsSelection + "|CONFIRM_SHORT:" + confirmShortSelling;
+                + allocationSelection + termsSelection + "|CONFIRMED_SHORT_QUANTITY:"
+                + (confirmedShortQuantity == null ? "" : confirmedShortQuantity.toPlainString());
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
