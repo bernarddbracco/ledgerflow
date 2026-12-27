@@ -307,7 +307,7 @@ class TransferServiceIntegrationTest {
         User otherOwner = userRepository.saveAndFlush(new User("Other Owner", null));
         Account foreignAccount = accountRepository.saveAndFlush(new Account(
                 "FOREIGN01", "Foreign account", new BigDecimal("100.00"), otherOwner,
-                null, "BRL", AccountType.CHECKING));
+                sourceAccount.getInstitution(), "BRL", AccountType.CHECKING));
 
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
         assertThrows(IllegalArgumentException.class, () -> portfolioCashLedgerService.createEntry(
