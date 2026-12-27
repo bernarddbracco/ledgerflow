@@ -13,6 +13,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -38,6 +39,9 @@ class InvestmentTransactionServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private AccountRepository accountRepository;
 
     @Mock
     private PortfolioRepository portfolioRepository;
