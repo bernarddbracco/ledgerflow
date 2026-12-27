@@ -691,7 +691,7 @@ export default function PortfolioWorkspace({
     setFormError(null)
   }
 
-  async function saveTransactionCorrection(confirmShortSelling: boolean) {
+  async function saveTransactionCorrection(confirmedShortQuantity: string | null) {
     if (!editingTransaction) return
     setSubmitting(true)
     setFormError(null)
@@ -708,7 +708,7 @@ export default function PortfolioWorkspace({
           settlementDate: correctionSettlementDate,
           allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
           reason: correctionReason,
-          confirmShortSelling,
+          confirmedShortQuantity,
         }),
       })
       if (!response.ok) {
@@ -742,7 +742,7 @@ export default function PortfolioWorkspace({
       setFormError('A correction reason is required.')
       return
     }
-    await saveTransactionCorrection(false)
+    await saveTransactionCorrection(null)
   }
 
   async function showTransactionAudit(item: InvestmentTransaction) {
@@ -1128,7 +1128,7 @@ export default function PortfolioWorkspace({
                         </dl>
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => setCorrectionShortConfirmation(null)}>Cancel</button>
-                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(true)}>Confirm correction and short position</button>
+                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(correctionShortConfirmation.shortQuantity)}>Confirm correction and short position</button>
                         </div>
                       </div>
                     )}
