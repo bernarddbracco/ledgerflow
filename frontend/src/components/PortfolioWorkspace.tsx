@@ -24,6 +24,7 @@ type AssetClass =
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
 type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
+type ShortSaleConfirmation = { message: string; availableQuantity: number; requestedQuantity: number; shortQuantity: number }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -239,6 +240,7 @@ export default function PortfolioWorkspace({
   const [loadingLots, setLoadingLots] = useState(false)
   const [loadingPrices, setLoadingPrices] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [shortSaleConfirmation, setShortSaleConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [localSuccess, setLocalSuccess] = useState<string | null>(null)
@@ -577,61 +579,52 @@ export default function PortfolioWorkspace({
     }
   }
 
-  async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedPortfolioId || !transactionInstrumentId) {
-      setFormError('Select a portfolio and an instrument.')
-      return
-    }
+  async function saveInvestmentTransaction(confirmedShortQuantity: number | null) {
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<InvestmentTransaction>('/api/investment-transactions', {
+      const response = await apiFetch(apiBaseUrl + '/api/investment-transactions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
-        },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
-          portfolioId: selectedPortfolioId,
-          instrumentId: transactionInstrumentId,
-          side: transactionSide,
-          quantity: transactionQuantity,
-          unitPrice: transactionPrice,
-          fees: transactionFees || '0',
-          tradeDate,
-          settlementDate,
+          portfolioId: selectedPortfolioId, instrumentId: transactionInstrumentId, side: transactionSide,
+          quantity: transactionQuantity, unitPrice: transactionPrice, fees: transactionFees || '0',
+          tradeDate, settlementDate, confirmedShortQuantity,
           fixedIncomeTerms: transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY'
-            ? {
-                indexer: fixedIncomeIndexer || null,
-                contractedRate: fixedIncomeRate || null,
-                contractedRateUnit: fixedIncomeRateUnit || null,
-                maturityDate: fixedIncomeMaturity || null,
-                dayCountConvention: fixedIncomeDayCount || null,
-                amortizationType: fixedIncomeAmortization || null,
-              }
+            ? { indexer: fixedIncomeIndexer || null, contractedRate: fixedIncomeRate || null,
+                contractedRateUnit: fixedIncomeRateUnit || null, maturityDate: fixedIncomeMaturity || null,
+                dayCountConvention: fixedIncomeDayCount || null, amortizationType: fixedIncomeAmortization || null }
             : null,
         }),
       })
-      setTransactionQuantity('')
-      setTransactionPrice('')
-      setTransactionFees('0')
-      setFixedIncomeIndexer('')
-      setFixedIncomeRate('')
-      setFixedIncomeRateUnit('')
-      setFixedIncomeMaturity('')
-      setFixedIncomeDayCount('')
-      setFixedIncomeAmortization('')
-      await loadTransactions()
+      const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & { message?: string }
+      if (response.status === 409 && 'shortQuantity' in payload) {
+        setShortSaleConfirmation(payload as ShortSaleConfirmation)
+        return
+      }
+      if (!response.ok) throw new Error(payload.message || ('Request failed: HTTP ' + response.status))
+      setShortSaleConfirmation(null)
+      setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
+      setFixedIncomeIndexer(''); setFixedIncomeRate(''); setFixedIncomeRateUnit('')
+      setFixedIncomeMaturity(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
+      await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
-    } finally {
-      setSubmitting(false)
-    }
+    } finally { setSubmitting(false) }
   }
 
+  async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !transactionInstrumentId) { setFormError('Select a portfolio and an instrument.'); return }
+    setShortSaleConfirmation(null)
+    await saveInvestmentTransaction(null)
+  }
+
+  async function confirmShortSale() {
+    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+  }
   async function submitLotTerms(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingLot) return
@@ -947,6 +940,21 @@ export default function PortfolioWorkspace({
                   )}
                   <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId || (transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY' && Boolean(fixedIncomeRate) !== Boolean(fixedIncomeRateUnit))} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
                 </form>
+                {shortSaleConfirmation && (
+                  <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                    <h4 className="font-bold text-amber-950">Attention: sale exceeds the current position</h4>
+                    <p className="mt-1 text-sm text-amber-900">Confirming this operation will open or increase a short position. The platform records the position; it does not verify borrow availability or execute a broker order.</p>
+                    <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                      <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.availableQuantity)}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.requestedQuantity)}</dd></div>
+                      <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold text-amber-950">{quantity(shortSaleConfirmation.shortQuantity)}</dd></div>
+                    </dl>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" disabled={submitting} onClick={() => setShortSaleConfirmation(null)} className={secondaryButtonClass}>Cancel</button>
+                      <button type="button" disabled={submitting} onClick={() => void confirmShortSale()} className={buttonClass}>Confirm short sale</button>
+                    </div>
+                  </div>
+                )}
               </section>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Investment operations" subtitle="Most recent operations for the selected portfolio." action={<button type="button" onClick={() => void loadTransactions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh</button>} />
