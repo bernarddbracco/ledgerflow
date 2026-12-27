@@ -10,6 +10,7 @@ import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
 import com.bracco.ledgerflow.portfolio.PortfolioRepository;
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -28,16 +29,19 @@ import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 public class InvestmentTransactionService {
 
     private static final int DECIMAL_SCALE = 8;
+    private final UserRepository userRepository;
     private final PortfolioRepository portfolioRepository;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InvestmentTransactionRepository transactionRepository;
     private final OutboxEventService outboxEventService;
 
     public InvestmentTransactionService(
+            UserRepository userRepository,
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
             InvestmentTransactionRepository transactionRepository,
             OutboxEventService outboxEventService) {
+        this.userRepository = userRepository;
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.transactionRepository = transactionRepository;
@@ -59,6 +63,9 @@ public class InvestmentTransactionService {
 
         requireOwner(owner);
         validateIdempotencyKey(idempotencyKey);
+        if (portfolioId == null || instrumentId == null) {
+            throw new IllegalArgumentException("Portfolio and instrument IDs are required");
+        }
         validateDates(tradeDate, settlementDate);
         BigDecimal normalizedQuantity = normalizePositive(quantity, "Quantity");
         BigDecimal normalizedUnitPrice = normalizePositive(unitPrice, "Unit price");
@@ -67,14 +74,18 @@ public class InvestmentTransactionService {
             throw new IllegalArgumentException("Investment transaction side is required");
         }
 
+        // The user lock serializes idempotency-key reservation across all portfolios owned by this user.
+        User lockedOwner = userRepository.findByIdForUpdate(owner.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Investment transaction owner was not found"));
+
         // Locking the portfolio serializes position checks and trades for this portfolio.
-        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, owner.getId())
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, lockedOwner.getId())
                 .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
 
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
                 normalizedFees, tradeDate, settlementDate);
-        var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), idempotencyKey);
+        var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
             if (!requestFingerprint.equals(existing.getRequestFingerprint())) {
@@ -119,7 +130,7 @@ public class InvestmentTransactionService {
                 : grossAmount.subtract(normalizedFees);
 
         InvestmentTransaction transaction = new InvestmentTransaction(
-                owner,
+                lockedOwner,
                 portfolio,
                 instrument,
                 side,
