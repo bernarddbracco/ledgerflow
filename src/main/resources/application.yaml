@@ -43,6 +43,11 @@ spring:
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
 
 app:
+  market-data:
+    treasury-direct:
+      enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:false}
+      metadata-url: ${TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
+      cron: ${TREASURY_DIRECT_SYNC_CRON:0 0 9 * * MON-FRI}
   kafka:
     enabled: ${KAFKA_ENABLED:true}
     consumer:

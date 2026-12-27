@@ -1,0 +1,175 @@
+package com.bracco.ledgerflow.marketdata.tesouro;
+
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceService;
+import com.bracco.ledgerflow.instrument.InstrumentService;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.instrument.PriceOrigin;
+import com.bracco.ledgerflow.instrument.PriceType;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+
+@Service
+public class TreasuryDirectMarketDataService {
+
+    private static final Logger log = LoggerFactory.getLogger(TreasuryDirectMarketDataService.class);
+    private static final String SOURCE = "TESOURO_DIRETO";
+    private static final String DEFAULT_METADATA_URL =
+            "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show"
+                    + "?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto";
+    private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.BASIC_ISO_DATE;
+
+    private final RestClient restClient;
+    private final TreasuryDirectCsvParser csvParser;
+    private final InstrumentService instrumentService;
+    private final InvestmentInstrumentRepository instrumentRepository;
+    private final InstrumentPriceService priceService;
+    private final String metadataUrl;
+
+    public TreasuryDirectMarketDataService(
+            TreasuryDirectCsvParser csvParser,
+            InstrumentService instrumentService,
+            InvestmentInstrumentRepository instrumentRepository,
+            InstrumentPriceService priceService,
+            @Value("${app.market-data.treasury-direct.metadata-url:" + DEFAULT_METADATA_URL + "}") String metadataUrl) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(90));
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+        this.csvParser = csvParser;
+        this.instrumentService = instrumentService;
+        this.instrumentRepository = instrumentRepository;
+        this.priceService = priceService;
+        this.metadataUrl = metadataUrl;
+    }
+
+    public TreasuryDirectSyncResult syncLatest() {
+        JsonNode metadata = restClient.get().uri(metadataUrl).retrieve().body(JsonNode.class);
+        if (metadata == null || !metadata.path("success").asBoolean()) {
+            throw new IllegalStateException("Tesouro Transparente did not return valid dataset metadata");
+        }
+
+        String csvUrl = findCsvUrl(metadata.path("result").path("resources"));
+        byte[] csvBytes = restClient.get().uri(csvUrl).retrieve().body(byte[].class);
+        if (csvBytes == null || csvBytes.length == 0) {
+            throw new IllegalStateException("Tesouro Transparente CSV resource is empty");
+        }
+        String csv = new String(csvBytes, StandardCharsets.UTF_8);
+        List<TreasuryDirectQuote> quotes = csvParser.parseLatestQuotes(csv);
+        Instant observedAt = Instant.now();
+
+        int imported = 0;
+        int duplicates = 0;
+        int skipped = 0;
+        for (TreasuryDirectQuote quote : quotes) {
+            if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
+                skipped++;
+                continue;
+            }
+            InvestmentInstrument instrument;
+            try {
+                instrument = resolveInstrument(quote);
+            } catch (IllegalArgumentException exception) {
+                skipped++;
+                log.warn("Skipping unsupported Tesouro Direto title '{}': {}", quote.title(), exception.getMessage());
+                continue;
+            }
+            try {
+                String reference = instrument.getCode() + ":" + quote.referenceDate();
+                priceService.importProviderPrice(
+                        instrument.getId(),
+                        quote.markToMarketPrice(),
+                        "BRL",
+                        SOURCE,
+                        reference,
+                        PriceOrigin.OFFICIAL_PROVIDER,
+                        PriceType.MARK_TO_MARKET,
+                        "Tesouro Transparente PU Base Manha (D0)",
+                        quote.referenceDate().atStartOfDay().toInstant(ZoneOffset.UTC),
+                        observedAt);
+                imported++;
+            } catch (InstrumentPriceAlreadyExistsException exception) {
+                duplicates++;
+            }
+        }
+
+        TreasuryDirectSyncResult result = new TreasuryDirectSyncResult(
+                quotes.getFirst().referenceDate(), quotes.size(), imported, duplicates, skipped);
+        log.info("Tesouro Direto sync completed: referenceDate={}, rows={}, imported={}, duplicates={}, skipped={}",
+                result.referenceDate(), result.rowsFound(), result.imported(), result.duplicates(), result.skipped());
+        return result;
+    }
+
+    private String findCsvUrl(JsonNode resources) {
+        if (resources == null || !resources.isArray()) {
+            throw new IllegalStateException("Tesouro Transparente dataset has no resource list");
+        }
+        for (JsonNode resource : resources) {
+            String format = resource.path("format").asString("");
+            String name = resource.path("name").asString("");
+            String url = resource.path("url").asString("");
+            if ("CSV".equalsIgnoreCase(format) && name.toLowerCase(Locale.ROOT).contains("taxas")
+                    && !url.isBlank()) {
+                URI uri = URI.create(url);
+                if (!"https".equalsIgnoreCase(uri.getScheme())
+                        || !("www.tesourotransparente.gov.br".equalsIgnoreCase(uri.getHost())
+                        || "tesourotransparente.gov.br".equalsIgnoreCase(uri.getHost()))) {
+                    throw new IllegalStateException("Unexpected host in Tesouro Transparente CSV resource URL");
+                }
+                return url;
+            }
+        }
+        throw new IllegalStateException("Tesouro Transparente dataset does not expose the expected CSV resource");
+    }
+
+    private InvestmentInstrument resolveInstrument(TreasuryDirectQuote quote) {
+        String family = titleFamily(quote.title());
+        String code = "TD-" + family + "-" + quote.maturityDate().format(CODE_DATE);
+        String normalizedCode = code.toLowerCase(Locale.ROOT);
+        return instrumentRepository.findByNormalizedCode(normalizedCode).orElseGet(() -> {
+            try {
+                return instrumentService.create(
+                        code,
+                        quote.title() + " - " + quote.maturityDate().getYear(),
+                        AssetClass.FIXED_INCOME,
+                        "BRL",
+                        null,
+                        "Tesouro Nacional",
+                        "TESOURO DIRETO",
+                        quote.maturityDate());
+            } catch (InstrumentAlreadyExistsException exception) {
+                return instrumentRepository.findByNormalizedCode(normalizedCode)
+                        .orElseThrow(() -> exception);
+            }
+        });
+    }
+
+    private String titleFamily(String title) {
+        String normalized = title.toUpperCase(Locale.ROOT);
+        if (normalized.contains("SELIC")) return "SELIC";
+        if (normalized.contains("IGP")) return "IGPM-JS";
+        if (normalized.contains("EDUCA")) return "EDUCA";
+        if (normalized.contains("RENDA")) return "RENDA";
+        if (normalized.contains("IPCA") && normalized.contains("JUROS")) return "IPCA-JS";
+        if (normalized.contains("IPCA")) return "IPCA";
+        if (normalized.contains("PREFIXADO") && normalized.contains("JUROS")) return "PREFIXADO-JS";
+        if (normalized.contains("PREFIXADO")) return "PREFIXADO";
+        throw new IllegalArgumentException("Unsupported Tesouro Direto title: " + title);
+    }
+}
