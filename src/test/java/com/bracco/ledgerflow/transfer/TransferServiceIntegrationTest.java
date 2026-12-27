@@ -142,12 +142,6 @@ class TransferServiceIntegrationTest {
     private InvestmentLotRepository investmentLotRepository;
 
     @Autowired
-    private InvestmentTransactionRepository investmentTransactionRepository;
-
-    @Autowired
-    private InvestmentLotRepository investmentLotRepository;
-
-    @Autowired
     private InvestmentLotAllocationRepository investmentLotAllocationRepository;
 
     @Autowired
