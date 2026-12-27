@@ -13,6 +13,7 @@ import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.ShortSellingConfirmationRequiredException;
 import com.bracco.ledgerflow.investment.InvestmentLotNotFoundException;
 import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
@@ -202,6 +203,20 @@ public class GlobalExceptionHandler {
             InstrumentInactiveException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(ShortSellingConfirmationRequiredException.class)
+    public ResponseEntity<ShortSellingConfirmationRequiredResponse> handleShortSellingConfirmation(
+            ShortSellingConfirmationRequiredException exception,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ShortSellingConfirmationRequiredResponse(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                exception.getMessage(),
+                exception.getAvailableQuantity().toPlainString(),
+                exception.getRequestedQuantity().toPlainString(),
+                exception.getShortQuantity().toPlainString(),
+                request.getRequestURI()));
     }
 
     @ExceptionHandler(InsufficientPositionException.class)
