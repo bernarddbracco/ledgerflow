@@ -70,6 +70,14 @@ public class UserInstrumentPrice {
         return value.trim();
     }
 
+    public void supersede(Instant at) {
+        Objects.requireNonNull(at);
+        if (supersededAt != null || at.isBefore(recordedAt)) {
+            throw new IllegalStateException("Price is already superseded or timestamp precedes recording");
+        }
+        supersededAt = at;
+    }
+
     public UUID getId() { return id; }
     public UUID getUserId() { return userId; }
     public UUID getInstrumentId() { return instrumentId; }
