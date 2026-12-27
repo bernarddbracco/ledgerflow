@@ -27,7 +27,7 @@ CREATE TABLE public.investment_lots (
     quantity_remaining numeric(24, 8) NOT NULL,
     original_cost_basis numeric(24, 8) NOT NULL,
     remaining_cost_basis numeric(24, 8) NOT NULL,
-    acquisition_unit_price numeric(24, 8) NOT NULL,
+    acquisition_unit_price numeric(24, 8) NULL,
     indexer varchar(30) NULL,
     contracted_rate numeric(18, 10) NULL,
     maturity_date date NULL,
@@ -85,7 +85,7 @@ INSERT INTO public.investment_lots (
 SELECT
     gen_random_uuid(), p.owner_id, pp.portfolio_id, pp.instrument_id, 'LEGACY_OPENING',
     pp.created_at::date, pp.quantity, pp.quantity, pp.cost_basis, pp.cost_basis,
-    pp.average_cost, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 FROM public.portfolio_positions pp
 JOIN public.portfolios p ON p.id = pp.portfolio_id
 WHERE pp.quantity > 0;
