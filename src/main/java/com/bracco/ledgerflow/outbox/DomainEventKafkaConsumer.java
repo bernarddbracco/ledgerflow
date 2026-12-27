@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -16,12 +17,15 @@ public class DomainEventKafkaConsumer {
     private static final Logger log = LoggerFactory.getLogger(DomainEventKafkaConsumer.class);
     private final JsonMapper jsonMapper;
     private final ProcessedDomainEventService processedEventService;
+    private final InvestmentPositionProjectionService positionProjectionService;
 
     public DomainEventKafkaConsumer(
             JsonMapper jsonMapper,
-            ProcessedDomainEventService processedEventService) {
+            ProcessedDomainEventService processedEventService,
+            InvestmentPositionProjectionService positionProjectionService) {
         this.jsonMapper = jsonMapper;
         this.processedEventService = processedEventService;
+        this.positionProjectionService = positionProjectionService;
     }
 
     @KafkaListener(
@@ -34,8 +38,19 @@ public class DomainEventKafkaConsumer {
         String eventType = requiredText(event, "eventType");
         String aggregateId = requiredText(event, "aggregateId");
 
-        boolean firstDelivery = processedEventService.recordIfNew(
-                eventId, eventType, aggregateId, payload);
+        boolean firstDelivery;
+        if ("investment.transaction.created".equals(eventType)) {
+            firstDelivery = processedEventService.processIfNew(
+                    eventId,
+                    eventType,
+                    aggregateId,
+                    payload,
+                    () -> positionProjectionService.applyInvestmentTransactionCreated(event)
+            );
+        } else {
+            firstDelivery = processedEventService.recordIfNew(
+                    eventId, eventType, aggregateId, payload);
+        }
 
         if (firstDelivery) {
             log.info("Recorded domain event {} ({})", eventId, eventType);

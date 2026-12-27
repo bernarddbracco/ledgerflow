@@ -28,6 +28,9 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Owner-scoped investment transaction history with BUY/SELL operations, 8-decimal precision, fees and trade/settlement dates.
 - Idempotent investment transaction creation with portfolio-level locking and insufficient-position protection.
 - Transactional Outbox events for investment transaction creation.
+- Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
+- Event-driven portfolio position projection with weighted average cost, cost basis and realized P&L.
+- Portfolio position API with owner-scoped access.
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
@@ -57,12 +60,12 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
 - Kafka consumer with manual offset acknowledgement and bounded retry handling.
 - PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
+- Investment transaction events update portfolio positions in the same database transaction as the inbox claim.
 - Retry handling with a dedicated Dead Letter Topic after repeated failures.
-- Integration coverage for atomic outbox persistence and duplicate consumer deliveries.
+- Integration coverage for atomic outbox persistence, duplicate deliveries, projection rollback and position calculations.
 
 ### Planned
 
-- Business projections and investment-domain consumers using the inbox pattern.
 - Operational monitoring for consumer lag, retry volume and dead-letter events.
 - OpenTelemetry instrumentation.
 - Distributed tracing and metrics.
@@ -143,7 +146,7 @@ Pessimistic locking and a consistent account-locking order help protect against 
 
 Idempotency keys prevent duplicate processing when clients retry requests after network failures or uncertain responses.
 
-This is the current synchronous implementation. Kafka-based asynchronous processing and the Transactional Outbox Pattern are planned architectural evolutions.
+The transfer flow also persists an outbox event in the same PostgreSQL transaction. A separate publisher sends the event to Kafka with the transfer ID as the message key. Investment transaction events use the portfolio ID as the message key to preserve per-portfolio ordering for position projections.
 
 ## Technology Stack
 
@@ -159,6 +162,13 @@ This is the current synchronous implementation. Kafka-based asynchronous process
 - Bean Validation
 - Spring Boot Actuator
 - Maven
+
+### Event-driven processing
+
+- Apache Kafka and Spring Kafka
+- PostgreSQL Transactional Outbox and consumer inbox
+- Idempotent consumers and Dead Letter Topic retries
+- Portfolio position projection
 
 ### Frontend
 
@@ -203,9 +213,6 @@ This is the current synchronous implementation. Kafka-based asynchronous process
 
 ### Planned Technologies
 
-- Apache Kafka
-- Spring Kafka
-- Transactional Outbox
 - OpenTelemetry
 - OpenTelemetry Collector
 - Jaeger

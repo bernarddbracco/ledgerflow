@@ -14,20 +14,32 @@ public class ProcessedDomainEventService {
         this.repository = repository;
     }
 
-    /**
-     * Atomically claims an event for processing. The unique event ID is the inbox
-     * idempotency key; concurrent duplicate deliveries are reduced to one insert.
-     */
     @Transactional
     public boolean recordIfNew(UUID eventId, String eventType, String aggregateId, String payload) {
+        return processIfNew(eventId, eventType, aggregateId, payload, () -> { });
+    }
+
+    /**
+     * Claims the event and applies its database projection in one transaction.
+     * If the projection fails, the inbox insert rolls back and Kafka can retry.
+     */
+    @Transactional
+    public boolean processIfNew(
+            UUID eventId,
+            String eventType,
+            String aggregateId,
+            String payload,
+            Runnable projectionEffect) {
         if (eventId == null || eventType == null || eventType.isBlank()
-                || aggregateId == null || aggregateId.isBlank() || payload == null) {
+                || aggregateId == null || aggregateId.isBlank() || payload == null
+                || projectionEffect == null) {
             throw new IllegalArgumentException("A complete domain event is required");
         }
 
         int inserted = repository.insertIfAbsent(
                 eventId, eventType, aggregateId, Instant.now(), payload);
         if (inserted == 1) {
+            projectionEffect.run();
             return true;
         }
 
