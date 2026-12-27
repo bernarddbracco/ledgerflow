@@ -239,6 +239,7 @@ export default function PortfolioWorkspace({
 
   const [priceValue, setPriceValue] = useState('')
   const [priceSource, setPriceSource] = useState('MANUAL')
+  const [manualPriceReason, setManualPriceReason] = useState('')
   const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Date().toISOString().slice(0, 16))
 
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
@@ -507,7 +508,7 @@ export default function PortfolioWorkspace({
       setTransactionPrice('')
       setTransactionFees('0')
       await loadTransactions()
-      setLocalSuccess('Investment transaction recorded. Portfolio positions will not be recalculated automatically while background processing is paused.')
+      setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
@@ -532,12 +533,14 @@ export default function PortfolioWorkspace({
           price: priceValue,
           currency: selectedInstrument?.currency ?? 'BRL',
           source: priceSource,
+          manualReason: manualPriceReason,
           effectiveAt: new Date(priceEffectiveAt).toISOString(),
         }),
       })
       setPriceValue('')
+      setManualPriceReason('')
       await loadPrices()
-      setLocalSuccess('Price snapshot recorded. Portfolio valuations will not be recalculated automatically while background processing is paused.')
+      setLocalSuccess('Price snapshot recorded successfully.')
       onSuccess('Market price recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record market price.')
@@ -569,11 +572,6 @@ export default function PortfolioWorkspace({
         <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadPrices() }} className={secondaryButtonClass}>
           <RefreshCw size={16} /> Refresh workspace
         </button>
-      </div>
-
-      <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <p className="font-semibold">Automatic position processing is currently paused.</p>
-        <p className="mt-1 text-amber-800">Investment operations and market-price snapshots can be recorded, but portfolio positions and valuations will not be recalculated automatically until the background event-processing service is configured and enabled.</p>
       </div>
 
       <div className="flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2">
@@ -641,7 +639,7 @@ export default function PortfolioWorkspace({
                     <SummaryRow label="Investment operations" value={String(transactions.length)} />
                   </div>
                   <p className="mt-4 text-xs leading-5 text-slate-400">
-                    Position totals include only positions in the portfolio base currency; FX conversion is not implemented yet. Automatic recalculation is paused in this environment.
+                    Position totals include only positions in the portfolio base currency; FX conversion is not implemented yet.
                   </p>
                 </section>
               </div>
@@ -804,7 +802,7 @@ export default function PortfolioWorkspace({
                     {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
                   </tbody>
                 </table>
-                {positions.length === 0 && <EmptyState text="No positions yet. Investment operations are stored, but automatic position calculation is paused in this environment." />}
+                {positions.length === 0 && <EmptyState text="No positions yet. Record an investment operation to build the portfolio position." />}
               </div>
               <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Market value and unrealized P&L are blank until a market price snapshot is available.</p>
             </section>
@@ -831,12 +829,13 @@ export default function PortfolioWorkspace({
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h3 className="font-bold">Record market price</h3>
-                <p className="mt-1 text-xs text-slate-500">Price snapshots are stored in market-price history. Automatic application to open positions is paused in this environment.</p>
+                <p className="mt-1 text-xs text-slate-500">Price snapshots are stored in market-price history and used to value open positions.</p>
                 <form onSubmit={submitPrice} className="mt-4 space-y-4">
                   <Field label="Instrument"><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
                   <Field label="Price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
                   <Field label="Currency"><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label="Source"><input required maxLength={40} className={inputClass} value={priceSource} onChange={event => setPriceSource(event.target.value)} /></Field>
+                  <Field label="Reason for manual price"><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder="Explain the origin or rationale for this price" /></Field>
                   <Field label="Effective at"><input required type="datetime-local" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
                   <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
                 </form>
