@@ -10,14 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
-    @Query(value = """
-            SELECT dateexecuted
-            FROM databasechangelog
-            WHERE id = '20261227-006-investment-lot-accounting'
-            ORDER BY orderexecuted
-            LIMIT 1
-            """, nativeQuery = true)
-    java.sql.Timestamp findLotAccountingBaselineAt();
 
     @Query("""
             select coalesce(sum(lot.quantityOriginal), 0)
