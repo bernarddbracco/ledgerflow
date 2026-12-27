@@ -53,12 +53,10 @@ public class LotAccountingService {
             InvestmentTransaction transaction,
             FixedIncomeContractTerms fixedIncomeTerms,
             int calculationRevision) {
-        BigDecimal coveredShortProceeds = allocationRepository
-                .sumAllocatedCostBasis(transaction.getId())
-                .setScale(SCALE, RoundingMode.UNNECESSARY);
-        BigDecimal coveredShortQuantity = allocationRepository
-                .sumAllocatedQuantity(transaction.getId())
-                .setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal coveredShortProceeds = zeroIfNull(
+                allocationRepository.sumAllocatedCostBasis(transaction.getId()));
+        BigDecimal coveredShortQuantity = zeroIfNull(
+                allocationRepository.sumAllocatedQuantity(transaction.getId()));
         BigDecimal remaining = transaction.getQuantity().subtract(coveredShortQuantity)
                 .setScale(SCALE, RoundingMode.UNNECESSARY);
         BigDecimal totalShortProceeds = coveredShortProceeds;
@@ -146,6 +144,10 @@ public class LotAccountingService {
         lotRepository.flush();
         allocationRepository.flush();
         return new LotAccountingResult(totalCostRemoved, shortProceeds);
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(SCALE, RoundingMode.UNNECESSARY);
     }
 
     private BigDecimal proportionalAmount(BigDecimal total, BigDecimal part, BigDecimal whole) {
