@@ -9,6 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { apiFetch } from '../api'
 
@@ -83,6 +84,7 @@ type InvestmentTransaction = {
   tradeDate: string
   settlementDate: string
   status: string
+  revision: number
   createdAt: string
 }
 
@@ -1440,6 +1442,65 @@ export default function PortfolioWorkspace({
                   </form>
                 )}
               </section>
+            </div>
+          )}
+          {tab === 'cash' && (
+            <div className="space-y-5">
+              {!selectedPortfolioId ? (
+                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Metric title="Closing cash balance" value={money(cashSnapshots[cashSnapshots.length - 1]?.closingBalance ?? 0, cashCurrency)} detail="Last calculated daily balance" icon={<Wallet size={19} />} />
+                    <Metric title="Total inflows" value={money(cashSnapshots.reduce((sum, day) => sum + day.inflows, 0), cashCurrency)} detail="Since the first recorded cash movement" icon={<TrendingUp size={19} />} />
+                    <Metric title="Total outflows" value={money(cashSnapshots.reduce((sum, day) => sum + day.outflows, 0), cashCurrency)} detail="Since the first recorded cash movement" icon={<TrendingDown size={19} />} />
+                  </div>
+                  <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+                    <div className="space-y-5">
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <SectionHeading title="Daily cash history" subtitle="Balances are rebuilt from the append-only cash ledger. Each calendar day carries forward the previous closing balance." />
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[760px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Opening</th><th className="px-5 py-3">Inflows</th><th className="px-5 py-3">Outflows</th><th className="px-5 py-3">Closing</th></tr></thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {cashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
+                            </tbody>
+                          </table>
+                          {cashSnapshots.length === 0 && <EmptyState text="No cash movements recorded for this currency yet." />}
+                        </div>
+                      </section>
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <SectionHeading title="Cash ledger" subtitle="Original movements, investment settlements and compensating corrections remain visible." />
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[850px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th></tr></thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td></tr>)}
+                            </tbody>
+                          </table>
+                          {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
+                        </div>
+                      </section>
+                    </div>
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <h3 className="font-bold">Record cash movement</h3>
+                      <p className="mt-1 text-xs text-slate-500">Cash movements are append-only. Corrections must be recorded as new compensating entries.</p>
+                      <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
+                        <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
+                          <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
+                        </select></Field>
+                        <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
+                        <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
+                        <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
+                        <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
+                        <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
+                        <button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>Record movement</button>
+                      </form>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
+                    </section>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </>
