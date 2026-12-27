@@ -1432,7 +1432,7 @@ export default function PortfolioWorkspace({
                             </span>
                           </td>
                           <td className="px-5 py-4">
-                            <button type="button" onClick={() => { setEditingLot(lot); setContractedRateDraft(lot.contractedRate === null ? '' : String(lot.contractedRate)) }} className={secondaryButtonClass}>Edit terms</button>
+                            {instruments.some(instrument => instrument.id === lot.instrumentId && instrument.assetClass === 'FIXED_INCOME') && <button type="button" onClick={() => { setEditingLot(lot); setContractedRateDraft(lot.contractedRate === null ? '' : String(lot.contractedRate)) }} className={secondaryButtonClass}>Edit terms</button>}
                           </td>
                         </tr>
                       )
