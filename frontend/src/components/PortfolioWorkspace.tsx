@@ -83,6 +83,7 @@ type InvestmentTransaction = {
   tradeDate: string
   settlementDate: string
   status: string
+  revision: number
   createdAt: string
 }
 
@@ -1047,10 +1048,10 @@ export default function PortfolioWorkspace({
                 <SectionHeading title="Investment operations" subtitle="Most recent operations for the selected portfolio." action={<button type="button" onClick={() => void loadTransactions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh</button>} />
                 {loadingTransactions ? <EmptyState text="Loading investment operations..." /> : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[850px] text-left text-sm">
+                    <table className="w-full min-w-[1050px] text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
+                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
