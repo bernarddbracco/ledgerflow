@@ -139,7 +139,7 @@ public class InvestmentTransactionCorrectionService {
                 transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
                 transaction.getAllocationMethod());
         Instant occurredAt = Instant.now();
-        String actor = owner.getName() == null || owner.getName().isBlank() ? ownerId.toString() : owner.getName();
+        String actor = ownerId.toString();
         jdbcTemplate.update("""
                 INSERT INTO public.investment_transaction_audit_logs (
                     id, investment_transaction_id, revision, action, actor, reason,
