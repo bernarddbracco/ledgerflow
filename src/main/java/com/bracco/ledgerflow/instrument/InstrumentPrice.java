@@ -49,11 +49,11 @@ public class InstrumentPrice {
     private String source;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 24)
+    @Column(length = 24)
     private PriceOrigin origin;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "price_type", nullable = false, length = 24)
+    @Column(name = "price_type", length = 24)
     private PriceType priceType;
 
     @Column(name = "provider_reference", length = 120)
@@ -68,7 +68,7 @@ public class InstrumentPrice {
     @Column(name = "effective_at", nullable = false)
     private Instant effectiveAt;
 
-    @Column(name = "observed_at", nullable = false)
+    @Column(name = "observed_at")
     private Instant observedAt;
 
     @Column(name = "recorded_at", nullable = false, updatable = false)
@@ -126,12 +126,12 @@ public class InstrumentPrice {
     public BigDecimal getPrice() { return price; }
     public String getCurrency() { return currency; }
     public String getSource() { return source; }
-    public PriceOrigin getOrigin() { return origin; }
-    public PriceType getPriceType() { return priceType; }
+    public PriceOrigin getOrigin() { return origin == null ? PriceOrigin.MANUAL : origin; }
+    public PriceType getPriceType() { return priceType == null ? PriceType.MANUAL : priceType; }
     public String getProviderReference() { return providerReference; }
     public String getMethodology() { return methodology; }
     public String getManualReason() { return manualReason; }
     public Instant getEffectiveAt() { return effectiveAt; }
-    public Instant getObservedAt() { return observedAt; }
+    public Instant getObservedAt() { return observedAt != null ? observedAt : (recordedAt != null ? recordedAt : effectiveAt); }
     public Instant getRecordedAt() { return recordedAt; }
 }
