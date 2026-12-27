@@ -48,7 +48,7 @@ public class InvestmentTransactionController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        InvestmentTransactionResult result = transactionService.create(
+        InvestmentTransactionResult result = transactionService.createWithAccount(
                 request.portfolioId(),
                 request.instrumentId(),
                 request.side(),
@@ -61,7 +61,8 @@ public class InvestmentTransactionController {
                 idempotencyKey,
                 request.allocationMethod(),
                 request.fixedIncomeTerms(),
-                request.confirmedShortQuantity()
+                request.confirmedShortQuantity(),
+                request.accountId()
         );
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(InvestmentTransactionResponse.from(result.transaction()));

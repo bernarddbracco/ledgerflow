@@ -18,6 +18,9 @@ public record CreateInvestmentTransactionRequest(
         UUID instrumentId,
 
         @NotNull
+        UUID accountId,
+
+        @NotNull
         InvestmentTransactionSide side,
 
         @NotNull
@@ -49,4 +52,19 @@ public record CreateInvestmentTransactionRequest(
         @Digits(integer = 16, fraction = 8)
         BigDecimal confirmedShortQuantity
 ) {
+    public CreateInvestmentTransactionRequest(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            LotAllocationMethod allocationMethod,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            BigDecimal confirmedShortQuantity) {
+        this(portfolioId, instrumentId, null, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, allocationMethod, fixedIncomeTerms, confirmedShortQuantity);
+    }
 }

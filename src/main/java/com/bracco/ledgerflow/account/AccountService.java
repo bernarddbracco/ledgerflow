@@ -2,6 +2,10 @@
 package com.bracco.ledgerflow.account;
 
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.institution.FinancialInstitution;
+import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
+import java.util.Currency;
+import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +18,13 @@ import java.util.UUID;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final FinancialInstitutionRepository institutionRepository;
 
-    public AccountService(AccountRepository accountRepository) {
+    public AccountService(
+            AccountRepository accountRepository,
+            FinancialInstitutionRepository institutionRepository) {
         this.accountRepository = accountRepository;
+        this.institutionRepository = institutionRepository;
     }
 
     @Transactional
@@ -25,6 +33,24 @@ public class AccountService {
             String accountHolder,
             BigDecimal initialBalance,
             User owner) {
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException("Account owner is required");
+        }
+        FinancialInstitution fallback = institutionRepository.findByCatalogKey("OTHER")
+                .orElseThrow(() -> new IllegalStateException("Fallback financial institution is missing"));
+        return createAccount(accountNumber, accountHolder, initialBalance, owner,
+                fallback.getId(), "BRL", AccountType.CHECKING);
+    }
+
+    @Transactional
+    public Account createAccount(
+            String accountNumber,
+            String accountHolder,
+            BigDecimal initialBalance,
+            User owner,
+            UUID institutionId,
+            String requestedCurrency,
+            AccountType accountType) {
 
         if (owner == null || owner.getId() == null) {
             throw new IllegalArgumentException(
@@ -37,15 +63,20 @@ public class AccountService {
         }
 
         if (initialBalance == null || initialBalance.signum() < 0) {
-            throw new IllegalArgumentException(
-                    "Initial balance cannot be negative");
+            throw new IllegalArgumentException("Initial balance cannot be negative");
         }
+        FinancialInstitution institution = institutionRepository.findByIdAndActiveTrue(institutionId)
+                .orElseThrow(() -> new IllegalArgumentException("Selected financial institution is not active"));
+        String currency = requestedCurrency == null ? "" : requestedCurrency.trim().toUpperCase(Locale.ROOT);
+        try {
+            Currency.getInstance(currency);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported ISO 4217 currency: " + currency);
+        }
+        if (accountType == null) throw new IllegalArgumentException("Account type is required");
 
         Account account = new Account(
-                accountNumber,
-                accountHolder,
-                initialBalance,
-                owner
+                accountNumber, accountHolder, initialBalance, owner, institution, currency, accountType
         );
 
         try {

@@ -18,14 +18,14 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
 
     boolean existsByInstrumentId(UUID instrumentId);
 
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Optional<InvestmentTransaction> findByOwnerIdAndIdempotencyKey(UUID ownerId, String idempotencyKey);
 
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Optional<InvestmentTransaction> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     @Query("""
             select transaction
             from InvestmentTransaction transaction
@@ -35,7 +35,7 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             @Param("id") UUID id,
             @Param("ownerId") UUID ownerId);
 
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     List<InvestmentTransaction> findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
             UUID portfolioId,
             UUID instrumentId,
@@ -43,11 +43,11 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             Instant createdAt);
 
 
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Page<InvestmentTransaction> findAllByOwnerIdOrderByTradeDateDescCreatedAtDesc(
             UUID ownerId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"portfolio", "instrument"})
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Page<InvestmentTransaction> findAllByOwnerIdAndPortfolioIdOrderByTradeDateDescCreatedAtDesc(
             UUID ownerId, UUID portfolioId, Pageable pageable);
 

@@ -82,6 +82,9 @@ public class TransferService {
         Account sourceAccount = firstId.equals(sourceAccountId) ? firstAccount : secondAccount;
         Account destinationAccount = firstId.equals(destinationAccountId) ? firstAccount : secondAccount;
 
+        if (!sourceAccount.getCurrency().equals(destinationAccount.getCurrency())) {
+            throw new IllegalArgumentException("Transfers between different currencies are not supported");
+        }
         if (sourceAccount.getBalance().compareTo(amount) < 0) {
             throw new InsufficientFundsException(sourceAccountId);
         }

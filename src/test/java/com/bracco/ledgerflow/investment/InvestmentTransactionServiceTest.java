@@ -13,6 +13,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.bracco.ledgerflow.account.Account;
+import com.bracco.ledgerflow.account.AccountType;
+import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -25,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +42,9 @@ class InvestmentTransactionServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private AccountRepository accountRepository;
 
     @Mock
     private PortfolioRepository portfolioRepository;
@@ -103,6 +110,30 @@ class InvestmentTransactionServiceTest {
         assertEquals(new BigDecimal("3.00000000"), transaction.getQuantity());
         assertEquals(new BigDecimal("74.00000000"), transaction.getNetAmount());
         assertEquals(LotAllocationMethod.FIFO, transaction.getAllocationMethod());
+    }
+
+    @Test
+    void shouldRequireSettlementAccountForNewTradeApiPath() {
+        assertThrows(IllegalArgumentException.class, () -> transactionService.createWithAccount(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("1"), new BigDecimal("10"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "missing-account", null, null, null, null));
+    }
+
+    @Test
+    void shouldRejectSettlementAccountWithDifferentCurrencyFromInstrument() {
+        UUID accountId = UUID.randomUUID();
+        Account usdAccount = new Account(
+                "USD001", "USD account", new BigDecimal("1000.00"), owner,
+                null, "USD", AccountType.CHECKING);
+        when(accountRepository.findByIdAndOwnerIdForUpdate(accountId, owner.getId()))
+                .thenReturn(Optional.of(usdAccount));
+
+        assertThrows(IllegalArgumentException.class, () -> transactionService.createWithAccount(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("1"), new BigDecimal("10"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "wrong-currency-account",
+                null, null, null, accountId));
     }
 
     @Test
