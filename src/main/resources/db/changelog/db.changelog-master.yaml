@@ -95,12 +95,23 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: 20261227-007-lot-allocation-immutability
+      id: 20261227-007-lot-allocation-immutability-function
       author: ledgerflow
-      comment: Prevent changes to persisted lot allocation history.
+      comment: Install the database-level guard for immutable lot allocation history.
       changes:
         - sqlFile:
-            path: sql/20261227-005-lot-allocation-immutability.sql
+            path: sql/20261227-005-lot-allocation-immutability-function.sql
             relativeToChangelogFile: true
             splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-008-lot-allocation-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates and deletes of persisted lot allocation history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-006-lot-allocation-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
             stripComments: false
