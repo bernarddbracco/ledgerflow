@@ -26,6 +26,7 @@ public record InvestmentTransactionResponse(
         LocalDate tradeDate,
         LocalDate settlementDate,
         InvestmentTransactionStatus status,
+        int revision,
         LotAllocationMethod allocationMethod,
         Instant createdAt
 ) {
@@ -48,6 +49,7 @@ public record InvestmentTransactionResponse(
                 transaction.getTradeDate(),
                 transaction.getSettlementDate(),
                 transaction.getStatus(),
+                transaction.getRevision(),
                 transaction.getAllocationMethod(),
                 transaction.getCreatedAt()
         );
