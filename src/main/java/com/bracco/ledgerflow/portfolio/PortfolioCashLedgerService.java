@@ -1,0 +1,258 @@
+package com.bracco.ledgerflow.portfolio;
+
+import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
+import com.bracco.ledgerflow.portfolio.dto.PortfolioCashLedgerEntryResponse;
+import com.bracco.ledgerflow.portfolio.dto.PortfolioCashSnapshotResponse;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Currency;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PortfolioCashLedgerService {
+    private static final int SCALE = 8;
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Sao_Paulo");
+
+    private final PortfolioRepository portfolioRepository;
+    private final JdbcTemplate jdbcTemplate;
+
+    public PortfolioCashLedgerService(PortfolioRepository portfolioRepository, JdbcTemplate jdbcTemplate) {
+        this.portfolioRepository = portfolioRepository;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Transactional
+    public PortfolioCashLedgerEntryResponse createEntry(
+            UUID portfolioId, UUID ownerId, CreatePortfolioCashEntryRequest request) {
+        requireIds(portfolioId, ownerId);
+        if (request == null) {
+            throw new IllegalArgumentException("Cash ledger entry is required");
+        }
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+        if (portfolio.getStatus() != PortfolioStatus.ACTIVE) {
+            throw new PortfolioArchivedException();
+        }
+
+        String currency = normalizeCurrency(request.currency());
+        BigDecimal amount = normalizeAmount(request.amount());
+        BigDecimal signedAmount = signedAmount(request.entryType(), amount);
+        String description = normalizeOptionalText(request.description());
+        String reason = request.reason().trim();
+        Instant createdAt = Instant.now();
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, actor, reason, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                id, ownerId, portfolioId, currency, request.entryType().name(),
+                request.effectiveDate(), signedAmount, description, ownerId.toString(), reason, createdAt);
+
+        rebuildCashSnapshots(portfolioId, currency);
+        return new PortfolioCashLedgerEntryResponse(
+                id, request.entryType().name(), request.effectiveDate(), currency,
+                signedAmount, description, null, null, null, ownerId.toString(), reason, createdAt);
+    }
+
+    @Transactional
+    public List<PortfolioCashSnapshotResponse> getCashHistory(
+            UUID portfolioId, UUID ownerId, String requestedCurrency) {
+        Portfolio portfolio = requirePortfolio(portfolioId, ownerId);
+        String currency = normalizeCurrency(
+                requestedCurrency == null || requestedCurrency.isBlank()
+                        ? portfolio.getBaseCurrency() : requestedCurrency);
+        rebuildCashSnapshots(portfolioId, currency);
+        return jdbcTemplate.query("""
+                SELECT reference_date, currency, opening_balance, inflows, outflows,
+                       closing_balance, calculation_version, calculated_at
+                FROM public.portfolio_cash_snapshots
+                WHERE portfolio_id = ? AND currency = ?
+                ORDER BY reference_date ASC
+                """, (rs, row) -> mapSnapshot(rs), portfolioId, currency);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PortfolioCashLedgerEntryResponse> getEntries(
+            UUID portfolioId, UUID ownerId, String requestedCurrency) {
+        Portfolio portfolio = requirePortfolio(portfolioId, ownerId);
+        String currency = requestedCurrency == null || requestedCurrency.isBlank()
+                ? null : normalizeCurrency(requestedCurrency);
+        if (currency == null) {
+            return jdbcTemplate.query("""
+                    SELECT id, entry_type, effective_date, currency, signed_amount, description,
+                           source_transaction_id, reverses_entry_id, correction_group_id,
+                           actor, reason, created_at
+                    FROM public.portfolio_cash_ledger_entries
+                    WHERE portfolio_id = ?
+                    ORDER BY effective_date DESC, created_at DESC, id DESC
+                    LIMIT 250
+                    """, (rs, row) -> mapEntry(rs), portfolioId);
+        }
+        return jdbcTemplate.query("""
+                SELECT id, entry_type, effective_date, currency, signed_amount, description,
+                       source_transaction_id, reverses_entry_id, correction_group_id,
+                       actor, reason, created_at
+                FROM public.portfolio_cash_ledger_entries
+                WHERE portfolio_id = ? AND currency = ?
+                ORDER BY effective_date DESC, created_at DESC, id DESC
+                LIMIT 250
+                """, (rs, row) -> mapEntry(rs), portfolioId, currency);
+    }
+
+    @Transactional
+    public void rebuildCashSnapshots(UUID portfolioId, String currency) {
+        Integer nextVersion = jdbcTemplate.queryForObject("""
+                SELECT COALESCE(MAX(calculation_version), 0) + 1
+                FROM public.portfolio_cash_snapshots
+                WHERE portfolio_id = ? AND currency = ?
+                """, Integer.class, portfolioId, currency);
+        List<LocalDate> range = jdbcTemplate.query("""
+                SELECT MIN(effective_date), MAX(effective_date)
+                FROM public.portfolio_cash_ledger_entries
+                WHERE portfolio_id = ? AND currency = ?
+                """, (rs, row) -> {
+                    java.sql.Date min = rs.getDate(1);
+                    java.sql.Date max = rs.getDate(2);
+                    return min == null || max == null ? List.<LocalDate>of()
+                            : List.of(min.toLocalDate(), max.toLocalDate());
+                }, portfolioId, currency).stream().findFirst().orElse(List.of());
+        jdbcTemplate.update("""
+                DELETE FROM public.portfolio_cash_snapshots
+                WHERE portfolio_id = ? AND currency = ?
+                """, portfolioId, currency);
+        if (range.isEmpty()) {
+            return;
+        }
+
+        LocalDate start = range.get(0);
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        if (start.isAfter(today)) {
+            return;
+        }
+        Map<LocalDate, DailyFlow> flows = new TreeMap<>();
+        jdbcTemplate.query("""
+                SELECT effective_date,
+                       COALESCE(SUM(CASE WHEN signed_amount > 0 THEN signed_amount ELSE 0 END), 0) AS inflows,
+                       COALESCE(SUM(CASE WHEN signed_amount < 0 THEN -signed_amount ELSE 0 END), 0) AS outflows
+                FROM public.portfolio_cash_ledger_entries
+                WHERE portfolio_id = ? AND currency = ? AND effective_date <= ?
+                GROUP BY effective_date
+                ORDER BY effective_date
+                """, rs -> flows.put(rs.getDate("effective_date").toLocalDate(),
+                        new DailyFlow(rs.getBigDecimal("inflows"), rs.getBigDecimal("outflows"))),
+                portfolioId, currency, today);
+
+        BigDecimal opening = BigDecimal.ZERO.setScale(SCALE);
+        int version = nextVersion == null ? 1 : nextVersion;
+        Instant calculatedAt = Instant.now();
+        for (LocalDate date = start; !date.isAfter(today); date = date.plusDays(1)) {
+            DailyFlow flow = flows.getOrDefault(date, DailyFlow.ZERO);
+            BigDecimal inflows = flow.inflows().setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal outflows = flow.outflows().setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal closing = opening.add(inflows).subtract(outflows).setScale(SCALE, RoundingMode.HALF_UP);
+            jdbcTemplate.update("""
+                    INSERT INTO public.portfolio_cash_snapshots (
+                        id, portfolio_id, reference_date, currency, opening_balance,
+                        inflows, outflows, closing_balance, calculation_version, calculated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    UUID.randomUUID(), portfolioId, date, currency, opening,
+                    inflows, outflows, closing, version, calculatedAt);
+            opening = closing;
+        }
+    }
+
+    private Portfolio requirePortfolio(UUID portfolioId, UUID ownerId) {
+        requireIds(portfolioId, ownerId);
+        return portfolioRepository.findByIdAndOwnerId(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+    }
+
+    private void requireIds(UUID portfolioId, UUID ownerId) {
+        if (portfolioId == null || ownerId == null) {
+            throw new IllegalArgumentException("Portfolio and owner are required");
+        }
+    }
+
+    private String normalizeCurrency(String value) {
+        String currency = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+        try {
+            Currency.getInstance(currency);
+            return currency;
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported ISO 4217 currency: " + currency);
+        }
+    }
+
+    private BigDecimal normalizeAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() == 0) {
+            throw new IllegalArgumentException("Cash amount must be non-zero");
+        }
+        try {
+            return amount.setScale(SCALE, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("Cash amount cannot have more than 8 decimal places");
+        }
+    }
+
+    private BigDecimal signedAmount(PortfolioCashEntryType type, BigDecimal amount) {
+        return switch (type) {
+            case CONTRIBUTION, DIVIDEND, INTEREST, AMORTIZATION -> {
+                if (amount.signum() < 0) throw new IllegalArgumentException(type + " amount must be positive");
+                yield amount;
+            }
+            case WITHDRAWAL, FEE, TAX -> {
+                if (amount.signum() < 0) throw new IllegalArgumentException(type + " amount must be positive");
+                yield amount.negate();
+            }
+            case ADJUSTMENT -> amount;
+        };
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim();
+        if (normalized.length() > 500) throw new IllegalArgumentException("Description cannot exceed 500 characters");
+        return normalized;
+    }
+
+    private PortfolioCashLedgerEntryResponse mapEntry(ResultSet rs) throws SQLException {
+        return new PortfolioCashLedgerEntryResponse(
+                rs.getObject("id", UUID.class), rs.getString("entry_type"),
+                rs.getDate("effective_date").toLocalDate(), rs.getString("currency"),
+                rs.getBigDecimal("signed_amount"), rs.getString("description"),
+                rs.getObject("source_transaction_id", UUID.class),
+                rs.getObject("reverses_entry_id", UUID.class),
+                rs.getObject("correction_group_id", UUID.class),
+                rs.getString("actor"), rs.getString("reason"),
+                rs.getTimestamp("created_at").toInstant());
+    }
+
+    private PortfolioCashSnapshotResponse mapSnapshot(ResultSet rs) throws SQLException {
+        return new PortfolioCashSnapshotResponse(
+                rs.getDate("reference_date").toLocalDate(), rs.getString("currency"),
+                rs.getBigDecimal("opening_balance"), rs.getBigDecimal("inflows"),
+                rs.getBigDecimal("outflows"), rs.getBigDecimal("closing_balance"),
+                rs.getInt("calculation_version"), rs.getTimestamp("calculated_at").toInstant());
+    }
+
+    private record DailyFlow(BigDecimal inflows, BigDecimal outflows) {
+        private static final DailyFlow ZERO =
+                new DailyFlow(BigDecimal.ZERO.setScale(SCALE), BigDecimal.ZERO.setScale(SCALE));
+    }
+}
