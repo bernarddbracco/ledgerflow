@@ -35,6 +35,12 @@ public class PortfolioCashLedgerService {
     }
 
     @Transactional
+    public void lockPortfolioForProjection(UUID portfolioId, UUID ownerId) {
+        portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+    }
+
+    @Transactional
     public PortfolioCashLedgerEntryResponse createEntry(
             UUID portfolioId, UUID ownerId, CreatePortfolioCashEntryRequest request) {
         requireIds(portfolioId, ownerId);
@@ -139,7 +145,8 @@ public class PortfolioCashLedgerService {
     @Transactional
     public List<PortfolioCashSnapshotResponse> getCashHistory(
             UUID portfolioId, UUID ownerId, String requestedCurrency) {
-        Portfolio portfolio = requirePortfolio(portfolioId, ownerId);
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
         String currency = normalizeCurrency(
                 requestedCurrency == null || requestedCurrency.isBlank()
                         ? portfolio.getBaseCurrency() : requestedCurrency);
