@@ -86,6 +86,9 @@ public class InvestmentTransaction {
     @Column(name = "allocation_method", length = 20)
     private LotAllocationMethod allocationMethod;
 
+    @Column(nullable = false)
+    private int revision = 1;
+
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
 
@@ -130,6 +133,39 @@ public class InvestmentTransaction {
         this.status = InvestmentTransactionStatus.CONFIRMED;
     }
 
+    public void correct(
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            BigDecimal grossAmount,
+            BigDecimal netAmount,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            LotAllocationMethod allocationMethod) {
+        if (side == null || quantity == null || quantity.signum() <= 0
+                || unitPrice == null || unitPrice.signum() <= 0
+                || fees == null || fees.signum() < 0
+                || grossAmount == null || grossAmount.signum() <= 0
+                || netAmount == null || netAmount.signum() <= 0
+                || tradeDate == null || settlementDate == null || settlementDate.isBefore(tradeDate)) {
+            throw new IllegalArgumentException("Corrected investment transaction values are invalid");
+        }
+        if (side == InvestmentTransactionSide.BUY && allocationMethod != null) {
+            throw new IllegalArgumentException("Lot allocation method only applies to sell transactions");
+        }
+        this.side = side;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.fees = fees;
+        this.grossAmount = grossAmount;
+        this.netAmount = netAmount;
+        this.tradeDate = tradeDate;
+        this.settlementDate = settlementDate;
+        this.allocationMethod = allocationMethod;
+        this.revision++;
+    }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
@@ -156,6 +192,7 @@ public class InvestmentTransaction {
         }
         this.allocationMethod = allocationMethod;
     }
+    public int getRevision() { return revision; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestFingerprint() { return requestFingerprint; }
     public Instant getCreatedAt() { return createdAt; }
