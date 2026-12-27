@@ -2,6 +2,9 @@ package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionResponse;
+import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
+import com.bracco.ledgerflow.portfolio.InvestmentTransactionReprocessingResult;
 import com.bracco.ledgerflow.outbox.OutboxEventService;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.portfolio.Portfolio;
@@ -51,7 +54,7 @@ public class InvestmentTransactionCorrectionService {
     }
 
     @Transactional
-    public InvestmentTransaction correct(
+    public CorrectInvestmentTransactionResponse correct(
             UUID transactionId, UUID ownerId, CorrectInvestmentTransactionRequest request) {
         if (transactionId == null || ownerId == null || request == null) {
             throw new IllegalArgumentException("Transaction, owner and correction request are required");
@@ -141,13 +144,18 @@ public class InvestmentTransactionCorrectionService {
                 UUID.randomUUID(), transactionId, nextRevision, actor, request.reason().trim(),
                 occurredAt, beforeValues, afterValues);
 
-        projectionService.rebuildAfterTransactionCorrection(
+        InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
         appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate);
         outboxEventService.recordInvestmentTransactionCorrected(
                 transaction, nextRevision, actor, request.reason().trim(), beforeValues, afterValues);
-        return transaction;
+        return new CorrectInvestmentTransactionResponse(
+                InvestmentTransactionResponse.from(transaction),
+                reprocessing.calculationRevision(),
+                reprocessing.status(),
+                reprocessing.reprocessedFrom(),
+                reprocessing.report());
     }
 
     @Transactional(readOnly = true)
