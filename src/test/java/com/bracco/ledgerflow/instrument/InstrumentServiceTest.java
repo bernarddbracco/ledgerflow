@@ -18,6 +18,12 @@ class InstrumentServiceTest {
     @Mock
     private InvestmentInstrumentRepository repository;
 
+    @Mock
+    private InstrumentPriceRepository priceRepository;
+
+    @Mock
+    private com.bracco.ledgerflow.investment.InvestmentTransactionRepository transactionRepository;
+
     @InjectMocks
     private InstrumentService instrumentService;
 
@@ -56,6 +62,21 @@ class InstrumentServiceTest {
                 instrumentService.create(
                         "petr4", "Petrobras PN", AssetClass.EQUITY,
                         "BRL", null, "Petrobras", "B3", null));
+    }
+
+
+    @Test
+    void shouldPreventCurrencyChangesAfterPriceHistoryExists() {
+        InvestmentInstrument existing = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        when(repository.findById(existing.getId())).thenReturn(Optional.of(existing));
+        when(priceRepository.existsByInstrumentId(existing.getId())).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                instrumentService.update(
+                        existing.getId(), "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                        "USD", null, "Petrobras", "B3", null));
     }
 
     @Test
