@@ -204,7 +204,11 @@ public class PortfolioCashLedgerService {
             throw new IllegalArgumentException("Cash amount must be non-zero");
         }
         try {
-            return amount.setScale(SCALE, RoundingMode.UNNECESSARY);
+            BigDecimal normalized = amount.setScale(SCALE, RoundingMode.UNNECESSARY);
+            if (normalized.precision() - normalized.scale() > 16) {
+                throw new IllegalArgumentException("Cash amount exceeds supported precision");
+            }
+            return normalized;
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException("Cash amount cannot have more than 8 decimal places");
         }
