@@ -251,10 +251,9 @@ public class PortfolioPosition {
     }
 
     private void updateMarketValuation() {
-        this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
-        this.unrealizedPnl = this.quantity.signum() < 0
-                ? this.costBasis.add(this.marketValue).setScale(SCALE, RoundingMode.HALF_UP)
-                : this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+        PositionValuation valuation = PositionValuation.calculate(quantity, costBasis, marketPrice);
+        this.marketValue = valuation.marketValue();
+        this.unrealizedPnl = valuation.unrealizedPnl();
     }
 
     public void resetForReprocessing(

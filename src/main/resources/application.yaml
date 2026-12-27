@@ -50,6 +50,9 @@ app:
   market-data:
     cvm:
       enabled: ${MARKET_DATA_CVM_ENABLED:false}
+      catalog-enabled: ${MARKET_DATA_CVM_CATALOG_ENABLED:false}
+      catalog-url: ${CVM_CATALOG_URL:https://dados.cvm.gov.br/dados/FI/CAD/DADOS/registro_fundo_classe.zip}
+      catalog-cron: ${CVM_CATALOG_CRON:0 30 8 * * TUE-SAT}
       metadata-url: ${CVM_METADATA_URL:https://dados.cvm.gov.br/api/3/action/package_show?id=fi-doc-inf_diario}
       cron: ${CVM_SYNC_CRON:0 15 9 * * MON-SAT}
     treasury-direct:

@@ -475,7 +475,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Retry policies.
 - [x] Dead Letter Topic configuration.
 - [x] Selected end-to-end event flow verification.
-- [ ] Expanded failure-injection and recovery testing.
+- [x] Expanded failure-injection and recovery testing.
 
 ### Phase 6 — Market Data
 - [ ] Provider registry.

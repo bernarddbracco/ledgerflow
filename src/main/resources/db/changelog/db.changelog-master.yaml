@@ -245,3 +245,25 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-020-portfolio-aliases-user-prices
+      author: ledgerflow
+      comment: Add portfolio aliases and separate user price observations without rewriting history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-020-portfolio-aliases-user-prices.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-021-instrument-identifiers
+      author: ledgerflow
+      comment: Preserve alternative codes and ISINs for persistent instrument identities.
+      changes:
+        - sqlFile:
+            path: sql/20261227-021-instrument-identifiers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false

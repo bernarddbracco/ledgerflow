@@ -8,9 +8,8 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record CreateInstrumentRequest(
-        @NotBlank
         @Size(max = 40)
-        @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
+        @Pattern(regexp = "|[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
         String code,
 
         @NotBlank
