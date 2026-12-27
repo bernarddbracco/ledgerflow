@@ -894,7 +894,7 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4">{money(lot.acquisitionUnitPrice, lot.currency)}</td>
                           <td className="px-5 py-4">
                             {lot.indexer ?? '—'}
-                            {lot.contractedRate !== null ? <p className="text-xs text-slate-500">{lot.contractedRate}%</p> : null}
+                            {lot.contractedRate !== null ? <p className="text-xs text-slate-500">Rate: {lot.contractedRate}</p> : null}
                           </td>
                           <td className="px-5 py-4">{lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</td>
                           <td className="px-5 py-4">
