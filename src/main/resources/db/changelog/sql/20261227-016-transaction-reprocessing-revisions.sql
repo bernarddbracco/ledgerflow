@@ -5,13 +5,13 @@ ALTER TABLE public.investment_transactions
         CHECK (projected_calculation_revision >= 0);
 
 -- Mark transactions whose original outbox events were already projected before this rollout.
-UPDATE public.investment_transactions transaction
+UPDATE public.investment_transactions tx
 SET projected_calculation_revision = 1
 WHERE EXISTS (
     SELECT 1
     FROM public.processed_domain_events processed
     WHERE processed.event_type = 'investment.transaction.created'
-      AND (processed.payload::jsonb -> 'data' ->> 'transactionId') = transaction.id::text
+      AND (processed.payload::jsonb -> 'data' ->> 'transactionId') = tx.id::text
 );
 
 ALTER TABLE public.investment_lots
