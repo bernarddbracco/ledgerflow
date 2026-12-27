@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.UpdateInvestmentLotTermsRequest;
+import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.user.User;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -53,6 +54,9 @@ public class InvestmentLotTermsService {
         InvestmentLot lot = lotRepository.findByIdAndPortfolioIdAndOwnerIdForUpdate(
                         lotId, portfolioId, owner.getId())
                 .orElseThrow(() -> new InvestmentLotNotFoundException(lotId));
+        if (lot.getInstrument().getAssetClass() != AssetClass.FIXED_INCOME) {
+            throw new IllegalArgumentException("Contract terms can only be edited for fixed-income assets");
+        }
 
         String indexer = normalizeIndexer(request.indexer());
         BigDecimal rate = normalizeRate(request.contractedRate());
