@@ -50,6 +50,11 @@ public class InstrumentService {
     public List<InvestmentInstrument> search(String query, AssetClass assetClass, InstrumentStatus status) {
         String normalizedSearch = query == null || query.isBlank() ? null : query.trim();
         InstrumentStatus effectiveStatus = status == null ? InstrumentStatus.ACTIVE : status;
+        if (normalizedSearch == null) {
+            return assetClass == null
+                    ? repository.findAllByStatusOrderByNameAsc(effectiveStatus)
+                    : repository.findAllByStatusAndAssetClassOrderByNameAsc(effectiveStatus, assetClass);
+        }
         return repository.search(effectiveStatus, assetClass, normalizedSearch);
     }
 
