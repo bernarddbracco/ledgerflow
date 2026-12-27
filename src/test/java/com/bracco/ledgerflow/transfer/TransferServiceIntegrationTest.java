@@ -459,6 +459,41 @@ class TransferServiceIntegrationTest {
         assertEquals(1, outboxEventRepository.count());
     }
 
+
+    @Test
+    void shouldProcessConcurrentInvestmentRequestsWithSameKeyOnlyOnce() throws Exception {
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var request = (java.util.concurrent.Callable<InvestmentTransactionResult>) () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start concurrent investment requests");
+                }
+                return createInvestmentTrade(
+                        InvestmentTransactionSide.BUY, "10", "20.00", "investment-concurrent-key");
+            };
+
+            Future<InvestmentTransactionResult> firstFuture = executor.submit(request);
+            Future<InvestmentTransactionResult> secondFuture = executor.submit(request);
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both investment requests should be ready");
+            start.countDown();
+
+            InvestmentTransactionResult first = firstFuture.get(10, TimeUnit.SECONDS);
+            InvestmentTransactionResult second = secondFuture.get(10, TimeUnit.SECONDS);
+
+            assertEquals(first.transaction().getId(), second.transaction().getId());
+            assertEquals(1, (int) (first.replayed() ? 0 : 1) + (second.replayed() ? 0 : 1));
+            assertEquals(1, investmentTransactionRepository.count());
+            assertEquals(1, outboxEventRepository.count());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     private InvestmentTransactionResult createInvestmentTrade(
             InvestmentTransactionSide side, String quantity, String unitPrice, String idempotencyKey) {
         return investmentTransactionService.create(
