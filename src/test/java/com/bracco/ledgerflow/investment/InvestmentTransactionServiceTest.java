@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,6 +18,7 @@ import com.bracco.ledgerflow.outbox.OutboxEventService;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioRepository;
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -30,6 +32,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class InvestmentTransactionServiceTest {
+
+    @Mock
+    private UserRepository userRepository;
 
     @Mock
     private PortfolioRepository portfolioRepository;
@@ -60,9 +65,10 @@ class InvestmentTransactionServiceTest {
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
 
-        when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
+        lenient().when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
+        lenient().when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
                 .thenReturn(Optional.of(portfolio));
-        when(instrumentRepository.findById(instrument.getId()))
+        lenient().when(instrumentRepository.findById(instrument.getId()))
                 .thenReturn(Optional.of(instrument));
     }
 
