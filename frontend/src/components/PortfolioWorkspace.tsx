@@ -223,6 +223,7 @@ export default function PortfolioWorkspace({
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
   const [lots, setLots] = useState<InvestmentLot[]>([])
   const [editingLot, setEditingLot] = useState<InvestmentLot | null>(null)
+  const [contractedRateDraft, setContractedRateDraft] = useState('')
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
@@ -575,7 +576,7 @@ export default function PortfolioWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             indexer: editingLot.indexer || null,
-            contractedRate: editingLot.contractedRate === null ? null : String(editingLot.contractedRate),
+            contractedRate: contractedRateDraft === '' ? null : contractedRateDraft,
             contractedRateUnit: editingLot.contractedRateUnit,
             maturityDate: editingLot.maturityDate || null,
             dayCountConvention: editingLot.dayCountConvention,
@@ -903,7 +904,7 @@ export default function PortfolioWorkspace({
                       <input maxLength={30} className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value } : current)} placeholder="e.g. CDI, IPCA, PREFIXED" />
                     </Field>
                     <Field label="Contracted rate">
-                      <input type="number" min="0" step="0.0000000001" className={inputClass} value={editingLot.contractedRate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, contractedRate: event.target.value === '' ? null : Number(event.target.value) } : current)} />
+                      <input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRateDraft} onChange={event => setContractedRateDraft(event.target.value)} />
                     </Field>
                     <Field label="Rate unit">
                       <select className={inputClass} value={editingLot.contractedRateUnit ?? ''} onChange={event => setEditingLot(current => current ? { ...current, contractedRateUnit: (event.target.value || null) as InvestmentLot['contractedRateUnit'] } : current)}>
@@ -987,7 +988,7 @@ export default function PortfolioWorkspace({
                             </span>
                           </td>
                           <td className="px-5 py-4">
-                            <button type="button" onClick={() => setEditingLot(lot)} className={secondaryButtonClass}>Edit terms</button>
+                            <button type="button" onClick={() => { setEditingLot(lot); setContractedRateDraft(lot.contractedRate === null ? '' : String(lot.contractedRate)) }} className={secondaryButtonClass}>Edit terms</button>
                           </td>
                         </tr>
                       )
