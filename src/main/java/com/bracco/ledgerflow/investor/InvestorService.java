@@ -125,13 +125,25 @@ public class InvestorService {
         return new InvestorData(
                 type,
                 normalizedName,
-                Normalizer.normalize(normalizedName, Normalizer.Form.NFD)
-                        .replaceAll("\\p{M}+", "")
-                        .toLowerCase(Locale.ROOT),
+                normalizeName(normalizedName),
                 normalizedDocument,
                 normalizedEmail,
                 normalizedPhone
         );
+    }
+
+    private String normalizeName(String name) {
+        return Normalizer.normalize(name, Normalizer.Form.NFD)
+                .codePoints()
+                .filter(codePoint -> {
+                    int characterType = Character.getType(codePoint);
+                    return characterType != Character.NON_SPACING_MARK
+                            && characterType != Character.COMBINING_SPACING_MARK
+                            && characterType != Character.ENCLOSING_MARK;
+                })
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString()
+                .toLowerCase(Locale.ROOT);
     }
 
     private String normalizeDocument(InvestorType type, String documentNumber) {
