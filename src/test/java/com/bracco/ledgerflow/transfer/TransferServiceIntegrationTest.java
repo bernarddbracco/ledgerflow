@@ -327,6 +327,20 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    void shouldRejectTransferBetweenDifferentCurrencies() {
+        Account usdAccount = accountRepository.saveAndFlush(new Account(
+                "USD001", "USD Account", new BigDecimal("500.00"), testUser,
+                institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                "USD", AccountType.CHECKING));
+
+        assertThrows(IllegalArgumentException.class, () -> transferService.transfer(
+                sourceAccount.getId(), usdAccount.getId(), new BigDecimal("10.00"),
+                testUser, java.util.UUID.randomUUID().toString()));
+        assertEquals(new BigDecimal("1000.00"), accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance());
+        assertEquals(0, transferRepository.count());
+    }
+
+    @Test
     void shouldRecordKafkaEventOnlyOnceWhenDeliveryIsRepeated() {
         var eventId = java.util.UUID.randomUUID();
         String payload = "{\"eventId\":\"" + eventId
