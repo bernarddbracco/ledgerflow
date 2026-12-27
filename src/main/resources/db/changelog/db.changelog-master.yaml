@@ -137,3 +137,23 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: false
             stripComments: false
+
+  - changeSet:
+      id: 20261227-011-portfolio-daily-history
+      author: ledgerflow
+      comment: Add append-only transaction audit, portfolio cash ledger, and rebuildable daily position and cash snapshots.
+      preConditions:
+        - onFail: HALT
+        - onError: HALT
+        - tableExists:
+            schemaName: public
+            tableName: investment_transactions
+        - tableExists:
+            schemaName: public
+            tableName: portfolio_positions
+      changes:
+        - sqlFile:
+            path: sql/20261227-009-portfolio-daily-history.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
