@@ -86,14 +86,14 @@ class LiquibaseBootstrapIntegrationTest {
         jdbc.update(
                 "INSERT INTO instrument_prices "
                         + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
-                        + "VALUES (?, 'BRL', CURRENT_TIMESTAMP, 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
+                        + "VALUES (?, 'BRL', TIMESTAMPTZ '2026-12-27 12:00:00-03', 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
                 java.util.UUID.randomUUID(), instrumentId);
         java.util.UUID duplicatePriceId = java.util.UUID.randomUUID();
         jdbc.update(
                 "INSERT INTO instrument_prices "
                         + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
-                        + "VALUES (?, 'BRL', CURRENT_TIMESTAMP + INTERVAL '2 hours', 12.75, "
-                        + "CURRENT_TIMESTAMP + INTERVAL '2 hours', 'MANUAL', ?)",
+                        + "VALUES (?, 'BRL', TIMESTAMPTZ '2026-12-27 14:00:00-03', 12.75, "
+                        + "CURRENT_TIMESTAMP + INTERVAL '2 seconds', 'MANUAL', ?)",
                 duplicatePriceId, instrumentId);
 
         java.util.UUID ownerId = java.util.UUID.randomUUID();
