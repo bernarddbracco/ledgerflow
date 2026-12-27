@@ -13,6 +13,7 @@ import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.InvestmentLotNotFoundException;
 import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
@@ -180,6 +181,13 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request.getRequestURI()
         );
+    }
+
+    @ExceptionHandler(InvestmentLotNotFoundException.class)
+    public ResponseEntity<ApiError> handleInvestmentLotNotFound(
+            InvestmentLotNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(InvestmentTransactionNotFoundException.class)
