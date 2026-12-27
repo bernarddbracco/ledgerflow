@@ -22,6 +22,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.annotation.Transactional;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 
@@ -190,7 +191,13 @@ public class InvestmentTransactionService {
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
         if (side == InvestmentTransactionSide.SELL) {
-            java.sql.Timestamp baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
+            java.sql.Timestamp baselineTimestamp;
+            try {
+                baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
+            } catch (DataAccessException exception) {
+                if (!isMissingLiquibaseHistory(exception)) throw exception;
+                baselineTimestamp = null;
+            }
             java.time.Instant legacyBaselineAt = baselineTimestamp == null
                     ? lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId)
                     : baselineTimestamp.toInstant();
@@ -323,6 +330,17 @@ public class InvestmentTransactionService {
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(field + " cannot have more than 8 decimal places");
         }
+    }
+
+    private boolean isMissingLiquibaseHistory(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (message != null && message.contains("databasechangelog")
+                    && message.contains("does not exist")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void ensureSupportedMoneyPrecision(BigDecimal amount, String field) {
