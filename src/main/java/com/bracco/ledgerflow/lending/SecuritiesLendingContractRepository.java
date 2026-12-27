@@ -15,6 +15,20 @@ public interface SecuritiesLendingContractRepository extends JpaRepository<Secur
     List<SecuritiesLendingContract> findAllByOwnerIdAndPortfolioIdOrderByStartDateDescCreatedAtDesc(
             UUID ownerId, UUID portfolioId);
 
+    @Query("""
+            select coalesce(sum(contract.quantity), 0)
+            from SecuritiesLendingContract contract
+            where contract.owner.id = :ownerId
+              and contract.portfolio.id = :portfolioId
+              and contract.instrument.id = :instrumentId
+              and contract.direction = com.bracco.ledgerflow.lending.LendingDirection.LEND
+              and contract.status = com.bracco.ledgerflow.lending.SecuritiesLendingStatus.OPEN
+            """)
+    java.math.BigDecimal sumOpenLentQuantity(
+            @Param("ownerId") UUID ownerId,
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     @Query("""
