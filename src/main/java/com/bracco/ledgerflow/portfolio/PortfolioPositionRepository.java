@@ -23,6 +23,15 @@ public interface PortfolioPositionRepository extends JpaRepository<PortfolioPosi
             @Param("instrumentId") UUID instrumentId
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select position
+            from PortfolioPosition position
+            where position.instrument.id = :instrumentId
+            order by position.portfolio.id
+            """)
+    List<PortfolioPosition> findAllByInstrumentIdForUpdate(@Param("instrumentId") UUID instrumentId);
+
     @Query("""
             select position
             from PortfolioPosition position
