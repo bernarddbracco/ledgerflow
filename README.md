@@ -21,6 +21,8 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Java 25 and Spring Boot 4 REST API.
 - PostgreSQL integration with Spring Data JPA and Hibernate.
 - Account creation and retrieval.
+- Owner-scoped portfolio management API (create, list, read, update and archive).
+- Portfolio base-currency validation using ISO 4217 currency codes.
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
