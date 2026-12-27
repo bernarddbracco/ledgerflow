@@ -110,6 +110,14 @@ class InvestmentTransactionServiceTest {
     }
 
     @Test
+    void shouldRequireSettlementAccountForNewTradeApiPath() {
+        assertThrows(IllegalArgumentException.class, () -> transactionService.createWithAccount(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("1"), new BigDecimal("10"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "missing-account", null, null, null, null));
+    }
+
+    @Test
     void shouldCreateBuyTransactionAndPublishOutboxEvent() {
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-001"))
                 .thenReturn(Optional.empty());
