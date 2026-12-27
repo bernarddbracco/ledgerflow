@@ -129,6 +129,9 @@ type InvestmentLot = {
 }
 
 type PriceAuditEntry = { id: string; instrumentPriceId: string; action: string; actor: string; reason: string; occurredAt: string; previousPrice: number | null; newPrice: number | null; previousEffectiveAt: string | null; newEffectiveAt: string | null; relatedPriceId: string | null }
+type CashEntryType = 'CONTRIBUTION' | 'WITHDRAWAL' | 'DIVIDEND' | 'INTEREST' | 'AMORTIZATION' | 'FEE' | 'TAX' | 'ADJUSTMENT'
+type CashLedgerEntry = { id: string; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; actor: string; reason: string; createdAt: string }
+type CashSnapshot = { referenceDate: string; currency: string; openingBalance: number; inflows: number; outflows: number; closingBalance: number; calculationVersion: number; calculatedAt: string }
 
 type InstrumentPrice = {
   id: string
@@ -152,7 +155,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -236,6 +239,14 @@ export default function PortfolioWorkspace({
   const [editingLot, setEditingLot] = useState<InvestmentLot | null>(null)
   const [contractedRateDraft, setContractedRateDraft] = useState('')
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
+  const [cashEntries, setCashEntries] = useState<CashLedgerEntry[]>([])
+  const [cashSnapshots, setCashSnapshots] = useState<CashSnapshot[]>([])
+  const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
+  const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [cashCurrency, setCashCurrency] = useState('BRL')
+  const [cashAmount, setCashAmount] = useState('')
+  const [cashDescription, setCashDescription] = useState('')
+  const [cashReason, setCashReason] = useState('')
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
   const [selectedInstrumentId, setSelectedInstrumentId] = useState('')
@@ -415,6 +426,24 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedInstrumentId])
 
+  const loadCashData = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setCashEntries([])
+      setCashSnapshots([])
+      return
+    }
+    try {
+      const [entries, snapshots] = await Promise.all([
+        request<CashLedgerEntry[]>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`),
+        request<CashSnapshot[]>(`/api/portfolios/${selectedPortfolioId}/cash-history?currency=${encodeURIComponent(cashCurrency)}`),
+      ])
+      setCashEntries(entries)
+      setCashSnapshots(snapshots)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load cash history.')
+    }
+  }, [request, selectedPortfolioId, cashCurrency])
+
   const refreshMasterData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -441,7 +470,12 @@ export default function PortfolioWorkspace({
     void loadPrices()
   }, [loadPrices])
 
+  useEffect(() => {
+    if (tab === 'cash' && selectedPortfolioId) void loadCashData()
+  }, [tab, selectedPortfolioId, loadCashData])
+
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
+  useEffect(() => { if (selectedPortfolio?.baseCurrency) setCashCurrency(selectedPortfolio.baseCurrency) }, [selectedPortfolio?.baseCurrency])
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
   const latestPriorPrice = prices
     .filter(item => item.status === 'ACTIVE' && marketDate(item.effectiveAt) < priceEffectiveAt)
@@ -789,6 +823,40 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function submitCashEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId) {
+      setFormError('Select a portfolio first.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<CashLedgerEntry>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entryType: cashEntryType,
+          effectiveDate: cashEffectiveDate,
+          currency: cashCurrency,
+          amount: cashAmount,
+          description: cashDescription,
+          reason: cashReason,
+        }),
+      })
+      setCashAmount('')
+      setCashDescription('')
+      setCashReason('')
+      await loadCashData()
+      setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
+      onSuccess('Cash ledger movement recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record cash movement.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function showPriceAudit(item: InstrumentPrice) {
     setAuditPriceId(item.id)
     try {
@@ -831,6 +899,7 @@ export default function PortfolioWorkspace({
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
+    { id: 'cash', label: 'Cash history', icon: <Wallet size={17} /> },
   ]
 
   return (
