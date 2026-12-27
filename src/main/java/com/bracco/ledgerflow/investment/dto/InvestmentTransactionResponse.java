@@ -1,0 +1,52 @@
+package com.bracco.ledgerflow.investment.dto;
+
+import com.bracco.ledgerflow.investment.InvestmentTransaction;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record InvestmentTransactionResponse(
+        UUID id,
+        UUID portfolioId,
+        String portfolioName,
+        UUID instrumentId,
+        String instrumentCode,
+        String instrumentName,
+        InvestmentTransactionSide side,
+        BigDecimal quantity,
+        BigDecimal unitPrice,
+        BigDecimal fees,
+        BigDecimal grossAmount,
+        BigDecimal netAmount,
+        String currency,
+        LocalDate tradeDate,
+        LocalDate settlementDate,
+        InvestmentTransactionStatus status,
+        Instant createdAt
+) {
+
+    public static InvestmentTransactionResponse from(InvestmentTransaction transaction) {
+        return new InvestmentTransactionResponse(
+                transaction.getId(),
+                transaction.getPortfolio().getId(),
+                transaction.getPortfolio().getName(),
+                transaction.getInstrument().getId(),
+                transaction.getInstrument().getCode(),
+                transaction.getInstrument().getName(),
+                transaction.getSide(),
+                transaction.getQuantity(),
+                transaction.getUnitPrice(),
+                transaction.getFees(),
+                transaction.getGrossAmount(),
+                transaction.getNetAmount(),
+                transaction.getCurrency(),
+                transaction.getTradeDate(),
+                transaction.getSettlementDate(),
+                transaction.getStatus(),
+                transaction.getCreatedAt()
+        );
+    }
+}

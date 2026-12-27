@@ -1,0 +1,209 @@
+package com.bracco.ledgerflow.instrument;
+
+import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import java.util.Currency;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InstrumentService {
+
+    private final InvestmentInstrumentRepository repository;
+    private final InstrumentPriceRepository priceRepository;
+    private final InvestmentTransactionRepository transactionRepository;
+
+    public InstrumentService(
+            InvestmentInstrumentRepository repository,
+            InstrumentPriceRepository priceRepository,
+            InvestmentTransactionRepository transactionRepository) {
+        this.repository = repository;
+        this.priceRepository = priceRepository;
+        this.transactionRepository = transactionRepository;
+    }
+
+    @Transactional
+    public InvestmentInstrument create(
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate) {
+        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
+        ensureUnique(data, null);
+        try {
+            return repository.saveAndFlush(new InvestmentInstrument(
+                    data.code(), data.normalizedCode(), data.name(), data.assetClass(),
+                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate()));
+        } catch (DataIntegrityViolationException exception) {
+            throw translateConstraint(exception, data.code(), data.isin());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvestmentInstrument> search(String query, AssetClass assetClass, InstrumentStatus status) {
+        String normalizedSearch = query == null || query.isBlank() ? null : query.trim();
+        InstrumentStatus effectiveStatus = status == null ? InstrumentStatus.ACTIVE : status;
+        return repository.search(effectiveStatus, assetClass, normalizedSearch);
+    }
+
+    @Transactional(readOnly = true)
+    public InvestmentInstrument getById(UUID id) {
+        return repository.findById(id).orElseThrow(() -> new InstrumentNotFoundException(id));
+    }
+
+    @Transactional
+    public InvestmentInstrument update(
+            UUID id,
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate) {
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
+        InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
+        if (!instrument.getCurrency().equals(data.currency())
+                && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
+            throw new IllegalArgumentException(
+                    "Instrument currency cannot be changed after price or transaction history exists");
+        }
+        ensureUnique(data, id);
+        try {
+            instrument.updateDetails(
+                    data.code(), data.normalizedCode(), data.name(), data.assetClass(),
+                    data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate());
+            return repository.saveAndFlush(instrument);
+        } catch (DataIntegrityViolationException exception) {
+            throw translateConstraint(exception, data.code(), data.isin());
+        }
+    }
+
+    @Transactional
+    public InvestmentInstrument deactivate(UUID id) {
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
+        instrument.deactivate();
+        return instrument;
+    }
+
+    @Transactional
+    public InvestmentInstrument activate(UUID id) {
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
+        instrument.activate();
+        return instrument;
+    }
+
+    private InstrumentData normalize(
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate) {
+        if (code == null || code.isBlank() || code.trim().length() > 40) {
+            throw new IllegalArgumentException("Instrument code is required and must not exceed 40 characters");
+        }
+        if (name == null || name.isBlank() || name.trim().length() > 150) {
+            throw new IllegalArgumentException("Instrument name is required and must not exceed 150 characters");
+        }
+        if (assetClass == null) {
+            throw new IllegalArgumentException("Instrument asset class is required");
+        }
+
+        String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
+        if (!normalizedCode.matches("[A-Z0-9][A-Z0-9._-]{0,39}")) {
+            throw new IllegalArgumentException("Instrument code contains unsupported characters");
+        }
+        String normalizedCurrency = currency == null || currency.isBlank()
+                ? "BRL" : currency.trim().toUpperCase(Locale.ROOT);
+        try {
+            Currency.getInstance(normalizedCurrency);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported ISO 4217 currency: " + normalizedCurrency);
+        }
+
+        String normalizedIsin = isin == null || isin.isBlank()
+                ? null : isin.trim().toUpperCase(Locale.ROOT);
+        if (normalizedIsin != null && !normalizedIsin.matches("[A-Z0-9]{12}")) {
+            throw new IllegalArgumentException("ISIN must contain 12 alphanumeric characters");
+        }
+
+        return new InstrumentData(
+                normalizedCode,
+                normalizedCode.toLowerCase(Locale.ROOT),
+                name.trim(),
+                assetClass,
+                normalizedCurrency,
+                normalizedIsin,
+                normalizeOptional(issuer, 150, "Issuer"),
+                normalizeOptional(exchange, 30, "Exchange"),
+                maturityDate
+        );
+    }
+
+    private void ensureUnique(InstrumentData data, UUID currentId) {
+        repository.findByNormalizedCode(data.normalizedCode()).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new InstrumentAlreadyExistsException(data.code());
+            }
+        });
+        if (data.isin() != null && repository.existsByIsin(data.isin())) {
+            boolean sameInstrument = currentId != null
+                    && repository.findById(currentId).map(existing -> data.isin().equals(existing.getIsin())).orElse(false);
+            if (!sameInstrument) {
+                throw new InstrumentAlreadyExistsException(data.isin());
+            }
+        }
+    }
+
+    private String normalizeOptional(String value, int maxLength, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new IllegalArgumentException(field + " cannot exceed " + maxLength + " characters");
+        }
+        return normalized;
+    }
+
+    private RuntimeException translateConstraint(
+            DataIntegrityViolationException exception,
+            String code,
+            String isin) {
+        String message = exception.getMostSpecificCause() == null
+                ? exception.getMessage() : exception.getMostSpecificCause().getMessage();
+        if (message != null && message.contains("uk_instruments_isin")) {
+            return new InstrumentAlreadyExistsException(isin);
+        }
+        if (message != null && message.contains("uk_instruments_normalized_code")) {
+            return new InstrumentAlreadyExistsException(code);
+        }
+        return exception;
+    }
+
+    private record InstrumentData(
+            String code,
+            String normalizedCode,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate) {
+    }
+}

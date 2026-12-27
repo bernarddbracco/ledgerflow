@@ -12,6 +12,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
+import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.InstrumentInactiveException;
+import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
+import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
+import com.bracco.ledgerflow.investor.InvestorAlreadyExistsException;
+import com.bracco.ledgerflow.investor.InvestorArchivedException;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceNotFoundException;
+import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
+import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
+import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
 import com.bracco.ledgerflow.user.EmailDeliveryException;
@@ -63,6 +76,76 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, exception.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(PortfolioAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicatePortfolio(
+            PortfolioAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(PortfolioArchivedException.class)
+    public ResponseEntity<ApiError> handleArchivedPortfolio(
+            PortfolioArchivedException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(PortfolioNotFoundException.class)
+    public ResponseEntity<ApiError> handlePortfolioNotFound(
+            PortfolioNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInstrument(
+            InstrumentAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInvestor(
+            InvestorAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorNotFoundException.class)
+    public ResponseEntity<ApiError> handleInvestorNotFound(
+            InvestorNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvestorArchivedException.class)
+    public ResponseEntity<ApiError> handleArchivedInvestor(
+            InvestorArchivedException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentPriceAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInstrumentPrice(
+            InstrumentPriceAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentPriceNotFoundException.class)
+    public ResponseEntity<ApiError> handleInstrumentPriceNotFound(
+            InstrumentPriceNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentNotFoundException.class)
+    public ResponseEntity<ApiError> handleInstrumentNotFound(
+            InstrumentNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler(AccountAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleDuplicateAccount(
             AccountAlreadyExistsException exception,
@@ -97,6 +180,27 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request.getRequestURI()
         );
+    }
+
+    @ExceptionHandler(InvestmentTransactionNotFoundException.class)
+    public ResponseEntity<ApiError> handleInvestmentTransactionNotFound(
+            InvestmentTransactionNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentInactiveException.class)
+    public ResponseEntity<ApiError> handleInactiveInstrument(
+            InstrumentInactiveException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InsufficientPositionException.class)
+    public ResponseEntity<ApiError> handleInsufficientPosition(
+            InsufficientPositionException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(IdempotencyConflictException.class)

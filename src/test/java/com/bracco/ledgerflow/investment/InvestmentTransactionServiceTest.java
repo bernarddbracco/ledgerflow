@@ -1,0 +1,157 @@
+package com.bracco.ledgerflow.investment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.outbox.OutboxEventService;
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class InvestmentTransactionServiceTest {
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private PortfolioRepository portfolioRepository;
+
+    @Mock
+    private InvestmentInstrumentRepository instrumentRepository;
+
+    @Mock
+    private InvestmentTransactionRepository transactionRepository;
+
+    @Mock
+    private OutboxEventService outboxEventService;
+
+    @InjectMocks
+    private InvestmentTransactionService transactionService;
+
+    private User owner;
+    private Portfolio portfolio;
+    private InvestmentInstrument instrument;
+    private final LocalDate tradeDate = LocalDate.of(2026, 12, 26);
+    private final LocalDate settlementDate = LocalDate.of(2026, 12, 29);
+
+    @BeforeEach
+    void setUp() {
+        owner = new User("Investment Owner", null);
+        portfolio = new Portfolio("Long Term", "long term", null, "BRL", owner);
+        instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+
+        lenient().when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
+        lenient().when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
+                .thenReturn(Optional.of(portfolio));
+        lenient().when(instrumentRepository.findByIdForUpdate(instrument.getId()))
+                .thenReturn(Optional.of(instrument));
+    }
+
+    @Test
+    void shouldCreateBuyTransactionAndPublishOutboxEvent() {
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-001"))
+                .thenReturn(Optional.empty());
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
+        when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+
+        InvestmentTransactionResult result = transactionService.create(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("10"), new BigDecimal("20.50"), new BigDecimal("1.25"),
+                tradeDate, settlementDate, owner, "buy-001");
+
+        assertFalse(result.replayed());
+        assertEquals(new BigDecimal("205.00000000"), result.transaction().getGrossAmount());
+        assertEquals(new BigDecimal("206.25000000"), result.transaction().getNetAmount());
+        assertEquals("BRL", result.transaction().getCurrency());
+        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction());
+    }
+
+    @Test
+    void shouldReplaySameIdempotencyKeyWithoutPublishingAnotherEvent() {
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "buy-replay"))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+        when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+
+        InvestmentTransactionResult first = transactionService.create(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("10"), new BigDecimal("20"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "buy-replay");
+        InvestmentTransactionResult replay = transactionService.create(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("10"), new BigDecimal("20"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "buy-replay");
+
+        assertFalse(first.replayed());
+        assertTrue(replay.replayed());
+        assertEquals(first.transaction().getId(), replay.transaction().getId());
+        verify(outboxEventService, times(1)).recordInvestmentTransactionCreated(any());
+    }
+
+    @Test
+    void shouldRejectSaleWhenAvailablePositionIsInsufficient() {
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "sell-001"))
+                .thenReturn(Optional.empty());
+        when(transactionRepository.calculateNetQuantity(
+                portfolio.getId(), instrument.getId(),
+                InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
+                .thenReturn(new BigDecimal("2.00000000"));
+
+        assertThrows(InsufficientPositionException.class, () ->
+                transactionService.create(
+                        portfolio.getId(), instrument.getId(), InvestmentTransactionSide.SELL,
+                        new BigDecimal("3"), new BigDecimal("20"), BigDecimal.ZERO,
+                        tradeDate, settlementDate, owner, "sell-001"));
+
+        verify(transactionRepository, never()).saveAndFlush(any());
+        verify(outboxEventService, never()).recordInvestmentTransactionCreated(any());
+    }
+
+    @Test
+    void shouldRejectSettlementDateBeforeTradeDate() {
+        assertThrows(IllegalArgumentException.class, () ->
+                transactionService.create(
+                        portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
+                        new BigDecimal("1"), new BigDecimal("10"), BigDecimal.ZERO,
+                        settlementDate, tradeDate, owner, "invalid-date"));
+    }
+}

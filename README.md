@@ -21,6 +21,22 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Java 25 and Spring Boot 4 REST API.
 - PostgreSQL integration with Spring Data JPA and Hibernate.
 - Account creation and retrieval.
+- Owner-scoped portfolio management API (create, list, read, update and archive).
+- Portfolio base-currency validation using ISO 4217 currency codes.
+- Portfolios can be linked to an active investor owned by the authenticated user.
+- Investment instrument catalog with asset-class, currency, issuer, ISIN and maturity metadata.
+- Instrument search and lifecycle management (activate/deactivate).
+- Owner-scoped investment transaction history with BUY/SELL operations, 8-decimal precision, fees and trade/settlement dates.
+- Idempotent investment transaction creation with portfolio-level locking and insufficient-position protection.
+- Transactional Outbox events for investment transaction creation.
+- Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
+- Event-driven portfolio position projection with weighted average cost, cost basis and realized P&L.
+- Instrument price history with source, currency and effective timestamp.
+- Event-driven mark-to-market valuation with market value and unrealized P&L.
+- Portfolio position API with owner-scoped access.
+- Investor/client registry for individuals and institutions, including CPF/CNPJ check-digit validation.
+- Owner-scoped investor records with duplicate identity protection and portfolio association.
+- CPF/CNPJ values are masked in API responses and omitted from duplicate-error messages. The demo still stores normalized document digits in PostgreSQL; field-level encryption and key management are required before production use.
 - Email and password authentication.
 - Email verification and password recovery flows.
 - Google OAuth 2.0 / OpenID Connect login.
@@ -40,13 +56,26 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Frontend deployment on Cloudflare Workers.
 - PostgreSQL hosting with Neon.
 
+### Implemented (event-driven foundation)
+
+- Apache Kafka producer configuration with idempotent producer settings.
+- PostgreSQL Transactional Outbox persisted atomically with completed transfers.
+- Scheduled outbox publisher with row-level batch locking using SKIP LOCKED.
+- Retry scheduling with bounded exponential backoff and retained failure details.
+- Versioned event envelope with event ID, event type, schema version and aggregate metadata.
+- Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
+- Kafka consumer with manual offset acknowledgement and bounded retry handling.
+- PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
+- Investment transaction and market price events update portfolio projections in the same database transaction as the inbox claim.
+- Stale market-price events are ignored so older snapshots cannot roll valuations backwards.
+- Retry handling with a dedicated Dead Letter Topic after repeated failures.
+- Integration coverage for atomic outbox persistence, duplicate deliveries, projection rollback and position calculations.
+
 ### Planned
 
-- Apache Kafka integration.
-- Transactional Outbox Pattern.
-- Asynchronous transfer event processing.
-- Consumer idempotency.
-- Retry policies and Dead Letter Queues.
+- Fixed-income yield curves, accrued interest and mark-to-curve valuation.
+- FX conversion for portfolios with multiple instrument currencies.
+- Operational monitoring for consumer lag, retry volume and dead-letter events.
 - OpenTelemetry instrumentation.
 - Distributed tracing and metrics.
 - Jaeger, Prometheus, and Grafana.
@@ -126,7 +155,7 @@ Pessimistic locking and a consistent account-locking order help protect against 
 
 Idempotency keys prevent duplicate processing when clients retry requests after network failures or uncertain responses.
 
-This is the current synchronous implementation. Kafka-based asynchronous processing and the Transactional Outbox Pattern are planned architectural evolutions.
+The transfer flow also persists an outbox event in the same PostgreSQL transaction. A separate publisher sends the event to Kafka with the transfer ID as the message key. Investment transaction events use the portfolio ID as the message key to preserve per-portfolio ordering for position projections.
 
 ## Technology Stack
 
@@ -142,6 +171,13 @@ This is the current synchronous implementation. Kafka-based asynchronous process
 - Bean Validation
 - Spring Boot Actuator
 - Maven
+
+### Event-driven processing
+
+- Apache Kafka and Spring Kafka
+- PostgreSQL Transactional Outbox and consumer inbox
+- Idempotent consumers and Dead Letter Topic retries
+- Portfolio position projection
 
 ### Frontend
 
@@ -186,9 +222,6 @@ This is the current synchronous implementation. Kafka-based asynchronous process
 
 ### Planned Technologies
 
-- Apache Kafka
-- Spring Kafka
-- Transactional Outbox
 - OpenTelemetry
 - OpenTelemetry Collector
 - Jaeger

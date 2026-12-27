@@ -1,0 +1,861 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  BriefcaseBusiness,
+  Building2,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  Coins,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
+import { apiFetch } from '../api'
+
+type AssetClass =
+  | 'FIXED_INCOME'
+  | 'EQUITY'
+  | 'INVESTMENT_FUND'
+  | 'ETF'
+  | 'REAL_ESTATE_FUND'
+  | 'CASH'
+  | 'OTHER'
+
+type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
+type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
+type TransactionSide = 'BUY' | 'SELL'
+type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
+
+type Investor = {
+  id: string
+  type: InvestorType
+  name: string
+  documentNumber: string | null
+  email: string | null
+  phone: string | null
+  status: 'ACTIVE' | 'ARCHIVED'
+  createdAt: string
+  updatedAt: string
+}
+
+type Portfolio = {
+  id: string
+  name: string
+  description: string | null
+  baseCurrency: string
+  status: PortfolioStatus
+  investorId: string | null
+  investorName: string | null
+  investorType: InvestorType | null
+  createdAt: string
+  updatedAt: string
+}
+
+type Instrument = {
+  id: string
+  code: string
+  name: string
+  assetClass: AssetClass
+  currency: string
+  isin: string | null
+  issuer: string | null
+  exchange: string | null
+  maturityDate: string | null
+  status: InstrumentStatus
+}
+
+type InvestmentTransaction = {
+  id: string
+  portfolioId: string
+  instrumentId: string
+  instrumentCode: string
+  instrumentName: string
+  side: TransactionSide
+  quantity: number
+  unitPrice: number
+  fees: number
+  grossAmount: number
+  netAmount: number
+  currency: string
+  tradeDate: string
+  settlementDate: string
+  status: string
+  createdAt: string
+}
+
+type PortfolioPosition = {
+  id: string
+  portfolioId: string
+  instrumentId: string
+  instrumentCode: string
+  instrumentName: string
+  assetClass: AssetClass
+  quantity: number
+  averageCost: number
+  costBasis: number
+  realizedPnl: number
+  marketPrice: number | null
+  marketValue: number | null
+  unrealizedPnl: number | null
+  currency: string
+  priceAt: string | null
+  updatedAt: string
+}
+
+type InstrumentPrice = {
+  id: string
+  instrumentId: string
+  instrumentCode: string
+  instrumentName: string
+  price: number
+  currency: string
+  source: string
+  effectiveAt: string
+  recordedAt: string
+}
+
+type Page<T> = {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+}
+
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices'
+
+const assetClasses: { value: AssetClass; label: string }[] = [
+  { value: 'FIXED_INCOME', label: 'Fixed income' },
+  { value: 'EQUITY', label: 'Equity' },
+  { value: 'INVESTMENT_FUND', label: 'Investment fund' },
+  { value: 'ETF', label: 'ETF' },
+  { value: 'REAL_ESTATE_FUND', label: 'Real estate fund (FII)' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'OTHER', label: 'Other' },
+]
+
+async function readError(response: Response, fallback: string) {
+  try {
+    const body = await response.json() as { message?: string }
+    return body.message || fallback
+  } catch {
+    return fallback
+  }
+}
+
+function money(value: number | null | undefined, currency = 'BRL') {
+  if (value === null || value === undefined) return '—'
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(value)
+}
+
+function quantity(value: number) {
+  return new Intl.NumberFormat('pt-BR', {
+    maximumFractionDigits: 8,
+  }).format(value)
+}
+
+function dateTime(value: string | null) {
+  return value ? new Date(value).toLocaleString('pt-BR') : '—'
+}
+
+function dateOnly(value: string) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR')
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+const secondaryButtonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50'
+
+export default function PortfolioWorkspace({
+  apiBaseUrl,
+  onSuccess,
+}: {
+  apiBaseUrl: string
+  onSuccess: (message: string) => void
+}) {
+  const [tab, setTab] = useState<Tab>('overview')
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([])
+  const [investors, setInvestors] = useState<Investor[]>([])
+  const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
+  const [positions, setPositions] = useState<PortfolioPosition[]>([])
+  const [prices, setPrices] = useState<InstrumentPrice[]>([])
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
+  const [selectedInvestorId, setSelectedInvestorId] = useState('')
+  const [selectedInstrumentId, setSelectedInstrumentId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadingTransactions, setLoadingTransactions] = useState(false)
+  const [loadingPositions, setLoadingPositions] = useState(false)
+  const [loadingPrices, setLoadingPrices] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [localSuccess, setLocalSuccess] = useState<string | null>(null)
+
+  const [portfolioName, setPortfolioName] = useState('')
+  const [portfolioDescription, setPortfolioDescription] = useState('')
+  const [portfolioCurrency, setPortfolioCurrency] = useState('BRL')
+  const [investorType, setInvestorType] = useState<InvestorType>('INDIVIDUAL')
+  const [investorName, setInvestorName] = useState('')
+  const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
+  const [investorEmail, setInvestorEmail] = useState('')
+  const [investorPhone, setInvestorPhone] = useState('')
+
+  const [instrumentCode, setInstrumentCode] = useState('')
+  const [instrumentName, setInstrumentName] = useState('')
+  const [instrumentClass, setInstrumentClass] = useState<AssetClass>('EQUITY')
+  const [instrumentCurrency, setInstrumentCurrency] = useState('BRL')
+  const [instrumentIsin, setInstrumentIsin] = useState('')
+  const [instrumentIssuer, setInstrumentIssuer] = useState('')
+  const [instrumentExchange, setInstrumentExchange] = useState('')
+  const [instrumentMaturity, setInstrumentMaturity] = useState('')
+
+  const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
+  const [transactionInstrumentId, setTransactionInstrumentId] = useState('')
+  const [transactionQuantity, setTransactionQuantity] = useState('')
+  const [transactionPrice, setTransactionPrice] = useState('')
+  const [transactionFees, setTransactionFees] = useState('0')
+  const [tradeDate, setTradeDate] = useState(new Date().toISOString().slice(0, 10))
+  const [settlementDate, setSettlementDate] = useState(new Date().toISOString().slice(0, 10))
+
+  const [priceValue, setPriceValue] = useState('')
+  const [priceSource, setPriceSource] = useState('MANUAL')
+  const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Date().toISOString().slice(0, 16))
+
+  const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
+    const response = await apiFetch(`${apiBaseUrl}${path}`, options)
+    if (!response.ok) {
+      throw new Error(await readError(response, `Request failed: HTTP ${response.status}`))
+    }
+    if (response.status === 204) return undefined as T
+    return response.json() as Promise<T>
+  }, [apiBaseUrl])
+
+  const loadPortfolios = useCallback(async () => {
+    const data = await request<Portfolio[]>('/api/portfolios')
+    setPortfolios(data)
+    setSelectedPortfolioId(current => current || data[0]?.id || '')
+  }, [request])
+
+  const loadInvestors = useCallback(async () => {
+    const data = await request<Investor[]>('/api/investors?status=ACTIVE')
+    setInvestors(data)
+  }, [request])
+
+  const loadInstruments = useCallback(async () => {
+    const data = await request<Instrument[]>('/api/instruments?status=ACTIVE')
+    setInstruments(data)
+    setSelectedInstrumentId(current => current || data[0]?.id || '')
+    setTransactionInstrumentId(current => current || data[0]?.id || '')
+  }, [request])
+
+  const loadTransactions = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setTransactions([])
+      return
+    }
+    setLoadingTransactions(true)
+    try {
+      const params = new URLSearchParams({
+        portfolioId: selectedPortfolioId,
+        page: '0',
+        size: '50',
+        sort: 'tradeDate,desc',
+      })
+      const page = await request<Page<InvestmentTransaction>>(
+        `/api/investment-transactions?${params.toString()}`,
+      )
+      setTransactions(page.content ?? [])
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load investment transactions.')
+    } finally {
+      setLoadingTransactions(false)
+    }
+  }, [request, selectedPortfolioId])
+
+  const loadPositions = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setPositions([])
+      return
+    }
+    setLoadingPositions(true)
+    try {
+      const data = await request<PortfolioPosition[]>(
+        `/api/portfolios/${selectedPortfolioId}/positions`,
+      )
+      setPositions(data)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio positions.')
+    } finally {
+      setLoadingPositions(false)
+    }
+  }, [request, selectedPortfolioId])
+
+  const loadPrices = useCallback(async () => {
+    if (!selectedInstrumentId) {
+      setPrices([])
+      return
+    }
+    setLoadingPrices(true)
+    try {
+      const params = new URLSearchParams({
+        page: '0',
+        size: '20',
+        sort: 'effectiveAt,desc',
+      })
+      const page = await request<Page<InstrumentPrice>>(
+        `/api/instruments/${selectedInstrumentId}/prices?${params.toString()}`,
+      )
+      setPrices(page.content ?? [])
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load instrument prices.')
+    } finally {
+      setLoadingPrices(false)
+    }
+  }, [request, selectedInstrumentId])
+
+  const refreshMasterData = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments()])
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
+    } finally {
+      setLoading(false)
+    }
+  }, [loadPortfolios, loadInvestors, loadInstruments])
+
+  useEffect(() => {
+    void refreshMasterData()
+  }, [refreshMasterData])
+
+  useEffect(() => {
+    void loadTransactions()
+    void loadPositions()
+  }, [loadTransactions, loadPositions])
+
+  useEffect(() => {
+    void loadPrices()
+  }, [loadPrices])
+
+  const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
+  const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+
+  const baseCurrencyPositions = useMemo(
+    () => positions.filter(position => position.currency === selectedPortfolio?.baseCurrency),
+    [positions, selectedPortfolio?.baseCurrency],
+  )
+  const totalMarketValue = useMemo(
+    () => baseCurrencyPositions.reduce((sum, position) => sum + (position.marketValue ?? 0), 0),
+    [baseCurrencyPositions],
+  )
+  const totalCostBasis = useMemo(
+    () => baseCurrencyPositions.reduce((sum, position) => sum + position.costBasis, 0),
+    [baseCurrencyPositions],
+  )
+  const totalUnrealizedPnl = useMemo(
+    () => baseCurrencyPositions.reduce((sum, position) => sum + (position.unrealizedPnl ?? 0), 0),
+    [baseCurrencyPositions],
+  )
+  const totalRealizedPnl = useMemo(
+    () => baseCurrencyPositions.reduce((sum, position) => sum + position.realizedPnl, 0),
+    [baseCurrencyPositions],
+  )
+
+  async function submitPortfolio(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Portfolio>('/api/portfolios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: portfolioName,
+          description: portfolioDescription || null,
+          baseCurrency: portfolioCurrency,
+          investorId: selectedInvestorId || null,
+        }),
+      })
+      setPortfolioName('')
+      setPortfolioDescription('')
+      await loadPortfolios()
+      setSelectedPortfolioId(created.id)
+      setLocalSuccess('Portfolio created.')
+      onSuccess('Portfolio created successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create portfolio.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitInvestor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Investor>('/api/investors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: investorType,
+          name: investorName,
+          documentNumber: investorDocumentNumber || null,
+          email: investorEmail || null,
+          phone: investorPhone || null,
+        }),
+      })
+      setInvestorName('')
+      setInvestorDocumentNumber('')
+      setInvestorEmail('')
+      setInvestorPhone('')
+      await loadInvestors()
+      setSelectedInvestorId(created.id)
+      setLocalSuccess('Investor created. The document number is masked in API responses.')
+      onSuccess('Investor created successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create investor.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitInstrument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Instrument>('/api/instruments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: instrumentCode,
+          name: instrumentName,
+          assetClass: instrumentClass,
+          currency: instrumentCurrency,
+          isin: instrumentIsin || null,
+          issuer: instrumentIssuer || null,
+          exchange: instrumentExchange || null,
+          maturityDate: instrumentMaturity || null,
+        }),
+      })
+      setInstrumentCode('')
+      setInstrumentName('')
+      setInstrumentIsin('')
+      setInstrumentIssuer('')
+      setInstrumentExchange('')
+      setInstrumentMaturity('')
+      await loadInstruments()
+      setSelectedInstrumentId(created.id)
+      setLocalSuccess('Instrument added to the catalog.')
+      onSuccess('Investment instrument created successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create instrument.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !transactionInstrumentId) {
+      setFormError('Select a portfolio and an instrument.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<InvestmentTransaction>('/api/investment-transactions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          portfolioId: selectedPortfolioId,
+          instrumentId: transactionInstrumentId,
+          side: transactionSide,
+          quantity: transactionQuantity,
+          unitPrice: transactionPrice,
+          fees: transactionFees || '0',
+          tradeDate,
+          settlementDate,
+        }),
+      })
+      setTransactionQuantity('')
+      setTransactionPrice('')
+      setTransactionFees('0')
+      await loadTransactions()
+      setLocalSuccess('Investment transaction recorded. Portfolio positions update asynchronously.')
+      onSuccess('Investment transaction recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitPrice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedInstrumentId) {
+      setFormError('Select an instrument.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<InstrumentPrice>(`/api/instruments/${selectedInstrumentId}/prices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          price: priceValue,
+          currency: selectedInstrument?.currency ?? 'BRL',
+          source: priceSource,
+          effectiveAt: new Date(priceEffectiveAt).toISOString(),
+        }),
+      })
+      setPriceValue('')
+      await loadPrices()
+      setLocalSuccess('Price snapshot recorded. Portfolio valuations update asynchronously.')
+      onSuccess('Market price recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record market price.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'Overview', icon: <ChartNoAxesCombined size={17} /> },
+    { id: 'portfolios', label: 'Portfolios', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
+    { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
+    { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
+    { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
+    { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Investment management</p>
+          <h2 className="mt-1 text-2xl font-bold text-slate-950">Portfolio workspace</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+            Manage portfolios, instruments, investment operations and mark-to-market positions.
+          </p>
+        </div>
+        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadPrices() }} className={secondaryButtonClass}>
+          <RefreshCw size={16} /> Refresh workspace
+        </button>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2">
+        {tabs.map(item => (
+          <button key={item.id} type="button" onClick={() => setTab(item.id)}
+            className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${tab === item.id ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}>
+            {item.icon}{item.label}
+          </button>
+        ))}
+      </div>
+
+      {(error || formError) && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {formError || error}
+          <button type="button" onClick={() => { setError(null); setFormError(null) }} className="ml-3 font-bold">Dismiss</button>
+        </div>
+      )}
+      {localSuccess && (
+        <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          {localSuccess}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">Loading portfolio workspace...</div>
+      ) : (
+        <>
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                <Metric title="Portfolios" value={String(portfolios.length)} detail="Registered portfolios" icon={<BriefcaseBusiness size={19} />} />
+                <Metric title="Investors" value={String(investors.length)} detail="Individual and institutional clients" icon={<Users size={19} />} />
+                <Metric title="Instruments" value={String(instruments.length)} detail="Active catalog instruments" icon={<Building2 size={19} />} />
+                <Metric title="Market value" value={money(totalMarketValue, selectedPortfolio?.baseCurrency)} detail="Base-currency positions only; FX pending" icon={<CircleDollarSign size={19} />} />
+                <Metric title="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} detail="Market value less cost basis" icon={totalUnrealizedPnl >= 0 ? <TrendingUp size={19} /> : <TrendingDown size={19} />} />
+              </div>
+              <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 className="font-bold text-slate-900">Selected portfolio</h3><p className="mt-1 text-xs text-slate-500">Choose the portfolio for operations and positions.</p></div>
+                    <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}>
+                      <option value="">Select portfolio</option>
+                      {portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </div>
+                  {selectedPortfolio ? (
+                    <div className="mt-6">
+                      <p className="text-2xl font-bold">{selectedPortfolio.name}</p>
+                      <p className="mt-1 text-sm text-slate-500">{selectedPortfolio.description || 'No description'}</p>
+                      <p className="mt-2 text-xs text-slate-500">Investor: {selectedPortfolio.investorName || 'Not linked'}</p>
+                      <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                        <span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-700">{selectedPortfolio.baseCurrency}</span>
+                        <span className="rounded-full bg-green-50 px-3 py-1.5 font-semibold text-green-700">{selectedPortfolio.status}</span>
+                      </div>
+                    </div>
+                  ) : <EmptyState text="Create a portfolio to start managing investments." />}
+                </section>
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">Portfolio summary</h3>
+                  <div className="mt-4 space-y-3">
+                    <SummaryRow label="Cost basis" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
+                    <SummaryRow label="Realized P&L" value={money(totalRealizedPnl, selectedPortfolio?.baseCurrency)} />
+                    <SummaryRow label="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} />
+                    <SummaryRow label="Open positions" value={String(positions.length)} />
+                    <SummaryRow label="Investment operations" value={String(transactions.length)} />
+                  </div>
+                  <p className="mt-4 text-xs leading-5 text-slate-400">
+                    Positions are updated asynchronously from Kafka events. Totals include only positions in the portfolio base currency; FX conversion is not implemented yet.
+                  </p>
+                </section>
+              </div>
+            </div>
+          )}
+
+          {tab === 'portfolios' && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Portfolios" subtitle="Owner-scoped investment portfolios." />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {portfolios.map(item => (
+                        <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
+                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {portfolios.length === 0 && <EmptyState text="No portfolios yet." />}
+                </div>
+              </section>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="font-bold">Create portfolio</h3>
+                <form onSubmit={submitPortfolio} className="mt-4 space-y-4">
+                  <Field label="Portfolio name"><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder="Long-term investments" /></Field>
+                  <Field label="Description"><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder="Investment objective" /></Field>
+                  <Field label="Base currency"><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
+                  <Field label="Investor (optional)"><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">No investor linked</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</option>)}</select></Field>
+                  <button disabled={submitting} className={buttonClass}>Create portfolio</button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {tab === 'investors' && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Investors and clients" subtitle="Individual and institutional investor records. CPF/CNPJ is masked after creation." />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Document</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">Status</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {investors.map(item => <tr key={item.id} onClick={() => setSelectedInvestorId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInvestorId === item.id ? 'bg-blue-50/60' : ''}`}>
+                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || 'No email'}</p></td>
+                        <td className="px-5 py-4">{item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</td>
+                        <td className="px-5 py-4 font-mono text-xs">{item.documentNumber || '—'}</td>
+                        <td className="px-5 py-4 text-slate-500">{item.phone || '—'}</td>
+                        <td className="px-5 py-4">{item.status}</td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                  {investors.length === 0 && <EmptyState text="No investors registered yet." />}
+                </div>
+              </section>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="font-bold">Create investor</h3>
+                <p className="mt-1 text-xs text-slate-500">Individuals use CPF; institutions use CNPJ. Document numbers are validated and masked in responses.</p>
+                <form onSubmit={submitInvestor} className="mt-4 space-y-4">
+                  <Field label="Investor type"><select className={inputClass} value={investorType} onChange={event => setInvestorType(event.target.value as InvestorType)}><option value="INDIVIDUAL">Individual</option><option value="INSTITUTIONAL">Institutional</option></select></Field>
+                  <Field label="Name"><input required maxLength={150} className={inputClass} value={investorName} onChange={event => setInvestorName(event.target.value)} placeholder="Investor or institution name" /></Field>
+                  <Field label={investorType === 'INDIVIDUAL' ? 'CPF (optional)' : 'CNPJ (optional)'}><input maxLength={20} className={inputClass} value={investorDocumentNumber} onChange={event => setInvestorDocumentNumber(event.target.value)} placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} /></Field>
+                  <Field label="Email"><input type="email" maxLength={254} className={inputClass} value={investorEmail} onChange={event => setInvestorEmail(event.target.value)} /></Field>
+                  <Field label="Phone"><input maxLength={30} className={inputClass} value={investorPhone} onChange={event => setInvestorPhone(event.target.value)} /></Field>
+                  <button disabled={submitting} className={buttonClass}>Create investor</button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {tab === 'instruments' && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Instrument catalog" subtitle="Shared master data for supported asset classes." />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Asset class</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Issuer / exchange</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {instruments.map(item => (
+                        <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
+                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p></td>
+                          <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
+                          <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {instruments.length === 0 && <EmptyState text="No active instruments in the catalog." />}
+                </div>
+              </section>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="font-bold">Add instrument</h3>
+                <form onSubmit={submitInstrument} className="mt-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Code"><input required maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
+                    <Field label="Currency"><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
+                  </div>
+                  <Field label="Name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
+                  <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => setInstrumentClass(event.target.value as AssetClass)}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                  <Field label="ISIN (optional)"><input maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Issuer"><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
+                    <Field label="Exchange"><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
+                  </div>
+                  {instrumentClass === 'FIXED_INCOME' && <Field label="Maturity date"><input type="date" className={inputClass} value={instrumentMaturity} onChange={event => setInstrumentMaturity(event.target.value)} /></Field>}
+                  <button disabled={submitting} className={buttonClass}>Add instrument</button>
+                </form>
+              </section>
+            </div>
+          )}
+
+          {tab === 'transactions' && (
+            <div className="space-y-5">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">BUY and SELL operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
+                <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => setTransactionInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => setTransactionSide(event.target.value as TransactionSide)}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
+                  <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => setTransactionQuantity(event.target.value)} /></Field>
+                  <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => setTransactionPrice(event.target.value)} /></Field>
+                  <Field label="Fees"><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => setTransactionFees(event.target.value)} /></Field>
+                  <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => setTradeDate(event.target.value)} /></Field>
+                  <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => setSettlementDate(event.target.value)} /></Field>
+                  <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
+                </form>
+              </section>
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Investment operations" subtitle="Most recent operations for the selected portfolio." action={<button type="button" onClick={() => void loadTransactions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh</button>} />
+                {loadingTransactions ? <EmptyState text="Loading investment operations..." /> : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[850px] text-left text-sm">
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th></tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status}</td></tr>)}
+                      </tbody>
+                    </table>
+                    {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {tab === 'positions' && (
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
+                <label className="text-xs font-semibold text-slate-500">Portfolio</label>
+                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => setSelectedPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                {loadingPositions && <span className="text-xs text-slate-400">Refreshing...</span>}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1050px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost</th><th className="px-5 py-3">Cost basis</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
+                  </tbody>
+                </table>
+                {positions.length === 0 && <EmptyState text="No positions yet. Record an investment operation, then refresh after the Kafka projection runs." />}
+              </div>
+              <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Market value and unrealized P&L are blank until a market price snapshot is available.</p>
+            </section>
+          )}
+
+          {tab === 'prices' && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <SectionHeading title="Market price history" subtitle="Price snapshots by source and effective timestamp." />
+                <div className="border-b border-slate-100 px-5 py-4">
+                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                </div>
+                {loadingPrices ? <EmptyState text="Loading price history..." /> : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left text-sm">
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Effective at</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th></tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {prices.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateTime(item.effectiveAt)}</td><td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td><td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4">{item.source}</td></tr>)}
+                      </tbody>
+                    </table>
+                    {prices.length === 0 && <EmptyState text="No market price snapshots for this instrument." />}
+                  </div>
+                )}
+              </section>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="font-bold">Record market price</h3>
+                <p className="mt-1 text-xs text-slate-500">The price update is published through Kafka and applied to open positions.</p>
+                <form onSubmit={submitPrice} className="mt-4 space-y-4">
+                  <Field label="Instrument"><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
+                  <Field label="Price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
+                  <Field label="Currency"><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
+                  <Field label="Source"><input required maxLength={40} className={inputClass} value={priceSource} onChange={event => setPriceSource(event.target.value)} /></Field>
+                  <Field label="Effective at"><input required type="datetime-local" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
+                  <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
+                </form>
+              </section>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Metric({ title, value, detail, icon }: { title: string; value: string; detail: string; icon: React.ReactNode }) {
+  return <div className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center justify-between"><p className="text-sm text-slate-500">{title}</p><span className="rounded-xl bg-blue-50 p-2.5 text-blue-600">{icon}</span></div><p className="mt-4 break-words text-xl font-bold text-slate-950">{value}</p><p className="mt-1 text-xs text-slate-400">{detail}</p></div>
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3 last:border-0 last:pb-0"><span className="text-sm text-slate-500">{label}</span><span className="text-sm font-semibold text-slate-800">{value}</span></div>
+}
+
+function SectionHeading({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-between gap-3 p-5"><div><h3 className="font-bold text-slate-900">{title}</h3><p className="mt-1 text-xs text-slate-500">{subtitle}</p></div>{action}</div>
+}
+
+function EmptyState({ text }: { text: string }) {
+  return <div className="px-5 py-10 text-center text-sm text-slate-400">{text}</div>
+}

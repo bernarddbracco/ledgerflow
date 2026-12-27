@@ -1,0 +1,42 @@
+package com.bracco.ledgerflow.investment.dto;
+
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record CreateInvestmentTransactionRequest(
+        @NotNull
+        UUID portfolioId,
+
+        @NotNull
+        UUID instrumentId,
+
+        @NotNull
+        InvestmentTransactionSide side,
+
+        @NotNull
+        @DecimalMin("0.00000001")
+        @Digits(integer = 16, fraction = 8)
+        BigDecimal quantity,
+
+        @NotNull
+        @DecimalMin("0.00000001")
+        @Digits(integer = 16, fraction = 8)
+        BigDecimal unitPrice,
+
+        @NotNull
+        @DecimalMin("0.00")
+        @Digits(integer = 16, fraction = 8)
+        BigDecimal fees,
+
+        @NotNull
+        LocalDate tradeDate,
+
+        @NotNull
+        LocalDate settlementDate
+) {
+}

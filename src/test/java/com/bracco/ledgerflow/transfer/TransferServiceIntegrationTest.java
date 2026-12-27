@@ -7,8 +7,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.time.LocalDate;
+import java.time.Instant;
+import java.util.Comparator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -28,6 +34,33 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
+import com.bracco.ledgerflow.instrument.InstrumentPriceService;
+import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
+import com.bracco.ledgerflow.investment.InsufficientPositionException;
+import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
+import com.bracco.ledgerflow.investment.InvestmentTransactionService;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioService;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorService;
+import com.bracco.ledgerflow.investor.InvestorType;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
+import com.bracco.ledgerflow.portfolio.PortfolioPosition;
+import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
+import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
+import com.bracco.ledgerflow.outbox.OutboxEvent;
+import com.bracco.ledgerflow.outbox.OutboxEventRepository;
+import com.bracco.ledgerflow.outbox.ProcessedDomainEventRepository;
+import com.bracco.ledgerflow.outbox.ProcessedDomainEventService;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
@@ -51,15 +84,73 @@ class TransferServiceIntegrationTest {
     private TransferRepository transferRepository;
 
     @Autowired
+    private OutboxEventRepository outboxEventRepository;
+
+    @Autowired
+    private ProcessedDomainEventRepository processedDomainEventRepository;
+
+    @Autowired
+    private ProcessedDomainEventService processedDomainEventService;
+
+    @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PortfolioRepository portfolioRepository;
+
+    @Autowired
+    private InvestorRepository investorRepository;
+
+    @Autowired
+    private InvestorService investorService;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @Autowired
+    private InvestmentInstrumentRepository instrumentRepository;
+
+    @Autowired
+    private InvestmentTransactionRepository investmentTransactionRepository;
+
+    @Autowired
+    private InvestmentTransactionService investmentTransactionService;
+
+    @Autowired
+    private PortfolioPositionRepository portfolioPositionRepository;
+
+    @Autowired
+    private InvestmentPositionProjectionService positionProjectionService;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    @Autowired
+    private InstrumentPriceRepository instrumentPriceRepository;
+
+    @Autowired
+    private InstrumentPriceService instrumentPriceService;
+
+    @Autowired
+    private MarketPriceProjectionService marketPriceProjectionService;
 
     private User testUser;
     private Account sourceAccount;
     private Account destinationAccount;
+    private Portfolio testPortfolio;
+    private InvestmentInstrument testInstrument;
 
     @BeforeEach
     void setUp() {
+        processedDomainEventRepository.deleteAll();
+        outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
+        investmentTransactionRepository.deleteAll();
+        portfolioPositionRepository.deleteAll();
+        instrumentPriceRepository.deleteAll();
+        portfolioRepository.deleteAll();
+        investorRepository.deleteAll();
+        instrumentRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -68,6 +159,16 @@ class TransferServiceIntegrationTest {
                         "Integration Test User",
                         null
                 )
+        );
+
+        testPortfolio = portfolioRepository.saveAndFlush(
+                new Portfolio("Integration Portfolio", "integration portfolio", null, "BRL", testUser)
+        );
+
+        testInstrument = instrumentRepository.saveAndFlush(
+                new InvestmentInstrument(
+                        "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                        "BRL", null, "Petrobras", "B3", null)
         );
 
         sourceAccount = accountRepository.saveAndFlush(
@@ -118,6 +219,13 @@ class TransferServiceIntegrationTest {
         );
 
         assertEquals(1, transferRepository.count());
+        assertEquals(1, outboxEventRepository.count());
+
+        OutboxEvent event = outboxEventRepository.findAll().get(0);
+        assertEquals("account.transfer.completed", event.getEventType());
+        assertEquals("Transfer", event.getAggregateType());
+        assertTrue(event.getPayload().contains(event.getId().toString()));
+        assertTrue(event.getPayload().contains("100.00"));
     }
 
     @Test
@@ -143,6 +251,22 @@ class TransferServiceIntegrationTest {
         );
 
         assertEquals(0, transferRepository.count());
+        assertEquals(0, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldRecordKafkaEventOnlyOnceWhenDeliveryIsRepeated() {
+        var eventId = java.util.UUID.randomUUID();
+        String payload = "{\"eventId\":\"" + eventId
+                + "\",\"eventType\":\"account.transfer.completed\",\"aggregateId\":\"transfer-1\"}";
+
+        assertTrue(processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload));
+        assertFalse(processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload));
+        assertThrows(IllegalStateException.class, () -> processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload + " "));
+        assertEquals(1, processedDomainEventRepository.count());
     }
 
     @Test
@@ -252,6 +376,7 @@ class TransferServiceIntegrationTest {
         assertEquals(true, retry.replayed());
         assertEquals(first.transfer().getId(), retry.transfer().getId());
         assertEquals(1, transferRepository.count());
+        assertEquals(1, outboxEventRepository.count());
         assertEquals(0, new BigDecimal("900.00").compareTo(
                 accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
         assertEquals(0, new BigDecimal("600.00").compareTo(
@@ -311,6 +436,324 @@ class TransferServiceIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+
+    @Test
+    void shouldAssociatePortfolioWithOwnedInvestor() {
+        Investor investor = investorService.create(
+                InvestorType.INDIVIDUAL,
+                "Jane Investor",
+                "529.982.247-25",
+                "jane@example.com",
+                null,
+                testUser
+        );
+
+        Portfolio portfolio = portfolioService.create(
+                "Jane Retirement",
+                "Long-term retirement portfolio",
+                "BRL",
+                investor.getId(),
+                testUser
+        );
+
+        assertEquals(investor.getId(), portfolio.getInvestor().getId());
+        assertEquals("Jane Investor", portfolio.getInvestor().getName());
+        assertEquals(investor.getId(), portfolioService.getById(portfolio.getId(), testUser.getId())
+                .getInvestor().getId());
+    }
+
+    @Test
+    void shouldPreventAssigningAnotherUsersInvestorToPortfolio() {
+        Investor investor = investorService.create(
+                InvestorType.INDIVIDUAL,
+                "Jane Investor",
+                "529.982.247-25",
+                null,
+                null,
+                testUser
+        );
+        User anotherUser = userRepository.saveAndFlush(new User("Another Owner", null));
+
+        assertThrows(InvestorNotFoundException.class, () ->
+                portfolioService.create(
+                        "Unauthorized Portfolio", null, "BRL", investor.getId(), anotherUser));
+    }
+
+    @Test
+    void shouldPersistInvestmentBuyAndItsOutboxEventAtomically() {
+        InvestmentTransactionResult result = createInvestmentTrade(
+                InvestmentTransactionSide.BUY, "10", "20.50", "investment-buy-001");
+
+        assertFalse(result.replayed());
+        assertEquals(1, investmentTransactionRepository.count());
+        assertEquals(1, outboxEventRepository.count());
+
+        OutboxEvent event = outboxEventRepository.findAll().get(0);
+        assertEquals("investment.transaction.created", event.getEventType());
+        assertEquals("Portfolio", event.getAggregateType());
+        assertEquals(testPortfolio.getId().toString(), event.getAggregateId());
+        assertTrue(event.getPayload().contains("PETR4"));
+        assertTrue(event.getPayload().contains("205.00000000"));
+    }
+
+    @Test
+    void shouldRejectSaleWhenThereIsNoAvailablePosition() {
+        assertThrows(InsufficientPositionException.class, () ->
+                createInvestmentTrade(InvestmentTransactionSide.SELL, "1", "20.00", "investment-sell-001"));
+
+        assertEquals(0, investmentTransactionRepository.count());
+        assertEquals(0, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldCalculateNetPositionFromConfirmedInvestmentTransactions() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "investment-buy-002");
+        createInvestmentTrade(InvestmentTransactionSide.SELL, "4", "22.00", "investment-sell-002");
+
+        BigDecimal netQuantity = investmentTransactionRepository.calculateNetQuantity(
+                testPortfolio.getId(),
+                testInstrument.getId(),
+                InvestmentTransactionStatus.CONFIRMED,
+                InvestmentTransactionSide.BUY
+        );
+
+        assertEquals(0, new BigDecimal("6.00000000").compareTo(netQuantity));
+        assertEquals(2, investmentTransactionRepository.count());
+        assertEquals(2, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldReplayInvestmentTransactionWithoutPublishingDuplicateEvent() {
+        InvestmentTransactionResult first = createInvestmentTrade(
+                InvestmentTransactionSide.BUY, "5", "18.00", "investment-replay");
+        InvestmentTransactionResult retry = createInvestmentTrade(
+                InvestmentTransactionSide.BUY, "5", "18.00", "investment-replay");
+
+        assertFalse(first.replayed());
+        assertTrue(retry.replayed());
+        assertEquals(first.transaction().getId(), retry.transaction().getId());
+        assertEquals(1, investmentTransactionRepository.count());
+        assertEquals(1, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldRejectReusingInvestmentIdempotencyKeyWithDifferentPayload() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "5", "18.00", "investment-conflict");
+
+        assertThrows(IdempotencyConflictException.class, () ->
+                createInvestmentTrade(InvestmentTransactionSide.BUY, "6", "18.00", "investment-conflict"));
+
+        assertEquals(1, investmentTransactionRepository.count());
+        assertEquals(1, outboxEventRepository.count());
+    }
+
+
+    @Test
+    void shouldProcessConcurrentInvestmentRequestsWithSameKeyOnlyOnce() throws Exception {
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var request = (java.util.concurrent.Callable<InvestmentTransactionResult>) () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start concurrent investment requests");
+                }
+                return createInvestmentTrade(
+                        InvestmentTransactionSide.BUY, "10", "20.00", "investment-concurrent-key");
+            };
+
+            Future<InvestmentTransactionResult> firstFuture = executor.submit(request);
+            Future<InvestmentTransactionResult> secondFuture = executor.submit(request);
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both investment requests should be ready");
+            start.countDown();
+
+            InvestmentTransactionResult first = firstFuture.get(10, TimeUnit.SECONDS);
+            InvestmentTransactionResult second = secondFuture.get(10, TimeUnit.SECONDS);
+
+            assertEquals(first.transaction().getId(), second.transaction().getId());
+            assertEquals(1, (int) (first.replayed() ? 0 : 1) + (second.replayed() ? 0 : 1));
+            assertEquals(1, investmentTransactionRepository.count());
+            assertEquals(1, outboxEventRepository.count());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+
+    @Test
+    void shouldApplyInvestmentEventOnceAndDeduplicateRedelivery() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "position-buy-001");
+        OutboxEvent event = outboxEventRepository.findAll().get(0);
+
+        assertTrue(processOutboxEvent(event));
+        assertFalse(processOutboxEvent(event));
+
+        var positions = positionProjectionService.getPositions(testPortfolio.getId(), testUser.getId());
+        assertEquals(1, positions.size());
+        assertEquals(new BigDecimal("10.00000000"), positions.get(0).getQuantity());
+        assertEquals(new BigDecimal("20.00000000"), positions.get(0).getAverageCost());
+        assertEquals(new BigDecimal("200.00000000"), positions.get(0).getCostBasis());
+        assertEquals(1, processedDomainEventRepository.count());
+    }
+
+    @Test
+    void shouldUpdatePositionAndRealizedPnlFromOrderedInvestmentEvents() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "position-buy-002");
+        createInvestmentTrade(InvestmentTransactionSide.SELL, "4", "22.00", "position-sell-002");
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        var positions = positionProjectionService.getPositions(testPortfolio.getId(), testUser.getId());
+        assertEquals(1, positions.size());
+        PortfolioPosition position = positions.get(0);
+        assertEquals(new BigDecimal("6.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("20.00000000"), position.getAverageCost());
+        assertEquals(new BigDecimal("120.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("8.00000000"), position.getRealizedPnl());
+        assertEquals(2, processedDomainEventRepository.count());
+    }
+
+    @Test
+    void shouldRollbackInboxClaimWhenPositionProjectionFails() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "position-rollback");
+        OutboxEvent event = outboxEventRepository.findAll().get(0);
+        JsonNode malformedEvent = jsonMapper.readTree(
+                "{\"eventId\":\"" + event.getId() + "\",\"data\":{}}");
+
+        assertThrows(IllegalArgumentException.class, () ->
+                processedDomainEventService.processIfNew(
+                        event.getId(),
+                        event.getEventType(),
+                        event.getAggregateId(),
+                        event.getPayload(),
+                        () -> positionProjectionService.applyInvestmentTransactionCreated(malformedEvent)
+                ));
+
+        assertEquals(0, processedDomainEventRepository.count());
+        assertEquals(0, portfolioPositionRepository.count());
+    }
+
+
+    @Test
+    void shouldApplyMarketPriceAndCalculateUnrealizedPnl() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-001");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(new BigDecimal("250.00000000"), position.getMarketValue());
+        assertEquals(new BigDecimal("50.00000000"), position.getUnrealizedPnl());
+        assertEquals(Instant.parse("2026-12-26T15:00:00Z"), position.getPriceAt());
+    }
+
+    @Test
+    void shouldIgnoreStaleMarketPriceEvents() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-002");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        createMarketPrice("24.00", "MANUAL", Instant.parse("2026-12-26T14:00:00Z"));
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(Instant.parse("2026-12-26T15:00:00Z"), position.getPriceAt());
+    }
+
+    @Test
+    void shouldInitializeNewPositionWithLatestPriceWhenPriceEventWasPublishedFirst() {
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-003");
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(new BigDecimal("250.00000000"), position.getMarketValue());
+    }
+
+
+    @Test
+    void shouldRecalculateMarketValueAfterAdditionalInvestmentTrade() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-first-buy");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "5", "22.00", "valuation-second-buy");
+        OutboxEvent latestTransactionEvent = outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .max(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .orElseThrow();
+        processOutboxEvent(latestTransactionEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("15.00000000"), position.getQuantity());
+        assertEquals(new BigDecimal("310.00000000"), position.getCostBasis());
+        assertEquals(new BigDecimal("375.00000000"), position.getMarketValue());
+        assertEquals(new BigDecimal("65.00000000"), position.getUnrealizedPnl());
+    }
+
+    private void createMarketPrice(String price, String source, Instant effectiveAt) {
+        instrumentPriceService.create(
+                testInstrument.getId(),
+                new BigDecimal(price),
+                "BRL",
+                source,
+                effectiveAt
+        );
+    }
+
+    private boolean processOutboxEvent(OutboxEvent event) {
+        JsonNode payload = jsonMapper.readTree(event.getPayload());
+        return processedDomainEventService.processIfNew(
+                event.getId(),
+                event.getEventType(),
+                event.getAggregateId(),
+                event.getPayload(),
+                () -> {
+                    if ("investment.transaction.created".equals(event.getEventType())) {
+                        positionProjectionService.applyInvestmentTransactionCreated(payload);
+                    } else if ("market.price.updated".equals(event.getEventType())) {
+                        marketPriceProjectionService.applyMarketPriceUpdated(payload);
+                    }
+                }
+        );
+    }
+
+    private InvestmentTransactionResult createInvestmentTrade(
+            InvestmentTransactionSide side, String quantity, String unitPrice, String idempotencyKey) {
+        return investmentTransactionService.create(
+                testPortfolio.getId(),
+                testInstrument.getId(),
+                side,
+                new BigDecimal(quantity),
+                new BigDecimal(unitPrice),
+                BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 26),
+                LocalDate.of(2026, 12, 29),
+                testUser,
+                idempotencyKey
+        );
     }
 
 }
