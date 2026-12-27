@@ -12,17 +12,24 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 @Testcontainers
 @SpringBootTest(properties = {"app.kafka.enabled=false", "app.outbox.publisher.enabled=false"})
@@ -39,6 +46,24 @@ class PortfolioObservationIntegrationTest {
     @Autowired InstrumentPriceService sharedPrices;
     @Autowired InstrumentObservationService observations;
     @Autowired PortfolioPositionViewService views;
+    @Autowired JsonMapper json;
+    @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
+
+    @Test
+    void exposesEveryRouteUsedByThePortfolioWorkspaceContract() throws Exception {
+        var routes = json.readValue(Files.readString(Path.of("frontend/src/contracts/portfolio-api.json")), Map.class);
+        for (Object value : routes.values()) {
+            var route = (Map<?, ?>) value;
+            var path = (String) route.get("path");
+            for (Object method : (List<?>) route.get("methods")) {
+                boolean available = mappings.getHandlerMethods().keySet().stream().anyMatch(mapping ->
+                        mapping.getPatternValues().contains(path)
+                        && mapping.getMethodsCondition().getMethods().stream()
+                                .anyMatch(requestMethod -> requestMethod.name().equals(method)));
+                assertThat(available).as("%s %s", method, path).isTrue();
+            }
+        }
+    }
 
     @Test
     void valuesTheSameInstrumentWithIndependentAliasesAndPrices() {

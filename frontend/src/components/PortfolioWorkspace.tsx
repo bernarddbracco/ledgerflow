@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { apiFetch } from '../api'
+import { portfolioRoute } from '../portfolioRoutes'
 
 type AssetClass =
   | 'FIXED_INCOME'
@@ -382,7 +383,7 @@ export default function PortfolioWorkspace({
     setLoadingPositions(true)
     try {
       const data = await request<PortfolioPosition[]>(
-        `/api/portfolios/${selectedPortfolioId}/positions?pricePolicy=${pricePolicy}`,
+        `${portfolioRoute('positions', { portfolioId: selectedPortfolioId })}?pricePolicy=${pricePolicy}`,
       )
       setPositions(data)
     } catch (loadError) {
@@ -439,7 +440,7 @@ export default function PortfolioWorkspace({
       return
     }
     try {
-      setPersonalPrices(await request<PersonalPrice[]>(`/api/instruments/${selectedInstrumentId}/personal-prices`))
+      setPersonalPrices(await request<PersonalPrice[]>(portfolioRoute('personalPrices', { instrumentId: selectedInstrumentId })))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load personal prices.')
     }
@@ -453,8 +454,8 @@ export default function PortfolioWorkspace({
     }
     try {
       const [entries, snapshots] = await Promise.all([
-        request<CashLedgerEntry[]>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`),
-        request<CashSnapshot[]>(`/api/portfolios/${selectedPortfolioId}/cash-history?currency=${encodeURIComponent(cashCurrency)}`),
+        request<CashLedgerEntry[]>(portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId })),
+        request<CashSnapshot[]>(`${portfolioRoute('cashHistory', { portfolioId: selectedPortfolioId })}?currency=${encodeURIComponent(cashCurrency)}`),
       ])
       setCashEntries(entries)
       setCashSnapshots(snapshots)
@@ -822,7 +823,7 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<PersonalPrice>(`/api/instruments/${selectedInstrument.id}/personal-prices`, {
+      await request<PersonalPrice>(portfolioRoute('personalPrices', { instrumentId: selectedInstrument.id }), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -847,7 +848,7 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<void>(`/api/portfolios/${selectedPortfolioId}/instruments/${editingAlias.instrumentId}/alias`, {
+      await request<void>(portfolioRoute('alias', { portfolioId: selectedPortfolioId, instrumentId: editingAlias.instrumentId }), {
         method: remove ? 'DELETE' : 'PUT',
         ...(remove ? {} : {
           headers: { 'Content-Type': 'application/json' },
@@ -873,7 +874,7 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<CashLedgerEntry>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`, {
+      await request<CashLedgerEntry>(portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId }), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -904,7 +905,7 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<CashLedgerEntry>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries/${reversingCashEntry.id}/reversals`, {
+      await request<CashLedgerEntry>(portfolioRoute('cashReversals', { portfolioId: selectedPortfolioId, entryId: reversingCashEntry.id }), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ effectiveDate: cashReversalDate, reason: cashReversalReason }),
@@ -939,7 +940,7 @@ export default function PortfolioWorkspace({
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
-    { id: 'cash', label: 'Cash history', icon: <Wallet size={17} /> },
+    { id: 'cash', label: 'Cash & income', icon: <Wallet size={17} /> },
   ]
 
   return (
@@ -1547,7 +1548,7 @@ export default function PortfolioWorkspace({
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">Record cash movement</h3>
-                      <p className="mt-1 text-xs text-slate-500">Cash movements are append-only. Corrections must be recorded as new compensating entries.</p>
+                      <p className="mt-1 text-xs text-slate-500">Record dividends, interest and amortization as movement types. Corrections use compensating entries.</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
                           <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
