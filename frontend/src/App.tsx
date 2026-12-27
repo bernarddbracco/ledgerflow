@@ -48,7 +48,7 @@ type Account = {
   institutionId: string
   institutionName: string
   compeCode: string | null
-  ispb: string
+  ispb: string | null
   currency: string
   accountType: 'CHECKING' | 'SAVINGS' | 'PAYMENT' | 'BROKERAGE' | 'OTHER'
   createdAt: string
@@ -57,7 +57,7 @@ type Account = {
 type FinancialInstitution = {
   id: string
   compeCode: string | null
-  ispb: string
+  ispb: string | null
   shortName: string
   name: string
   participatesCompe: boolean
@@ -1857,7 +1857,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <select id="institutionId" required value={selectedInstitutionId} onChange={event => setSelectedInstitutionId(event.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
                   <option value="">Select institution</option>
-                  {institutions.map(item => <option key={item.id} value={item.id}>{item.shortName}{item.compeCode ? " · " + item.compeCode : ""} · ISPB {item.ispb}</option>)}
+                  {institutions.map(item => <option key={item.id} value={item.id}>{item.shortName}{item.compeCode ? " · " + item.compeCode : ""}{item.ispb ? " · ISPB " + item.ispb : ""}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
