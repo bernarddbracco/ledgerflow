@@ -121,6 +121,28 @@ public class InvestmentLot {
         this.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
     }
 
+    public static InvestmentLot shortOpening(
+            InvestmentTransaction transaction, BigDecimal quantity, BigDecimal proceeds) {
+        if (transaction == null || transaction.getSide() != InvestmentTransactionSide.SELL
+                || quantity == null || quantity.signum() <= 0
+                || proceeds == null || proceeds.signum() < 0) {
+            throw new IllegalArgumentException("A valid short sale is required to create a short opening lot");
+        }
+        InvestmentLot lot = new InvestmentLot();
+        lot.owner = transaction.getOwner();
+        lot.portfolio = transaction.getPortfolio();
+        lot.instrument = transaction.getInstrument();
+        lot.shortOpeningTransaction = transaction;
+        lot.origin = InvestmentLotOrigin.SHORT_OPENING;
+        lot.acquisitionDate = transaction.getTradeDate();
+        lot.quantityOriginal = quantity.setScale(SCALE, RoundingMode.UNNECESSARY);
+        lot.quantityRemaining = lot.quantityOriginal;
+        lot.originalCostBasis = proceeds.setScale(SCALE, RoundingMode.UNNECESSARY);
+        lot.remainingCostBasis = lot.originalCostBasis;
+        lot.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
+        return lot;
+    }
+
     public BigDecimal allocate(BigDecimal requestedQuantity) {
         if (requestedQuantity == null || requestedQuantity.signum() <= 0
                 || requestedQuantity.compareTo(quantityRemaining) > 0) {
@@ -174,6 +196,7 @@ public class InvestmentLot {
     public Portfolio getPortfolio() { return portfolio; }
     public InvestmentInstrument getInstrument() { return instrument; }
     public InvestmentTransaction getPurchaseTransaction() { return purchaseTransaction; }
+    public InvestmentTransaction getShortOpeningTransaction() { return shortOpeningTransaction; }
     public InvestmentLotOrigin getOrigin() { return origin; }
     public LocalDate getAcquisitionDate() { return acquisitionDate; }
     public BigDecimal getQuantityOriginal() { return quantityOriginal; }
