@@ -28,15 +28,15 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
 
     @Query("""
             select coalesce(sum(
-                case when transaction.side = :buySide
-                     then transaction.quantity
+                case when investmentTransaction.side = :buySide
+                     then investmentTransaction.quantity
                      else -transaction.quantity
                 end
             ), 0)
-            from InvestmentTransaction transaction
-            where transaction.portfolio.id = :portfolioId
-              and transaction.instrument.id = :instrumentId
-              and transaction.status = :status
+            from InvestmentTransaction investmentTransaction
+            where investmentTransaction.portfolio.id = :portfolioId
+              and investmentTransaction.instrument.id = :instrumentId
+              and investmentTransaction.status = :status
             """)
     BigDecimal calculateNetQuantity(
             @Param("portfolioId") UUID portfolioId,
