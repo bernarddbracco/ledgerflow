@@ -248,6 +248,7 @@ export default function PortfolioWorkspace({
   const [investorEmail, setInvestorEmail] = useState('')
   const [investorPhone, setInvestorPhone] = useState('')
 
+  const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
   const [instrumentCode, setInstrumentCode] = useState('')
   const [instrumentName, setInstrumentName] = useState('')
   const [instrumentClass, setInstrumentClass] = useState<AssetClass>('EQUITY')
@@ -506,13 +507,42 @@ export default function PortfolioWorkspace({
     }
   }
 
+  function startEditingInstrument(instrument: Instrument) {
+    setEditingInstrumentId(instrument.id)
+    setInstrumentCode(instrument.code)
+    setInstrumentName(instrument.name)
+    setInstrumentClass(instrument.assetClass)
+    setInstrumentCurrency(instrument.currency)
+    setInstrumentIsin(instrument.isin ?? '')
+    setInstrumentIssuer(instrument.issuer ?? '')
+    setInstrumentExchange(instrument.exchange ?? '')
+    setInstrumentMaturity(instrument.maturityDate ?? '')
+    setFormError(null)
+    setLocalSuccess(null)
+  }
+
+  function resetInstrumentForm() {
+    setEditingInstrumentId(null)
+    setInstrumentCode('')
+    setInstrumentName('')
+    setInstrumentClass('EQUITY')
+    setInstrumentCurrency('BRL')
+    setInstrumentIsin('')
+    setInstrumentIssuer('')
+    setInstrumentExchange('')
+    setInstrumentMaturity('')
+    setFormError(null)
+  }
+
   async function submitInstrument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setFormError(null)
     try {
-      const created = await request<Instrument>('/api/instruments', {
-        method: 'POST',
+      const saved = await request<Instrument>(
+        editingInstrumentId ? `/api/instruments/${editingInstrumentId}` : '/api/instruments',
+        {
+        method: editingInstrumentId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: instrumentCode,
@@ -525,18 +555,14 @@ export default function PortfolioWorkspace({
           maturityDate: instrumentMaturity || null,
         }),
       })
-      setInstrumentCode('')
-      setInstrumentName('')
-      setInstrumentIsin('')
-      setInstrumentIssuer('')
-      setInstrumentExchange('')
-      setInstrumentMaturity('')
+      resetInstrumentForm()
       await loadInstruments()
-      setSelectedInstrumentId(created.id)
-      setLocalSuccess('Instrument added to the catalog.')
-      onSuccess('Investment instrument created successfully.')
+      setSelectedInstrumentId(saved.id)
+      const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
+      setLocalSuccess(message)
+      onSuccess(message)
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create instrument.')
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save instrument.')
     } finally {
       setSubmitting(false)
     }
@@ -831,13 +857,14 @@ export default function PortfolioWorkspace({
                 <SectionHeading title="Instrument catalog" subtitle="Shared master data for supported asset classes." />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Asset class</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Issuer / exchange</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Asset class</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Issuer / exchange</th><th className="px-5 py-3">Actions</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {instruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p></td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
+                          <td className="px-5 py-4"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>Edit</button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -846,7 +873,7 @@ export default function PortfolioWorkspace({
                 </div>
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">Add instrument</h3>
+                <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? 'Edit instrument' : 'Add instrument'}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>Cancel</button>}</div>
                 <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Code"><input required maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
@@ -860,7 +887,8 @@ export default function PortfolioWorkspace({
                     <Field label="Exchange"><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
                   </div>
                   {instrumentClass === 'FIXED_INCOME' && <Field label="Maturity date"><input type="date" className={inputClass} value={instrumentMaturity} onChange={event => setInstrumentMaturity(event.target.value)} /></Field>}
-                  <button disabled={submitting} className={buttonClass}>Add instrument</button>
+                  {editingInstrumentId && <p className="text-xs text-slate-500">Currency cannot be changed after the instrument has price or transaction history.</p>}
+                  <button disabled={submitting} className={buttonClass}>{submitting ? 'Saving...' : editingInstrumentId ? 'Save changes' : 'Add instrument'}</button>
                 </form>
               </section>
             </div>
