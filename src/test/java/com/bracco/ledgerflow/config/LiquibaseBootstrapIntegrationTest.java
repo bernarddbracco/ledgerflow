@@ -36,9 +36,13 @@ class LiquibaseBootstrapIntegrationTest {
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
 
-        assertEquals(17, applicationTableCount());
+        assertEquals(18, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(columnExists("instrument_prices", "status"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_price_audit_logs "
+                        + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
+                Integer.class));
         assertEquals(4, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
@@ -50,9 +54,21 @@ class LiquibaseBootstrapIntegrationTest {
                 .execute(dataSource);
 
         assertEquals(17, applicationTableCount());
+        java.util.UUID instrumentId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_instruments "
+                        + "(id, asset_class, code, created_at, currency, name, normalized_code, status, updated_at) "
+                        + "VALUES (?, 'EQUITY', 'TEST3', CURRENT_TIMESTAMP, 'BRL', 'Test instrument', "
+                        + "'TEST3', 'ACTIVE', CURRENT_TIMESTAMP)",
+                instrumentId);
+        jdbc.update(
+                "INSERT INTO instrument_prices "
+                        + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
+                        + "VALUES (?, 'BRL', CURRENT_TIMESTAMP, 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
+                java.util.UUID.randomUUID(), instrumentId);
         runLiquibase();
 
-        assertEquals(17, applicationTableCount());
+        assertEquals(18, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertEquals(4, jdbc.queryForObject(
