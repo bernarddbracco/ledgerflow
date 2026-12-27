@@ -4,7 +4,6 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
-import com.bracco.ledgerflow.instrument.InstrumentPrice;
 import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
