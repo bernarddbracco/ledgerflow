@@ -42,6 +42,8 @@ public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice
             @Param("priceId") UUID priceId,
             @Param("instrumentId") UUID instrumentId);
 
+    boolean existsByIdAndInstrumentId(UUID id, UUID instrumentId);
+
     @EntityGraph(attributePaths = "instrument")
     Optional<InstrumentPrice> findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
             UUID instrumentId, InstrumentPriceStatus status);
