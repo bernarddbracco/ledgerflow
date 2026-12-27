@@ -234,7 +234,20 @@ class TransferServiceIntegrationTest {
         assertEquals(new BigDecimal("1000.00000000"), history.get(0).closingBalance());
         assertEquals(new BigDecimal("975.00000000"), history.get(1).closingBalance());
         assertEquals(new BigDecimal("875.00000000"), history.get(2).closingBalance());
-        assertEquals(3, portfolioCashLedgerService.getEntries(
+        var entries = portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL");
+        assertEquals(3, entries.size());
+        var withdrawal = entries.stream()
+                .filter(entry -> entry.entryType().equals("WITHDRAWAL"))
+                .findFirst().orElseThrow();
+        var reversal = portfolioCashLedgerService.reverseEntry(
+                testPortfolio.getId(), withdrawal.id(), testUser.getId(),
+                new com.bracco.ledgerflow.portfolio.dto.ReversePortfolioCashEntryRequest(
+                        today, "Withdrawal was entered in error"));
+        assertEquals(withdrawal.id(), reversal.reversesEntryId());
+        var correctedHistory = portfolioCashLedgerService.getCashHistory(
+                testPortfolio.getId(), testUser.getId(), "BRL");
+        assertEquals(new BigDecimal("975.00000000"), correctedHistory.get(2).closingBalance());
+        assertEquals(4, portfolioCashLedgerService.getEntries(
                 testPortfolio.getId(), testUser.getId(), "BRL").size());
     }
 
