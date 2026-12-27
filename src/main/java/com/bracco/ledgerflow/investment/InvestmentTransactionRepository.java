@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface InvestmentTransactionRepository extends JpaRepository<InvestmentTransaction, UUID> {
 
+    boolean existsByInstrumentId(UUID instrumentId);
+
     @EntityGraph(attributePaths = {"portfolio", "instrument"})
     Optional<InvestmentTransaction> findByOwnerIdAndIdempotencyKey(UUID ownerId, String idempotencyKey);
 
