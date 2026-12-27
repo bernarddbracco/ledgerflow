@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PortfolioRepository extends JpaRepository<Portfolio, UUID> {
 
-    boolean existsByOwnerIdAndNameIgnoreCase(UUID ownerId, String name);
+    boolean existsByOwnerIdAndNormalizedName(UUID ownerId, String normalizedName);
 
     Optional<Portfolio> findByIdAndOwnerId(UUID id, UUID ownerId);
 
