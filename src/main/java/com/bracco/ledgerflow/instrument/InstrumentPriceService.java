@@ -137,8 +137,7 @@ public class InstrumentPriceService {
         }
 
         String normalizedSource = source.trim().toUpperCase(Locale.ROOT);
-        if (priceRepository.existsByInstrumentIdAndSourceAndEffectiveAt(
-                instrumentId, normalizedSource, effectiveAt)) {
+        if (priceRepository.existsActivePriceForInstrumentOnMarketDate(instrumentId, effectiveAt)) {
             throw new InstrumentPriceAlreadyExistsException();
         }
 
@@ -153,7 +152,8 @@ public class InstrumentPriceService {
         } catch (DataIntegrityViolationException exception) {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
                 if (cause.getMessage() != null
-                        && cause.getMessage().contains("uk_instrument_prices_source_effective")) {
+                        && (cause.getMessage().contains("uk_instrument_prices_source_effective")
+                        || cause.getMessage().contains("uk_instrument_prices_one_active_per_day"))) {
                     throw new InstrumentPriceAlreadyExistsException();
                 }
             }
