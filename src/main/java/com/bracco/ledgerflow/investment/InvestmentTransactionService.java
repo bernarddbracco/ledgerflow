@@ -190,12 +190,14 @@ public class InvestmentTransactionService {
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
         if (side == InvestmentTransactionSide.SELL) {
-            BigDecimal netPosition = transactionRepository.calculateNetQuantity(
-                    portfolioId,
-                    instrumentId,
-                    InvestmentTransactionStatus.CONFIRMED,
-                    InvestmentTransactionSide.BUY
-            );
+            java.time.Instant legacyBaselineAt = lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
+            BigDecimal netPosition = legacyBaselineAt == null
+                    ? transactionRepository.calculateNetQuantity(
+                            portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
+                            InvestmentTransactionSide.BUY)
+                    : transactionRepository.calculateNetQuantityAfter(
+                            portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
+                            InvestmentTransactionSide.BUY, legacyBaselineAt);
             BigDecimal legacyOpeningQuantity = lotRepository.sumLegacyOpeningQuantity(portfolioId, instrumentId);
             BigDecimal availableQuantity = (netPosition == null ? BigDecimal.ZERO : netPosition)
                     .add(legacyOpeningQuantity == null ? BigDecimal.ZERO : legacyOpeningQuantity)
