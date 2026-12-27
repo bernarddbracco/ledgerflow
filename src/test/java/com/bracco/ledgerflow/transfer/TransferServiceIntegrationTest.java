@@ -50,6 +50,7 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.lending.LendingDirection;
 import com.bracco.ledgerflow.lending.SecuritiesLendingService;
+import com.bracco.ledgerflow.lending.SecuritiesLendingContractRepository;
 import com.bracco.ledgerflow.lending.SecuritiesLendingStatus;
 import com.bracco.ledgerflow.lending.dto.CreateSecuritiesLendingRequest;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -137,6 +138,9 @@ class TransferServiceIntegrationTest {
     private SecuritiesLendingService securitiesLendingService;
 
     @Autowired
+    private SecuritiesLendingContractRepository lendingRepository;
+
+    @Autowired
     private InvestmentTransactionRepository investmentTransactionRepository;
 
     @Autowired
@@ -181,6 +185,7 @@ class TransferServiceIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
+        lendingRepository.deleteAll();
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
