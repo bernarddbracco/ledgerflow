@@ -311,3 +311,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-026-securities-lending-contracts
+      author: ledgerflow
+      comment: Add owner-scoped securities lending and borrowing contracts.
+      changes:
+        - sqlFile:
+            path: sql/20261227-026-securities-lending-contracts.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
