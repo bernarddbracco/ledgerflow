@@ -65,7 +65,7 @@ public class InvestmentLot {
     @Column(name = "remaining_cost_basis", nullable = false, precision = 24, scale = 8)
     private BigDecimal remainingCostBasis;
 
-    @Column(name = "acquisition_unit_price", nullable = false, precision = 24, scale = 8)
+    @Column(name = "acquisition_unit_price", precision = 24, scale = 8)
     private BigDecimal acquisitionUnitPrice;
 
     @Column(length = 30)
