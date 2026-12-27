@@ -84,7 +84,8 @@ public class InvestmentPositionProjectionService {
                 transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")));
         position.apply(side, quantity, netAmount, allocatedCostBasis, eventId, eventAt);
         // A price snapshot may have been committed before this transaction event was consumed.
-        instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
+        instrumentPriceRepository.findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
                 .ifPresent(latestPrice -> position.updateMarketPrice(
                         latestPrice.getPrice(),
                         latestPrice.getCurrency(),
