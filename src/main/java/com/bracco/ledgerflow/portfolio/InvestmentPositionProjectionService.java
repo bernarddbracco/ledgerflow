@@ -36,6 +36,7 @@ public class InvestmentPositionProjectionService {
     private final InvestmentLotRepository lotRepository;
     private final LotAccountingService lotAccountingService;
     private final JdbcTemplate jdbcTemplate;
+    private final PortfolioCashLedgerService cashLedgerService;
 
     public InvestmentPositionProjectionService(
             PortfolioRepository portfolioRepository,
@@ -45,7 +46,8 @@ public class InvestmentPositionProjectionService {
             InvestmentTransactionRepository transactionRepository,
             InvestmentLotRepository lotRepository,
             LotAccountingService lotAccountingService,
-            JdbcTemplate jdbcTemplate) {
+            JdbcTemplate jdbcTemplate,
+            PortfolioCashLedgerService cashLedgerService) {
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.positionRepository = positionRepository;
@@ -54,6 +56,7 @@ public class InvestmentPositionProjectionService {
         this.lotRepository = lotRepository;
         this.lotAccountingService = lotAccountingService;
         this.jdbcTemplate = jdbcTemplate;
+        this.cashLedgerService = cashLedgerService;
     }
 
     @Transactional
@@ -96,9 +99,9 @@ public class InvestmentPositionProjectionService {
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, source_transaction_id, created_at
+                    signed_amount, description, source_transaction_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT DO NOTHING
                 """,
                 UUID.randomUUID(), ownerId, portfolioId, currency,
@@ -106,7 +109,8 @@ public class InvestmentPositionProjectionService {
                 transaction.getSettlementDate(),
                 side == InvestmentTransactionSide.BUY ? netAmount.negate() : netAmount,
                 "Cash impact from confirmed investment transaction",
-                transactionId, java.sql.Timestamp.from(eventAt));
+                transactionId, ownerId.toString(), "Confirmed investment transaction cash effect", java.sql.Timestamp.from(eventAt));
+        cashLedgerService.rebuildCashSnapshots(portfolioId, currency);
         if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
             return;
         }

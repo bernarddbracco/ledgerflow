@@ -9,6 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { apiFetch } from '../api'
 
@@ -130,6 +131,9 @@ type InvestmentLot = {
 }
 
 type PriceAuditEntry = { id: string; instrumentPriceId: string; action: string; actor: string; reason: string; occurredAt: string; previousPrice: number | null; newPrice: number | null; previousEffectiveAt: string | null; newEffectiveAt: string | null; relatedPriceId: string | null }
+type CashEntryType = 'CONTRIBUTION' | 'WITHDRAWAL' | 'DIVIDEND' | 'INTEREST' | 'AMORTIZATION' | 'FEE' | 'TAX' | 'ADJUSTMENT'
+type CashLedgerEntry = { id: string; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; sourceTransactionId: string | null; reversesEntryId: string | null; correctionGroupId: string | null; actor: string; reason: string; createdAt: string }
+type CashSnapshot = { referenceDate: string; currency: string; openingBalance: number; inflows: number; outflows: number; closingBalance: number; calculationVersion: number; calculatedAt: string }
 
 type InstrumentPrice = {
   id: string
@@ -153,7 +157,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -237,6 +241,17 @@ export default function PortfolioWorkspace({
   const [editingLot, setEditingLot] = useState<InvestmentLot | null>(null)
   const [contractedRateDraft, setContractedRateDraft] = useState('')
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
+  const [cashEntries, setCashEntries] = useState<CashLedgerEntry[]>([])
+  const [cashSnapshots, setCashSnapshots] = useState<CashSnapshot[]>([])
+  const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
+  const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [cashCurrency, setCashCurrency] = useState('BRL')
+  const [cashAmount, setCashAmount] = useState('')
+  const [cashDescription, setCashDescription] = useState('')
+  const [cashReason, setCashReason] = useState('')
+  const [reversingCashEntry, setReversingCashEntry] = useState<CashLedgerEntry | null>(null)
+  const [cashReversalDate, setCashReversalDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [cashReversalReason, setCashReversalReason] = useState('')
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
   const [selectedInstrumentId, setSelectedInstrumentId] = useState('')
@@ -416,6 +431,24 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedInstrumentId])
 
+  const loadCashData = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setCashEntries([])
+      setCashSnapshots([])
+      return
+    }
+    try {
+      const [entries, snapshots] = await Promise.all([
+        request<CashLedgerEntry[]>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`),
+        request<CashSnapshot[]>(`/api/portfolios/${selectedPortfolioId}/cash-history?currency=${encodeURIComponent(cashCurrency)}`),
+      ])
+      setCashEntries(entries)
+      setCashSnapshots(snapshots)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load cash history.')
+    }
+  }, [request, selectedPortfolioId, cashCurrency])
+
   const refreshMasterData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -442,7 +475,12 @@ export default function PortfolioWorkspace({
     void loadPrices()
   }, [loadPrices])
 
+  useEffect(() => {
+    if (tab === 'cash' && selectedPortfolioId) void loadCashData()
+  }, [tab, selectedPortfolioId, loadCashData])
+
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
+  useEffect(() => { if (selectedPortfolio?.baseCurrency) setCashCurrency(selectedPortfolio.baseCurrency) }, [selectedPortfolio?.baseCurrency])
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
   const latestPriorPrice = prices
     .filter(item => item.status === 'ACTIVE' && marketDate(item.effectiveAt) < priceEffectiveAt)
@@ -790,6 +828,63 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function submitCashEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId) {
+      setFormError('Select a portfolio first.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<CashLedgerEntry>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entryType: cashEntryType,
+          effectiveDate: cashEffectiveDate,
+          currency: cashCurrency,
+          amount: cashAmount,
+          description: cashDescription,
+          reason: cashReason,
+        }),
+      })
+      setCashAmount('')
+      setCashDescription('')
+      setCashReason('')
+      await loadCashData()
+      setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
+      onSuccess('Cash ledger movement recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record cash movement.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitCashReversal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !reversingCashEntry) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<CashLedgerEntry>(`/api/portfolios/${selectedPortfolioId}/cash-ledger-entries/${reversingCashEntry.id}/reversals`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ effectiveDate: cashReversalDate, reason: cashReversalReason }),
+      })
+      setReversingCashEntry(null)
+      setCashReversalReason('')
+      await loadCashData()
+      setLocalSuccess('Cash entry reversed with a new compensating ledger record. Original history was preserved.')
+      onSuccess('Cash ledger entry reversed successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to reverse cash entry.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function showPriceAudit(item: InstrumentPrice) {
     setAuditPriceId(item.id)
     try {
@@ -832,6 +927,7 @@ export default function PortfolioWorkspace({
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
+    { id: 'cash', label: 'Cash history', icon: <Wallet size={17} /> },
   ]
 
   return (
@@ -1372,6 +1468,72 @@ export default function PortfolioWorkspace({
                   </form>
                 )}
               </section>
+            </div>
+          )}
+          {tab === 'cash' && (
+            <div className="space-y-5">
+              {!selectedPortfolioId ? (
+                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Metric title="Closing cash balance" value={money(cashSnapshots[cashSnapshots.length - 1]?.closingBalance ?? 0, cashCurrency)} detail="Last calculated daily balance" icon={<Wallet size={19} />} />
+                    <Metric title="Total inflows" value={money(cashSnapshots.reduce((sum, day) => sum + day.inflows, 0), cashCurrency)} detail="Since the first recorded cash movement" icon={<TrendingUp size={19} />} />
+                    <Metric title="Total outflows" value={money(cashSnapshots.reduce((sum, day) => sum + day.outflows, 0), cashCurrency)} detail="Since the first recorded cash movement" icon={<TrendingDown size={19} />} />
+                  </div>
+                  <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+                    <div className="space-y-5">
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <SectionHeading title="Daily cash history" subtitle="Balances are rebuilt from the append-only cash ledger. Each calendar day carries forward the previous closing balance." />
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[760px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Opening</th><th className="px-5 py-3">Inflows</th><th className="px-5 py-3">Outflows</th><th className="px-5 py-3">Closing</th></tr></thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {cashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
+                            </tbody>
+                          </table>
+                          {cashSnapshots.length === 0 && <EmptyState text="No cash movements recorded for this currency yet." />}
+                        </div>
+                      </section>
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <SectionHeading title="Cash ledger" subtitle="Original movements, investment settlements and compensating corrections remain visible." />
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[850px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setCashReversalReason('') }}>Reverse</button>}</td></tr>)}
+                            </tbody>
+                          </table>
+                          {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
+                        </div>
+                        {reversingCashEntry && (
+                          <form onSubmit={submitCashReversal} className="border-t border-slate-100 bg-amber-50/50 p-4">
+                            <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-900">Reverse cash entry</h4><p className="text-xs text-slate-500">{reversingCashEntry.entryType} · {money(reversingCashEntry.signedAmount, reversingCashEntry.currency)}</p></div><button type="button" className={secondaryButtonClass} onClick={() => setReversingCashEntry(null)}>Cancel</button></div>
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Reversal effective date"><input required type="date" min={reversingCashEntry.effectiveDate} className={inputClass} value={cashReversalDate} onChange={event => setCashReversalDate(event.target.value)} /></Field><Field label="Reason"><textarea required maxLength={500} rows={2} className={inputClass} value={cashReversalReason} onChange={event => setCashReversalReason(event.target.value)} /></Field></div>
+                            <button disabled={submitting || !cashReversalReason.trim()} className={buttonClass}>Confirm reversal</button>
+                          </form>
+                        )}
+                      </section>
+                    </div>
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <h3 className="font-bold">Record cash movement</h3>
+                      <p className="mt-1 text-xs text-slate-500">Cash movements are append-only. Corrections must be recorded as new compensating entries.</p>
+                      <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
+                        <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
+                          <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
+                        </select></Field>
+                        <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
+                        <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
+                        <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
+                        <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
+                        <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
+                        <button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>Record movement</button>
+                      </form>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
+                    </section>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </>

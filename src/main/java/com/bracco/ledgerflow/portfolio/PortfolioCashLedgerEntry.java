@@ -48,6 +48,12 @@ public class PortfolioCashLedgerEntry {
     @Column(name = "correction_group_id")
     private UUID correctionGroupId;
 
+    @Column(nullable = false, length = 150)
+    private String actor;
+
+    @Column(nullable = false, length = 500)
+    private String reason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

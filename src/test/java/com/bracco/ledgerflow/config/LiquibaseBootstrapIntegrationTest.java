@@ -46,6 +46,8 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("portfolio_cash_ledger_entries"));
         assertTrue(tableExists("portfolio_position_snapshots"));
         assertTrue(tableExists("portfolio_cash_snapshots"));
+        assertTrue(columnExists("portfolio_cash_ledger_entries", "actor"));
+        assertTrue(columnExists("portfolio_cash_ledger_entries", "reason"));
         assertTrue(tableExists("investment_transaction_reprocessing_runs"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("investment_lots", "short_opening_transaction_id"));
@@ -62,7 +64,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(19, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
                 Integer.class));
@@ -216,17 +218,19 @@ class LiquibaseBootstrapIntegrationTest {
         jdbc.update(
                 "INSERT INTO portfolio_cash_ledger_entries "
                         + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
-                        + "description, reverses_entry_id, correction_group_id) "
+                        + "description, reverses_entry_id, correction_group_id, actor, reason) "
                         + "VALUES (?, ?, ?, 'BRL', 'REVERSAL', DATE '2026-12-22', 21, "
-                        + "'Reverse original buy cash impact', ?, ?)",
-                java.util.UUID.randomUUID(), ownerId, portfolioId, originalBuyEntryId, correctionGroupId);
+                        + "'Reverse original buy cash impact', ?, ?, ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, originalBuyEntryId, correctionGroupId,
+                ownerId.toString(), "Test correction reversal");
         jdbc.update(
                 "INSERT INTO portfolio_cash_ledger_entries "
                         + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
-                        + "description, source_transaction_id, correction_group_id) "
+                        + "description, source_transaction_id, correction_group_id, actor, reason) "
                         + "VALUES (?, ?, ?, 'BRL', 'INVESTMENT_BUY', DATE '2026-12-20', -25, "
-                        + "'Corrected buy cash impact', ?, ?)",
-                java.util.UUID.randomUUID(), ownerId, portfolioId, buyTransactionId, correctionGroupId);
+                        + "'Corrected buy cash impact', ?, ?, ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, buyTransactionId, correctionGroupId,
+                ownerId.toString(), "Test corrected cash impact");
         assertEquals(4, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ?",
                 Integer.class, portfolioId));
@@ -236,7 +240,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(19, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));

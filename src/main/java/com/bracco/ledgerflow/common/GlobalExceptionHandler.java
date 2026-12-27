@@ -29,6 +29,7 @@ import com.bracco.ledgerflow.instrument.InstrumentPriceNotEditableException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
+import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerEntryNotFoundException;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
 import com.bracco.ledgerflow.user.EmailDeliveryException;
@@ -92,6 +93,13 @@ public class GlobalExceptionHandler {
             PortfolioArchivedException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(PortfolioCashLedgerEntryNotFoundException.class)
+    public ResponseEntity<ApiError> handlePortfolioCashLedgerEntryNotFound(
+            PortfolioCashLedgerEntryNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(PortfolioNotFoundException.class)
