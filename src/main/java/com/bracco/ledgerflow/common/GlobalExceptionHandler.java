@@ -13,6 +13,7 @@ import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
+import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 import com.bracco.ledgerflow.user.DuplicateEmailException;
@@ -68,6 +69,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PortfolioAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleDuplicatePortfolio(
             PortfolioAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(PortfolioArchivedException.class)
+    public ResponseEntity<ApiError> handleArchivedPortfolio(
+            PortfolioArchivedException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }
