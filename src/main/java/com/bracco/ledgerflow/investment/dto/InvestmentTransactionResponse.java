@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.investment.dto;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public record InvestmentTransactionResponse(
         LocalDate tradeDate,
         LocalDate settlementDate,
         InvestmentTransactionStatus status,
+        LotAllocationMethod allocationMethod,
         Instant createdAt
 ) {
 
@@ -46,6 +48,7 @@ public record InvestmentTransactionResponse(
                 transaction.getTradeDate(),
                 transaction.getSettlementDate(),
                 transaction.getStatus(),
+                transaction.getAllocationMethod(),
                 transaction.getCreatedAt()
         );
     }
