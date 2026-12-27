@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
     boolean existsByPurchaseTransactionId(UUID transactionId);
 
+    boolean existsByShortOpeningTransactionId(UUID transactionId);
+
+    java.util.Optional<InvestmentLot> findByShortOpeningTransactionId(UUID transactionId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select lot
