@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investment.dto;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.LotAllocationMethod;
+import com.bracco.ledgerflow.investment.FixedIncomeContractTerms;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -40,6 +41,8 @@ public record CreateInvestmentTransactionRequest(
         @NotNull
         LocalDate settlementDate,
 
-        LotAllocationMethod allocationMethod
+        LotAllocationMethod allocationMethod,
+
+        FixedIncomeContractTerms fixedIncomeTerms
 ) {
 }
