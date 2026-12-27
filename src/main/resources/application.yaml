@@ -1,4 +1,3 @@
-
 server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
@@ -13,23 +12,21 @@ server:
 spring:
   application:
     name: ledgerflow
-
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ledgerflow}
     username: ${DB_USERNAME:ledgerflow}
     password: ${DB_PASSWORD:ledgerflow_dev}
     driver-class-name: org.postgresql.Driver
-
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
     show-sql: false
-
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   session:
     jdbc:
       initialize-schema: always
-
   security:
     oauth2:
       client:
@@ -44,6 +41,13 @@ spring:
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
 
 app:
+  kafka:
+    topics:
+      domain-events: ${KAFKA_DOMAIN_EVENTS_TOPIC:ledgerflow.domain-events}
+  outbox:
+    publisher:
+      enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+      fixed-delay: ${OUTBOX_PUBLISHER_FIXED_DELAY:1000}
   brevo:
     api-key: ${BREVO_API_KEY}
     api-url: ${BREVO_API_URL:https://api.brevo.com}
