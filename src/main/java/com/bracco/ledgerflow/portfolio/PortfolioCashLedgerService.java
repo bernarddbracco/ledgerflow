@@ -179,9 +179,6 @@ public class PortfolioCashLedgerService {
         if ("REVERSAL".equals(original.entryType())) {
             throw new IllegalStateException("A reversal entry cannot be corrected directly");
         }
-        if (request.effectiveDate().isBefore(original.effectiveDate())) {
-            throw new IllegalArgumentException("A corrected cash entry cannot predate the original entry");
-        }
         Integer existingReversals = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries WHERE reverses_entry_id = ?",
                 Integer.class, entryId);
@@ -208,7 +205,7 @@ public class PortfolioCashLedgerService {
                 )
                 VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                reversalId, ownerId, portfolioId, original.currency(), request.effectiveDate(),
+                reversalId, ownerId, portfolioId, original.currency(), original.effectiveDate(),
                 reversedAmount, "Correction reversal of cash ledger entry " + entryId,
                 entryId, correctionGroupId, ownerId.toString(),
                 "Correction: " + reason, java.sql.Timestamp.from(createdAt));
