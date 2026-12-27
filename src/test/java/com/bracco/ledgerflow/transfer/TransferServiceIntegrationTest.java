@@ -9,6 +9,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,6 +31,8 @@ import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.outbox.OutboxEvent;
 import com.bracco.ledgerflow.outbox.OutboxEventRepository;
+import com.bracco.ledgerflow.outbox.ProcessedDomainEventRepository;
+import com.bracco.ledgerflow.outbox.ProcessedDomainEventService;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
@@ -56,6 +59,12 @@ class TransferServiceIntegrationTest {
     private OutboxEventRepository outboxEventRepository;
 
     @Autowired
+    private ProcessedDomainEventRepository processedDomainEventRepository;
+
+    @Autowired
+    private ProcessedDomainEventService processedDomainEventService;
+
+    @Autowired
     private UserRepository userRepository;
 
     private User testUser;
@@ -64,6 +73,7 @@ class TransferServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
         accountRepository.deleteAll();
@@ -157,6 +167,21 @@ class TransferServiceIntegrationTest {
 
         assertEquals(0, transferRepository.count());
         assertEquals(0, outboxEventRepository.count());
+    }
+
+    @Test
+    void shouldRecordKafkaEventOnlyOnceWhenDeliveryIsRepeated() {
+        var eventId = java.util.UUID.randomUUID();
+        String payload = "{\"eventId\":\"" + eventId
+                + "\",\"eventType\":\"account.transfer.completed\",\"aggregateId\":\"transfer-1\"}";
+
+        assertTrue(processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload));
+        assertFalse(processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload));
+        assertThrows(IllegalStateException.class, () -> processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload + " "));
+        assertEquals(1, processedDomainEventRepository.count());
     }
 
     @Test

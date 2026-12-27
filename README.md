@@ -47,16 +47,16 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Scheduled outbox publisher with row-level batch locking using SKIP LOCKED.
 - Retry scheduling with bounded exponential backoff and retained failure details.
 - Versioned event envelope with event ID, event type, schema version and aggregate metadata.
-- Domain event topic: ledgerflow.domain-events.
-- Integration coverage proving successful transfers create one outbox event and rejected transfers create none.
+- Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
+- Kafka consumer with manual offset acknowledgement and bounded retry handling.
+- PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
+- Retry handling with a dedicated Dead Letter Topic after repeated failures.
+- Integration coverage for atomic outbox persistence and duplicate consumer deliveries.
 
 ### Planned
 
-- Kafka consumers with durable idempotent processing and retry / dead-letter handling.
-- Transactional Outbox Pattern.
-- Asynchronous transfer event processing.
-- Consumer idempotency.
-- Retry policies and Dead Letter Queues.
+- Business projections and investment-domain consumers using the inbox pattern.
+- Operational monitoring for consumer lag, retry volume and dead-letter events.
 - OpenTelemetry instrumentation.
 - Distributed tracing and metrics.
 - Jaeger, Prometheus, and Grafana.
