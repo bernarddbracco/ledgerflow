@@ -337,8 +337,9 @@ public class InvestmentTransactionService {
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
                 + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate
-                + allocationSelection + termsSelection + "|CONFIRMED_SHORT_QUANTITY:"
-                + (confirmedShortQuantity == null ? "" : confirmedShortQuantity.toPlainString());
+                + allocationSelection + termsSelection
+                + (confirmedShortQuantity == null ? "" : "|CONFIRMED_SHORT_QUANTITY:"
+                        + confirmedShortQuantity.toPlainString());
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
