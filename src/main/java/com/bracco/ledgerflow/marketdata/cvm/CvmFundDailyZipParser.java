@@ -46,7 +46,11 @@ public class CvmFundDailyZipParser {
         try {
             return parseZip(zipBytes, normalizedCodes, StandardCharsets.UTF_8);
         } catch (CharacterCodingException exception) {
-            return parseZip(zipBytes, normalizedCodes, StandardCharsets.ISO_8859_1);
+            try {
+                return parseZip(zipBytes, normalizedCodes, StandardCharsets.ISO_8859_1);
+            } catch (IOException fallbackException) {
+                throw new IllegalArgumentException("Unable to read CVM Informe Diário ZIP", fallbackException);
+            }
         } catch (IOException exception) {
             throw new IllegalArgumentException("Unable to read CVM Informe Diário ZIP", exception);
         }
