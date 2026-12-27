@@ -42,23 +42,23 @@ export default {
       BACKEND_ORIGIN,
     );
 
-    // Clone the original request against the backend URL so method, body, cookies,
-    // content type and other request metadata are preserved consistently.
-    const upstreamRequest = new Request(backendUrl, request);
-    const headers = new Headers(upstreamRequest.headers);
-
-    // The backend must build redirects and absolute links using the public Worker host.
-    headers.delete('host');
-    HOP_BY_HOP_HEADERS.forEach((header) => headers.delete(header));
-    headers.set('X-Forwarded-Host', url.host);
-    headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
-
-    const forwardedRequest = new Request(upstreamRequest, {
-      headers,
-      redirect: 'manual',
-    });
-
     try {
+      // Clone the original request against the backend URL so method, body, cookies,
+      // content type and other request metadata are preserved consistently.
+      const upstreamRequest = new Request(backendUrl, request);
+      const headers = new Headers(upstreamRequest.headers);
+
+      // The backend must build redirects and absolute links using the public Worker host.
+      headers.delete('host');
+      HOP_BY_HOP_HEADERS.forEach((header) => headers.delete(header));
+      headers.set('X-Forwarded-Host', url.host);
+      headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
+
+      const forwardedRequest = new Request(upstreamRequest, {
+        headers,
+        redirect: 'manual',
+      });
+
       return await fetch(forwardedRequest);
     } catch (error) {
       console.error('LedgerFlow backend proxy request failed', {
