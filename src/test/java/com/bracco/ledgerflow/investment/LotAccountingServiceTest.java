@@ -159,6 +159,39 @@ class LotAccountingServiceTest {
     }
 
     @Test
+    void shouldConsumeLongLotsBeforeOpeningShortForExcessSale() {
+        User owner = new User("Short Owner", null);
+        Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        InvestmentLot longLot = new InvestmentLot(purchase(
+                owner, portfolio, instrument, "2", "10", "2026-12-20", "long-before-short"));
+        InvestmentTransaction sale = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.SELL,
+                new BigDecimal("5.00000000"), new BigDecimal("20.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("100.00000000"),
+                new BigDecimal("100.00000000"), "BRL",
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                "short-cross-1", "fingerprint");
+        sale.setAllocationMethod(LotAllocationMethod.FIFO);
+        when(allocationRepository.existsByInvestmentTransactionId(sale.getId())).thenReturn(false);
+        when(lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId()))
+                .thenReturn(List.of(longLot));
+        when(lotRepository.existsByShortOpeningTransactionId(sale.getId())).thenReturn(false);
+
+        LotAccountingResult result = service.apply(sale);
+
+        assertEquals(new BigDecimal("20.00000000"), result.longCostRemoved());
+        assertEquals(new BigDecimal("60.00000000"), result.shortProceeds());
+        assertEquals(new BigDecimal("0E-8"), longLot.getQuantityRemaining());
+        ArgumentCaptor<InvestmentLot> captor = ArgumentCaptor.forClass(InvestmentLot.class);
+        verify(lotRepository).saveAndFlush(captor.capture());
+        assertEquals(new BigDecimal("3.00000000"), captor.getValue().getQuantityRemaining());
+        assertEquals(new BigDecimal("60.00000000"), captor.getValue().getRemainingCostBasis());
+    }
+
+    @Test
     void shouldCoverShortLotsBeforeCreatingAnyLongPurchaseLot() {
         User owner = new User("Short Owner", null);
         Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
