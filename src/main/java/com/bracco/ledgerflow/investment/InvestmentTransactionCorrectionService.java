@@ -73,6 +73,10 @@ public class InvestmentTransactionCorrectionService {
         if (transaction.getStatus() != InvestmentTransactionStatus.CONFIRMED) {
             throw new IllegalStateException("Only confirmed investment transactions can be corrected");
         }
+        if (request.expectedRevision() != transaction.getRevision()) {
+            throw new InvestmentTransactionRevisionConflictException(
+                    request.expectedRevision(), transaction.getRevision());
+        }
         if (request.settlementDate().isBefore(request.tradeDate())) {
             throw new IllegalArgumentException("Settlement date cannot precede trade date");
         }
