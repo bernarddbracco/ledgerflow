@@ -127,11 +127,18 @@ public class InstrumentPrice {
     public InstrumentPriceStatus getStatus() { return status; }
     public UUID getSupersededByPriceId() { return supersededByPriceId; }
 
-    public void supersede(UUID replacementPriceId) {
-        if (status != InstrumentPriceStatus.ACTIVE || replacementPriceId == null || replacementPriceId.equals(id)) {
-            throw new IllegalStateException("Only an active price can be superseded by a different price");
+    public void markSuperseded() {
+        if (status != InstrumentPriceStatus.ACTIVE) {
+            throw new IllegalStateException("Only an active price can be superseded");
         }
         this.status = InstrumentPriceStatus.SUPERSEDED;
+    }
+
+    public void linkReplacement(UUID replacementPriceId) {
+        if (status != InstrumentPriceStatus.SUPERSEDED || replacementPriceId == null
+                || replacementPriceId.equals(id)) {
+            throw new IllegalStateException("A superseded price must link to a different replacement price");
+        }
         this.supersededByPriceId = replacementPriceId;
     }
     public InvestmentInstrument getInstrument() { return instrument; }
