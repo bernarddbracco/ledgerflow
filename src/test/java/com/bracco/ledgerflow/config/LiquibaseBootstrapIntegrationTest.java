@@ -52,6 +52,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(columnExists("investment_lots", "superseded_at"));
         assertTrue(columnExists("investment_lots", "calculation_revision"));
         assertTrue(columnExists("investment_transactions", "revision"));
+        assertTrue(columnExists("investment_transactions", "projected_calculation_revision"));
         assertTrue(columnExists("portfolio_positions", "calculation_version"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
