@@ -151,7 +151,11 @@ public class InvestmentTransactionService {
         InvestmentTransaction saved = transactionRepository.saveAndFlush(transaction);
         // Persist the event in the same PostgreSQL transaction as the investment transaction.
         outboxEventService.recordInvestmentTransactionCreated(saved);
-        return new InvestmentTransactionResult(saved, false);
+        // Re-fetch with the repository entity graph so the API response has portfolio and instrument metadata loaded.
+        InvestmentTransaction responseReady = transactionRepository.findByIdAndOwnerId(
+                saved.getId(), lockedOwner.getId())
+                .orElseThrow(() -> new InvestmentTransactionNotFoundException(saved.getId()));
+        return new InvestmentTransactionResult(responseReady, false);
     }
 
     @Transactional(readOnly = true)
