@@ -170,7 +170,7 @@ class InvestmentTransactionServiceTest {
     }
 
     @Test
-    void shouldRejectSaleWhenAvailablePositionIsInsufficient() {
+    void shouldRequireExactConfirmationWhenSaleExceedsAvailablePosition() {
         when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "sell-001"))
                 .thenReturn(Optional.empty());
         when(transactionRepository.calculateNetQuantity(
@@ -178,14 +178,47 @@ class InvestmentTransactionServiceTest {
                 InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
                 .thenReturn(new BigDecimal("2.00000000"));
 
-        assertThrows(InsufficientPositionException.class, () ->
-                transactionService.create(
+        ShortSellingConfirmationRequiredException exception = assertThrows(
+                ShortSellingConfirmationRequiredException.class,
+                () -> transactionService.create(
                         portfolio.getId(), instrument.getId(), InvestmentTransactionSide.SELL,
                         new BigDecimal("3"), new BigDecimal("20"), BigDecimal.ZERO,
                         tradeDate, settlementDate, owner, "sell-001"));
 
+        assertEquals(new BigDecimal("2.00000000"), exception.getAvailableQuantity());
+        assertEquals(new BigDecimal("3.00000000"), exception.getRequestedQuantity());
+        assertEquals(new BigDecimal("1.00000000"), exception.getShortQuantity());
         verify(transactionRepository, never()).saveAndFlush(any());
         verify(outboxEventService, never()).recordInvestmentTransactionCreated(any(), isNull());
+    }
+
+    @Test
+    void shouldCreateShortSaleWhenExactShortQuantityIsConfirmed() {
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "sell-confirmed"))
+                .thenReturn(Optional.empty());
+        when(transactionRepository.calculateNetQuantity(
+                portfolio.getId(), instrument.getId(),
+                InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
+                .thenReturn(new BigDecimal("2.00000000"));
+        AtomicReference<InvestmentTransaction> saved = new AtomicReference<>();
+        when(transactionRepository.saveAndFlush(any(InvestmentTransaction.class)))
+                .thenAnswer(invocation -> {
+                    InvestmentTransaction transaction = invocation.getArgument(0);
+                    saved.set(transaction);
+                    return transaction;
+                });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
+
+        InvestmentTransactionResult result = transactionService.create(
+                portfolio.getId(), instrument.getId(), InvestmentTransactionSide.SELL,
+                new BigDecimal("3"), new BigDecimal("20"), BigDecimal.ZERO,
+                tradeDate, settlementDate, owner, "sell-confirmed", LotAllocationMethod.FIFO, null,
+                new BigDecimal("1.00000000"));
+
+        assertFalse(result.replayed());
+        assertEquals(new BigDecimal("60.00000000"), result.transaction().getNetAmount());
+        verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction(), null);
     }
 
     @Test
