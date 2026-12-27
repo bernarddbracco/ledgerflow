@@ -22,7 +22,7 @@ import java.util.UUID;
         name = "portfolios",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_portfolios_owner_name",
-                columnNames = {"owner_id", "name"}
+                columnNames = {"owner_id", "normalized_name"}
         )
 )
 public class Portfolio {
@@ -33,6 +33,9 @@ public class Portfolio {
 
     @Column(nullable = false, length = 120)
     private String name;
+
+    @Column(name = "normalized_name", nullable = false, length = 120)
+    private String normalizedName;
 
     @Column(length = 500)
     private String description;
@@ -57,8 +60,9 @@ public class Portfolio {
     protected Portfolio() {
     }
 
-    public Portfolio(String name, String description, String baseCurrency, User owner) {
+    public Portfolio(String name, String normalizedName, String description, String baseCurrency, User owner) {
         this.name = name;
+        this.normalizedName = normalizedName;
         this.description = description;
         this.baseCurrency = baseCurrency;
         this.owner = owner;
@@ -77,11 +81,12 @@ public class Portfolio {
         this.updatedAt = Instant.now();
     }
 
-    public void updateDetails(String name, String description) {
+    public void updateDetails(String name, String normalizedName, String description) {
         if (this.status == PortfolioStatus.ARCHIVED) {
-            throw new IllegalStateException("Archived portfolios cannot be changed");
+            throw new PortfolioArchivedException();
         }
         this.name = name;
+        this.normalizedName = normalizedName;
         this.description = description;
     }
 
@@ -91,6 +96,7 @@ public class Portfolio {
 
     public UUID getId() { return id; }
     public String getName() { return name; }
+    public String getNormalizedName() { return normalizedName; }
     public String getDescription() { return description; }
     public String getBaseCurrency() { return baseCurrency; }
     public PortfolioStatus getStatus() { return status; }
