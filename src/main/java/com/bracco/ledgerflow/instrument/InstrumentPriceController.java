@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.instrument;
 
 import com.bracco.ledgerflow.instrument.dto.CreateInstrumentPriceRequest;
 import com.bracco.ledgerflow.instrument.dto.InstrumentPriceResponse;
+import com.bracco.ledgerflow.instrument.dto.InstrumentPriceAuditEntryResponse;
 import com.bracco.ledgerflow.instrument.dto.UpdateInstrumentPriceRequest;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
@@ -58,6 +59,13 @@ public class InstrumentPriceController {
         User actor = currentUserService.getAuthenticatedUser(principal);
         return InstrumentPriceResponse.from(priceService.correctPrice(
                 instrumentId, priceId, request.price(), request.reason(), actor.getId().toString()));
+    }
+
+    @GetMapping("/{priceId}/audit")
+    public java.util.List<InstrumentPriceAuditEntryResponse> getAuditHistory(
+            @PathVariable UUID instrumentId,
+            @PathVariable UUID priceId) {
+        return priceService.getAuditHistory(instrumentId, priceId);
     }
 
     @GetMapping("/latest")
