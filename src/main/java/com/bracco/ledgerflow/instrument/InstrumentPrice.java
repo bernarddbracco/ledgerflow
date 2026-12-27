@@ -3,6 +3,8 @@ package com.bracco.ledgerflow.instrument;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
@@ -46,8 +48,28 @@ public class InstrumentPrice {
     @Column(nullable = false, length = 40)
     private String source;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private PriceOrigin origin;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "price_type", nullable = false, length = 24)
+    private PriceType priceType;
+
+    @Column(name = "provider_reference", length = 120)
+    private String providerReference;
+
+    @Column(length = 100)
+    private String methodology;
+
+    @Column(name = "manual_reason", length = 500)
+    private String manualReason;
+
     @Column(name = "effective_at", nullable = false)
     private Instant effectiveAt;
+
+    @Column(name = "observed_at", nullable = false)
+    private Instant observedAt;
 
     @Column(name = "recorded_at", nullable = false, updatable = false)
     private Instant recordedAt;
@@ -60,17 +82,43 @@ public class InstrumentPrice {
             BigDecimal price,
             String currency,
             String source,
-            Instant effectiveAt) {
+            PriceOrigin origin,
+            PriceType priceType,
+            String providerReference,
+            String methodology,
+            String manualReason,
+            Instant effectiveAt,
+            Instant observedAt) {
         this.instrument = instrument;
         this.price = price;
         this.currency = currency;
         this.source = source;
+        this.origin = origin;
+        this.priceType = priceType;
+        this.providerReference = providerReference;
+        this.methodology = methodology;
+        this.manualReason = manualReason;
         this.effectiveAt = effectiveAt;
+        this.observedAt = observedAt;
+    }
+
+    /** Backward-compatible constructor for existing domain tests and callers. */
+    public InstrumentPrice(
+            InvestmentInstrument instrument,
+            BigDecimal price,
+            String currency,
+            String source,
+            Instant effectiveAt) {
+        this(instrument, price, currency, source, PriceOrigin.MANUAL, PriceType.MANUAL,
+                null, null, "Manual price entry", effectiveAt, Instant.now());
     }
 
     @PrePersist
     protected void onCreate() {
         this.recordedAt = Instant.now();
+        if (this.observedAt == null) {
+            this.observedAt = this.recordedAt;
+        }
     }
 
     public UUID getId() { return id; }
@@ -78,6 +126,12 @@ public class InstrumentPrice {
     public BigDecimal getPrice() { return price; }
     public String getCurrency() { return currency; }
     public String getSource() { return source; }
+    public PriceOrigin getOrigin() { return origin; }
+    public PriceType getPriceType() { return priceType; }
+    public String getProviderReference() { return providerReference; }
+    public String getMethodology() { return methodology; }
+    public String getManualReason() { return manualReason; }
     public Instant getEffectiveAt() { return effectiveAt; }
+    public Instant getObservedAt() { return observedAt; }
     public Instant getRecordedAt() { return recordedAt; }
 }
