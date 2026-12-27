@@ -60,7 +60,7 @@ class InstrumentPriceServiceTest {
                 "BRL", null, "Petrobras", "B3", null);
         Instant effectiveAt = Instant.parse("2026-12-26T14:00:00Z");
 
-        when(instrumentRepository.findById(instrument.getId())).thenReturn(Optional.of(instrument));
+        when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
         when(priceRepository.existsByInstrumentIdAndSourceAndEffectiveAt(
                 instrument.getId(), "MANUAL", effectiveAt)).thenReturn(true);
 
@@ -74,7 +74,7 @@ class InstrumentPriceServiceTest {
         InvestmentInstrument instrument = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
-        when(instrumentRepository.findById(instrument.getId())).thenReturn(Optional.of(instrument));
+        when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
 
         assertThrows(IllegalArgumentException.class, () ->
                 priceService.create(
