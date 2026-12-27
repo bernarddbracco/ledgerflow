@@ -48,7 +48,7 @@ class LiquibaseBootstrapIntegrationTest {
                 "SELECT COUNT(*) FROM instrument_price_audit_logs "
                         + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
                 Integer.class));
-        assertEquals(8, jdbc.queryForObject(
+        assertEquals(9, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
