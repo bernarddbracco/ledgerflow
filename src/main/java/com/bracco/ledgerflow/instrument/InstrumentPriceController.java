@@ -32,8 +32,14 @@ public class InstrumentPriceController {
     public InstrumentPriceResponse create(
             @PathVariable UUID instrumentId,
             @Valid @RequestBody CreateInstrumentPriceRequest request) {
-        return InstrumentPriceResponse.from(priceService.create(
-                instrumentId, request.price(), request.currency(), request.source(), request.effectiveAt()));
+        return InstrumentPriceResponse.from(priceService.createManual(
+                instrumentId,
+                request.price(),
+                request.currency(),
+                request.source(),
+                request.priceType(),
+                request.manualReason(),
+                request.effectiveAt()));
     }
 
     @GetMapping("/latest")
