@@ -128,6 +128,71 @@ class LotAccountingServiceTest {
         assertEquals(new BigDecimal("9.25000000"), service.apply(sale).longCostRemoved());
     }
 
+    @Test
+    void shouldCreateShortOpeningLotWhenSaleExceedsLongLots() {
+        User owner = new User("Short Owner", null);
+        Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        InvestmentTransaction sale = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.SELL,
+                new BigDecimal("5.00000000"), new BigDecimal("10.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("50.00000000"),
+                new BigDecimal("50.00000000"), "BRL",
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                "short-open-1", "fingerprint");
+        sale.setAllocationMethod(LotAllocationMethod.FIFO);
+        when(lotRepository.findOpenLotsForUpdate(portfolio.getId(), instrument.getId())).thenReturn(List.of());
+        when(lotRepository.existsByShortOpeningTransactionId(sale.getId())).thenReturn(false);
+
+        LotAccountingResult result = service.apply(sale);
+
+        assertEquals(new BigDecimal("0E-8"), result.longCostRemoved());
+        assertEquals(new BigDecimal("50.00000000"), result.shortProceeds());
+        ArgumentCaptor<InvestmentLot> captor = ArgumentCaptor.forClass(InvestmentLot.class);
+        verify(lotRepository).saveAndFlush(captor.capture());
+        assertEquals(InvestmentLotOrigin.SHORT_OPENING, captor.getValue().getOrigin());
+        assertEquals(new BigDecimal("5.00000000"), captor.getValue().getQuantityRemaining());
+        assertEquals(new BigDecimal("50.00000000"), captor.getValue().getRemainingCostBasis());
+    }
+
+    @Test
+    void shouldCoverShortLotsBeforeCreatingAnyLongPurchaseLot() {
+        User owner = new User("Short Owner", null);
+        Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        InvestmentTransaction sale = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.SELL,
+                new BigDecimal("5.00000000"), new BigDecimal("10.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("50.00000000"),
+                new BigDecimal("50.00000000"), "BRL",
+                LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
+                "short-open-2", "fingerprint");
+        InvestmentLot shortLot = InvestmentLot.shortOpening(
+                sale, new BigDecimal("5.00000000"), new BigDecimal("50.00000000"));
+        InvestmentTransaction cover = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.BUY,
+                new BigDecimal("3.00000000"), new BigDecimal("8.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("24.00000000"),
+                new BigDecimal("24.00000000"), "BRL",
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                "short-cover-1", "fingerprint");
+
+        when(allocationRepository.existsByInvestmentTransactionId(cover.getId())).thenReturn(false);
+        when(lotRepository.findOpenShortLotsForUpdate(portfolio.getId(), instrument.getId()))
+                .thenReturn(List.of(shortLot));
+
+        LotAccountingResult result = service.apply(cover);
+
+        assertEquals(new BigDecimal("30.00000000"), result.shortProceeds());
+        assertEquals(new BigDecimal("2.00000000"), shortLot.getQuantityRemaining());
+        assertEquals(new BigDecimal("20.00000000"), shortLot.getRemainingCostBasis());
+        verify(lotRepository, never()).saveAndFlush(any(InvestmentLot.class));
+    }
+
     private InvestmentTransaction purchase(
             User owner, Portfolio portfolio, InvestmentInstrument instrument,
             String quantity, String unitPrice, String date, String key) {
