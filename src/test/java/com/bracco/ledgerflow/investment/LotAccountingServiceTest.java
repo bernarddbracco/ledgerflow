@@ -227,6 +227,48 @@ class LotAccountingServiceTest {
         verify(lotRepository, never()).saveAndFlush(any(InvestmentLot.class));
     }
 
+    @Test
+    void shouldCreateLongLotForPurchaseQuantityLeftAfterCoveringShortPosition() {
+        User owner = new User("Short Owner", null);
+        Portfolio portfolio = new Portfolio("Trading", "trading", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        InvestmentTransaction openingSale = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.SELL,
+                new BigDecimal("5.00000000"), new BigDecimal("10.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("50.00000000"),
+                new BigDecimal("50.00000000"), "BRL",
+                LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
+                "short-open-mixed", "fingerprint");
+        InvestmentLot shortLot = InvestmentLot.shortOpening(
+                openingSale, new BigDecimal("5.00000000"), new BigDecimal("50.00000000"));
+        InvestmentTransaction coverAndBuy = new InvestmentTransaction(
+                owner, portfolio, instrument, InvestmentTransactionSide.BUY,
+                new BigDecimal("7.00000000"), new BigDecimal("10.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("70.00000000"),
+                new BigDecimal("70.00000000"), "BRL",
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                "short-cover-and-buy", "fingerprint");
+
+        when(allocationRepository.sumAllocatedCostBasis(coverAndBuy.getId()))
+                .thenReturn(BigDecimal.ZERO.setScale(8));
+        when(allocationRepository.sumAllocatedQuantity(coverAndBuy.getId()))
+                .thenReturn(BigDecimal.ZERO.setScale(8));
+        when(lotRepository.findOpenShortLotsForUpdate(portfolio.getId(), instrument.getId()))
+                .thenReturn(List.of(shortLot));
+        when(lotRepository.existsActivePurchaseLot(coverAndBuy.getId())).thenReturn(false);
+
+        LotAccountingResult result = service.apply(coverAndBuy);
+
+        assertEquals(new BigDecimal("50.00000000"), result.shortProceeds());
+        assertEquals(BigDecimal.ZERO.setScale(8), shortLot.getQuantityRemaining());
+        ArgumentCaptor<InvestmentLot> captor = ArgumentCaptor.forClass(InvestmentLot.class);
+        verify(lotRepository).saveAndFlush(captor.capture());
+        assertEquals(new BigDecimal("2.00000000"), captor.getValue().getQuantityOriginal());
+        assertEquals(new BigDecimal("20.00000000"), captor.getValue().getOriginalCostBasis());
+    }
+
     private InvestmentTransaction purchase(
             User owner, Portfolio portfolio, InvestmentInstrument instrument,
             String quantity, String unitPrice, String date, String key) {
