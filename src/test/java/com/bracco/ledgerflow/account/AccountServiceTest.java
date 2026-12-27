@@ -37,8 +37,8 @@ class AccountServiceTest {
     void setUp() {
         owner = new User("Test Owner", null);
         otherInstitution = new FinancialInstitution("OTHER", null, "99999999", "Other", "Other institution", false, "INTERNAL", null);
-        when(institutionRepository.findByCatalogKey("OTHER")).thenReturn(java.util.Optional.of(otherInstitution));
-        when(institutionRepository.findByIdAndActiveTrue(otherInstitution.getId())).thenReturn(java.util.Optional.of(otherInstitution));
+        lenient().when(institutionRepository.findByCatalogKey("OTHER")).thenReturn(java.util.Optional.of(otherInstitution));
+        lenient().when(institutionRepository.findByIdAndActiveTrue(otherInstitution.getId())).thenReturn(java.util.Optional.of(otherInstitution));
     }
 
     @Test
