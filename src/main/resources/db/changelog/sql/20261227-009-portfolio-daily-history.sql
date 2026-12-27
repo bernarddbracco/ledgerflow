@@ -83,9 +83,14 @@ CREATE TABLE public.portfolio_cash_ledger_entries (
     )
 );
 
+-- One initial cash impact per transaction, plus one impact per correction revision.
 CREATE UNIQUE INDEX uk_portfolio_cash_investment_source
     ON public.portfolio_cash_ledger_entries(source_transaction_id)
-    WHERE source_transaction_id IS NOT NULL;
+    WHERE source_transaction_id IS NOT NULL AND correction_group_id IS NULL;
+
+CREATE UNIQUE INDEX uk_portfolio_cash_investment_correction
+    ON public.portfolio_cash_ledger_entries(source_transaction_id, correction_group_id)
+    WHERE source_transaction_id IS NOT NULL AND correction_group_id IS NOT NULL;
 
 CREATE INDEX idx_portfolio_cash_ledger_daily
     ON public.portfolio_cash_ledger_entries(portfolio_id, currency, effective_date, created_at);
