@@ -255,6 +255,7 @@ export default function PortfolioWorkspace({
   const [cashAmount, setCashAmount] = useState('')
   const [cashDescription, setCashDescription] = useState('')
   const [cashReason, setCashReason] = useState('')
+  const [editingCashEntry, setEditingCashEntry] = useState<CashLedgerEntry | null>(null)
   const [reversingCashEntry, setReversingCashEntry] = useState<CashLedgerEntry | null>(null)
   const [cashReversalDate, setCashReversalDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
   const [cashReversalReason, setCashReversalReason] = useState('')
@@ -874,21 +875,28 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      await request<CashLedgerEntry>(portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId }), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          entryType: cashEntryType,
-          effectiveDate: cashEffectiveDate,
-          currency: cashCurrency,
-          amount: cashAmount,
-          description: cashDescription,
-          reason: cashReason,
-        }),
-      })
+      const payload = {
+        entryType: cashEntryType,
+        effectiveDate: cashEffectiveDate,
+        currency: cashCurrency,
+        amount: cashAmount,
+        description: cashDescription,
+        reason: cashReason,
+      }
+      await request<CashLedgerEntry>(
+        editingCashEntry
+          ? portfolioRoute('cashCorrections', { portfolioId: selectedPortfolioId, entryId: editingCashEntry.id })
+          : portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId }),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
       setCashAmount('')
       setCashDescription('')
       setCashReason('')
+      setEditingCashEntry(null)
       await loadCashData()
       setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
       onSuccess('Cash ledger movement recorded successfully.')
@@ -1532,7 +1540,7 @@ export default function PortfolioWorkspace({
                           <table className="w-full min-w-[850px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setCashReversalReason('') }}>Reverse</button>}</td></tr>)}
+                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
                             </tbody>
                           </table>
                           {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
@@ -1547,18 +1555,18 @@ export default function PortfolioWorkspace({
                       </section>
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                      <h3 className="font-bold">Record cash movement</h3>
+                      <h3 className="font-bold">{editingCashEntry ? "Correct cash movement" : "Record cash movement"}</h3>
                       <p className="mt-1 text-xs text-slate-500">Record dividends, interest and amortization as movement types. Corrections use compensating entries.</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
                           <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
                         </select></Field>
-                        <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
+                        <Field label="Effective date"><input required type="date" min={editingCashEntry?.effectiveDate} className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
                         <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
                         <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
                         <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
-                        <button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>Record movement</button>
+                        <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason("") }}>Cancel edit</button>}</div>
                       </form>
                       <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
                     </section>
