@@ -93,6 +93,20 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, source_transaction_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """,
+                UUID.randomUUID(), ownerId, portfolioId, currency,
+                side == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
+                transaction.getSettlementDate(),
+                side == InvestmentTransactionSide.BUY ? netAmount.negate() : netAmount,
+                "Cash impact from confirmed investment transaction",
+                transactionId, eventAt);
         if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
             return;
         }
