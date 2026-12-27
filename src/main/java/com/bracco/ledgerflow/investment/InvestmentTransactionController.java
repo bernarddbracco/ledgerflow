@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionResponse;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
 import com.bracco.ledgerflow.user.CurrentUserService;
@@ -67,12 +68,12 @@ public class InvestmentTransactionController {
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/{id}/corrections")
-    public InvestmentTransactionResponse correct(
+    public CorrectInvestmentTransactionResponse correct(
             @PathVariable UUID id,
             @Valid @RequestBody CorrectInvestmentTransactionRequest request,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return InvestmentTransactionResponse.from(correctionService.correct(id, owner.getId(), request));
+        return correctionService.correct(id, owner.getId(), request);
     }
 
     @GetMapping("/{id}/audit")
