@@ -10,6 +10,7 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.instrument.PriceOrigin;
 import com.bracco.ledgerflow.instrument.PriceType;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -19,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
@@ -46,7 +48,10 @@ public class TreasuryDirectMarketDataService {
             InvestmentInstrumentRepository instrumentRepository,
             InstrumentPriceService priceService,
             @Value("${app.market-data.treasury-direct.metadata-url:" + DEFAULT_METADATA_URL + "}") String metadataUrl) {
-        this.restClient = restClientBuilder.build();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(90));
+        this.restClient = restClientBuilder.requestFactory(requestFactory).build();
         this.csvParser = csvParser;
         this.instrumentService = instrumentService;
         this.instrumentRepository = instrumentRepository;
