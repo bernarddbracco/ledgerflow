@@ -1,0 +1,127 @@
+package com.bracco.ledgerflow.portfolio;
+
+import com.bracco.ledgerflow.user.User;
+import java.util.Currency;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PortfolioService {
+
+    private final PortfolioRepository portfolioRepository;
+
+    public PortfolioService(PortfolioRepository portfolioRepository) {
+        this.portfolioRepository = portfolioRepository;
+    }
+
+    @Transactional
+    public Portfolio create(String name, String description, String baseCurrency, User owner) {
+        requireOwner(owner);
+        String normalizedName = normalizeName(name);
+        String normalizedCurrency = normalizeCurrency(baseCurrency);
+
+        if (portfolioRepository.existsByOwnerIdAndNameIgnoreCase(owner.getId(), normalizedName)) {
+            throw new PortfolioAlreadyExistsException(normalizedName);
+        }
+
+        try {
+            return portfolioRepository.saveAndFlush(
+                    new Portfolio(normalizedName, normalizeDescription(description), normalizedCurrency, owner));
+        } catch (DataIntegrityViolationException exception) {
+            if (hasConstraint(exception, "uk_portfolios_owner_name")) {
+                throw new PortfolioAlreadyExistsException(normalizedName);
+            }
+            throw exception;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Portfolio> getAll(UUID ownerId) {
+        requireOwnerId(ownerId);
+        return portfolioRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId);
+    }
+
+    @Transactional(readOnly = true)
+    public Portfolio getById(UUID id, UUID ownerId) {
+        requireOwnerId(ownerId);
+        return portfolioRepository.findByIdAndOwnerId(id, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(id));
+    }
+
+    @Transactional
+    public Portfolio update(UUID id, String name, String description, UUID ownerId) {
+        Portfolio portfolio = getById(id, ownerId);
+        String normalizedName = normalizeName(name);
+        if (!portfolio.getName().equalsIgnoreCase(normalizedName)
+                && portfolioRepository.existsByOwnerIdAndNameIgnoreCase(ownerId, normalizedName)) {
+            throw new PortfolioAlreadyExistsException(normalizedName);
+        }
+        portfolio.updateDetails(normalizedName, normalizeDescription(description));
+        return portfolio;
+    }
+
+    @Transactional
+    public Portfolio archive(UUID id, UUID ownerId) {
+        Portfolio portfolio = getById(id, ownerId);
+        portfolio.archive();
+        return portfolio;
+    }
+
+    private void requireOwner(User owner) {
+        if (owner == null || owner.getId() == null) {
+            throw new IllegalArgumentException("Portfolio owner is required");
+        }
+    }
+
+    private void requireOwnerId(UUID ownerId) {
+        if (ownerId == null) {
+            throw new IllegalArgumentException("Portfolio owner is required");
+        }
+    }
+
+    private String normalizeName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Portfolio name is required");
+        }
+        String normalized = name.trim();
+        if (normalized.length() > 120) {
+            throw new IllegalArgumentException("Portfolio name cannot exceed 120 characters");
+        }
+        return normalized;
+    }
+
+    private String normalizeDescription(String description) {
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+        String normalized = description.trim();
+        if (normalized.length() > 500) {
+            throw new IllegalArgumentException("Portfolio description cannot exceed 500 characters");
+        }
+        return normalized;
+    }
+
+    private String normalizeCurrency(String currency) {
+        String normalized = currency == null || currency.isBlank()
+                ? "BRL" : currency.trim().toUpperCase(Locale.ROOT);
+        try {
+            Currency.getInstance(normalized);
+            return normalized;
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported ISO 4217 currency: " + normalized);
+        }
+    }
+
+    private boolean hasConstraint(Throwable exception, String constraintName) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null && cause.getMessage().contains(constraintName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
