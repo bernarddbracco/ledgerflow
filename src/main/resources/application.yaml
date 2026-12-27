@@ -24,6 +24,8 @@ spring:
     show-sql: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:ledgerflow-domain-events}
   session:
     jdbc:
       initialize-schema: always
@@ -42,6 +44,9 @@ spring:
 
 app:
   kafka:
+    enabled: ${KAFKA_ENABLED:true}
+    consumer:
+      enabled: ${KAFKA_CONSUMER_ENABLED:true}
     topics:
       domain-events: ${KAFKA_DOMAIN_EVENTS_TOPIC:ledgerflow.domain-events}
   outbox:
