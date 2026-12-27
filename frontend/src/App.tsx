@@ -33,9 +33,11 @@ import {
   Mail,
   ShieldCheck,
   LogOut,
+  BriefcaseBusiness,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
+import PortfolioWorkspace from './components/PortfolioWorkspace'
 import { apiFetch } from './api'
 
 type Account = {
@@ -78,6 +80,7 @@ type Section =
   | 'Dashboard'
   | 'Accounts'
   | 'Transfers'
+  | 'Portfolios'
   | 'Transactions'
   | 'Settings'
 
@@ -961,6 +964,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Dashboard', icon: <LayoutDashboard size={19} /> },
     { label: 'Accounts', icon: <Wallet size={19} /> },
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
+    { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
   ]
 
@@ -968,6 +972,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Dashboard: "Welcome back! Here's your financial overview.",
     Accounts: 'Manage accounts registered in LedgerFlow.',
     Transfers: 'Move funds securely between accounts.',
+    Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
   }
@@ -1553,6 +1558,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             }}
           />
         )
+
+      case 'Portfolios':
+        return <PortfolioWorkspace apiBaseUrl={API_BASE_URL} onSuccess={setSuccessMessage} />
 
       case 'Transactions':
         return renderTransactions()
