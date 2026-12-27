@@ -772,7 +772,7 @@ export default function PortfolioWorkspace({
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <h3 className="font-bold text-slate-900">Portfolio summary</h3>
                   <div className="mt-4 space-y-3">
-                    <SummaryRow label="Cost basis" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
+                    <SummaryRow label="Long cost basis / short proceeds" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Realized P&L" value={money(totalRealizedPnl, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Unrealized P&L" value={money(totalUnrealizedPnl, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Open positions" value={String(positions.length)} />
@@ -963,7 +963,7 @@ export default function PortfolioWorkspace({
                     <table className="w-full min-w-[850px] text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status}</td></tr>)}
+                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}{item.quantity < 0 && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">SHORT</span>}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status}</td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
@@ -984,7 +984,7 @@ export default function PortfolioWorkspace({
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost</th><th className="px-5 py-3">Cost basis</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost / short entry</th><th className="px-5 py-3">Cost basis / short proceeds</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
                   </tbody>
