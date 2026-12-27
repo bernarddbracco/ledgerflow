@@ -17,7 +17,7 @@ CREATE TABLE public.securities_lending_contracts (
     close_reason VARCHAR(500),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     closed_at TIMESTAMPTZ,
-    CONSTRAINT fk_securities_lending_owner FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_securities_lending_owner FOREIGN KEY (owner_id) REFERENCES public.app_users(id) ON DELETE RESTRICT,
     CONSTRAINT fk_securities_lending_portfolio FOREIGN KEY (portfolio_id) REFERENCES public.portfolios(id) ON DELETE RESTRICT,
     CONSTRAINT fk_securities_lending_instrument FOREIGN KEY (instrument_id) REFERENCES public.investment_instruments(id) ON DELETE RESTRICT,
     CONSTRAINT fk_securities_lending_account FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE RESTRICT,
