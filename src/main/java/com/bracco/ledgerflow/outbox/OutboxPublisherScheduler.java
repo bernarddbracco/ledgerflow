@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnExpression("\u0024{app.kafka.enabled:true} and \u0024{app.outbox.publisher.enabled:true}")
+@ConditionalOnExpression("${app.kafka.enabled:true} and ${app.outbox.publisher.enabled:true}")
 public class OutboxPublisherScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisherScheduler.class);
