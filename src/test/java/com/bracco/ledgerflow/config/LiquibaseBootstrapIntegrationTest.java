@@ -56,7 +56,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
     @Test
@@ -147,7 +147,35 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(11, jdbc.queryForObject(
                 "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
                 java.math.BigDecimal.class, sellTransactionId).intValueExact());
-        assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+
+        java.util.UUID originalBuyEntryId = jdbc.queryForObject(
+                "SELECT id FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.util.UUID.class, buyTransactionId);
+        java.util.UUID correctionGroupId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO portfolio_cash_ledger_entries "
+                        + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
+                        + "description, reverses_entry_id, correction_group_id) "
+                        + "VALUES (?, ?, ?, 'BRL', 'REVERSAL', DATE '2026-12-22', 21, "
+                        + "'Reverse original buy cash impact', ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, originalBuyEntryId, correctionGroupId);
+        jdbc.update(
+                "INSERT INTO portfolio_cash_ledger_entries "
+                        + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
+                        + "description, source_transaction_id, correction_group_id) "
+                        + "VALUES (?, ?, ?, 'BRL', 'INVESTMENT_BUY', DATE '2026-12-20', -25, "
+                        + "'Corrected buy cash impact', ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, buyTransactionId, correctionGroupId);
+        assertEquals(4, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ?",
+                Integer.class, portfolioId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE portfolio_cash_ledger_entries SET signed_amount = -99 WHERE id = ?",
+                originalBuyEntryId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
+                originalBuyEntryId));
+        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
@@ -167,6 +195,9 @@ class LiquibaseBootstrapIntegrationTest {
                 lotId));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_investment_transaction_audit_append_only'",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_portfolio_cash_ledger_append_only'",
                 Integer.class));
     }
 
