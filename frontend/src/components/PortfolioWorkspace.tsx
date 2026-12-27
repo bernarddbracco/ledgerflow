@@ -127,6 +127,8 @@ type InvestmentLot = {
   purchaseTransactionId: string | null
 }
 
+type PriceAuditEntry = { id: string; instrumentPriceId: string; action: string; actor: string; reason: string; occurredAt: string; previousPrice: number | null; newPrice: number | null; previousEffectiveAt: string | null; newEffectiveAt: string | null; relatedPriceId: string | null }
+
 type InstrumentPrice = {
   id: string
   instrumentId: string
@@ -137,6 +139,8 @@ type InstrumentPrice = {
   source: string
   effectiveAt: string
   recordedAt: string
+  status: 'ACTIVE' | 'SUPERSEDED' | 'VOIDED'
+  supersededByPriceId: string | null
 }
 
 type Page<T> = {
@@ -283,6 +287,11 @@ export default function PortfolioWorkspace({
   const [priceSource, setPriceSource] = useState('MANUAL')
   const [manualPriceReason, setManualPriceReason] = useState('')
   const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [editingPrice, setEditingPrice] = useState<InstrumentPrice | null>(null)
+  const [priceCorrectionValue, setPriceCorrectionValue] = useState('')
+  const [priceCorrectionReason, setPriceCorrectionReason] = useState('')
+  const [auditPriceId, setAuditPriceId] = useState<string | null>(null)
+  const [priceAuditEntries, setPriceAuditEntries] = useState<PriceAuditEntry[]>([])
 
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
@@ -423,7 +432,7 @@ export default function PortfolioWorkspace({
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
   const latestPriorPrice = prices
-    .filter(item => marketDate(item.effectiveAt) < priceEffectiveAt)
+    .filter(item => item.status === 'ACTIVE' && marketDate(item.effectiveAt) < priceEffectiveAt)
     .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
   const repeatsPreviousPrice = Boolean(priceValue && latestPriorPrice
     && Number(priceValue) === latestPriorPrice.price)
@@ -684,6 +693,40 @@ export default function PortfolioWorkspace({
       onSuccess('Market price recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record market price.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function showPriceAudit(item: InstrumentPrice) {
+    setAuditPriceId(item.id)
+    try {
+      const entries = await request<PriceAuditEntry[]>('/api/instruments/' + item.instrumentId + '/prices/' + item.id + '/audit')
+      setPriceAuditEntries(entries)
+    } catch (auditError) {
+      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load price audit history.')
+    }
+  }
+
+  async function submitPriceCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingPrice) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<InstrumentPrice>('/api/instruments/' + editingPrice.instrumentId + '/prices/' + editingPrice.id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price: priceCorrectionValue, reason: priceCorrectionReason }),
+      })
+      setEditingPrice(null)
+      setPriceCorrectionValue('')
+      setPriceCorrectionReason('')
+      await loadPrices()
+      setLocalSuccess('Price corrected. The previous value remains in the audit history.')
+      onSuccess('Market price corrected successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct market price.')
     } finally {
       setSubmitting(false)
     }
@@ -1118,18 +1161,47 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Market price history" subtitle="One active price per instrument and market date. Corrections preserve the previous value in audit history." />
                 <div className="border-b border-slate-100 px-5 py-4">
-                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setEditingPrice(null); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
+                  <>
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[600px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th></tr></thead>
+                    <table className="w-full min-w-[900px] text-left text-sm">
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {prices.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td><td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td><td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4">{item.source}</td></tr>)}
+                        {prices.map(item => <tr key={item.id}>
+                          <td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td>
+                          <td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td>
+                          <td className="px-5 py-4">{item.currency}</td>
+                          <td className="px-5 py-4">{item.source}</td>
+                          <td className="px-5 py-4"><span className={item.status === 'ACTIVE' ? 'rounded-full bg-green-50 px-2 py-1 text-xs font-semibold text-green-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600'}>{item.status}</span></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-1">{item.status === 'ACTIVE' && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingPrice(item); setPriceCorrectionValue(String(item.price)); setPriceCorrectionReason('') }}>Correct</button>}<button type="button" className={secondaryButtonClass} onClick={() => void showPriceAudit(item)}>Audit</button></div>{item.supersededByPriceId && <p className="mt-1 text-[10px] text-slate-400">Replaced by {item.supersededByPriceId.slice(0, 8)}</p>}</td>
+                        </tr>)}
                       </tbody>
                     </table>
                     {prices.length === 0 && <EmptyState text="No market price snapshots for this instrument." />}
                   </div>
+                  {auditPriceId && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h4 className="font-semibold text-slate-900">Immutable price audit history</h4>
+                        <button type="button" className={secondaryButtonClass} onClick={() => { setAuditPriceId(null); setPriceAuditEntries([]) }}>Close</button>
+                      </div>
+                      <div className="mt-3 space-y-3">
+                        {priceAuditEntries.map(entry => (
+                          <div key={entry.id} className="border-l-2 border-slate-300 pl-3 text-sm">
+                            <div className="flex flex-wrap justify-between gap-2"><strong>{entry.action}</strong><span className="text-xs text-slate-500">{dateTime(entry.occurredAt)}</span></div>
+                            <p className="mt-1 text-slate-700">{entry.reason}</p>
+                            <p className="mt-1 text-xs text-slate-500">Actor: {entry.actor}</p>
+                            {(entry.previousPrice !== null || entry.newPrice !== null) && <p className="mt-1 text-xs text-slate-600">Price: {entry.previousPrice === null ? '—' : money(entry.previousPrice, selectedInstrument?.currency)} → {entry.newPrice === null ? '—' : money(entry.newPrice, selectedInstrument?.currency)}</p>}
+                            {entry.relatedPriceId && <p className="text-xs text-slate-500">Related price: {entry.relatedPriceId}</p>}
+                          </div>
+                        ))}
+                        {priceAuditEntries.length === 0 && <p className="text-sm text-slate-500">No audit entries found.</p>}
+                      </div>
+                    </div>
+                  )}
+                  </>
                 )}
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -1145,6 +1217,18 @@ export default function PortfolioWorkspace({
                   {repeatsPreviousPrice && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Attention: this price is identical to the latest available price from an earlier market date ({marketDate(latestPriorPrice.effectiveAt)}). You can still record it if this is intentional.</p>}
                   <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
                 </form>
+                {editingPrice && (
+                  <form onSubmit={submitPriceCorrection} className="mt-5 space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div><h4 className="font-semibold text-slate-900">Correct active price</h4><p className="text-xs text-slate-500">{editingPrice.instrumentCode} · {dateOnly(editingPrice.effectiveAt)}</p></div>
+                      <button type="button" className={secondaryButtonClass} onClick={() => setEditingPrice(null)}>Cancel</button>
+                    </div>
+                    <Field label="Corrected price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceCorrectionValue} onChange={event => setPriceCorrectionValue(event.target.value)} /></Field>
+                    <Field label="Reason for correction"><textarea required maxLength={500} rows={3} className={inputClass} value={priceCorrectionReason} onChange={event => setPriceCorrectionReason(event.target.value)} /></Field>
+                    <button disabled={submitting || !priceCorrectionReason.trim()} className={buttonClass}>Save correction</button>
+                    <p className="text-xs text-amber-900">The original price will be preserved as SUPERSEDED. A correction creates a new active record for the same date.</p>
+                  </form>
+                )}
               </section>
             </div>
           )}

@@ -24,6 +24,7 @@ import com.bracco.ledgerflow.investor.InvestorArchivedException;
 import com.bracco.ledgerflow.investor.InvestorNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentPriceAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentPriceNotFoundException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceNotEditableException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
@@ -130,6 +131,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InstrumentPriceAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleDuplicateInstrumentPrice(
             InstrumentPriceAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentPriceNotEditableException.class)
+    public ResponseEntity<ApiError> handleInstrumentPriceNotEditable(
+            InstrumentPriceNotEditableException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }

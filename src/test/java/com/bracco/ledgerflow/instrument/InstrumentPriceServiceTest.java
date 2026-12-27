@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -27,6 +28,9 @@ class InstrumentPriceServiceTest {
 
     @Mock
     private OutboxEventService outboxEventService;
+
+    @Mock
+    private JdbcTemplate jdbcTemplate;
 
     @InjectMocks
     private InstrumentPriceService priceService;
@@ -55,6 +59,56 @@ class InstrumentPriceServiceTest {
         assertEquals(PriceType.CLOSE, price.getPriceType());
         assertEquals("Imported from broker statement", price.getManualReason());
         verify(outboxEventService).recordMarketPriceUpdated(price);
+    }
+
+    @Test
+    void shouldCorrectPriceBySupersedingPreviousSnapshotAndWritingAudit() {
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        Instant effectiveAt = Instant.parse("2026-12-26T14:00:00Z");
+        InstrumentPrice previous = new InstrumentPrice(
+                instrument, new BigDecimal("25.00"), "BRL", "MANUAL",
+                PriceOrigin.MANUAL, PriceType.CLOSE, null, null,
+                "Original import", effectiveAt, effectiveAt);
+
+        when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
+        when(priceRepository.findByIdAndInstrumentIdForUpdate(previous.getId(), instrument.getId()))
+                .thenReturn(Optional.of(previous));
+        when(priceRepository.saveAndFlush(any(InstrumentPrice.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        InstrumentPrice corrected = priceService.correctPrice(
+                instrument.getId(), previous.getId(), new BigDecimal("24.75"),
+                "Corrected using official broker statement", "user-123");
+
+        assertEquals(InstrumentPriceStatus.SUPERSEDED, previous.getStatus());
+        assertEquals(corrected.getId(), previous.getSupersededByPriceId());
+        assertEquals(new BigDecimal("24.75000000"), corrected.getPrice());
+        assertEquals(effectiveAt, corrected.getEffectiveAt());
+        assertEquals(InstrumentPriceStatus.ACTIVE, corrected.getStatus());
+        verify(jdbcTemplate).update(any(String.class), any(Object[].class));
+        verify(outboxEventService).recordMarketPriceUpdated(corrected);
+    }
+
+    @Test
+    void shouldNotCorrectAlreadySupersededPrice() {
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        InstrumentPrice previous = new InstrumentPrice(
+                instrument, new BigDecimal("25.00"), "BRL", "MANUAL",
+                Instant.parse("2026-12-26T14:00:00Z"));
+        previous.markSuperseded();
+        previous.linkReplacement(java.util.UUID.randomUUID());
+        when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
+        when(priceRepository.findByIdAndInstrumentIdForUpdate(previous.getId(), instrument.getId()))
+                .thenReturn(Optional.of(previous));
+
+        assertThrows(InstrumentPriceNotEditableException.class, () ->
+                priceService.correctPrice(
+                        instrument.getId(), previous.getId(), new BigDecimal("24.75"),
+                        "Corrected reason", "user-123"));
     }
 
     @Test

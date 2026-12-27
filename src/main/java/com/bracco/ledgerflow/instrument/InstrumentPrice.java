@@ -64,6 +64,9 @@ public class InstrumentPrice {
     @Column(nullable = false, length = 16)
     private InstrumentPriceStatus status = InstrumentPriceStatus.ACTIVE;
 
+    @Column(name = "superseded_by_price_id")
+    private UUID supersededByPriceId;
+
     @Column(name = "effective_at", nullable = false)
     private Instant effectiveAt;
 
@@ -122,6 +125,22 @@ public class InstrumentPrice {
 
     public UUID getId() { return id; }
     public InstrumentPriceStatus getStatus() { return status; }
+    public UUID getSupersededByPriceId() { return supersededByPriceId; }
+
+    public void markSuperseded() {
+        if (status != InstrumentPriceStatus.ACTIVE) {
+            throw new IllegalStateException("Only an active price can be superseded");
+        }
+        this.status = InstrumentPriceStatus.SUPERSEDED;
+    }
+
+    public void linkReplacement(UUID replacementPriceId) {
+        if (status != InstrumentPriceStatus.SUPERSEDED || replacementPriceId == null
+                || replacementPriceId.equals(id)) {
+            throw new IllegalStateException("A superseded price must link to a different replacement price");
+        }
+        this.supersededByPriceId = replacementPriceId;
+    }
     public InvestmentInstrument getInstrument() { return instrument; }
     public BigDecimal getPrice() { return price; }
     public String getCurrency() { return currency; }
