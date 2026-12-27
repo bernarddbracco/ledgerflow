@@ -48,6 +48,9 @@ class InvestmentTransactionServiceTest {
     private InvestmentTransactionRepository transactionRepository;
 
     @Mock
+    private InvestmentLotRepository lotRepository;
+
+    @Mock
     private OutboxEventService outboxEventService;
 
     @InjectMocks
@@ -219,6 +222,28 @@ class InvestmentTransactionServiceTest {
         assertFalse(result.replayed());
         assertEquals(new BigDecimal("60.00000000"), result.transaction().getNetAmount());
         verify(outboxEventService).recordInvestmentTransactionCreated(result.transaction(), null);
+    }
+
+    @Test
+    void shouldIncludeLegacyOpeningHoldingsWhenCalculatingAvailableQuantity() {
+        when(transactionRepository.findByOwnerIdAndIdempotencyKey(owner.getId(), "sell-legacy"))
+                .thenReturn(Optional.empty());
+        when(transactionRepository.calculateNetQuantity(
+                portfolio.getId(), instrument.getId(),
+                InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
+                .thenReturn(BigDecimal.ZERO);
+        when(lotRepository.sumLegacyOpeningQuantity(portfolio.getId(), instrument.getId()))
+                .thenReturn(new BigDecimal("10.00000000"));
+
+        ShortSellingConfirmationRequiredException exception = assertThrows(
+                ShortSellingConfirmationRequiredException.class,
+                () -> transactionService.create(
+                        portfolio.getId(), instrument.getId(), InvestmentTransactionSide.SELL,
+                        new BigDecimal("12"), new BigDecimal("20"), BigDecimal.ZERO,
+                        tradeDate, settlementDate, owner, "sell-legacy"));
+
+        assertEquals(new BigDecimal("10.00000000"), exception.getAvailableQuantity());
+        assertEquals(new BigDecimal("2.00000000"), exception.getShortQuantity());
     }
 
     @Test
