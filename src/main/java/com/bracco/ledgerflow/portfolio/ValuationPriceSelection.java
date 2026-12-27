@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.portfolio;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Currency;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,13 +17,20 @@ public final class ValuationPriceSelection {
     public enum Source { OFFICIAL, PERSONAL }
 
     public record Observation(BigDecimal price, String currency, LocalDate referenceDate,
-                              Instant recordedAt, Source source) {
+                              Instant recordedAt, Source source, Instant effectiveAt) {
+        public Observation(BigDecimal price, String currency, LocalDate referenceDate,
+                Instant recordedAt, Source source) {
+            this(price, currency, referenceDate, recordedAt, source,
+                    referenceDate.atStartOfDay(ZoneId.of("America/Sao_Paulo")).toInstant());
+        }
+
         public Observation {
             if (price == null || price.signum() <= 0) throw new IllegalArgumentException("Price must be positive");
             Currency.getInstance(Objects.requireNonNull(currency));
             Objects.requireNonNull(referenceDate);
             Objects.requireNonNull(recordedAt);
             Objects.requireNonNull(source);
+            Objects.requireNonNull(effectiveAt);
         }
     }
 

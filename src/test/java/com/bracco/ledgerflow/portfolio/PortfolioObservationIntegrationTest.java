@@ -75,6 +75,7 @@ class PortfolioObservationIntegrationTest {
         var official = views.getPositions(firstPortfolio.getId(), first.getId(), date,
                 ValuationPriceSelection.Policy.OFFICIAL_ONLY).getFirst();
         assertThat(official.marketValue()).isEqualByComparingTo("125");
+        assertThat(official.priceAt()).isEqualTo(timestamp);
         assertThat(official.costBasis()).isEqualByComparingTo("100");
         assertThat(official.quantity()).isEqualByComparingTo("5");
     }

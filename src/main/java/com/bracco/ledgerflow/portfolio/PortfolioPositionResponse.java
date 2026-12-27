@@ -47,7 +47,7 @@ public record PortfolioPositionResponse(
                 price.map(ValuationPriceSelection.Observation::price).orElse(null),
                 amounts.map(PositionValuation::marketValue).orElse(null),
                 amounts.map(PositionValuation::unrealizedPnl).orElse(null),
-                price.map(ValuationPriceSelection.Observation::recordedAt).orElse(null),
+                price.map(ValuationPriceSelection.Observation::effectiveAt).orElse(null),
                 position.getCurrency(),
                 position.getLastEventId(),
                 position.getLastEventAt(),

@@ -43,7 +43,7 @@ public class PortfolioValuationService {
                             List.of(PriceOrigin.OFFICIAL_PROVIDER, PriceOrigin.LICENSED_PROVIDER), endOfDay)
                     .map(price -> new ValuationPriceSelection.Observation(price.getPrice(), price.getCurrency(),
                             price.getEffectiveAt().atZone(MARKET_ZONE).toLocalDate(), price.getRecordedAt(),
-                            ValuationPriceSelection.Source.OFFICIAL));
+                            ValuationPriceSelection.Source.OFFICIAL, price.getEffectiveAt()));
         }
         if (policy != ValuationPriceSelection.Policy.OFFICIAL_ONLY) {
             personal = personalPrices
