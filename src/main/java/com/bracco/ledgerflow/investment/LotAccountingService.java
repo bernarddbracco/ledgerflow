@@ -53,15 +53,15 @@ public class LotAccountingService {
             InvestmentTransaction transaction,
             FixedIncomeContractTerms fixedIncomeTerms,
             int calculationRevision) {
-        if (allocationRepository.existsByInvestmentTransactionId(transaction.getId())) {
-            BigDecimal coveredShortProceeds = allocationRepository
-                    .sumAllocatedCostBasis(transaction.getId())
-                    .setScale(SCALE, RoundingMode.UNNECESSARY);
-            return new LotAccountingResult(BigDecimal.ZERO.setScale(SCALE), coveredShortProceeds);
-        }
-
-        BigDecimal remaining = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
-        BigDecimal totalShortProceeds = BigDecimal.ZERO.setScale(SCALE);
+        BigDecimal coveredShortProceeds = allocationRepository
+                .sumAllocatedCostBasis(transaction.getId())
+                .setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal coveredShortQuantity = allocationRepository
+                .sumAllocatedQuantity(transaction.getId())
+                .setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal remaining = transaction.getQuantity().subtract(coveredShortQuantity)
+                .setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal totalShortProceeds = coveredShortProceeds;
         List<InvestmentLot> shortLots = lotRepository.findOpenShortLotsForUpdate(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
         LotAllocationMethod method = transaction.getPortfolio().getDefaultLotAllocationMethod();
