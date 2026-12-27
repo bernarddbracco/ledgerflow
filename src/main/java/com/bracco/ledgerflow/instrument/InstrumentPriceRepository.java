@@ -7,13 +7,26 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice, UUID> {
 
     boolean existsByInstrumentId(UUID instrumentId);
 
-    boolean existsByInstrumentIdAndSourceAndEffectiveAt(
-            UUID instrumentId, String source, Instant effectiveAt);
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM instrument_prices
+                WHERE instrument_id = :instrumentId
+                  AND status = 'ACTIVE'
+                  AND (effective_at AT TIME ZONE 'America/Sao_Paulo')::date =
+                      ((CAST(:effectiveAt AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date)
+            )
+            """, nativeQuery = true)
+    boolean existsActivePriceForInstrumentOnMarketDate(
+            @Param("instrumentId") UUID instrumentId,
+            @Param("effectiveAt") Instant effectiveAt);
 
     boolean existsByInstrumentIdAndSourceStartingWithAndEffectiveAtAndPrice(
             UUID instrumentId, String sourcePrefix, Instant effectiveAt, java.math.BigDecimal price);
