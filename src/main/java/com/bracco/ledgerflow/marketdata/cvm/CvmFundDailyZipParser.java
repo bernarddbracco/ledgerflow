@@ -58,7 +58,9 @@ public class CvmFundDailyZipParser {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(zip, charset))) {
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(zip, charset.newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(CodingErrorAction.REPORT)))) {
                         return parseCsv(reader, registeredCodes);
                     }
                 }
