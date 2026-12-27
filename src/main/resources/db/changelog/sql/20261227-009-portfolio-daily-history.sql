@@ -7,7 +7,7 @@ CREATE TABLE public.investment_transaction_audit_logs (
         REFERENCES public.investment_transactions(id) ON DELETE RESTRICT,
     revision integer NOT NULL,
     action varchar(16) NOT NULL
-        CHECK (action IN ('CREATED', 'CORRECTED', 'VOIDED')),
+        CHECK (action IN ('CREATED', 'CORRECTED', 'REPROCESSED', 'VOIDED')),
     actor varchar(150) NOT NULL,
     reason varchar(500) NOT NULL,
     occurred_at timestamptz(6) NOT NULL,
@@ -20,6 +20,41 @@ CREATE TABLE public.investment_transaction_audit_logs (
 CREATE INDEX idx_investment_transaction_audit_history
     ON public.investment_transaction_audit_logs
        (investment_transaction_id, occurred_at DESC);
+
+
+-- Seed an explicit baseline revision for every transaction that predates audit support.
+-- The original operator/reason cannot be recovered and is labelled as a system migration.
+INSERT INTO public.investment_transaction_audit_logs (
+    id, investment_transaction_id, revision, action, actor, reason,
+    occurred_at, before_values, after_values
+)
+SELECT
+    gen_random_uuid(),
+    t.id,
+    1,
+    'CREATED',
+    'SYSTEM_MIGRATION',
+    'Existing investment transaction imported during audit-history rollout',
+    COALESCE(t.created_at, CURRENT_TIMESTAMP),
+    NULL,
+    jsonb_build_object(
+        'id', t.id,
+        'ownerId', t.owner_id,
+        'portfolioId', t.portfolio_id,
+        'instrumentId', t.instrument_id,
+        'side', t.side,
+        'quantity', t.quantity,
+        'unitPrice', t.unit_price,
+        'fees', t.fees,
+        'grossAmount', t.gross_amount,
+        'netAmount', t.net_amount,
+        'currency', t.currency,
+        'tradeDate', t.trade_date,
+        'settlementDate', t.settlement_date,
+        'status', t.status,
+        'allocationMethod', t.allocation_method
+    )
+FROM public.investment_transactions t;
 
 CREATE TABLE public.portfolio_cash_ledger_entries (
     id uuid PRIMARY KEY,
