@@ -6,6 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorArchivedException;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +23,9 @@ class PortfolioServiceTest {
 
     @Mock
     private PortfolioRepository portfolioRepository;
+
+    @Mock
+    private InvestorRepository investorRepository;
 
     @InjectMocks
     private PortfolioService portfolioService;
@@ -57,6 +66,50 @@ class PortfolioServiceTest {
 
         assertThrows(PortfolioArchivedException.class, () ->
                 portfolio.updateDetails("New Name", "new name", null));
+    }
+
+
+    @Test
+    void shouldCreatePortfolioForOwnedInvestor() {
+        User owner = new User("Portfolio Owner", null);
+        Investor investor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "Jane Investor", "jane investor",
+                "52998224725", "jane@example.com", null);
+        when(investorRepository.findByIdAndOwnerId(investor.getId(), owner.getId()))
+                .thenReturn(Optional.of(investor));
+        when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "retirement"))
+                .thenReturn(false);
+        when(portfolioRepository.saveAndFlush(any(Portfolio.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Portfolio portfolio = portfolioService.create(
+                "Retirement", null, "BRL", investor.getId(), owner);
+
+        assertEquals(investor.getId(), portfolio.getInvestor().getId());
+    }
+
+    @Test
+    void shouldRejectInvestorThatDoesNotBelongToOwner() {
+        User owner = new User("Portfolio Owner", null);
+        when(investorRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenReturn(Optional.empty());
+
+        assertThrows(InvestorNotFoundException.class, () ->
+                portfolioService.create("Retirement", null, "BRL", java.util.UUID.randomUUID(), owner));
+    }
+
+    @Test
+    void shouldRejectArchivedInvestorForNewPortfolio() {
+        User owner = new User("Portfolio Owner", null);
+        Investor investor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "Jane Investor", "jane investor",
+                null, null, null);
+        investor.archive();
+        when(investorRepository.findByIdAndOwnerId(investor.getId(), owner.getId()))
+                .thenReturn(Optional.of(investor));
+
+        assertThrows(InvestorArchivedException.class, () ->
+                portfolioService.create("Retirement", null, "BRL", investor.getId(), owner));
     }
 
     @Test
