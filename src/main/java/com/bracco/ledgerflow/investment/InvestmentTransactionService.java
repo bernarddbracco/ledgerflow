@@ -60,6 +60,23 @@ public class InvestmentTransactionService {
             LocalDate settlementDate,
             User owner,
             String idempotencyKey) {
+        return create(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, null);
+    }
+
+    @Transactional
+    public InvestmentTransactionResult create(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride) {
 
         requireOwner(owner);
         validateIdempotencyKey(idempotencyKey);
@@ -73,6 +90,12 @@ public class InvestmentTransactionService {
         if (side == null) {
             throw new IllegalArgumentException("Investment transaction side is required");
         }
+        if (side != InvestmentTransactionSide.SELL && allocationMethodOverride != null) {
+            throw new IllegalArgumentException("Lot allocation method override only applies to sell transactions");
+        }
+        if (allocationMethodOverride != null && allocationMethodOverride != LotAllocationMethod.FIFO) {
+            throw new IllegalArgumentException("Unsupported lot allocation method: " + allocationMethodOverride);
+        }
 
         // The user lock serializes idempotency-key reservation across all portfolios owned by this user.
         User lockedOwner = userRepository.findByIdForUpdate(owner.getId())
@@ -84,7 +107,7 @@ public class InvestmentTransactionService {
 
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
-                normalizedFees, tradeDate, settlementDate);
+                normalizedFees, tradeDate, settlementDate, allocationMethodOverride);
         var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
@@ -149,7 +172,10 @@ public class InvestmentTransactionService {
         );
 
         if (side == InvestmentTransactionSide.SELL) {
-            transaction.setAllocationMethod(portfolio.getDefaultLotAllocationMethod());
+            LotAllocationMethod selectedMethod = allocationMethodOverride == null
+                    ? portfolio.getDefaultLotAllocationMethod()
+                    : allocationMethodOverride;
+            transaction.setAllocationMethod(selectedMethod);
         }
 
         InvestmentTransaction saved = transactionRepository.saveAndFlush(transaction);
@@ -240,10 +266,12 @@ public class InvestmentTransactionService {
             BigDecimal unitPrice,
             BigDecimal fees,
             LocalDate tradeDate,
-            LocalDate settlementDate) {
+            LocalDate settlementDate,
+            LotAllocationMethod allocationMethodOverride) {
+        String allocationSelection = allocationMethodOverride == null ? "DEFAULT" : allocationMethodOverride.name();
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
-                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate;
+                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate + "|" + allocationSelection;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
