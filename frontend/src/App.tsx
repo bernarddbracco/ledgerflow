@@ -84,7 +84,9 @@ type Section =
   | 'Transactions'
   | 'Settings'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
+// Keep browser requests on the Cloudflare origin. The Worker proxies API and OAuth paths to Render,
+// so session cookies and CSRF tokens remain same-origin and do not depend on VITE_API_URL.
+const API_BASE_URL = ''
 const TRANSACTIONS_PAGE_SIZE = 10
 const DASHBOARD_PAGE_SIZE = 100
 
