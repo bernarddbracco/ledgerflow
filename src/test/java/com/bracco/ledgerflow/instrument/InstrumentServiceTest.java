@@ -70,7 +70,7 @@ class InstrumentServiceTest {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
-        when(repository.findById(existing.getId())).thenReturn(Optional.of(existing));
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
         when(priceRepository.existsByInstrumentId(existing.getId())).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class, () ->
