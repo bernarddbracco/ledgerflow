@@ -268,10 +268,10 @@ public class InvestmentTransactionService {
             LocalDate tradeDate,
             LocalDate settlementDate,
             LotAllocationMethod allocationMethodOverride) {
-        String allocationSelection = allocationMethodOverride == null ? "DEFAULT" : allocationMethodOverride.name();
+        String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
-                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate + "|" + allocationSelection;
+                + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate + allocationSelection;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
