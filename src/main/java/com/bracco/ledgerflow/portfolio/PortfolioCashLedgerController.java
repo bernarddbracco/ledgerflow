@@ -54,6 +54,17 @@ public class PortfolioCashLedgerController {
         return cashLedgerService.reverseEntry(portfolioId, entryId, owner.getId(), request);
     }
 
+    @PostMapping("/cash-ledger-entries/{entryId}/corrections")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PortfolioCashLedgerEntryResponse correctEntry(
+            @PathVariable UUID portfolioId,
+            @PathVariable UUID entryId,
+            @Valid @RequestBody CreatePortfolioCashEntryRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return cashLedgerService.correctEntry(portfolioId, entryId, owner.getId(), request);
+    }
+
     @GetMapping("/cash-ledger-entries")
     public List<PortfolioCashLedgerEntryResponse> getEntries(
             @PathVariable UUID portfolioId,
