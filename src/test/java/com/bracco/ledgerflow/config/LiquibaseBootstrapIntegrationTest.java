@@ -36,10 +36,12 @@ class LiquibaseBootstrapIntegrationTest {
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
 
-        assertEquals(20, applicationTableCount());
+        assertEquals(21, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
+        assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertTrue(columnExists("investment_transactions", "allocation_method"));
@@ -48,7 +50,7 @@ class LiquibaseBootstrapIntegrationTest {
                 "SELECT COUNT(*) FROM instrument_price_audit_logs "
                         + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
                 Integer.class));
-        assertEquals(9, jdbc.queryForObject(
+        assertEquals(11, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
