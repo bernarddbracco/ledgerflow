@@ -49,13 +49,23 @@ Planned provider responsibilities:
 
 | Provider | Initial use cases | Important constraint |
 |---|---|---|
-| CVM | Fund registry, daily fund information and published NAV | Published fund data is not intraday exchange quotation. Respect file layouts and publication dates. |
-| B3 | Listed equities, ETFs, FIIs and exchange-traded fixed income | Market-data redistribution and API access may require a commercial agreement and entitlement. |
-| Tesouro Direto / Tesouro Transparente | Daily public-bond prices and rates | Preserve reference date, title type, maturity and the meaning of buy/sell prices. |
+| CVM | Fund registry, daily fund information and published NAV | The open-data Informe Diário dataset contains fund NAV and is refreshed daily; it is not an intraday exchange quotation. Respect publication dates and resubmissions. |
+| B3 | Listed equities, ETFs, FIIs and exchange-traded fixed income | Market Data distribution may be real-time or delayed and requires the appropriate B3 entitlement/licensing. Do not scrape public pages as a substitute. |
+| Tesouro Direto / Tesouro Transparente | Daily public-bond prices and rates | The initial adapter reads the official CKAN dataset and imports PU Base Manha (D0) as the mark-to-market observation. Preserve title family, maturity and reference date. |
 | ANBIMA | Reference prices and fixed-income curves | Validate data licensing and permitted use before production ingestion. |
 | Banco Central | Macroeconomic reference series and FX rates | These are inputs/benchmarks, not a substitute for instrument-specific market prices. |
 
 No provider endpoint, credential, entitlement or refresh cadence should be hard-coded until the official current specification and permitted access method have been verified.
+
+## Tesouro Direto adapter
+
+The first provider adapter is implemented behind the opt-in property `app.market-data.treasury-direct.enabled` (environment variable `MARKET_DATA_TREASURY_DIRECT_ENABLED`, default `false`). It discovers the CSV resource through the official CKAN `package_show` metadata endpoint instead of hard-coding a temporary resource URL.
+
+The parser validates all eight documented columns, supports semicolon-delimited quoted fields, UTF-8 BOM, Brazilian decimal notation and `DD/MM/YYYY` dates. It selects only the most recent `Data Base` in the downloaded file. Instrument codes are generated deterministically from title family and maturity (for example, `TD-IPCA-20350515`), so subsequent daily imports resolve to the same instrument.
+
+For each supported title/maturity, the adapter imports `PU Base Manha` as `MARK_TO_MARKET`, with origin `OFFICIAL_PROVIDER`, source `TESOURO_DIRETO`, reference date and observation timestamp. This is the D0 reference PU described by the Treasury's metadata as the value used to mark existing Tesouro Direto holdings. The purchase and redemption PUs and their rates are parsed but are not yet stored as separate quote types. Duplicate observations are idempotently skipped. Unsupported title families and non-positive/missing base prices are skipped and counted.
+
+The scheduled import runs at 09:00 America/Sao_Paulo on weekdays when enabled. Failures are logged and do not delete or overwrite existing history. The scheduler is deliberately disabled by default until the operator enables it in the target environment.
 
 ## Pricing policy
 
@@ -69,9 +79,9 @@ No provider endpoint, credential, entitlement or refresh cadence should be hard-
 
 ## Next implementation steps
 
-1. Add instrument identifiers and provider mapping (ticker, ISIN, CVM fund code, Tesouro title identifier and provider-specific keys).
-2. Implement a file-based Tesouro Direto/Tesouro Transparente adapter after validating the current official data format.
-3. Implement CVM fund-data ingestion and its publication/freshness rules.
-4. Add B3 adapter only after access rights and API/product contract are confirmed.
+1. Store Tesouro Direto purchase/redemption prices and yield observations as separate quote types when their downstream use is defined.
+2. Add instrument identifiers and provider mapping (ticker, ISIN, CVM fund code and provider-specific keys) rather than relying only on generated display codes.
+3. Implement CVM fund-data ingestion and its publication/republication/freshness rules.
+4. Add a B3 adapter only after access rights and the API/product contract are confirmed.
 5. Build fixed-income valuation policies and curve storage separately from market-data ingestion.
 6. Add monitoring for import lag, rejected records, duplicates, stale observations and provider outages.
