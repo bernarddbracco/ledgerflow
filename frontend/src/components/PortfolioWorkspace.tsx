@@ -31,7 +31,7 @@ type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
 type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAuditEntry = { id: string; investmentTransactionId: string; revision: number; action: string; actor: string; reason: string; occurredAt: string; beforeValues: string | null; afterValues: string }
-type TransactionAssetGroup = 'FIXED_INCOME' | 'OTHER'
+type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
 type Investor = {
@@ -522,11 +522,13 @@ export default function PortfolioWorkspace({
       .some(value => value?.toLocaleLowerCase().includes(query))
     return classMatches && queryMatches
   })
-  const transactionInstruments = instruments.filter(item =>
-    transactionAssetGroup === 'FIXED_INCOME'
-      ? item.assetClass === 'FIXED_INCOME'
-      : item.assetClass !== 'FIXED_INCOME',
-  )
+  const transactionInstruments = instruments.filter(item => {
+    if (transactionAssetGroup === 'FUNDS') {
+      return ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
+    }
+    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH'].includes(item.assetClass)
+    return item.assetClass === transactionAssetGroup
+  })
   useEffect(() => {
     if (!transactionInstruments.some(item => item.id === transactionInstrumentId)) {
       setTransactionInstrumentId(transactionInstruments[0]?.id ?? '')
@@ -1187,20 +1189,18 @@ export default function PortfolioWorkspace({
             <div className="space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">BUY and SELL operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
-                <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-                  <button type="button" onClick={() => setTransactionAssetGroup('FIXED_INCOME')}
-                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${transactionAssetGroup === 'FIXED_INCOME' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                    Fixed income purchase
-                  </button>
-                  <button type="button" onClick={() => setTransactionAssetGroup('OTHER')}
-                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${transactionAssetGroup === 'OTHER' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                    Other assets
-                  </button>
+                <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-slate-100 p-2">
+                  {([{ value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'FUNDS', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
+                    <button key={item.value} type="button" onClick={() => setTransactionAssetGroup(item.value)}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${transactionAssetGroup === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
                   {transactionAssetGroup === 'FIXED_INCOME'
                     ? 'Dedicated workflow for fixed-income purchases. Contract terms are saved on the individual purchase lot.'
-                    : 'Shared operation workflow for equities, funds, ETFs and other non-fixed-income assets.'}
+                    : transactionAssetGroup === 'FUTURES' ? 'Dedicated futures operations; each contract uses its registered point value.' : transactionAssetGroup === 'OPTIONS' ? 'Dedicated options operations; futures point value is not applicable.' : transactionAssetGroup === 'EQUITY' ? 'Dedicated stock operations.' : transactionAssetGroup === 'FUNDS' ? 'Dedicated funds, ETFs and real-estate funds operations.' : 'Operations for other asset categories.'}
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
