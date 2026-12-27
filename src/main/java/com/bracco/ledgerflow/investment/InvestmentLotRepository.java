@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investment;
 
 import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -9,6 +10,17 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
+    @Query("""
+            select coalesce(sum(lot.quantityOriginal), 0)
+            from InvestmentLot lot
+            where lot.portfolio.id = :portfolioId
+              and lot.instrument.id = :instrumentId
+              and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.LEGACY_OPENING
+            """)
+    BigDecimal sumLegacyOpeningQuantity(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
+
     boolean existsByPurchaseTransactionId(UUID transactionId);
 
     boolean existsByShortOpeningTransactionId(UUID transactionId);
