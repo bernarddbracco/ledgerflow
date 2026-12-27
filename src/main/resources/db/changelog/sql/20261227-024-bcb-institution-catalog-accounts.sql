@@ -19,7 +19,7 @@ CREATE TABLE public.financial_institutions (
     CONSTRAINT ck_financial_institutions_compe_code
         CHECK (compe_code IS NULL OR compe_code ~ '^[0-9]{3}$'),
     CONSTRAINT ck_financial_institutions_ispb
-        CHECK (ispb IS NULL OR ispb ~ '^[0-9]{8}
+        CHECK (ispb IS NULL OR ispb ~ '^[0-9]{8}$'),
     CONSTRAINT ck_financial_institutions_source
         CHECK (catalog_source IN ('BCB_STR', 'INTERNAL'))
 );
