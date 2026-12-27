@@ -1181,6 +1181,18 @@ export default function PortfolioWorkspace({
                   {repeatsPreviousPrice && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Attention: this price is identical to the latest available price from an earlier market date ({marketDate(latestPriorPrice.effectiveAt)}). You can still record it if this is intentional.</p>}
                   <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
                 </form>
+                {editingPrice && (
+                  <form onSubmit={submitPriceCorrection} className="mt-5 space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div><h4 className="font-semibold text-slate-900">Correct active price</h4><p className="text-xs text-slate-500">{editingPrice.instrumentCode} · {dateOnly(editingPrice.effectiveAt)}</p></div>
+                      <button type="button" className={secondaryButtonClass} onClick={() => setEditingPrice(null)}>Cancel</button>
+                    </div>
+                    <Field label="Corrected price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceCorrectionValue} onChange={event => setPriceCorrectionValue(event.target.value)} /></Field>
+                    <Field label="Reason for correction"><textarea required maxLength={500} rows={3} className={inputClass} value={priceCorrectionReason} onChange={event => setPriceCorrectionReason(event.target.value)} /></Field>
+                    <button disabled={submitting || !priceCorrectionReason.trim()} className={buttonClass}>Save correction</button>
+                    <p className="text-xs text-amber-900">The original price will be preserved as SUPERSEDED. A correction creates a new active record for the same date.</p>
+                  </form>
+                )}
               </section>
             </div>
           )}
