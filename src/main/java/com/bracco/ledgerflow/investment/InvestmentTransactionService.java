@@ -148,6 +148,10 @@ public class InvestmentTransactionService {
                 requestFingerprint
         );
 
+        if (side == InvestmentTransactionSide.SELL) {
+            transaction.setAllocationMethod(portfolio.getDefaultLotAllocationMethod());
+        }
+
         InvestmentTransaction saved = transactionRepository.saveAndFlush(transaction);
         // Persist the event in the same PostgreSQL transaction as the investment transaction.
         outboxEventService.recordInvestmentTransactionCreated(saved);
