@@ -1,6 +1,8 @@
 ALTER TABLE public.investment_transactions
     ADD COLUMN revision integer NOT NULL DEFAULT 1
-        CHECK (revision > 0);
+        CHECK (revision > 0),
+    ADD COLUMN projected_calculation_revision integer NOT NULL DEFAULT 0
+        CHECK (projected_calculation_revision >= 0);
 
 ALTER TABLE public.investment_lots
     ADD COLUMN calculation_revision integer NOT NULL DEFAULT 1
