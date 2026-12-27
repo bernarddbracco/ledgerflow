@@ -1,10 +1,12 @@
 package com.bracco.ledgerflow.instrument.dto;
 
 import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.FundType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record CreateInstrumentRequest(
@@ -31,6 +33,10 @@ public record CreateInstrumentRequest(
         @Size(max = 30)
         String exchange,
 
-        LocalDate maturityDate
+        LocalDate maturityDate,
+        @jakarta.validation.constraints.DecimalMin("0.00000001")
+        @jakarta.validation.constraints.Digits(integer = 16, fraction = 8)
+        BigDecimal futuresPointValue,
+        FundType fundType
 ) {
 }
