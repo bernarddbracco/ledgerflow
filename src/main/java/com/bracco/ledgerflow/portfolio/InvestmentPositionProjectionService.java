@@ -250,8 +250,12 @@ public class InvestmentPositionProjectionService {
                         latestPrice.getId(), latestPrice.getRecordedAt()));
         positionRepository.saveAndFlush(position);
 
+        LocalDate actualReprocessedFrom = transactions.stream()
+                .map(InvestmentTransaction::getTradeDate)
+                .min(LocalDate::compareTo)
+                .orElse(fromTradeDate);
         List<String> report = List.of(
-                "Reprocessed " + transactions.size() + " confirmed operations from " + fromTradeDate + ".",
+                "Reprocessed " + transactions.size() + " confirmed operations from " + actualReprocessedFrom + ".",
                 "No downstream inconsistencies were detected.");
         jdbcTemplate.update("""
                 INSERT INTO investment_transaction_reprocessing_runs (
@@ -264,7 +268,7 @@ public class InvestmentPositionProjectionService {
                 transactionRevision, nextCalculationRevision, fromTradeDate,
                 "[\"" + report.get(0) + "\",\"" + report.get(1) + "\"]");
         return new InvestmentTransactionReprocessingResult(
-                nextCalculationRevision, "COMPLETED", fromTradeDate, report);
+                nextCalculationRevision, "COMPLETED", actualReprocessedFrom, report);
     }
 
     @Transactional(readOnly = true)
