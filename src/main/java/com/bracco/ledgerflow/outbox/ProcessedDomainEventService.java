@@ -24,7 +24,21 @@ public class ProcessedDomainEventService {
                 || aggregateId == null || aggregateId.isBlank() || payload == null) {
             throw new IllegalArgumentException("A complete domain event is required");
         }
-        return repository.insertIfAbsent(
-                eventId, eventType, aggregateId, Instant.now(), payload) == 1;
+
+        int inserted = repository.insertIfAbsent(
+                eventId, eventType, aggregateId, Instant.now(), payload);
+        if (inserted == 1) {
+            return true;
+        }
+
+        ProcessedDomainEvent previous = repository.findById(eventId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Event conflict was reported but the existing event could not be found"));
+        if (!previous.getEventType().equals(eventType)
+                || !previous.getAggregateId().equals(aggregateId)
+                || !previous.getPayload().equals(payload)) {
+            throw new IllegalStateException("A domain event ID was reused with a different payload");
+        }
+        return false;
     }
 }
