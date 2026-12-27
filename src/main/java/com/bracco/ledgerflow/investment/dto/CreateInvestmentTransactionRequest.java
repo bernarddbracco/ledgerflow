@@ -45,6 +45,6 @@ public record CreateInvestmentTransactionRequest(
 
         FixedIncomeContractTerms fixedIncomeTerms,
 
-        boolean confirmShortSelling
+        BigDecimal confirmedShortQuantity
 ) {
 }
