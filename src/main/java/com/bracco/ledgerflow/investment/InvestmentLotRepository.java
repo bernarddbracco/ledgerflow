@@ -77,6 +77,7 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             where lot.id = :lotId
               and lot.portfolio.id = :portfolioId
               and lot.owner.id = :ownerId
+              and lot.supersededAt is null
             """)
     java.util.Optional<InvestmentLot> findByIdAndPortfolioIdAndOwnerIdForUpdate(
             @Param("lotId") UUID lotId,
