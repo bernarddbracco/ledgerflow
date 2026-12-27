@@ -157,6 +157,18 @@ class LiquibaseBootstrapIntegrationTest {
                 "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
                 java.math.BigDecimal.class, sellTransactionId).intValueExact());
 
+        // Short positions are represented by a negative quantity in daily snapshots.
+        jdbc.update(
+                "INSERT INTO portfolio_position_snapshots "
+                        + "(id, portfolio_id, instrument_id, reference_date, quantity, average_cost, "
+                        + "cost_basis, currency, calculated_at) "
+                        + "VALUES (?, ?, ?, DATE '2026-12-22', -1, 10, 10, 'BRL', CURRENT_TIMESTAMP)",
+                java.util.UUID.randomUUID(), portfolioId, instrumentId);
+        assertEquals(-1, jdbc.queryForObject(
+                "SELECT quantity FROM portfolio_position_snapshots WHERE portfolio_id = ? "
+                        + "AND instrument_id = ? AND reference_date = DATE '2026-12-22'",
+                java.math.BigDecimal.class, portfolioId, instrumentId).intValueExact());
+
         java.util.UUID originalBuyEntryId = jdbc.queryForObject(
                 "SELECT id FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
                 java.util.UUID.class, buyTransactionId);
