@@ -127,6 +127,8 @@ type InvestmentLot = {
   purchaseTransactionId: string | null
 }
 
+type PriceAuditEntry = { id: string; instrumentPriceId: string; action: string; actor: string; reason: string; occurredAt: string; previousPrice: number | null; newPrice: number | null; previousEffectiveAt: string | null; newEffectiveAt: string | null; relatedPriceId: string | null }
+
 type InstrumentPrice = {
   id: string
   instrumentId: string
@@ -288,6 +290,8 @@ export default function PortfolioWorkspace({
   const [editingPrice, setEditingPrice] = useState<InstrumentPrice | null>(null)
   const [priceCorrectionValue, setPriceCorrectionValue] = useState('')
   const [priceCorrectionReason, setPriceCorrectionReason] = useState('')
+  const [auditPriceId, setAuditPriceId] = useState<string | null>(null)
+  const [priceAuditEntries, setPriceAuditEntries] = useState<PriceAuditEntry[]>([])
 
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
@@ -691,6 +695,16 @@ export default function PortfolioWorkspace({
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record market price.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function showPriceAudit(item: InstrumentPrice) {
+    setAuditPriceId(item.id)
+    try {
+      const entries = await request<PriceAuditEntry[]>('/api/instruments/' + item.instrumentId + '/prices/' + item.id + '/audit')
+      setPriceAuditEntries(entries)
+    } catch (auditError) {
+      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load price audit history.')
     }
   }
 
@@ -1160,12 +1174,32 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4">{item.currency}</td>
                           <td className="px-5 py-4">{item.source}</td>
                           <td className="px-5 py-4"><span className={item.status === 'ACTIVE' ? 'rounded-full bg-green-50 px-2 py-1 text-xs font-semibold text-green-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600'}>{item.status}</span></td>
-                          <td className="px-5 py-4">{item.status === 'ACTIVE' && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingPrice(item); setPriceCorrectionValue(String(item.price)); setPriceCorrectionReason('') }}>Correct</button>}{item.supersededByPriceId && <p className="mt-1 text-[10px] text-slate-400">Replaced by {item.supersededByPriceId.slice(0, 8)}</p>}</td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-1">{item.status === 'ACTIVE' && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingPrice(item); setPriceCorrectionValue(String(item.price)); setPriceCorrectionReason('') }}>Correct</button>}<button type="button" className={secondaryButtonClass} onClick={() => void showPriceAudit(item)}>Audit</button></div>{item.supersededByPriceId && <p className="mt-1 text-[10px] text-slate-400">Replaced by {item.supersededByPriceId.slice(0, 8)}</p>}</td>
                         </tr>)}
                       </tbody>
                     </table>
                     {prices.length === 0 && <EmptyState text="No market price snapshots for this instrument." />}
                   </div>
+                  {auditPriceId && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h4 className="font-semibold text-slate-900">Immutable price audit history</h4>
+                        <button type="button" className={secondaryButtonClass} onClick={() => { setAuditPriceId(null); setPriceAuditEntries([]) }}>Close</button>
+                      </div>
+                      <div className="mt-3 space-y-3">
+                        {priceAuditEntries.map(entry => (
+                          <div key={entry.id} className="border-l-2 border-slate-300 pl-3 text-sm">
+                            <div className="flex flex-wrap justify-between gap-2"><strong>{entry.action}</strong><span className="text-xs text-slate-500">{dateTime(entry.occurredAt)}</span></div>
+                            <p className="mt-1 text-slate-700">{entry.reason}</p>
+                            <p className="mt-1 text-xs text-slate-500">Actor: {entry.actor}</p>
+                            {(entry.previousPrice !== null || entry.newPrice !== null) && <p className="mt-1 text-xs text-slate-600">Price: {entry.previousPrice === null ? '—' : money(entry.previousPrice, selectedInstrument?.currency)} → {entry.newPrice === null ? '—' : money(entry.newPrice, selectedInstrument?.currency)}</p>}
+                            {entry.relatedPriceId && <p className="text-xs text-slate-500">Related price: {entry.relatedPriceId}</p>}
+                          </div>
+                        ))}
+                        {priceAuditEntries.length === 0 && <p className="text-sm text-slate-500">No audit entries found.</p>}
+                      </div>
+                    </div>
+                  )}
                 )}
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
