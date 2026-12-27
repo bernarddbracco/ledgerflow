@@ -23,6 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
+import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
+import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.Page;
@@ -130,6 +134,12 @@ class TransferServiceIntegrationTest {
     private PortfolioPositionRepository portfolioPositionRepository;
 
     @Autowired
+    private PortfolioCashLedgerService portfolioCashLedgerService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private InvestmentPositionProjectionService positionProjectionService;
 
     @Autowired
@@ -152,6 +162,7 @@ class TransferServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
@@ -200,6 +211,31 @@ class TransferServiceIntegrationTest {
                         testUser
                 )
         );
+    }
+
+    @Test
+    void shouldRebuildDailyCashHistoryFromAppendOnlyMovements() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.CONTRIBUTION, today.minusDays(2), "BRL",
+                        new BigDecimal("1000.00000000"), "Opening contribution", "Initial cash funding"));
+        portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.FEE, today.minusDays(1), "BRL",
+                        new BigDecimal("25.00000000"), "Custody fee", "Broker fee statement"));
+        portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.WITHDRAWAL, today, "BRL",
+                        new BigDecimal("100.00000000"), "Cash withdrawal", "Bank transfer"));
+
+        var history = portfolioCashLedgerService.getCashHistory(testPortfolio.getId(), testUser.getId(), "BRL");
+        assertEquals(3, history.size());
+        assertEquals(new BigDecimal("1000.00000000"), history.get(0).closingBalance());
+        assertEquals(new BigDecimal("975.00000000"), history.get(1).closingBalance());
+        assertEquals(new BigDecimal("875.00000000"), history.get(2).closingBalance());
+        assertEquals(3, portfolioCashLedgerService.getEntries(
+                testPortfolio.getId(), testUser.getId(), "BRL").size());
     }
 
     @Test
