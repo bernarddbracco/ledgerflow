@@ -115,3 +115,25 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-009-investment-lot-terms-audit
+      author: ledgerflow
+      comment: Add explicit contracted-rate units and immutable audit history for contract term edits.
+      changes:
+        - sqlFile:
+            path: sql/20261227-007-investment-lot-terms-audit.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-010-investment-lot-terms-audit-immutability
+      author: ledgerflow
+      comment: Prevent updates and deletes of investment lot term audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-008-investment-lot-terms-audit-immutability.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
