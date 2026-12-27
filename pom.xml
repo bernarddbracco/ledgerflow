@@ -61,12 +61,6 @@
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
 
-        <!-- Persistent HTTP sessions using PostgreSQL -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-session-jdbc</artifactId>
-        </dependency>
-
         <!-- Production database -->
         <dependency>
             <groupId>org.postgresql</groupId>
