@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - dev
+      - feat/price-audit-liquibase
   workflow_dispatch:
 
 permissions:
