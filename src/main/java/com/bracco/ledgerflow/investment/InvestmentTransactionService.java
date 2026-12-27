@@ -22,7 +22,6 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.annotation.Transactional;
 import com.bracco.ledgerflow.transfer.IdempotencyConflictException;
 
@@ -190,16 +189,9 @@ public class InvestmentTransactionService {
         }
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
-        java.sql.Timestamp baselineTimestamp;
-        try {
-            baselineTimestamp = lotRepository.findLotAccountingBaselineAt();
-        } catch (DataAccessException exception) {
-            if (!isMissingLiquibaseHistory(exception)) throw exception;
-            baselineTimestamp = null;
-        }
-        if (baselineTimestamp != null
-                && tradeDate.isBefore(baselineTimestamp.toInstant()
-                        .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate())) {
+        java.time.Instant legacyBaselineAt = lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
+        if (legacyBaselineAt != null
+                && tradeDate.isBefore(legacyBaselineAt.atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate())) {
             throw new IllegalArgumentException(
                     "Trade date predates the FIFO lot-accounting baseline and cannot be projected safely.");
         }
@@ -331,17 +323,6 @@ public class InvestmentTransactionService {
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(field + " cannot have more than 8 decimal places");
         }
-    }
-
-    private boolean isMissingLiquibaseHistory(Throwable exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            String message = cause.getMessage();
-            if (message != null && message.contains("databasechangelog")
-                    && message.contains("does not exist")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void ensureSupportedMoneyPrecision(BigDecimal amount, String field) {
