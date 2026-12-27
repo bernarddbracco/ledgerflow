@@ -45,15 +45,15 @@ public class OutboxEventService {
         envelope.put("eventId", eventId);
         envelope.put("eventType", "investment.transaction.created");
         envelope.put("schemaVersion", EVENT_SCHEMA_VERSION);
-        envelope.put("aggregateType", "InvestmentTransaction");
-        envelope.put("aggregateId", transaction.getId().toString());
+        envelope.put("aggregateType", "Portfolio");
+        envelope.put("aggregateId", transaction.getPortfolio().getId().toString());
         envelope.put("occurredAt", occurredAt);
         envelope.put("data", data);
 
         OutboxEvent event = new OutboxEvent(
                 eventId,
-                "InvestmentTransaction",
-                transaction.getId().toString(),
+                "Portfolio",
+                transaction.getPortfolio().getId().toString(),
                 "investment.transaction.created",
                 EVENT_SCHEMA_VERSION,
                 jsonMapper.writeValueAsString(envelope),
