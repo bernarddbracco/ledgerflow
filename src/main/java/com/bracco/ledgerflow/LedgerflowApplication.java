@@ -2,12 +2,13 @@ package com.bracco.ledgerflow;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
+@EnableScheduling
 public class LedgerflowApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(LedgerflowApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(LedgerflowApplication.class, args);
+    }
 }

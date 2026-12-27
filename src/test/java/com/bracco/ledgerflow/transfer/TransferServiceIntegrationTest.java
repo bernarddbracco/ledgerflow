@@ -28,6 +28,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.outbox.OutboxEvent;
+import com.bracco.ledgerflow.outbox.OutboxEventRepository;
 import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
@@ -51,6 +53,9 @@ class TransferServiceIntegrationTest {
     private TransferRepository transferRepository;
 
     @Autowired
+    private OutboxEventRepository outboxEventRepository;
+
+    @Autowired
     private UserRepository userRepository;
 
     private User testUser;
@@ -59,6 +64,7 @@ class TransferServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
@@ -118,6 +124,13 @@ class TransferServiceIntegrationTest {
         );
 
         assertEquals(1, transferRepository.count());
+        assertEquals(1, outboxEventRepository.count());
+
+        OutboxEvent event = outboxEventRepository.findAll().get(0);
+        assertEquals("account.transfer.completed", event.getEventType());
+        assertEquals("Transfer", event.getAggregateType());
+        assertTrue(event.getPayload().contains(event.getId().toString()));
+        assertTrue(event.getPayload().contains("100.00"));
     }
 
     @Test
@@ -143,6 +156,7 @@ class TransferServiceIntegrationTest {
         );
 
         assertEquals(0, transferRepository.count());
+        assertEquals(0, outboxEventRepository.count());
     }
 
     @Test
@@ -252,6 +266,7 @@ class TransferServiceIntegrationTest {
         assertEquals(true, retry.replayed());
         assertEquals(first.transfer().getId(), retry.transfer().getId());
         assertEquals(1, transferRepository.count());
+        assertEquals(1, outboxEventRepository.count());
         assertEquals(0, new BigDecimal("900.00").compareTo(
                 accountRepository.findById(sourceAccount.getId()).orElseThrow().getBalance()));
         assertEquals(0, new BigDecimal("600.00").compareTo(
