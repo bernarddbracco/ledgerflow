@@ -1164,6 +1164,7 @@ export default function PortfolioWorkspace({
                   <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setEditingPrice(null); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
+                  <>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[900px] text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
@@ -1200,6 +1201,7 @@ export default function PortfolioWorkspace({
                       </div>
                     </div>
                   )}
+                  </>
                 )}
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
