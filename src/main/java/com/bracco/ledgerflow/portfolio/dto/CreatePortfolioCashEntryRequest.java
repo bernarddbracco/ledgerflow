@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record CreatePortfolioCashEntryRequest(
         @NotNull PortfolioCashEntryType entryType,
@@ -18,6 +19,18 @@ public record CreatePortfolioCashEntryRequest(
                 @DecimalMax("9999999999999999.99999999")
                 @Digits(integer = 16, fraction = 8) BigDecimal amount,
         @Size(max = 500) String description,
-        @NotBlank @Size(max = 500) String reason
+        @NotBlank @Size(max = 500) String reason,
+        UUID instrumentId,
+        UUID sourceAccountId,
+        UUID destinationAccountId
 ) {
+    public CreatePortfolioCashEntryRequest(
+            PortfolioCashEntryType entryType,
+            LocalDate effectiveDate,
+            String currency,
+            BigDecimal amount,
+            String description,
+            String reason) {
+        this(entryType, effectiveDate, currency, amount, description, reason, null, null, null);
+    }
 }

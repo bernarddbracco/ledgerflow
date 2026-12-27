@@ -39,6 +39,15 @@ public class PortfolioCashLedgerEntry {
     @Column(length = 500)
     private String description;
 
+    @Column(name = "instrument_id")
+    private UUID instrumentId;
+
+    @Column(name = "source_account_id")
+    private UUID sourceAccountId;
+
+    @Column(name = "destination_account_id")
+    private UUID destinationAccountId;
+
     @Column(name = "source_transaction_id")
     private UUID sourceTransactionId;
 
