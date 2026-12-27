@@ -15,6 +15,9 @@ public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice
     boolean existsByInstrumentIdAndSourceAndEffectiveAt(
             UUID instrumentId, String source, Instant effectiveAt);
 
+    boolean existsByInstrumentIdAndSourceStartingWithAndEffectiveAtAndPrice(
+            UUID instrumentId, String sourcePrefix, Instant effectiveAt, java.math.BigDecimal price);
+
     @EntityGraph(attributePaths = "instrument")
     Optional<InstrumentPrice> findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(UUID instrumentId);
 

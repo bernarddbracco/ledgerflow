@@ -63,7 +63,11 @@ The first CVM integration target is the public *Informe Diário* dataset, not an
 
 The current and previous month are republished daily (Monday through Saturday, around 08:00 Brasília time) to include resubmissions; older months in the rolling twelve-month window are refreshed weekly. Historical archives are also available but are not subject to the same update policy. The dataset is licensed under ODbL, so any derived database/distribution must preserve the applicable attribution and share-alike obligations.
 
-The importer must support both the legacy `CNPJ_FUNDO` layout and the post-Resolução CVM 175 `CNPJ_FUNDO_CLASSE` plus `ID_SUBCLASSE` layout. The reported quota is an administrator-reported NAV, not an exchange-traded quote. A CVM adapter should therefore use `priceType=NAV`, preserve the competence date, and handle monthly re-presentations as corrections rather than assuming a published value is immutable.
+The importer supports both the legacy `CNPJ_FUNDO` layout and the post-Resolução CVM 175 `CNPJ_FUNDO_CLASSE` plus `ID_SUBCLASSE` layout. The reported quota is an administrator-reported NAV, not an exchange-traded quote. The adapter therefore uses `priceType=NAV` and preserves the competence date.
+
+The initial adapter is opt-in through `app.market-data.cvm.enabled` (`MARKET_DATA_CVM_ENABLED`, default `false`). It discovers the two most recent monthly ZIP resources through CKAN metadata and imports only funds already registered in the instrument catalog. Their codes must be `CVM-{normalized CNPJ}` for legacy/fund-class records or `CVM-{normalized CNPJ}-{ID_SUBCLASSE}` for subclass records. This avoids creating tens of thousands of unrelated instruments automatically; fund-name enrichment from the CVM registry is a separate follow-up.
+
+Each resource's `last_modified` timestamp versions the source identifier (for example `CVM_20261221080057`). The importer checks whether the same NAV for the same fund/date already exists under any CVM source version. Unchanged rows are skipped; a changed NAV in a republished monthly file is stored as a new observation, preserving the prior value and allowing downstream position projections to accept the newer event for the same competence date.
 
 ## B3 market-data access
 
