@@ -60,7 +60,7 @@ class CvmFundDailyZipParserTest {
 
     @Test
     void shouldRejectZipWithoutCsv() throws IOException {
-        assertThrows(IllegalArgumentException.class, () -> parser.parse(zipEntry("readme.txt", "metadata"), Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> parser.parse(zipEntry("readme.txt", "metadata"), Set.of("cvm-12345678000190")));
     }
 
     private byte[] zip(String csv) throws IOException {
