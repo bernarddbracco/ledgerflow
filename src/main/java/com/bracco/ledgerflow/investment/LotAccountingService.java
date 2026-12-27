@@ -20,46 +20,85 @@ public class LotAccountingService {
         this.allocationRepository = allocationRepository;
     }
 
-    /**
-     * Applies the lot-side effect of a confirmed transaction. Called inside the
-     * same database transaction as the position projection.
-     *
-     * @return acquisition cost removed by a sale; zero for a purchase.
-     */
     @Transactional
-    public BigDecimal apply(InvestmentTransaction transaction) {
+    public LotAccountingResult apply(InvestmentTransaction transaction) {
         return apply(transaction, null);
     }
 
     @Transactional
-    public BigDecimal apply(
+    public LotAccountingResult apply(
             InvestmentTransaction transaction,
             FixedIncomeContractTerms fixedIncomeTerms) {
         if (transaction.getSide() == InvestmentTransactionSide.BUY) {
-            if (!lotRepository.existsByPurchaseTransactionId(transaction.getId())) {
-                InvestmentLot lot = new InvestmentLot(transaction);
-                if (fixedIncomeTerms != null) {
-                    lot.updateContractTerms(
-                            fixedIncomeTerms.normalizedIndexer(),
-                            fixedIncomeTerms.contractedRate(),
-                            fixedIncomeTerms.contractedRateUnit() == null
-                                    ? null : fixedIncomeTerms.contractedRateUnit().name(),
-                            fixedIncomeTerms.maturityDate(),
-                            fixedIncomeTerms.normalizedDayCountConvention(),
-                            fixedIncomeTerms.normalizedAmortizationType());
-                }
-                lotRepository.saveAndFlush(lot);
-            }
-            return BigDecimal.ZERO.setScale(SCALE);
+            return applyBuy(transaction, fixedIncomeTerms);
         }
-
-        if (transaction.getSide() != InvestmentTransactionSide.SELL) {
-            throw new IllegalArgumentException("Unsupported transaction side for lot accounting");
+        if (transaction.getSide() == InvestmentTransactionSide.SELL) {
+            return applySell(transaction);
         }
+        throw new IllegalArgumentException("Unsupported transaction side for lot accounting");
+    }
 
+    private LotAccountingResult applyBuy(
+            InvestmentTransaction transaction,
+            FixedIncomeContractTerms fixedIncomeTerms) {
         if (allocationRepository.existsByInvestmentTransactionId(transaction.getId())) {
-            return allocationRepository.sumAllocatedCostBasis(transaction.getId())
+            BigDecimal coveredShortProceeds = allocationRepository
+                    .sumAllocatedCostBasis(transaction.getId())
                     .setScale(SCALE, RoundingMode.UNNECESSARY);
+            return new LotAccountingResult(BigDecimal.ZERO.setScale(SCALE), coveredShortProceeds);
+        }
+
+        BigDecimal remaining = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal totalShortProceeds = BigDecimal.ZERO.setScale(SCALE);
+        List<InvestmentLot> shortLots = lotRepository.findOpenShortLotsForUpdate(
+                transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        LotAllocationMethod method = transaction.getPortfolio().getDefaultLotAllocationMethod();
+
+        for (InvestmentLot lot : shortLots) {
+            if (remaining.signum() == 0) {
+                break;
+            }
+            BigDecimal allocatedQuantity = remaining.min(lot.getQuantityRemaining());
+            BigDecimal allocatedProceeds = lot.allocate(allocatedQuantity);
+            allocationRepository.save(new InvestmentLotAllocation(
+                    transaction, lot, method, allocatedQuantity, allocatedProceeds));
+            remaining = remaining.subtract(allocatedQuantity).setScale(SCALE, RoundingMode.UNNECESSARY);
+            totalShortProceeds = totalShortProceeds.add(allocatedProceeds).setScale(SCALE, RoundingMode.HALF_UP);
+        }
+
+        if (remaining.signum() > 0 && !lotRepository.existsByPurchaseTransactionId(transaction.getId())) {
+            BigDecimal remainingCost = transaction.getNetAmount()
+                    .subtract(totalShortProceedsForPurchase(transaction, totalShortProceeds))
+                    .setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal remainingCostByQuantity = proportionalAmount(
+                    transaction.getNetAmount(), remaining, transaction.getQuantity());
+            InvestmentLot lot = new InvestmentLot(transaction, remaining, remainingCostByQuantity);
+            if (fixedIncomeTerms != null) {
+                lot.updateContractTerms(
+                        fixedIncomeTerms.normalizedIndexer(),
+                        fixedIncomeTerms.contractedRate(),
+                        fixedIncomeTerms.contractedRateUnit() == null
+                                ? null : fixedIncomeTerms.contractedRateUnit().name(),
+                        fixedIncomeTerms.maturityDate(),
+                        fixedIncomeTerms.normalizedDayCountConvention(),
+                        fixedIncomeTerms.normalizedAmortizationType());
+            }
+            lotRepository.saveAndFlush(lot);
+        }
+
+        lotRepository.flush();
+        allocationRepository.flush();
+        return new LotAccountingResult(BigDecimal.ZERO.setScale(SCALE), totalShortProceeds);
+    }
+
+    private LotAccountingResult applySell(InvestmentTransaction transaction) {
+        if (allocationRepository.existsByInvestmentTransactionId(transaction.getId())) {
+            BigDecimal longCostRemoved = allocationRepository.sumAllocatedCostBasis(transaction.getId())
+                    .setScale(SCALE, RoundingMode.UNNECESSARY);
+            BigDecimal shortProceeds = lotRepository.findByShortOpeningTransactionId(transaction.getId())
+                    .map(InvestmentLot::getOriginalCostBasis)
+                    .orElse(BigDecimal.ZERO.setScale(SCALE));
+            return new LotAccountingResult(longCostRemoved, shortProceeds);
         }
 
         LotAllocationMethod method = transaction.getAllocationMethod();
@@ -87,12 +126,27 @@ public class LotAccountingService {
             totalCostRemoved = totalCostRemoved.add(allocatedCost).setScale(SCALE, RoundingMode.HALF_UP);
         }
 
+        BigDecimal shortProceeds = BigDecimal.ZERO.setScale(SCALE);
         if (remaining.signum() > 0) {
-            throw new InsufficientPositionException(transaction.getInstrument().getId());
+            shortProceeds = proportionalAmount(transaction.getNetAmount(), remaining, transaction.getQuantity());
+            if (!lotRepository.existsByShortOpeningTransactionId(transaction.getId())) {
+                lotRepository.saveAndFlush(InvestmentLot.shortOpening(transaction, remaining, shortProceeds));
+            }
         }
 
         lotRepository.flush();
         allocationRepository.flush();
-        return totalCostRemoved;
+        return new LotAccountingResult(totalCostRemoved, shortProceeds);
+    }
+
+    private BigDecimal proportionalAmount(BigDecimal total, BigDecimal part, BigDecimal whole) {
+        if (part.compareTo(whole) == 0) {
+            return total.setScale(SCALE, RoundingMode.UNNECESSARY);
+        }
+        return total.multiply(part).divide(whole, SCALE, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal totalShortProceedsForPurchase(InvestmentTransaction transaction, BigDecimal coveredProceeds) {
+        return coveredProceeds;
     }
 }
