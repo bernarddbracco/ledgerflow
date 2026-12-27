@@ -77,7 +77,13 @@ public class InstrumentPriceService {
             outboxEventService.recordMarketPriceUpdated(saved);
             return saved;
         } catch (DataIntegrityViolationException exception) {
-            throw new InstrumentPriceAlreadyExistsException();
+            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+                if (cause.getMessage() != null
+                        && cause.getMessage().contains("uk_instrument_prices_source_effective")) {
+                    throw new InstrumentPriceAlreadyExistsException();
+                }
+            }
+            throw exception;
         }
     }
 
