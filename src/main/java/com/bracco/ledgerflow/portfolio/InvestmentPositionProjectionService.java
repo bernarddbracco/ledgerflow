@@ -90,11 +90,17 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
+            return;
+        }
         LotAccountingResult lotAccounting = lotAccountingService.apply(
                 transaction, readFixedIncomeTerms(data.get("fixedIncomeTerms")), position.getCalculationVersion());
         position.apply(side, quantity, netAmount, lotAccounting, eventId, eventAt);
+        transaction.markProjectedAtRevision(position.getCalculationVersion());
+        transactionRepository.save(transaction);
         // A price snapshot may have been committed before this transaction event was consumed.
-        instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
+        instrumentPriceRepository.findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
                 .ifPresent(latestPrice -> position.updateMarketPrice(
                         latestPrice.getPrice(),
                         latestPrice.getCurrency(),
@@ -217,7 +223,9 @@ public class InvestmentPositionProjectionService {
             position.apply(
                     transaction.getSide(), transaction.getQuantity(), transaction.getNetAmount(),
                     accounting, UUID.randomUUID(), Instant.now());
+            transaction.markProjectedAtRevision(nextCalculationRevision);
         }
+        transactionRepository.saveAllAndFlush(transactions);
 
         instrumentPriceRepository
                 .findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
