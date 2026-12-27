@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
+  ArrowLeftRight,
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
@@ -1681,6 +1682,64 @@ export default function PortfolioWorkspace({
               )}
             </div>
           )}
+          {tab === 'lending' && (
+            <div className="space-y-5">
+              {!selectedPortfolioId ? (
+                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio before recording securities lending." /></section>
+              ) : (
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+                  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <SectionHeading title="Stock lending and borrowing" subtitle="Track LEND and BORROW contracts by portfolio. Fee rates are stored as annual percentages; no accrual or tax calculation is implied." />
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[1050px] text-left text-sm">
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Direction</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Annual fee</th><th className="px-5 py-3">Period</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Action</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {lendingContracts.map(contract => (
+                            <tr key={contract.id}>
+                              <td className="px-5 py-3"><p className="font-semibold">{contract.instrumentCode}</p><p className="text-xs text-slate-500">{contract.instrumentName}</p></td>
+                              <td className="px-5 py-3">{contract.direction === 'LEND' ? 'Lending' : 'Borrowing'}</td>
+                              <td className="px-5 py-3">{quantity(contract.quantity)}</td>
+                              <td className="px-5 py-3">{contract.annualFeeRate.toLocaleString('pt-BR')}% p.a.</td>
+                              <td className="px-5 py-3">{dateOnly(contract.startDate)} – {contract.endDate ? dateOnly(contract.endDate) : 'Open-ended'}</td>
+                              <td className="px-5 py-3"><p>{contract.institutionName}</p><p className="text-xs text-slate-500">{contract.accountNumber}</p></td>
+                              <td className="px-5 py-3">{contract.status}</td>
+                              <td className="px-5 py-3">{contract.status === 'OPEN' && <button type="button" className={secondaryButtonClass} onClick={() => { setClosingLendingContractId(contract.id); setLendingCloseReason('') }}>Close</button>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {lendingContracts.length === 0 && <EmptyState text="No securities lending contracts recorded for this portfolio." />}
+                    </div>
+                    {closingLendingContractId && (
+                      <form onSubmit={submitLendingClose} className="border-t border-slate-100 bg-amber-50/50 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">Close lending contract</h4><button type="button" className={secondaryButtonClass} onClick={() => setClosingLendingContractId(null)}>Cancel</button></div>
+                        <div className="mt-3 flex flex-wrap gap-3"><div className="min-w-[240px] flex-1"><Field label="Reason for closing"><textarea required maxLength={500} rows={2} className={inputClass} value={lendingCloseReason} onChange={event => setLendingCloseReason(event.target.value)} /></Field></div><div className="flex items-end"><button disabled={submitting || !lendingCloseReason.trim()} className={buttonClass}>Confirm close</button></div></div>
+                      </form>
+                    )}
+                  </section>
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <h3 className="font-bold">Record lending contract</h3>
+                    <p className="mt-1 text-xs text-slate-500">For listed stocks and ETFs. Choose the portfolio and settlement account explicitly.</p>
+                    <form onSubmit={submitLendingContract} className="mt-4 space-y-4">
+                      <Field label="Direction"><select className={inputClass} value={lendingDirection} onChange={event => setLendingDirection(event.target.value as 'LEND' | 'BORROW')}><option value="LEND">Lend my securities</option><option value="BORROW">Borrow securities</option></select></Field>
+                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">Select instrument</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                      <Field label="Settlement account"><select required className={inputClass} value={lendingAccountId} onChange={event => setLendingAccountId(event.target.value)}><option value="">Select account</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === lendingInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                      <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingQuantity} onChange={event => setLendingQuantity(event.target.value)} /></Field>
+                      <Field label="Annual fee rate (%)"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingAnnualFeeRate} onChange={event => setLendingAnnualFeeRate(event.target.value)} placeholder="e.g. 2.5" /></Field>
+                      <Field label="Collateral (%) (optional)"><input type="number" min="0" step="0.00000001" className={inputClass} value={lendingCollateralPercent} onChange={event => setLendingCollateralPercent(event.target.value)} /></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="Start date"><input required type="date" className={inputClass} value={lendingStartDate} onChange={event => setLendingStartDate(event.target.value)} /></Field><Field label="End date (optional)"><input type="date" min={lendingStartDate} className={inputClass} value={lendingEndDate} onChange={event => setLendingEndDate(event.target.value)} /></Field></div>
+                      <Field label="Counterparty (optional)"><input maxLength={150} className={inputClass} value={lendingCounterparty} onChange={event => setLendingCounterparty(event.target.value)} /></Field>
+                      <Field label="Contract reference (optional)"><input maxLength={100} className={inputClass} value={lendingContractReference} onChange={event => setLendingContractReference(event.target.value)} /></Field>
+                      <Field label="Notes (optional)"><textarea maxLength={500} rows={2} className={inputClass} value={lendingNotes} onChange={event => setLendingNotes(event.target.value)} /></Field>
+                      <button disabled={submitting || !selectedPortfolioId || !lendingInstrumentId || !lendingAccountId} className={buttonClass}>Record contract</button>
+                    </form>
+                    <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">This records the contract only. Record actual rental income, fees and taxes in Cash & income when they occur; projected provisions are not created.</p>
+                  </section>
+                </div>
+              )}
+            </div>
+          )}
+
         </>
       )}
     </div>
