@@ -79,6 +79,33 @@ class LotAccountingServiceTest {
     }
 
     @Test
+    void shouldPersistContractTermsOnTheNewPurchaseLot() {
+        User owner = new User("Lot Owner", null);
+        Portfolio portfolio = new Portfolio("Fixed Income", "fixed income", null, "BRL", owner);
+        InvestmentInstrument instrument = new InvestmentInstrument(
+                "CDB-TERMS", "cdb-terms", "CDB with terms", AssetClass.FIXED_INCOME,
+                "BRL", null, "Test Bank", null, LocalDate.of(2030, 1, 1));
+        InvestmentTransaction purchase = purchase(
+                owner, portfolio, instrument, "10", "100", "2026-12-26", "buy-terms");
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                " CDI ", new BigDecimal("110"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
+                LocalDate.of(2029, 12, 31), "BUSINESS_252", "BULLET");
+
+        when(lotRepository.existsByPurchaseTransactionId(purchase.getId())).thenReturn(false);
+        service.apply(purchase, terms);
+
+        ArgumentCaptor<InvestmentLot> captor = ArgumentCaptor.forClass(InvestmentLot.class);
+        verify(lotRepository).saveAndFlush(captor.capture());
+        InvestmentLot lot = captor.getValue();
+        assertEquals("CDI", lot.getIndexer());
+        assertEquals(new BigDecimal("110"), lot.getContractedRate());
+        assertEquals(ContractedRateUnit.PERCENTAGE_OF_INDEX, lot.getContractedRateUnit());
+        assertEquals(LocalDate.of(2029, 12, 31), lot.getMaturityDate());
+        assertEquals("BUSINESS_252", lot.getDayCountConvention());
+        assertEquals("BULLET", lot.getAmortizationType());
+    }
+
+    @Test
     void shouldReturnPreviouslyPersistedAllocationCostWhenSaleIsReprocessed() {
         User owner = new User("Lot Owner", null);
         Portfolio portfolio = new Portfolio("Long Term", "long term", null, "BRL", owner);
