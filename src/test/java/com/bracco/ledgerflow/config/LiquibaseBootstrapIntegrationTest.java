@@ -95,6 +95,27 @@ class LiquibaseBootstrapIntegrationTest {
                         + "3.00000000, 0, CURRENT_TIMESTAMP, ?, ?)",
                 java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), instrumentId, portfolioId);
 
+        java.util.UUID buyTransactionId = java.util.UUID.randomUUID();
+        java.util.UUID sellTransactionId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_transactions "
+                        + "(id, created_at, currency, fees, gross_amount, idempotency_key, net_amount, quantity, "
+                        + "request_fingerprint, settlement_date, side, status, trade_date, unit_price, "
+                        + "instrument_id, owner_id, portfolio_id) "
+                        + "VALUES (?, CURRENT_TIMESTAMP, 'BRL', 1, 20, 'legacy-buy-key', 21, 2, "
+                        + "'legacy-buy-fingerprint', DATE '2026-12-20', 'BUY', 'CONFIRMED', "
+                        + "DATE '2026-12-19', 10, ?, ?, ?) ",
+                buyTransactionId, instrumentId, ownerId, portfolioId);
+        jdbc.update(
+                "INSERT INTO investment_transactions "
+                        + "(id, created_at, currency, fees, gross_amount, idempotency_key, net_amount, quantity, "
+                        + "request_fingerprint, settlement_date, side, status, trade_date, unit_price, "
+                        + "instrument_id, owner_id, portfolio_id) "
+                        + "VALUES (?, CURRENT_TIMESTAMP, 'BRL', 1, 12, 'legacy-sell-key', 11, 1, "
+                        + "'legacy-sell-fingerprint', DATE '2026-12-21', 'SELL', 'CONFIRMED', "
+                        + "DATE '2026-12-20', 12, ?, ?, ?) ",
+                sellTransactionId, instrumentId, ownerId, portfolioId);
+
         runLiquibase();
 
         assertEquals(25, applicationTableCount());
@@ -114,6 +135,20 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM investment_transaction_audit_logs WHERE actor = 'SYSTEM_MIGRATION' "
+                        + "AND action = 'CREATED' AND revision = 1", Integer.class));
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ? "
+                        + "AND currency = 'BRL'", Integer.class, portfolioId));
+        assertEquals(-21, jdbc.queryForObject(
+                "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.math.BigDecimal.class, buyTransactionId).intValueExact());
+        assertEquals(11, jdbc.queryForObject(
+                "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.math.BigDecimal.class, sellTransactionId).intValueExact());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(14, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
