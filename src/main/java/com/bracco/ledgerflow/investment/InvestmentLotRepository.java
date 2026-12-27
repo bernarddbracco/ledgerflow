@@ -11,6 +11,20 @@ import org.springframework.data.repository.query.Param;
 public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
     boolean existsByPurchaseTransactionId(UUID transactionId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select lot
+            from InvestmentLot lot
+            join fetch lot.instrument
+            where lot.id = :lotId
+              and lot.portfolio.id = :portfolioId
+              and lot.owner.id = :ownerId
+            """)
+    java.util.Optional<InvestmentLot> findByIdAndPortfolioIdAndOwnerIdForUpdate(
+            @Param("lotId") UUID lotId,
+            @Param("portfolioId") UUID portfolioId,
+            @Param("ownerId") UUID ownerId);
+
     @Query("""
             select lot
             from InvestmentLot lot
