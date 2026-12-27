@@ -56,7 +56,7 @@ public class InstrumentPriceService {
             throw new IllegalArgumentException("Price source is required and cannot exceed 40 characters");
         }
 
-        InvestmentInstrument instrument = instrumentRepository.findById(instrumentId)
+        InvestmentInstrument instrument = instrumentRepository.findByIdForUpdate(instrumentId)
                 .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
         String normalizedCurrency = currency == null || currency.isBlank()
                 ? instrument.getCurrency() : currency.trim().toUpperCase(Locale.ROOT);
