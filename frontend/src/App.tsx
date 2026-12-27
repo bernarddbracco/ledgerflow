@@ -1048,6 +1048,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               <tr>
                 <th className="px-6 py-4">Account holder</th>
                 <th className="px-6 py-4">Account number</th>
+                <th className="px-6 py-4">Institution</th>
+                <th className="px-6 py-4">Currency</th>
                 <th className="px-6 py-4">Balance</th>
                 <th className="px-6 py-4">Created at</th>
               </tr>
@@ -1056,7 +1058,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <tbody>
               {loadingAccounts && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
                     Loading accounts...
                   </td>
                 </tr>
@@ -1064,7 +1066,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
               {accountsError && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-red-600">
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-red-600">
                     {accountsError}
                   </td>
                 </tr>
@@ -1072,7 +1074,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
               {!loadingAccounts && !accountsError && accounts.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
                     No accounts registered yet.
                   </td>
                 </tr>
@@ -1089,6 +1091,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   <td className="px-6 py-4 text-sm text-slate-500">
                     {account.accountNumber}
                   </td>
+                  <td className="px-6 py-4 text-sm text-slate-600">{account.institutionName}{account.compeCode ? " · " + account.compeCode : ""}</td>
+                  <td className="px-6 py-4 text-sm text-slate-600">{account.currency} · {account.accountType}</td>
                   <td className="px-6 py-4 text-sm font-semibold">
                     {formatCurrency(account.balance)}
                   </td>
