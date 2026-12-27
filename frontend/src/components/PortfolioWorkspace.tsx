@@ -190,6 +190,10 @@ function dateOnly(value: string) {
   return new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR')
 }
 
+function marketDate(value: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(value))
+}
+
 function Field({
   label,
   children,
@@ -416,6 +420,11 @@ export default function PortfolioWorkspace({
 
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+  const latestPriorPrice = prices
+    .filter(item => marketDate(item.effectiveAt) < priceEffectiveAt)
+    .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
+  const repeatsPreviousPrice = Boolean(priceValue && latestPriorPrice
+    && Number(priceValue) === latestPriorPrice.price)
   const transactionInstruments = instruments.filter(item =>
     transactionAssetGroup === 'FIXED_INCOME'
       ? item.assetClass === 'FIXED_INCOME'
@@ -1125,6 +1134,7 @@ export default function PortfolioWorkspace({
                   <Field label="Source"><input required maxLength={40} className={inputClass} value={priceSource} onChange={event => setPriceSource(event.target.value)} /></Field>
                   <Field label="Reason for manual price"><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder="Explain the origin or rationale for this price" /></Field>
                   <Field label="Reference date"><input required type="date" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
+                  {repeatsPreviousPrice && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Attention: this price is identical to the latest available price from an earlier market date ({marketDate(latestPriorPrice.effectiveAt)}). You can still record it if this is intentional.</p>}
                   <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Record price snapshot</button>
                 </form>
               </section>
