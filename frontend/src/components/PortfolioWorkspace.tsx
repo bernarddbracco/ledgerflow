@@ -246,6 +246,7 @@ export default function PortfolioWorkspace({
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
+  const [selectedAssetClass, setSelectedAssetClass] = useState<AssetClass | 'ALL'>('ALL')
   const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
   const [pricePolicy, setPricePolicy] = useState<PricePolicy>('PREFER_PERSONAL')
@@ -511,8 +512,15 @@ export default function PortfolioWorkspace({
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
   const catalogInstruments = instruments.filter(item => {
     const query = catalogSearch.trim().toLocaleLowerCase()
-    return !query || [item.code, item.name, item.isin, item.issuer, item.exchange]
+    const classMatches = selectedAssetClass === 'ALL'
+      || (selectedAssetClass === 'INVESTMENT_FUND'
+        ? ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
+        : selectedAssetClass === 'OTHER'
+          ? ['OTHER', 'CASH'].includes(item.assetClass)
+          : item.assetClass === selectedAssetClass)
+    const queryMatches = !query || [item.code, item.name, item.isin, item.issuer, item.exchange]
       .some(value => value?.toLocaleLowerCase().includes(query))
+    return classMatches && queryMatches
   })
   const transactionInstruments = instruments.filter(item =>
     transactionAssetGroup === 'FIXED_INCOME'
@@ -1115,7 +1123,15 @@ export default function PortfolioWorkspace({
           {tab === 'instruments' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <SectionHeading title="Instrument catalog" subtitle="Shared master data for supported asset classes." />
+                <SectionHeading title="Instrument catalog" subtitle="Separate views for each asset category." />
+                <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
+                  {([{ value: 'ALL', label: 'All' }, { value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'INVESTMENT_FUND', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
+                    <button key={item.value} type="button" onClick={() => setSelectedAssetClass(item.value)}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold ${selectedAssetClass === item.value ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
                 <form className="flex flex-wrap gap-2 border-b border-slate-100 p-4"
                   onSubmit={event => { event.preventDefault(); setCatalogSearch(catalogSearchInput) }}>
                   <label className="sr-only" htmlFor="catalog-search">Search instruments</label>
