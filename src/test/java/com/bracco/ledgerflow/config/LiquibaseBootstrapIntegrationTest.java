@@ -61,6 +61,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("portfolio_position_snapshots"));
         assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
+        assertTrue(columnExists("investment_lots", "short_opening_transaction_id"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertTrue(columnExists("investment_transactions", "allocation_method"));
@@ -69,7 +70,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(17, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(18, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
                 Integer.class));
