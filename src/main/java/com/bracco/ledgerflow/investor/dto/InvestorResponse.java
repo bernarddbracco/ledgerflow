@@ -18,12 +18,21 @@ public record InvestorResponse(
         Instant updatedAt
 ) {
 
+    private static String maskDocumentNumber(String documentNumber) {
+        if (documentNumber == null || documentNumber.isBlank()) {
+            return null;
+        }
+        int visibleDigits = Math.min(4, documentNumber.length());
+        return "*".repeat(documentNumber.length() - visibleDigits)
+                + documentNumber.substring(documentNumber.length() - visibleDigits);
+    }
+
     public static InvestorResponse from(Investor investor) {
         return new InvestorResponse(
                 investor.getId(),
                 investor.getType(),
                 investor.getName(),
-                investor.getDocumentNumber(),
+                maskDocumentNumber(investor.getDocumentNumber()),
                 investor.getEmail(),
                 investor.getPhone(),
                 investor.getStatus(),
