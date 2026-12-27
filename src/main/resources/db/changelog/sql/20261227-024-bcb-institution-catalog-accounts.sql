@@ -17,9 +17,9 @@ CREATE TABLE public.financial_institutions (
     CONSTRAINT uk_financial_institutions_compe_code UNIQUE (compe_code),
     CONSTRAINT uk_financial_institutions_ispb UNIQUE (ispb),
     CONSTRAINT ck_financial_institutions_compe_code
-        CHECK (compe_code IS NULL OR compe_code ~ '^[0-9]{3}$'),
+        CHECK (compe_code IS NULL OR char_length(compe_code) = 3),
     CONSTRAINT ck_financial_institutions_ispb
-        CHECK (ispb IS NULL OR ispb ~ '^[0-9]{8}$'),
+        CHECK (ispb IS NULL OR char_length(ispb) = 8),
     CONSTRAINT ck_financial_institutions_source
         CHECK (catalog_source IN ('BCB_STR', 'INTERNAL'))
 );
@@ -63,7 +63,7 @@ ALTER TABLE public.accounts
     ADD CONSTRAINT fk_accounts_financial_institution
         FOREIGN KEY (institution_id) REFERENCES public.financial_institutions(id) ON DELETE RESTRICT,
     ADD CONSTRAINT ck_accounts_currency
-        CHECK (currency ~ '^[A-Z]{3}$'),
+        CHECK (char_length(currency) = 3 AND currency = upper(currency)),
     ADD CONSTRAINT ck_accounts_account_type
         CHECK (account_type IN ('CHECKING', 'SAVINGS', 'PAYMENT', 'BROKERAGE', 'OTHER'));
 
