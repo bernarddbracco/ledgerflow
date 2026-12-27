@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investment;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.math.RoundingMode;
 import java.util.Set;
 
 /**
@@ -36,6 +37,19 @@ public record FixedIncomeContractTerms(
         }
         if (contractedRate != null && contractedRate.signum() < 0) {
             throw new IllegalArgumentException("Contracted rate cannot be negative");
+        }
+        if (contractedRate != null) {
+            try {
+                contractedRate.setScale(10, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException exception) {
+                throw new IllegalArgumentException("Contracted rate cannot have more than 10 decimal places");
+            }
+            if (contractedRate.precision() - contractedRate.scale() > 8) {
+                throw new IllegalArgumentException("Contracted rate exceeds the supported precision");
+            }
+        }
+        if (indexer != null && indexer.trim().length() > 30) {
+            throw new IllegalArgumentException("Indexer cannot exceed 30 characters");
         }
         if (maturityDate != null && maturityDate.isBefore(tradeDate)) {
             throw new IllegalArgumentException("Maturity date cannot precede the purchase date");
