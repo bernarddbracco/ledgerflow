@@ -130,7 +130,7 @@ public class InvestmentPositionProjectionService {
         Instant baselineAt = jdbcTemplate.queryForObject("""
                 SELECT dateexecuted
                 FROM databasechangelog
-                WHERE id = '20261227-004-investment-lot-accounting'
+                WHERE id = '20261227-006-investment-lot-accounting'
                 ORDER BY orderexecuted
                 LIMIT 1
                 """, (resultSet, rowNumber) -> resultSet.getTimestamp(1).toInstant());
