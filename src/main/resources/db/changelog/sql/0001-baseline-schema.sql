@@ -45,8 +45,7 @@ CREATE TABLE public.outbox_events (
 	published_at timestamptz(6) NULL,
 	schema_version integer NOT NULL,
 
-	CONSTRAINT outbox_events_pkey PRIMARY KEY (id),
-
+	CONSTRAINT outbox_events_pkey PRIMARY KEY (id)
 );
 
 CREATE TABLE public.processed_domain_events (
@@ -56,8 +55,7 @@ CREATE TABLE public.processed_domain_events (
 	payload text NOT NULL,
 	processed_at timestamptz(6) NOT NULL,
 
-	CONSTRAINT processed_domain_events_pkey PRIMARY KEY (id),
-
+	CONSTRAINT processed_domain_events_pkey PRIMARY KEY (id)
 );
 
 CREATE TABLE public.spring_session (
@@ -69,8 +67,7 @@ CREATE TABLE public.spring_session (
 	expiry_time bigint NOT NULL,
 	principal_name varchar(100) NULL,
 
-	CONSTRAINT spring_session_pk PRIMARY KEY (primary_id),
-
+	CONSTRAINT spring_session_pk PRIMARY KEY (primary_id)
 );
 CREATE UNIQUE INDEX spring_session_ix1 ON public.spring_session USING btree (session_id);
 CREATE INDEX spring_session_ix2 ON public.spring_session USING btree (expiry_time);
