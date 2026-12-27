@@ -32,6 +32,16 @@ public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice
             UUID instrumentId, String sourcePrefix, Instant effectiveAt, java.math.BigDecimal price);
 
     @EntityGraph(attributePaths = "instrument")
+    @Query("""
+            select price
+            from InstrumentPrice price
+            where price.instrument.id = :instrumentId
+              and price.status = com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE
+            order by price.effectiveAt desc, price.recordedAt desc
+            """)
+    Optional<InstrumentPrice> findLatestActiveByInstrumentId(@Param("instrumentId") UUID instrumentId);
+
+    @EntityGraph(attributePaths = "instrument")
     Optional<InstrumentPrice> findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(UUID instrumentId);
 
     @EntityGraph(attributePaths = "instrument")
