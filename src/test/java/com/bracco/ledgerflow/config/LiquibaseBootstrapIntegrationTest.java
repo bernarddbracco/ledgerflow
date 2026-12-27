@@ -101,7 +101,7 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
-        assertEquals(8, jdbc.queryForObject(
+        assertEquals(9, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
