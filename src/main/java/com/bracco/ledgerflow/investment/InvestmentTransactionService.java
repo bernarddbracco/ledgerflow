@@ -1,5 +1,8 @@
 package com.bracco.ledgerflow.investment;
 
+import com.bracco.ledgerflow.account.Account;
+import com.bracco.ledgerflow.account.AccountNotFoundException;
+import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentStatus;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
@@ -30,6 +33,7 @@ public class InvestmentTransactionService {
 
     private static final int DECIMAL_SCALE = 8;
     private final UserRepository userRepository;
+    private final AccountRepository accountRepository;
     private final PortfolioRepository portfolioRepository;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InvestmentTransactionRepository transactionRepository;
@@ -38,12 +42,14 @@ public class InvestmentTransactionService {
 
     public InvestmentTransactionService(
             UserRepository userRepository,
+            AccountRepository accountRepository,
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
             InvestmentTransactionRepository transactionRepository,
             InvestmentLotRepository lotRepository,
             OutboxEventService outboxEventService) {
         this.userRepository = userRepository;
+        this.accountRepository = accountRepository;
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.transactionRepository = transactionRepository;
@@ -118,8 +124,53 @@ public class InvestmentTransactionService {
             LotAllocationMethod allocationMethodOverride,
             FixedIncomeContractTerms fixedIncomeTerms,
             BigDecimal confirmedShortQuantity) {
+        return createInternal(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
+                fixedIncomeTerms, confirmedShortQuantity, null, false);
+    }
+
+    @Transactional
+    public InvestmentTransactionResult createWithAccount(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            BigDecimal confirmedShortQuantity,
+            UUID accountId) {
+        return createInternal(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
+                fixedIncomeTerms, confirmedShortQuantity, accountId, true);
+    }
+
+    private InvestmentTransactionResult createInternal(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            BigDecimal confirmedShortQuantity,
+            UUID accountId,
+            boolean requireAccount) {
 
         requireOwner(owner);
+        if (requireAccount && accountId == null) {
+            throw new IllegalArgumentException("A settlement account is required for every investment operation");
+        }
         validateIdempotencyKey(idempotencyKey);
         if (portfolioId == null || instrumentId == null) {
             throw new IllegalArgumentException("Portfolio and instrument IDs are required");
@@ -159,7 +210,7 @@ public class InvestmentTransactionService {
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
                 normalizedFees, tradeDate, settlementDate, allocationMethodOverride, fixedIncomeTerms,
-                confirmedShortQuantity);
+                confirmedShortQuantity, accountId);
         var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
@@ -177,6 +228,14 @@ public class InvestmentTransactionService {
                 .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
         if (instrument.getStatus() != InstrumentStatus.ACTIVE) {
             throw new InstrumentInactiveException(instrumentId);
+        }
+        Account settlementAccount = null;
+        if (accountId != null) {
+            settlementAccount = accountRepository.findByIdAndOwnerIdForUpdate(accountId, lockedOwner.getId())
+                    .orElseThrow(() -> new AccountNotFoundException(accountId));
+            if (!settlementAccount.getCurrency().equals(instrument.getCurrency())) {
+                throw new IllegalArgumentException("Settlement account currency must match the instrument currency");
+            }
         }
         if (fixedIncomeTerms != null && instrument.getAssetClass() != com.bracco.ledgerflow.instrument.AssetClass.FIXED_INCOME) {
             throw new IllegalArgumentException("Contract terms can only be supplied for fixed-income instruments");
@@ -228,6 +287,7 @@ public class InvestmentTransactionService {
                 lockedOwner,
                 portfolio,
                 instrument,
+                settlementAccount,
                 side,
                 normalizedQuantity,
                 normalizedUnitPrice,
@@ -339,13 +399,14 @@ public class InvestmentTransactionService {
             LocalDate settlementDate,
             LotAllocationMethod allocationMethodOverride,
             FixedIncomeContractTerms fixedIncomeTerms,
-            BigDecimal confirmedShortQuantity) {
+            BigDecimal confirmedShortQuantity,
+            UUID accountId) {
         String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
         String termsSelection = fixedIncomeTerms == null ? "" : "|FIXED_INCOME:"
                 + fixedIncomeTerms.normalizedIndexer() + "|" + fixedIncomeTerms.contractedRate() + "|"
                 + fixedIncomeTerms.contractedRateUnit() + "|" + fixedIncomeTerms.maturityDate() + "|"
                 + fixedIncomeTerms.normalizedDayCountConvention() + "|" + fixedIncomeTerms.normalizedAmortizationType();
-        String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
+        String canonical = portfolioId + "|" + instrumentId + "|" + accountId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
                 + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate
                 + allocationSelection + termsSelection
