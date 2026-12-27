@@ -42,6 +42,7 @@ public class InvestmentLotController {
 
     @PutMapping("/{lotId}/terms")
     @ResponseStatus(HttpStatus.OK)
+    @Transactional
     public InvestmentLotResponse updateTerms(
             @PathVariable UUID portfolioId,
             @PathVariable UUID lotId,
