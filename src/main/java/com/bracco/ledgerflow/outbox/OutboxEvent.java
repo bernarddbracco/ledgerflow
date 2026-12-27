@@ -50,20 +50,26 @@ public class OutboxEvent {
     protected OutboxEvent() {
     }
 
-    public OutboxEvent(String aggregateType, String aggregateId, String eventType,
-                       int schemaVersion, String payload) {
+    public OutboxEvent(UUID id, String aggregateType, String aggregateId, String eventType,
+                       int schemaVersion, String payload, Instant occurredAt) {
+        this.id = id;
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
         this.eventType = eventType;
         this.schemaVersion = schemaVersion;
         this.payload = payload;
+        this.occurredAt = occurredAt;
+        this.nextAttemptAt = occurredAt;
     }
 
     @PrePersist
     protected void onCreate() {
-        Instant now = Instant.now();
-        this.occurredAt = now;
-        this.nextAttemptAt = now;
+        if (this.occurredAt == null) {
+            this.occurredAt = Instant.now();
+        }
+        if (this.nextAttemptAt == null) {
+            this.nextAttemptAt = this.occurredAt;
+        }
     }
 
     public void markPublished(Instant publishedAt) {
