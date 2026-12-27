@@ -232,10 +232,6 @@ class InvestmentTransactionServiceTest {
         Instant baselineAt = Instant.parse("2026-12-01T00:00:00Z");
         when(lotRepository.findLegacyOpeningBaselineAt(portfolio.getId(), instrument.getId()))
                 .thenReturn(baselineAt);
-        when(transactionRepository.calculateNetQuantity(
-                portfolio.getId(), instrument.getId(),
-                InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY))
-                .thenReturn(new BigDecimal("100.00000000"));
         when(transactionRepository.calculateNetQuantityAfter(
                 portfolio.getId(), instrument.getId(), InvestmentTransactionStatus.CONFIRMED,
                 InvestmentTransactionSide.BUY, baselineAt)).thenReturn(BigDecimal.ZERO);
