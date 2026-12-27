@@ -579,7 +579,7 @@ export default function PortfolioWorkspace({
     }
   }
 
-  async function saveInvestmentTransaction(confirmedShortQuantity: number | null) {
+  async function saveInvestmentTransaction(confirmedShortQuantity: string | null) {
     setSubmitting(true)
     setFormError(null)
     try {
@@ -623,7 +623,7 @@ export default function PortfolioWorkspace({
   }
 
   async function confirmShortSale() {
-    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity as unknown as number)
+    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
   }
   async function submitLotTerms(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
