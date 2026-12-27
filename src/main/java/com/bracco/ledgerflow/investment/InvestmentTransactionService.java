@@ -33,6 +33,7 @@ public class InvestmentTransactionService {
     private final PortfolioRepository portfolioRepository;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InvestmentTransactionRepository transactionRepository;
+    private final InvestmentLotRepository lotRepository;
     private final OutboxEventService outboxEventService;
 
     public InvestmentTransactionService(
@@ -40,11 +41,13 @@ public class InvestmentTransactionService {
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
             InvestmentTransactionRepository transactionRepository,
+            InvestmentLotRepository lotRepository,
             OutboxEventService outboxEventService) {
         this.userRepository = userRepository;
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.transactionRepository = transactionRepository;
+        this.lotRepository = lotRepository;
         this.outboxEventService = outboxEventService;
     }
 
@@ -190,8 +193,10 @@ public class InvestmentTransactionService {
                     InvestmentTransactionStatus.CONFIRMED,
                     InvestmentTransactionSide.BUY
             );
-            BigDecimal availableQuantity = netPosition == null
-                    ? BigDecimal.ZERO : netPosition.max(BigDecimal.ZERO);
+            BigDecimal legacyOpeningQuantity = lotRepository.sumLegacyOpeningQuantity(portfolioId, instrumentId);
+            BigDecimal availableQuantity = (netPosition == null ? BigDecimal.ZERO : netPosition)
+                    .add(legacyOpeningQuantity == null ? BigDecimal.ZERO : legacyOpeningQuantity)
+                    .max(BigDecimal.ZERO);
             BigDecimal shortQuantity = normalizedQuantity.subtract(availableQuantity).max(BigDecimal.ZERO);
             if (shortQuantity.signum() > 0 && (confirmedShortQuantity == null
                     || confirmedShortQuantity.compareTo(shortQuantity) != 0)) {
