@@ -126,7 +126,7 @@ public class InvestorService {
                 type,
                 normalizedName,
                 Normalizer.normalize(normalizedName, Normalizer.Form.NFD)
-                        .replaceAll("\\\\p{M}+", "")
+                        .replaceAll("\\p{M}+", "")
                         .toLowerCase(Locale.ROOT),
                 normalizedDocument,
                 normalizedEmail,
