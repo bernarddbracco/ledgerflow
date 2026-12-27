@@ -39,7 +39,8 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(18, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(columnExists("instrument_prices", "status"));
-        assertEquals(1, jdbc.queryForObject(
+        // An empty bootstrap has no legacy prices to backfill into the audit log.
+        assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM instrument_price_audit_logs "
                         + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
                 Integer.class));
@@ -71,7 +72,8 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(18, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(columnExists("instrument_prices", "status"));
-        assertEquals(4, jdbc.queryForObject(
+        // Liquibase records all six changeSets, including preconditions that mark a changeSet as ran.
+        assertEquals(6, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
