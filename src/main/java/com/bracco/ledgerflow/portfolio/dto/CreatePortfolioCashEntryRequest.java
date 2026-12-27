@@ -24,4 +24,13 @@ public record CreatePortfolioCashEntryRequest(
         UUID sourceAccountId,
         UUID destinationAccountId
 ) {
+    public CreatePortfolioCashEntryRequest(
+            PortfolioCashEntryType entryType,
+            LocalDate effectiveDate,
+            String currency,
+            BigDecimal amount,
+            String description,
+            String reason) {
+        this(entryType, effectiveDate, currency, amount, description, reason, null, null, null);
+    }
 }
