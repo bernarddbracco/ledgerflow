@@ -120,7 +120,8 @@ public class InvestmentPositionProjectionService {
         transaction.markProjectedAtRevision(position.getCalculationVersion());
         transactionRepository.save(transaction);
         // A price snapshot may have been committed before this transaction event was consumed.
-        instrumentPriceRepository.findLatestActiveByInstrumentId(instrumentId)
+        instrumentPriceRepository.findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+                        instrumentId, com.bracco.ledgerflow.instrument.InstrumentPriceStatus.ACTIVE)
                 .ifPresent(latestPrice -> position.updateMarketPrice(
                         latestPrice.getPrice(),
                         latestPrice.getCurrency(),
