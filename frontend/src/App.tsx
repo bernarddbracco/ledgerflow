@@ -45,13 +45,32 @@ type Account = {
   accountNumber: string
   accountHolder: string
   balance: number
+  institutionId: string
+  institutionName: string
+  compeCode: string | null
+  ispb: string
+  currency: string
+  accountType: 'CHECKING' | 'SAVINGS' | 'PAYMENT' | 'BROKERAGE' | 'OTHER'
   createdAt: string
+}
+
+type FinancialInstitution = {
+  id: string
+  compeCode: string | null
+  ispb: string
+  shortName: string
+  name: string
+  participatesCompe: boolean
+  catalogSource: string
 }
 
 type CreateAccountRequest = {
   accountNumber: string
   accountHolder: string
   initialBalance: number
+  institutionId: string
+  currency: string
+  accountType: 'CHECKING' | 'SAVINGS' | 'PAYMENT' | 'BROKERAGE' | 'OTHER'
 }
 
 type Transfer = {
@@ -683,6 +702,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
 
 function LedgerApp({ onLogout }: { onLogout: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [institutions, setInstitutions] = useState<FinancialInstitution[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
   const [accountsError, setAccountsError] = useState<string | null>(null)
 
@@ -708,6 +728,17 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
   const [accountNumber, setAccountNumber] = useState('')
   const [accountHolder, setAccountHolder] = useState('')
   const [initialBalance, setInitialBalance] = useState('0.00')
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
+  const [accountCurrency, setAccountCurrency] = useState('BRL')
+  const [accountType, setAccountType] = useState<CreateAccountRequest['accountType']>('CHECKING')
+
+  const refreshInstitutions = useCallback(async () => {
+    const response = await apiFetch(API_BASE_URL + '/api/institutions')
+    if (!response.ok) throw new Error('Failed to load financial institutions: HTTP ' + response.status)
+    const data: FinancialInstitution[] = await response.json()
+    setInstitutions(data)
+    setSelectedInstitutionId(current => current || data[0]?.id || '')
+  }, [])
 
   const refreshAccounts = useCallback(async () => {
     setLoadingAccounts(true)
@@ -808,11 +839,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     refreshAccounts().catch(() => undefined)
+    refreshInstitutions().catch(error => setAccountsError(error instanceof Error ? error.message : 'Unable to load institutions.'))
     refreshTransactionData()
-  }, [refreshAccounts, refreshTransactionData])
+  }, [refreshAccounts, refreshInstitutions, refreshTransactionData])
 
   const totalBalance = useMemo(
-    () => accounts.reduce((total, account) => total + account.balance, 0),
+    () => accounts.filter(account => account.currency === 'BRL').reduce((total, account) => total + account.balance, 0),
     [accounts],
   )
 
@@ -891,6 +923,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       accountNumber: accountNumber.trim(),
       accountHolder: accountHolder.trim(),
       initialBalance: Number(initialBalance),
+      institutionId: selectedInstitutionId,
+      currency: accountCurrency,
+      accountType,
     }
 
     try {
@@ -927,6 +962,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setAccountNumber('')
       setAccountHolder('')
       setInitialBalance('0.00')
+      setAccountCurrency('BRL')
+      setAccountType('CHECKING')
       setShowCreateAccount(false)
       setSuccessMessage('Account created successfully.')
     } catch (error) {
@@ -1332,7 +1369,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   ? 'Unavailable'
                   : formatCurrency(totalBalance)
             }
-            description="Across registered accounts"
+            description="BRL accounts only"
             icon={<Wallet size={21} />}
           />
 
@@ -1811,6 +1848,24 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 />
               </div>
 
+              <div>
+                <label htmlFor="institutionId" className="mb-2 block text-sm font-semibold text-slate-700">Financial institution (BCB / STR / COMPE)</label>
+                <select id="institutionId" required value={selectedInstitutionId} onChange={event => setSelectedInstitutionId(event.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                  <option value="">Select institution</option>
+                  {institutions.map(item => <option key={item.id} value={item.id}>{item.shortName}{item.compeCode ? " · " + item.compeCode : ""} · ISPB {item.ispb}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="accountCurrency" className="mb-2 block text-sm font-semibold text-slate-700">Currency</label>
+                  <select id="accountCurrency" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option>BRL</option><option>USD</option><option>EUR</option></select>
+                </div>
+                <div>
+                  <label htmlFor="accountType" className="mb-2 block text-sm font-semibold text-slate-700">Account type</label>
+                  <select id="accountType" value={accountType} onChange={event => setAccountType(event.target.value as CreateAccountRequest["accountType"])} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option value="CHECKING">Checking</option><option value="SAVINGS">Savings</option><option value="PAYMENT">Payment</option><option value="BROKERAGE">Brokerage</option><option value="OTHER">Other</option></select>
+                </div>
+              </div>
               <div>
                 <label
                   htmlFor="initialBalance"
