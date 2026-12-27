@@ -74,7 +74,7 @@ class InstrumentPriceServiceTest {
         Instant observedAt = Instant.parse("2026-12-26T20:01:12Z");
 
         when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
-        when(priceRepository.existsByInstrumentIdAndSourceAndEffectiveAt(
+        when(priceRepository.existsActivePriceForInstrumentOnMarketDate(
                 instrument.getId(), effectiveAt)).thenReturn(false);
         when(priceRepository.saveAndFlush(any(InstrumentPrice.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -109,7 +109,7 @@ class InstrumentPriceServiceTest {
         Instant effectiveAt = Instant.parse("2026-12-26T14:00:00Z");
 
         when(instrumentRepository.findByIdForUpdate(instrument.getId())).thenReturn(Optional.of(instrument));
-        when(priceRepository.existsByInstrumentIdAndSourceAndEffectiveAt(
+        when(priceRepository.existsActivePriceForInstrumentOnMarketDate(
                 instrument.getId(), effectiveAt)).thenReturn(true);
 
         assertThrows(InstrumentPriceAlreadyExistsException.class, () ->
