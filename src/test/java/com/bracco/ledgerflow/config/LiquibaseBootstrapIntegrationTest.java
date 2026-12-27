@@ -37,7 +37,10 @@ class LiquibaseBootstrapIntegrationTest {
     @Test
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
-        assertEquals(26, applicationTableCount());
+        assertEquals(29, applicationTableCount());
+        assertTrue(tableExists("portfolio_instrument_aliases"));
+        assertTrue(tableExists("user_instrument_prices"));
+        assertTrue(tableExists("instrument_identifiers"));
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
@@ -64,7 +67,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(22, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
                 Integer.class));
@@ -150,7 +153,7 @@ class LiquibaseBootstrapIntegrationTest {
                         java.util.UUID.class, instrumentId)));
 
 
-        assertEquals(26, applicationTableCount());
+        assertEquals(29, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
@@ -240,7 +243,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(22, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
