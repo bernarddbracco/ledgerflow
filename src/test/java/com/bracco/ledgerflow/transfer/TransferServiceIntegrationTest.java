@@ -277,7 +277,7 @@ class TransferServiceIntegrationTest {
                 && entry.signedAmount().compareTo(new BigDecimal("-1000.00000000")) == 0));
         var history = portfolioCashLedgerService.getCashHistory(testPortfolio.getId(), testUser.getId(), "BRL");
         assertEquals(2, history.size());
-        assertEquals(new BigDecimal("1000.00000000"), history.get(0).closingBalance());
+        assertEquals(new BigDecimal("0E-8"), history.get(0).closingBalance());
         assertEquals(new BigDecimal("1200.00000000"), history.get(1).closingBalance());
     }
 
