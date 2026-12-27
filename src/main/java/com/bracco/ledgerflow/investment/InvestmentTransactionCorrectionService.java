@@ -258,7 +258,7 @@ public class InvestmentTransactionCorrectionService {
                     UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                     transaction.getCurrency(), previous.effectiveDate(), previous.signedAmount().negate(),
                     "Reversal of prior cash impact due to transaction correction", previous.id(),
-                    correctionGroupId, occurredAt);
+                    correctionGroupId, java.sql.Timestamp.from(occurredAt));
         }
         BigDecimal signedAmount = transaction.getSide() == InvestmentTransactionSide.BUY
                 ? transaction.getNetAmount().negate() : transaction.getNetAmount();
