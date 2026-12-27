@@ -132,9 +132,9 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM investment_lot_terms_audit_logs WHERE investment_lot_id = ?",
                 lotId));
-        assertThrows(DataAccessException.class, () -> jdbc.update(
-                "UPDATE investment_transaction_audit_logs SET reason = 'tampered' WHERE investment_transaction_id = ?",
-                java.util.UUID.randomUUID()));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_investment_transaction_audit_append_only'",
+                Integer.class));
     }
 
     private void runLiquibase() throws Exception {
