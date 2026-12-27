@@ -1,0 +1,26 @@
+package com.bracco.ledgerflow.investment;
+
+import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
+    boolean existsByPurchaseTransactionId(UUID transactionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select lot
+            from InvestmentLot lot
+            where lot.portfolio.id = :portfolioId
+              and lot.instrument.id = :instrumentId
+              and lot.quantityRemaining > 0
+            order by lot.acquisitionDate asc, lot.createdAt asc, lot.id asc
+            """)
+    List<InvestmentLot> findOpenLotsForUpdate(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
+}
