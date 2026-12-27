@@ -23,7 +23,7 @@ public class FinancialInstitution {
     @Column(name = "compe_code", unique = true, length = 3)
     private String compeCode;
 
-    @Column(nullable = false, unique = true, length = 8)
+    @Column(unique = true, length = 8)
     private String ispb;
 
     @Column(name = "short_name", nullable = false, length = 100)
