@@ -866,6 +866,7 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'positions' && (
+            <>
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -1001,6 +1002,7 @@ export default function PortfolioWorkspace({
                 Missing contractual fields are intentionally shown as —. Historical opening lots do not invent a unit price, indexer, rate or maturity date.
               </p>
             </section>
+            </>
           )}
 
           {tab === 'prices' && (
