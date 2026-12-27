@@ -138,6 +138,10 @@ public class PortfolioPosition {
             throw new IllegalArgumentException("Unsupported investment transaction side: " + side);
         }
 
+        if (this.marketPrice != null) {
+            this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
+            this.unrealizedPnl = this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+        }
         this.lastEventId = eventId;
         this.lastEventAt = eventAt;
     }
