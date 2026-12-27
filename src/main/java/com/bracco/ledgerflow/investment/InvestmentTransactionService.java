@@ -95,6 +95,26 @@ public class InvestmentTransactionService {
             String idempotencyKey,
             LotAllocationMethod allocationMethodOverride,
             FixedIncomeContractTerms fixedIncomeTerms) {
+        return create(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
+                fixedIncomeTerms, false);
+    }
+
+    @Transactional
+    public InvestmentTransactionResult create(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            boolean confirmShortSelling) {
 
         requireOwner(owner);
         validateIdempotencyKey(idempotencyKey);
@@ -132,7 +152,8 @@ public class InvestmentTransactionService {
 
         String requestFingerprint = fingerprint(
                 portfolioId, instrumentId, side, normalizedQuantity, normalizedUnitPrice,
-                normalizedFees, tradeDate, settlementDate, allocationMethodOverride, fixedIncomeTerms);
+                normalizedFees, tradeDate, settlementDate, allocationMethodOverride, fixedIncomeTerms,
+                confirmShortSelling);
         var previous = transactionRepository.findByOwnerIdAndIdempotencyKey(lockedOwner.getId(), idempotencyKey);
         if (previous.isPresent()) {
             InvestmentTransaction existing = previous.get();
@@ -163,14 +184,18 @@ public class InvestmentTransactionService {
         ensureSupportedMoneyPrecision(grossAmount, "Gross amount");
 
         if (side == InvestmentTransactionSide.SELL) {
-            BigDecimal availableQuantity = transactionRepository.calculateNetQuantity(
+            BigDecimal netPosition = transactionRepository.calculateNetQuantity(
                     portfolioId,
                     instrumentId,
                     InvestmentTransactionStatus.CONFIRMED,
                     InvestmentTransactionSide.BUY
             );
-            if (availableQuantity == null || availableQuantity.compareTo(normalizedQuantity) < 0) {
-                throw new InsufficientPositionException(instrumentId);
+            BigDecimal availableQuantity = netPosition == null
+                    ? BigDecimal.ZERO : netPosition.max(BigDecimal.ZERO);
+            BigDecimal shortQuantity = normalizedQuantity.subtract(availableQuantity).max(BigDecimal.ZERO);
+            if (shortQuantity.signum() > 0 && !confirmShortSelling) {
+                throw new ShortSellingConfirmationRequiredException(
+                        availableQuantity, normalizedQuantity, shortQuantity);
             }
             if (normalizedFees.compareTo(grossAmount) > 0) {
                 throw new IllegalArgumentException("Fees cannot exceed the gross sale amount");
@@ -296,7 +321,8 @@ public class InvestmentTransactionService {
             LocalDate tradeDate,
             LocalDate settlementDate,
             LotAllocationMethod allocationMethodOverride,
-            FixedIncomeContractTerms fixedIncomeTerms) {
+            FixedIncomeContractTerms fixedIncomeTerms,
+            boolean confirmShortSelling) {
         String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
         String termsSelection = fixedIncomeTerms == null ? "" : "|FIXED_INCOME:"
                 + fixedIncomeTerms.normalizedIndexer() + "|" + fixedIncomeTerms.contractedRate() + "|"
@@ -305,7 +331,7 @@ public class InvestmentTransactionService {
         String canonical = portfolioId + "|" + instrumentId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
                 + fees.toPlainString() + "|" + tradeDate + "|" + settlementDate
-                + allocationSelection + termsSelection;
+                + allocationSelection + termsSelection + "|CONFIRM_SHORT:" + confirmShortSelling;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));
