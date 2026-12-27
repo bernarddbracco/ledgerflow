@@ -42,6 +42,8 @@ import com.bracco.ledgerflow.instrument.InstrumentPriceService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentLotAllocationRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
@@ -114,6 +116,12 @@ class TransferServiceIntegrationTest {
     private InvestmentTransactionRepository investmentTransactionRepository;
 
     @Autowired
+    private InvestmentLotRepository investmentLotRepository;
+
+    @Autowired
+    private InvestmentLotAllocationRepository investmentLotAllocationRepository;
+
+    @Autowired
     private InvestmentTransactionService investmentTransactionService;
 
     @Autowired
@@ -145,6 +153,8 @@ class TransferServiceIntegrationTest {
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
+        investmentLotAllocationRepository.deleteAll();
+        investmentLotRepository.deleteAll();
         investmentTransactionRepository.deleteAll();
         portfolioPositionRepository.deleteAll();
         instrumentPriceRepository.deleteAll();
