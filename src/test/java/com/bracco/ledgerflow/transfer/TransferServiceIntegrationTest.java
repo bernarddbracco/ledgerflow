@@ -39,6 +39,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.account.AccountType;
+import com.bracco.ledgerflow.institution.FinancialInstitution;
 import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
@@ -199,13 +200,17 @@ class TransferServiceIntegrationTest {
                         "BRL", null, "Petrobras", "B3", null)
         );
 
+        FinancialInstitution otherInstitution = institutionRepository.findByCatalogKey("OTHER")
+                .orElseGet(() -> institutionRepository.saveAndFlush(new FinancialInstitution(
+                        "OTHER", null, null, "Other", "Other institution", false, "INTERNAL", null)));
+
         sourceAccount = accountRepository.saveAndFlush(
                 new Account(
                         "SRC001",
                         "Source Account",
                         new BigDecimal("1000.00"),
                         testUser,
-                        institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                        otherInstitution,
                         "BRL",
                         AccountType.CHECKING
                 )
