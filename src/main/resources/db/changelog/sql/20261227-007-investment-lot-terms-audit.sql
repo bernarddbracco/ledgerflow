@@ -6,7 +6,7 @@ ALTER TABLE public.investment_lots
     ADD CONSTRAINT investment_lots_contracted_rate_unit_check
     CHECK (
         (contracted_rate IS NULL AND contracted_rate_unit IS NULL)
-        OR (contracted_rate IS NOT NULL AND contracted_rate_unit IN (
+        OR (contracted_rate IS NOT NULL AND contracted_rate_unit IS NOT NULL AND contracted_rate_unit IN (
             'PERCENTAGE_POINTS_PER_YEAR', 'PERCENTAGE_OF_INDEX'
         ))
     );
