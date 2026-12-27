@@ -89,6 +89,9 @@ public class InvestmentTransaction {
     @Column(nullable = false)
     private int revision = 1;
 
+    @Column(name = "projected_calculation_revision", nullable = false)
+    private int projectedCalculationRevision = 0;
+
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
 
@@ -193,6 +196,13 @@ public class InvestmentTransaction {
         this.allocationMethod = allocationMethod;
     }
     public int getRevision() { return revision; }
+    public int getProjectedCalculationRevision() { return projectedCalculationRevision; }
+    public void markProjectedAtRevision(int calculationRevision) {
+        if (calculationRevision < this.projectedCalculationRevision) {
+            throw new IllegalArgumentException("Projection revision cannot move backwards");
+        }
+        this.projectedCalculationRevision = calculationRevision;
+    }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestFingerprint() { return requestFingerprint; }
     public Instant getCreatedAt() { return createdAt; }
