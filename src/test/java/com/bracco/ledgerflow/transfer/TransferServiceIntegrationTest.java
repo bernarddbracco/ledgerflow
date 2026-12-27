@@ -403,7 +403,8 @@ class TransferServiceIntegrationTest {
 
         OutboxEvent event = outboxEventRepository.findAll().get(0);
         assertEquals("investment.transaction.created", event.getEventType());
-        assertEquals("InvestmentTransaction", event.getAggregateType());
+        assertEquals("Portfolio", event.getAggregateType());
+        assertEquals(testPortfolio.getId().toString(), event.getAggregateId());
         assertTrue(event.getPayload().contains("PETR4"));
         assertTrue(event.getPayload().contains("205.00000000"));
     }
