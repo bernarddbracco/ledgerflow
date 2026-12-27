@@ -1,6 +1,51 @@
 databaseChangeLog:
   - changeSet:
-      id: 20261227-001-price-audit-history
+      id: 20261227-000-schema-preflight
+      author: ledgerflow
+      comment: Refuse to bootstrap a partially-created LedgerFlow schema.
+      preConditions:
+        - onFail: HALT
+        - onError: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: "SELECT CASE WHEN COUNT(*) IN (0, 17) THEN 0 ELSE 1 END FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name IN ('app_users', 'investment_instruments', 'outbox_events', 'processed_domain_events', 'spring_session', 'accounts', 'instrument_prices', 'investors', 'local_credentials', 'password_reset_tokens', 'portfolios', 'spring_session_attributes', 'transfers', 'user_identities', 'email_verifications', 'investment_transactions', 'portfolio_positions')"
+      changes:
+        - sql:
+            sql: SELECT 1;
+
+  - changeSet:
+      id: 20261227-001-existing-schema-baseline
+      author: ledgerflow
+      comment: Adopt a complete pre-Liquibase LedgerFlow schema without recreating its tables.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - sqlCheck:
+            expectedResult: "17"
+            sql: "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name IN ('app_users', 'investment_instruments', 'outbox_events', 'processed_domain_events', 'spring_session', 'accounts', 'instrument_prices', 'investors', 'local_credentials', 'password_reset_tokens', 'portfolios', 'spring_session_attributes', 'transfers', 'user_identities', 'email_verifications', 'investment_transactions', 'portfolio_positions')"
+      changes:
+        - sql:
+            sql: SELECT 1;
+
+  - changeSet:
+      id: 20261227-002-create-empty-schema
+      author: ledgerflow
+      comment: Create all application tables when bootstrapping a genuinely empty database.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name IN ('app_users', 'investment_instruments', 'outbox_events', 'processed_domain_events', 'spring_session', 'accounts', 'instrument_prices', 'investors', 'local_credentials', 'password_reset_tokens', 'portfolios', 'spring_session_attributes', 'transfers', 'user_identities', 'email_verifications', 'investment_transactions', 'portfolio_positions')"
+      changes:
+        - sqlFile:
+            path: sql/0001-baseline-schema.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
+      id: 20261227-003-price-audit-history
       author: ledgerflow
       comment: Add append-only audit history and lifecycle state to market prices.
       preConditions:
@@ -11,7 +56,7 @@ databaseChangeLog:
             tableName: instrument_prices
       changes:
         - sqlFile:
-            path: db/changelog/sql/20261227-001-price-audit-history.sql
+            path: sql/20261227-001-price-audit-history.sql
             relativeToChangelogFile: true
             splitStatements: false
             stripComments: false
