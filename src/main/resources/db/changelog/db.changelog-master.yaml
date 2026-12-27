@@ -267,3 +267,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-024-bcb-institution-catalog-accounts
+      author: ledgerflow
+      comment: Add centralized BCB STR/COMPE institution catalog and link bank accounts to institution and currency.
+      changes:
+        - sqlFile:
+            path: sql/20261227-024-bcb-institution-catalog-accounts.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
