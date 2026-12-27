@@ -44,6 +44,10 @@ spring:
 
 app:
   market-data:
+    cvm:
+      enabled: ${MARKET_DATA_CVM_ENABLED:false}
+      metadata-url: ${CVM_METADATA_URL:https://dados.cvm.gov.br/api/3/action/package_show?id=fi-doc-inf_diario}
+      cron: ${CVM_SYNC_CRON:0 15 9 * * MON-SAT}
     treasury-direct:
       enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:false}
       metadata-url: ${TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
