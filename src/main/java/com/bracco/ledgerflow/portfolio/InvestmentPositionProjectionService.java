@@ -109,7 +109,7 @@ public class InvestmentPositionProjectionService {
                 transaction.getSettlementDate(),
                 side == InvestmentTransactionSide.BUY ? netAmount.negate() : netAmount,
                 "Cash impact from confirmed investment transaction",
-                transactionId, ownerId.toString(), "Confirmed investment transaction cash effect", eventAt);
+                transactionId, ownerId.toString(), "Confirmed investment transaction cash effect", java.sql.Timestamp.from(eventAt));
         cashLedgerService.rebuildCashSnapshots(portfolioId, currency);
         if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
             return;
