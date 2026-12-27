@@ -153,4 +153,9 @@ public class InvestmentLot {
     public BigDecimal getOriginalCostBasis() { return originalCostBasis; }
     public BigDecimal getRemainingCostBasis() { return remainingCostBasis; }
     public BigDecimal getAcquisitionUnitPrice() { return acquisitionUnitPrice; }
+    public String getIndexer() { return indexer; }
+    public BigDecimal getContractedRate() { return contractedRate; }
+    public LocalDate getMaturityDate() { return maturityDate; }
+    public String getDayCountConvention() { return dayCountConvention; }
+    public String getAmortizationType() { return amortizationType; }
 }
