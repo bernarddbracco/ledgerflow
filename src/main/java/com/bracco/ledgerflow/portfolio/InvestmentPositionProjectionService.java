@@ -150,6 +150,13 @@ public class InvestmentPositionProjectionService {
         if (baselineAt == null) {
             throw new IllegalStateException("Investment lot accounting baseline could not be found");
         }
+        LocalDate lotAccountingBaselineDate = baselineAt
+                .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate();
+        if (fromTradeDate.isBefore(lotAccountingBaselineDate)) {
+            throw new IllegalStateException(
+                    "This operation predates the FIFO lot-accounting baseline (" + lotAccountingBaselineDate
+                            + "). Its complete historical lot allocation cannot be reconstructed safely yet.");
+        }
 
         List<InvestmentTransaction> transactions = transactionRepository
                 .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
