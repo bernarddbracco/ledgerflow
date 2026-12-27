@@ -55,7 +55,7 @@ public class InvestmentTransactionController {
                 idempotencyKey,
                 request.allocationMethod(),
                 request.fixedIncomeTerms(),
-                request.confirmShortSelling()
+                request.confirmedShortQuantity()
         );
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(InvestmentTransactionResponse.from(result.transaction()));
