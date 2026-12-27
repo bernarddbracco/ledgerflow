@@ -106,7 +106,7 @@ public class InvestmentPositionProjectionService {
                 transaction.getSettlementDate(),
                 side == InvestmentTransactionSide.BUY ? netAmount.negate() : netAmount,
                 "Cash impact from confirmed investment transaction",
-                transactionId, eventAt);
+                transactionId, java.sql.Timestamp.from(eventAt));
         if (transaction.getProjectedCalculationRevision() >= position.getCalculationVersion()) {
             return;
         }
