@@ -737,7 +737,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     if (!response.ok) throw new Error('Failed to load financial institutions: HTTP ' + response.status)
     const data: FinancialInstitution[] = await response.json()
     setInstitutions(data)
-    setSelectedInstitutionId(current => current || data[0]?.id || '')
+    setSelectedInstitutionId(current => data.some(item => item.id === current) ? current : '')
   }, [])
 
   const refreshAccounts = useCallback(async () => {
