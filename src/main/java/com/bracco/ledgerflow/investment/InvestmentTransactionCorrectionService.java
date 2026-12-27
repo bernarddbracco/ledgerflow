@@ -107,10 +107,16 @@ public class InvestmentTransactionCorrectionService {
             }
         }
 
+        InvestmentTransactionSide previousSide = transaction.getSide();
+        BigDecimal previousNetAmount = transaction.getNetAmount();
+        java.time.LocalDate previousSettlementDate = transaction.getSettlementDate();
         String beforeValues = valuesJson(transaction.getSide(), transaction.getQuantity(),
                 transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
                 transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
                 transaction.getAllocationMethod());
+        if (sameValues(transaction, request, quantity, unitPrice, fees, grossAmount, netAmount)) {
+            throw new IllegalArgumentException("Correction must change at least one transaction value");
+        }
         int nextRevision = transaction.getRevision() + 1;
         transaction.correct(request.side(), quantity, unitPrice, fees, grossAmount, netAmount,
                 request.tradeDate(), request.settlementDate(), request.allocationMethod());
@@ -134,7 +140,7 @@ public class InvestmentTransactionCorrectionService {
         projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
-        appendCashCorrection(transaction, occurredAt);
+        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate);
         return transaction;
     }
 
@@ -180,7 +186,29 @@ public class InvestmentTransactionCorrectionService {
                 .add(net == null ? BigDecimal.ZERO : net).max(BigDecimal.ZERO);
     }
 
-    private void appendCashCorrection(InvestmentTransaction transaction, Instant occurredAt) {
+    private void appendCashCorrection(
+            InvestmentTransaction transaction,
+            Instant occurredAt,
+            InvestmentTransactionSide previousSide,
+            BigDecimal previousNetAmount,
+            java.time.LocalDate previousSettlementDate) {
+        BigDecimal originalSignedAmount = previousSide == InvestmentTransactionSide.BUY
+                ? previousNetAmount.negate() : previousNetAmount;
+        jdbcTemplate.update("""
+                INSERT INTO public.portfolio_cash_ledger_entries (
+                    id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                    signed_amount, description, source_transaction_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """,
+                UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
+                transaction.getCurrency(),
+                previousSide == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
+                previousSettlementDate, originalSignedAmount,
+                "Original cash impact retained for correction audit",
+                transaction.getId(), transaction.getCreatedAt());
+
         List<CashLedgerEntry> previousEntries = jdbcTemplate.query("""
                 SELECT id, signed_amount, effective_date
                 FROM public.portfolio_cash_ledger_entries
@@ -191,6 +219,8 @@ public class InvestmentTransactionCorrectionService {
                 """, (rs, row) -> new CashLedgerEntry(
                         rs.getObject("id", UUID.class), rs.getBigDecimal("signed_amount"),
                         rs.getObject("effective_date", java.time.LocalDate.class)), transaction.getId());
+        // The initial outbox event may still be pending. Materialize its original cash
+        // effect now so a later event delivery cannot add it after the correction.
         UUID correctionGroupId = UUID.randomUUID();
         if (!previousEntries.isEmpty()) {
             CashLedgerEntry previous = previousEntries.get(0);
@@ -233,6 +263,25 @@ public class InvestmentTransactionCorrectionService {
                 rs.getInt("revision"), rs.getString("action"), rs.getString("actor"),
                 rs.getString("reason"), rs.getTimestamp("occurred_at").toInstant(),
                 rs.getString("before_values"), rs.getString("after_values"));
+    }
+
+    private boolean sameValues(
+            InvestmentTransaction transaction,
+            CorrectInvestmentTransactionRequest request,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            BigDecimal grossAmount,
+            BigDecimal netAmount) {
+        return transaction.getSide() == request.side()
+                && transaction.getQuantity().compareTo(quantity) == 0
+                && transaction.getUnitPrice().compareTo(unitPrice) == 0
+                && transaction.getFees().compareTo(fees) == 0
+                && transaction.getGrossAmount().compareTo(grossAmount) == 0
+                && transaction.getNetAmount().compareTo(netAmount) == 0
+                && transaction.getTradeDate().equals(request.tradeDate())
+                && transaction.getSettlementDate().equals(request.settlementDate())
+                && transaction.getAllocationMethod() == request.allocationMethod();
     }
 
     private BigDecimal normalize(BigDecimal value, String field, boolean positive) {
