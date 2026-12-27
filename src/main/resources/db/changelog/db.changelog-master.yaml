@@ -179,3 +179,25 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-014-cash-ledger-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard for portfolio cash ledger entries.
+      changes:
+        - sqlFile:
+            path: sql/20261227-012-cash-ledger-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-015-cash-ledger-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates and deletes of portfolio cash ledger history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-013-cash-ledger-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
