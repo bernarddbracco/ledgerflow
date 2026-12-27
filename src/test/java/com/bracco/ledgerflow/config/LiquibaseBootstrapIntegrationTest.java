@@ -38,22 +38,25 @@ class LiquibaseBootstrapIntegrationTest {
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
 
-        assertEquals(21, applicationTableCount());
+        assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
         assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(tableExists("investment_transaction_audit_logs"));
+        assertTrue(tableExists("portfolio_cash_ledger_entries"));
+        assertTrue(tableExists("portfolio_position_snapshots"));
+        assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
         assertTrue(columnExists("investment_transactions", "allocation_method"));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM investment_lots", Integer.class));
-        assertEquals(0, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM instrument_price_audit_logs "
-                        + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'",
-                Integer.class));
-        assertEquals(11, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM investment_transaction_audit_logs", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
+                + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
+        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
     }
 
     @Test
@@ -92,13 +95,38 @@ class LiquibaseBootstrapIntegrationTest {
                         + "3.00000000, 0, CURRENT_TIMESTAMP, ?, ?)",
                 java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), instrumentId, portfolioId);
 
+        java.util.UUID buyTransactionId = java.util.UUID.randomUUID();
+        java.util.UUID sellTransactionId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_transactions "
+                        + "(id, created_at, currency, fees, gross_amount, idempotency_key, net_amount, quantity, "
+                        + "request_fingerprint, settlement_date, side, status, trade_date, unit_price, "
+                        + "instrument_id, owner_id, portfolio_id) "
+                        + "VALUES (?, CURRENT_TIMESTAMP, 'BRL', 1, 20, 'legacy-buy-key', 21, 2, "
+                        + "'legacy-buy-fingerprint', DATE '2026-12-20', 'BUY', 'CONFIRMED', "
+                        + "DATE '2026-12-19', 10, ?, ?, ?) ",
+                buyTransactionId, instrumentId, ownerId, portfolioId);
+        jdbc.update(
+                "INSERT INTO investment_transactions "
+                        + "(id, created_at, currency, fees, gross_amount, idempotency_key, net_amount, quantity, "
+                        + "request_fingerprint, settlement_date, side, status, trade_date, unit_price, "
+                        + "instrument_id, owner_id, portfolio_id) "
+                        + "VALUES (?, CURRENT_TIMESTAMP, 'BRL', 1, 12, 'legacy-sell-key', 11, 1, "
+                        + "'legacy-sell-fingerprint', DATE '2026-12-21', 'SELL', 'CONFIRMED', "
+                        + "DATE '2026-12-20', 12, ?, ?, ?) ",
+                sellTransactionId, instrumentId, ownerId, portfolioId);
+
         runLiquibase();
 
-        assertEquals(21, applicationTableCount());
+        assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
         assertTrue(tableExists("investment_lot_allocations"));
         assertTrue(tableExists("investment_lot_terms_audit_logs"));
+        assertTrue(tableExists("investment_transaction_audit_logs"));
+        assertTrue(tableExists("portfolio_cash_ledger_entries"));
+        assertTrue(tableExists("portfolio_position_snapshots"));
+        assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(columnExists("investment_lots", "contracted_rate_unit"));
         assertTrue(columnExists("instrument_prices", "status"));
         assertTrue(columnExists("portfolios", "default_lot_allocation_method"));
@@ -107,8 +135,68 @@ class LiquibaseBootstrapIntegrationTest {
                         + "AND portfolio_id = ? AND quantity_remaining = 3.00000000 "
                         + "AND remaining_cost_basis = 30.00000000 AND acquisition_unit_price IS NULL",
                 Integer.class, portfolioId));
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM investment_transaction_audit_logs WHERE actor = 'SYSTEM_MIGRATION' "
+                        + "AND action = 'CREATED' AND revision = 1", Integer.class));
+        java.util.UUID buyAuditId = jdbc.queryForObject(
+                "SELECT id FROM investment_transaction_audit_logs WHERE investment_transaction_id = ?",
+                java.util.UUID.class, buyTransactionId);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE investment_transaction_audit_logs SET reason = 'tampered' WHERE id = ?",
+                buyAuditId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM investment_transaction_audit_logs WHERE id = ?",
+                buyAuditId));
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ? "
+                        + "AND currency = 'BRL'", Integer.class, portfolioId));
+        assertEquals(-21, jdbc.queryForObject(
+                "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.math.BigDecimal.class, buyTransactionId).intValueExact());
         assertEquals(11, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class));
+                "SELECT signed_amount FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.math.BigDecimal.class, sellTransactionId).intValueExact());
+
+        // Short positions are represented by a negative quantity in daily snapshots.
+        jdbc.update(
+                "INSERT INTO portfolio_position_snapshots "
+                        + "(id, portfolio_id, instrument_id, reference_date, quantity, average_cost, "
+                        + "cost_basis, currency, calculated_at) "
+                        + "VALUES (?, ?, ?, DATE '2026-12-22', -1, 10, 10, 'BRL', CURRENT_TIMESTAMP)",
+                java.util.UUID.randomUUID(), portfolioId, instrumentId);
+        assertEquals(-1, jdbc.queryForObject(
+                "SELECT quantity FROM portfolio_position_snapshots WHERE portfolio_id = ? "
+                        + "AND instrument_id = ? AND reference_date = DATE '2026-12-22'",
+                java.math.BigDecimal.class, portfolioId, instrumentId).intValueExact());
+
+        java.util.UUID originalBuyEntryId = jdbc.queryForObject(
+                "SELECT id FROM portfolio_cash_ledger_entries WHERE source_transaction_id = ?",
+                java.util.UUID.class, buyTransactionId);
+        java.util.UUID correctionGroupId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO portfolio_cash_ledger_entries "
+                        + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
+                        + "description, reverses_entry_id, correction_group_id) "
+                        + "VALUES (?, ?, ?, 'BRL', 'REVERSAL', DATE '2026-12-22', 21, "
+                        + "'Reverse original buy cash impact', ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, originalBuyEntryId, correctionGroupId);
+        jdbc.update(
+                "INSERT INTO portfolio_cash_ledger_entries "
+                        + "(id, owner_id, portfolio_id, currency, entry_type, effective_date, signed_amount, "
+                        + "description, source_transaction_id, correction_group_id) "
+                        + "VALUES (?, ?, ?, 'BRL', 'INVESTMENT_BUY', DATE '2026-12-20', -25, "
+                        + "'Corrected buy cash impact', ?, ?)",
+                java.util.UUID.randomUUID(), ownerId, portfolioId, buyTransactionId, correctionGroupId);
+        assertEquals(4, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE portfolio_id = ?",
+                Integer.class, portfolioId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE portfolio_cash_ledger_entries SET signed_amount = -99 WHERE id = ?",
+                originalBuyEntryId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
+                originalBuyEntryId));
+        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));
@@ -126,6 +214,12 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM investment_lot_terms_audit_logs WHERE investment_lot_id = ?",
                 lotId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_investment_transaction_audit_append_only'",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pg_trigger WHERE tgname = 'trg_portfolio_cash_ledger_append_only'",
+                Integer.class));
     }
 
     private void runLiquibase() throws Exception {

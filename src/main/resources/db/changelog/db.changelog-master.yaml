@@ -137,3 +137,67 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: false
             stripComments: false
+
+  - changeSet:
+      id: 20261227-011-portfolio-daily-history
+      author: ledgerflow
+      comment: Add append-only transaction audit, portfolio cash ledger, and rebuildable daily position and cash snapshots.
+      preConditions:
+        - onFail: HALT
+        - onError: HALT
+        - tableExists:
+            schemaName: public
+            tableName: investment_transactions
+        - tableExists:
+            schemaName: public
+            tableName: portfolio_positions
+      changes:
+        - sqlFile:
+            path: sql/20261227-009-portfolio-daily-history.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-012-investment-transaction-audit-immutability-function
+      author: ledgerflow
+      comment: Install the append-only audit guard function for investment transaction revisions.
+      changes:
+        - sqlFile:
+            path: sql/20261227-010-investment-transaction-audit-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-013-investment-transaction-audit-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates and deletes of investment transaction audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-011-investment-transaction-audit-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-014-cash-ledger-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard for portfolio cash ledger entries.
+      changes:
+        - sqlFile:
+            path: sql/20261227-012-cash-ledger-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-015-cash-ledger-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates and deletes of portfolio cash ledger history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-013-cash-ledger-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
