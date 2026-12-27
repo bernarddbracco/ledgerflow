@@ -251,10 +251,6 @@ class LotAccountingServiceTest {
                 LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
                 "short-cover-and-buy", "fingerprint");
 
-        when(allocationRepository.sumAllocatedCostBasis(coverAndBuy.getId()))
-                .thenReturn(BigDecimal.ZERO.setScale(8));
-        when(allocationRepository.sumAllocatedQuantity(coverAndBuy.getId()))
-                .thenReturn(BigDecimal.ZERO.setScale(8));
         when(lotRepository.findOpenShortLotsForUpdate(portfolio.getId(), instrument.getId()))
                 .thenReturn(List.of(shortLot));
         when(lotRepository.existsActivePurchaseLot(coverAndBuy.getId())).thenReturn(false);
