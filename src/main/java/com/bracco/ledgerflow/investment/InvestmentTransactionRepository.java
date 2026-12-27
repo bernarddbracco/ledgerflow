@@ -30,7 +30,7 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             select coalesce(sum(
                 case when investmentTransaction.side = :buySide
                      then investmentTransaction.quantity
-                     else -transaction.quantity
+                     else -investmentTransaction.quantity
                 end
             ), 0)
             from InvestmentTransaction investmentTransaction
