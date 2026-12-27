@@ -1,12 +1,14 @@
 # LedgerFlow
 
-**A financial transaction processing platform built with Java, Spring Boot, React, and PostgreSQL.**
+**Open-Source Investment Portfolio Management Platform for Individual Investors**
 
-LedgerFlow is a personal software engineering project focused on financial systems, secure account management, transaction processing, data consistency, concurrency control, and reliable backend architecture.
+LedgerFlow is an open-source financial technology project focused on helping individual investors organize investments, manage portfolio transactions, track positions and cash balances, monitor market prices, and understand portfolio performance.
 
-The project demonstrates engineering practices relevant to fintech and banking environments, with an emphasis on transactional integrity, authentication, authorization, idempotency, automated testing, and incremental architectural evolution.
+Built with Java, Spring Boot, React, and PostgreSQL, LedgerFlow combines financial domain modeling with modern software engineering practices, emphasizing accounting accuracy, transaction integrity, data consistency, security, and reliable event-driven processing.
 
-> **Disclaimer:** LedgerFlow is an educational project. It does not process real payments or manage real financial assets. Do not use it with real financial data or credentials.
+The product is focused on Brazilian individual investors (CPF), not institutional asset management or B2B workflows.
+
+> **Disclaimer:** LedgerFlow is an educational and open-source project. It does not execute real financial transactions, custody assets, or provide investment advice. Do not use it with real financial data or credentials.
 
 ## Live Demo
 
@@ -14,168 +16,228 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - **Backend API:** https://ledgerflow-x1x4.onrender.com/
 - **Repository:** https://github.com/bracco42/ledgerflow
 
+## Project Vision
+
+LedgerFlow aims to provide individual investors with a centralized platform to:
+
+- Organize investment portfolios.
+- Register purchases, sales, and other investment transactions.
+- Track asset positions, cost basis, and cash balances.
+- Monitor market prices and historical data.
+- Calculate portfolio valuation and investment performance.
+- Track dividends, interest, fees, taxes, and other cash movements.
+- Maintain an auditable financial history.
+- Import market data from approved sources.
+- Understand portfolio allocation and evolution over time.
+
 ## Project Status
 
 ### Implemented
 
-- Java 25 and Spring Boot 4 REST API.
-- PostgreSQL integration with Spring Data JPA and Hibernate.
-- Account creation and retrieval.
-- Owner-scoped portfolio management API (create, list, read, update and archive).
-- Portfolio base-currency validation using ISO 4217 currency codes.
-- Portfolios can be linked to an active investor owned by the authenticated user.
-- Investment instrument catalog with asset-class, currency, issuer, ISIN and maturity metadata.
-- Instrument search and lifecycle management (activate/deactivate).
-- Owner-scoped investment transaction history with BUY/SELL operations, 8-decimal precision, fees and trade/settlement dates.
-- Idempotent investment transaction creation with portfolio-level locking, short-selling support, and exact-quantity confirmation when a sale opens or increases a short position.
-- Transactional Outbox events for investment transaction creation.
-- Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
-- Event-driven portfolio position projection with FIFO lot-based realized P&L and consolidated cost basis.
-- Investment lot accounting with versioned FIFO lot allocations, short-opening lots, short coverage, per-sale strategy snapshots and immutable allocation history.
-- Audited corrections of confirmed investment transactions with expected-revision concurrency checks, mandatory reason, actor ID, before/after values, dedicated outbox event, and deterministic downstream projection rebuild.
-- Cash ledger with investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes and signed adjustments.
-- Append-only cash ledger with compensating reversal entries and daily per-currency closing-balance snapshots.
-- Legacy open positions are adopted as opening lots without reconstructing unknown historical trades or contract terms. Transaction corrections are limited to dates on or after the lot-accounting baseline until full pre-baseline lot history can be reconstructed safely.
-- Daily cash history is calculated independently per currency; no FX conversion is implied. Opening cash that predates the ledger must be entered as an opening contribution or signed adjustment.
-- Instrument price history with source, currency and effective timestamp.
-- Event-driven mark-to-market valuation with market value and unrealized P&L.
-- Portfolio position API with owner-scoped access.
-- Investor/client registry for individuals and institutions, including CPF/CNPJ check-digit validation.
-- Owner-scoped investor records with duplicate identity protection and portfolio association.
-- CPF/CNPJ values are masked in API responses and omitted from duplicate-error messages. The demo still stores normalized document digits in PostgreSQL; field-level encryption and key management are required before production use.
+**Authentication and security**
 - Email and password authentication.
-- Email verification and password recovery flows.
-- Google OAuth 2.0 / OpenID Connect login.
+- Email verification and password recovery.
+- Google OAuth 2.0 / OpenID Connect.
 - Session-based authentication and CSRF protection.
 - Authenticated API endpoints and user ownership controls.
+
+**Investment and portfolio management**
+- Owner-scoped investor registry with CPF/CNPJ check-digit validation.
+- Duplicate identity protection and masked CPF/CNPJ values in API responses.
+- Owner-scoped portfolio management, including creation, listing, retrieval, update, and archive.
+- Portfolio base-currency validation using ISO 4217 codes.
+- Investment instrument catalog, search, and lifecycle management.
+- Instrument metadata including asset class, currency, issuer, ISIN, and maturity.
+- Owner-scoped BUY/SELL transaction history with fees, trade and settlement dates, and 8-decimal quantity precision.
+- Idempotent investment transaction creation with portfolio-level locking.
+- Short-selling support with explicit quantity confirmation.
+- FIFO lot accounting, realized P&L, and consolidated cost basis.
+- Short-opening lots, short coverage, per-sale strategy snapshots, and immutable versioned FIFO allocation history.
+- Audited corrections of confirmed investment transactions, including revision checks, mandatory reason, actor ID, before/after values, and deterministic downstream projection rebuild.
+- Portfolio position projections and owner-scoped position APIs.
+
+**Cash management and accounting**
+- Cash ledger for investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes, and signed adjustments.
+- Append-only cash ledger with compensating reversal entries.
+- Daily per-currency closing-balance snapshots.
+- Cash history calculated independently per currency; no FX conversion is implied.
+- Opening cash predating the ledger must be represented explicitly as an opening contribution or signed adjustment.
+
+**Market data and valuation**
+- Instrument price history with source, currency, and effective timestamp.
+- Event-driven mark-to-market valuation.
+- Market value and unrealized P&L.
+- Audited market-price correction and lifecycle management.
+- Stale market-price events are ignored to prevent older snapshots from rolling valuations backwards.
+
+**Event-driven architecture**
+- Apache Kafka producer and consumer integration.
+- PostgreSQL Transactional Outbox.
+- Scheduled outbox publisher with batch row locking using SKIP LOCKED.
+- Versioned event envelope with event ID, event type, schema version, and aggregate metadata.
+- Consumer Inbox with event-ID deduplication and payload-collision detection.
+- Idempotent event processing and projection updates.
+- Retry scheduling and Dead Letter Topic handling.
+- Investment transaction and market-price events update portfolio projections transactionally.
+
+**Financial transaction processing**
+- Account creation and retrieval.
 - Atomic internal account transfers.
 - Transaction management with `@Transactional`.
 - Pessimistic locking and consistent account-locking order.
 - Transfer idempotency using request keys and payload fingerprints.
 - Safe replay of previously completed transfer requests.
 - Paginated transaction history.
-- Financial dashboard with account and transfer metrics.
+
+**Frontend, testing, and delivery**
 - Responsive React and TypeScript frontend.
-- Integration tests with JUnit and Testcontainers.
-- CI/CD automation with GitHub Actions.
+- Financial dashboard, account management, transfers, and transaction history.
+- JUnit and Testcontainers integration tests.
+- GitHub Actions CI/CD.
 - Backend deployment on Render.
 - Frontend deployment on Cloudflare Workers.
 - PostgreSQL hosting with Neon.
 
-### Portfolio cash ledger API
+**Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
 
-- `POST /api/portfolios/{portfolioId}/cash-ledger-entries` — append a contribution, withdrawal, dividend, interest, amortization, fee, tax or signed adjustment. Every entry requires a reason and records the authenticated actor.
-- `GET /api/portfolios/{portfolioId}/cash-ledger-entries` — read the append-only cash ledger, including investment settlements and compensating reversals.
-- `POST /api/portfolios/{portfolioId}/cash-ledger-entries/{entryId}/reversals` — reverse a manual cash entry without changing the original record. Investment settlements must be corrected through the investment transaction workflow.
-- `GET /api/portfolios/{portfolioId}/cash-history?currency=BRL` — rebuild and return daily opening balance, inflows, outflows and closing balance for the requested currency.
+### Verified Kafka Event Flows
 
-Cash snapshots are derived and rebuildable. The ledger is the source of truth; the database rejects updates and deletes. The first recorded balance starts at zero, so an existing opening balance must be represented explicitly.
+The following event flows have been verified end to end:
 
-### Implemented (event-driven foundation)
+- `investment.transaction.created`
+- `market.price.updated`
 
-- Apache Kafka producer configuration with idempotent producer settings.
-- PostgreSQL Transactional Outbox persisted atomically with completed transfers.
-- Scheduled outbox publisher with row-level batch locking using SKIP LOCKED.
-- Retry scheduling with bounded exponential backoff and retained failure details.
-- Versioned event envelope with event ID, event type, schema version and aggregate metadata.
-- Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
-- Kafka consumer with manual offset acknowledgement and bounded retry handling.
-- PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
-- Investment transaction and market price events update portfolio projections in the same database transaction as the inbox claim.
-- Stale market-price events are ignored so older snapshots cannot roll valuations backwards.
-- Retry handling with a dedicated Dead Letter Topic after repeated failures.
-- Integration coverage for atomic outbox persistence, duplicate deliveries, projection rollback and position calculations.
+For these events, Outbox publication and corresponding consumer processing were confirmed.
+
+Retry and Dead Letter Topic configuration are implemented. This does not mean every possible failure and recovery scenario has been tested in production.
 
 ### Planned
 
-- Fixed-income yield curves, accrued interest and mark-to-curve valuation.
+- Market data provider integrations and automated imports.
+- Fixed-income yield curves, accrued interest, and mark-to-curve valuation.
 - FX conversion for portfolios with multiple instrument currencies.
-- Operational monitoring for consumer lag, retry volume and dead-letter events.
-- OpenTelemetry instrumentation.
-- Distributed tracing and metrics.
-- Jaeger, Prometheus, and Grafana.
+- OpenTelemetry instrumentation and distributed tracing.
+- Metrics, operational dashboards, and alerting.
 - OpenAPI / Swagger documentation.
 - Load and performance testing.
+- Gradual extraction of independent microservices when justified.
 
 ## Architecture
 
-### Current Architecture
+### Current Architecture — Modular Monolith
 
-LedgerFlow currently follows a modular monolithic architecture.
+LedgerFlow currently follows a modular monolithic architecture. Business domains are organized within one backend application and share a PostgreSQL database.
 
 ```text
                  React + TypeScript
-                   Vite / Frontend
                          |
-                         | HTTPS / REST
+                     HTTPS / REST
                          |
-                         v
                   Spring Boot API
                       Java 25
                          |
               Spring Security / OAuth2
                          |
-                         v
                  Application Services
                          |
-                  Spring Data JPA
-                     Hibernate
+       +-----------------+------------------+
+       |                 |                  |
+    Accounts         Investments         Portfolios
+                         |                  |
+                    Transactions         Positions
+                         |                  |
+                    FIFO Accounting     Valuation
+                         |                  |
+       +-----------------+------------------+
                          |
-                         v
-                     PostgreSQL
-                        Neon
+                    PostgreSQL
+                         |
+                 Transactional Outbox
+                         |
+                    Apache Kafka
+                         |
+                Domain Event Consumers
+                         |
+                 Inbox / Projections
 ```
 
-The backend is responsible for authentication, authorization, account management, transfer processing, and transaction history. The frontend consumes the REST API and presents financial information to authenticated users.
+The modular monolith keeps domain boundaries clear while preserving transactional consistency and avoiding premature distributed-system complexity.
 
-### Transfer Processing Flow
+### Event-Driven Processing
+
+The application uses the Transactional Outbox pattern to reliably publish domain events.
 
 ```text
-          Authenticated user
+          Financial Operation
                   |
                   v
-          Transfer REST API
+          Spring Boot Service
                   |
                   v
-           Transfer Service
+          PostgreSQL Transaction
                   |
-           Validate request
+          +-------+--------+
+          |                |
+     Business Data      Outbox Event
+          |                |
+          +-------+--------+
                   |
-                  v
-       Validate idempotency key
-                  |
-                  v
-       Lock accounts in stable
-             UUID order
-                  |
-                  v
-        Check available balance
+                Commit
                   |
                   v
-         Debit source account
+           Outbox Publisher
                   |
                   v
-       Credit destination account
+             Apache Kafka
                   |
                   v
-         Persist transfer record
+          Domain Event Consumer
                   |
                   v
-       Commit database transaction
+           Inbox Deduplication
+                  |
+                  v
+        Portfolio Projection Update
 ```
 
-The transfer operation runs inside a database transaction. Both account balance updates and transfer persistence share the same transaction, ensuring atomicity.
+Key characteristics:
 
-Pessimistic locking and a consistent account-locking order help protect against concurrent updates and reduce deadlock risk.
+- Business changes and Outbox events are persisted atomically.
+- Kafka publication waits for broker acknowledgment.
+- Consumers use event IDs for deduplication.
+- Inbox claims and projection updates are transactionally coordinated.
+- Retry handling and Dead Letter Topic configuration isolate repeated processing failures.
+- Investment transaction events use portfolio identifiers as message keys to preserve per-portfolio ordering.
 
-Idempotency keys prevent duplicate processing when clients retry requests after network failures or uncertain responses.
+### Future Architecture — Microservices Evolution
 
-The transfer flow also persists an outbox event in the same PostgreSQL transaction. A separate publisher sends the event to Kafka with the transfer ID as the message key. Investment transaction events use the portfolio ID as the message key to preserve per-portfolio ordering for position projections.
+Microservices are a long-term architectural direction, not the current deployment model.
+
+The project will first strengthen its modular monolith and extract services only when there is a clear technical or operational justification.
+
+**Market Data is the first candidate for extraction**, due to its distinct responsibilities:
+
+- External provider integrations.
+- Manual and scheduled imports.
+- Instrument identifier normalization.
+- Price validation and source prioritization.
+- Historical market-price management.
+- Import job monitoring and error tracking.
+- Domain event publication.
+
+Potential future services include:
+
+- **Market Data Service:** ingestion, normalization, validation, and official price history.
+- **Notification Service:** email and other user notifications.
+- **Portfolio Valuation / Projection Service:** independent valuation and projection workloads, if scaling or domain boundaries justify extraction.
+
+Before extracting a service, the project must establish clear domain ownership, versioned event contracts, independent data ownership, service-level Outbox/Inbox patterns, idempotency, contract testing, failure recovery, and distributed observability.
+
+**Architectural principle:** evolve from a modular monolith into independently deployable services incrementally. Do not introduce distributed-system complexity before it solves a real problem.
 
 ## Technology Stack
 
 ### Backend
-
 - Java 25
 - Spring Boot 4
 - Spring Web
@@ -185,17 +247,18 @@ The transfer flow also persists an outbox event in the same PostgreSQL transacti
 - Hibernate
 - Bean Validation
 - Spring Boot Actuator
+- Liquibase
 - Maven
 
-### Event-driven processing
-
-- Apache Kafka and Spring Kafka
-- PostgreSQL Transactional Outbox and consumer inbox
-- Idempotent consumers and Dead Letter Topic retries
-- Portfolio position projection
+### Event-Driven Processing
+- Apache Kafka
+- Spring Kafka
+- PostgreSQL Transactional Outbox
+- Consumer Inbox and event-ID deduplication
+- Retry policies and Dead Letter Topic
+- Event-driven portfolio projections
 
 ### Frontend
-
 - React
 - TypeScript
 - Vite
@@ -203,278 +266,279 @@ The transfer flow also persists an outbox event in the same PostgreSQL transacti
 - Lucide React
 
 ### Database
-
 - PostgreSQL
 - Neon
 
-### Authentication and Security
-
-- Email and password authentication
-- Google OAuth 2.0 / OpenID Connect
-- Session-based authentication
-- CSRF protection
-- User ownership and authorization
-- Email verification
-- Password recovery
-- Transfer idempotency
-
 ### Testing
-
 - JUnit
 - Spring Boot Test
 - Testcontainers
-- PostgreSQL container for integration testing
+- PostgreSQL integration testing
 
 ### Infrastructure and Deployment
-
 - Docker
 - Docker Compose
 - Render — backend hosting
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
 - GitHub Actions — CI/CD
-- GitHub — source code and version control
+- GitHub — source control
 
-### Planned Technologies
-
+### Planned Observability
 - OpenTelemetry
+- Micrometer Tracing
+- OTLP exporters
 - OpenTelemetry Collector
 - Jaeger
 - Prometheus
 - Grafana
 
-## Implemented Features
+OpenTelemetry and the observability stack are planned; they should not be considered implemented until instrumentation and telemetry export have been verified.
+
+## Implemented Functional Domains
 
 ### 1. Authentication and Security
 
-LedgerFlow provides authentication for registered users through:
-
-- Email and password.
+LedgerFlow supports:
+- Email and password authentication.
 - Email verification.
 - Password recovery.
 - Google OAuth 2.0 / OpenID Connect.
+- Session-based authentication.
+- CSRF protection.
+- Authenticated API endpoints and user ownership controls.
 
-The backend uses Spring Security with session-based authentication and CSRF protection.
+Protected operations are associated with the authenticated user's ownership context.
 
-Protected API endpoints require an authenticated user. Account and transfer operations are associated with the authenticated user's ownership context.
+### 2. Investor and Portfolio Management
 
-### 2. Account Management
+The platform supports:
+- Investor/client registry.
+- CPF/CNPJ check-digit validation.
+- Duplicate identity protection.
+- Masking of CPF/CNPJ values in API responses.
+- Portfolio creation, listing, retrieval, updating, and archiving.
+- Portfolio base-currency validation.
+- Association of portfolios with active investors owned by the authenticated user.
+
+The intended product audience is the individual investor (CPF). Support for legal-entity identifiers in the current registry does not imply a B2B product direction.
+
+### 3. Investment Instruments
+
+The instrument catalog provides standardized financial asset references, including:
+- Asset class.
+- Currency.
+- Issuer.
+- ISIN.
+- Maturity date.
+- Normalized identifiers.
+- Activation and deactivation lifecycle.
+
+### 4. Investment Transactions and FIFO Accounting
+
+The investment domain includes:
+- BUY and SELL operations.
+- Trade and settlement dates.
+- Fees and quantity precision.
+- Idempotent transaction creation.
+- Portfolio-level locking.
+- Short-opening lots and short coverage.
+- FIFO lot creation and allocation.
+- Realized P&L and consolidated cost basis.
+- Versioned allocation history.
+- Audited transaction corrections and deterministic projection rebuilds.
+
+Historical limitations are explicit: legacy open positions are adopted as opening lots without inventing unknown trades or contract terms. Corrections before the supported FIFO accounting baseline are restricted until the complete historical lot data can be reconstructed safely.
+
+### 5. Cash Ledger
+
+The cash ledger records:
+- Investment settlements.
+- Contributions and withdrawals.
+- Dividends and interest.
+- Amortization.
+- Fees and taxes.
+- Signed adjustments.
+
+The ledger is append-only. Existing entries are not edited or deleted; corrections use compensating reversal entries.
+
+Daily cash history is calculated independently for each currency. The ledger is the source of truth; daily snapshots are derived and rebuildable.
+
+#### Cash Ledger API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/portfolios/{portfolioId}/cash-ledger-entries` | Append a cash entry |
+| GET | `/api/portfolios/{portfolioId}/cash-ledger-entries` | Retrieve cash ledger |
+| POST | `/api/portfolios/{portfolioId}/cash-ledger-entries/{entryId}/reversals` | Reverse a manual entry |
+| GET | `/api/portfolios/{portfolioId}/cash-history?currency=BRL` | Retrieve daily cash history |
+
+Every manual entry requires a reason and records the authenticated actor. Investment settlements must be corrected through the investment transaction workflow.
+
+### 6. Market Data and Portfolio Valuation
+
+The current application supports:
+- Instrument price history.
+- Price source and currency tracking.
+- Effective price timestamps.
+- Price lifecycle management.
+- Audited price corrections.
+- Event-driven mark-to-market valuation.
+- Market value and unrealized P&L.
+- Stale event protection.
+
+Potential future data sources include CVM, Tesouro Direto, Banco Central do Brasil, B3 (subject to licensing and data availability), and other approved providers.
+
+Planned capabilities include manual imports initiated by the user, scheduled imports, identifier mapping, source prioritization, validation, historical price maintenance, and import monitoring.
+
+Official market prices are shared reference data. Portfolio valuations are calculated independently from each investor's positions and quantities.
+
+## API Domains
+
+The following are logical API domains. Exact routes and implementation status should be checked against their respective controllers.
+
+| Domain | Responsibility |
+|---|---|
+| Authentication | User authentication and identity |
+| Accounts | Account management |
+| Transfers | Internal account transfers |
+| Investors | Investor registry |
+| Portfolios | Portfolio management |
+| Instruments | Financial instrument catalog |
+| Investment Transactions | BUY/SELL operations |
+| Positions | Investment positions |
+| Cash Ledger | Portfolio cash movements |
+| Market Data | Instrument price history |
+| Valuation | Portfolio mark-to-market calculations |
+
+### Account and Transfer API
 
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/accounts` | Create an account |
-| GET | `/api/accounts` | Retrieve the authenticated user's accounts |
-
-Account creation supports an initial balance for demonstration and account initialization purposes.
-
-Example request:
-
-```json
-{
-  "accountNumber": "ACC001",
-  "accountHolder": "John Doe",
-  "initialBalance": 1000.00
-}
-```
-
-Implemented features:
-
-- Unique account numbers.
-- UUID identifiers.
-- Initial balance validation.
-- Request validation.
-- User ownership.
-- Centralized exception handling.
-
-### 3. Internal Account Transfers
-
-| Method | Endpoint | Description |
-|---|---|---|
+| GET | `/api/accounts` | Retrieve authenticated user's accounts |
 | POST | `/api/transfers` | Transfer funds between accounts |
-
-Example request:
-
-```json
-{
-  "sourceAccountId": "SOURCE-ACCOUNT-UUID",
-  "destinationAccountId": "DESTINATION-ACCOUNT-UUID",
-  "amount": 150.00
-}
-```
-
-The endpoint requires an `Idempotency-Key` header.
-
-Example:
-
-```http
-Idempotency-Key: 7d8f3b6e-9a2c-4c1f-bf62-123456789abc
-```
-
-Implemented business rules:
-
-- Source and destination accounts must exist.
-- Both accounts must belong to the authenticated user.
-- Source and destination accounts must be different.
-- Transfer amounts must be positive.
-- Amounts support a maximum of two decimal places.
-- Transfers are rejected when the source account has insufficient funds.
-- Source and destination account updates are performed atomically.
-- Account locking follows a stable UUID order.
-- Transfer persistence and balance updates share the same database transaction.
-
-**Idempotency behavior:**
-
-- A new request is processed and recorded with its idempotency key.
-- A repeated request with the same key and same payload returns the original result without moving funds again.
-- Reusing a key with a different payload is rejected.
-- Clients can safely retry requests after uncertain network outcomes using the original key and payload.
-
-Insufficient funds return HTTP 422. Reusing an idempotency key with a different payload is rejected as a conflict.
-
-### 4. Transaction History
-
-| Method | Endpoint | Description |
-|---|---|---|
 | GET | `/api/transfers` | Retrieve paginated transfer history |
 
-Example:
-
-```http
-GET /api/transfers?page=0&size=10&sort=createdAt,desc
-```
-
-The endpoint returns transfer records associated with the authenticated user, including pagination metadata.
-
-The frontend provides:
-
-- Transaction history table.
-- Transaction date and time.
-- Source and destination account details.
-- Transfer amounts.
-- Transaction identifiers.
-- Pagination controls.
-- Search by account number, account holder, or transaction ID within the currently loaded page.
-- Manual refresh.
-
-### 5. Financial Dashboard
-
-The dashboard displays financial indicators based on data retrieved from the backend.
-
-Implemented components:
-
-- Total balance across registered accounts.
-- Total number of registered accounts.
-- Total number of recorded transfers.
-- Processed transfer volume.
-- Transaction volume overview for the last seven days.
-- Incoming and outgoing transfer volume indicators.
-- Account and transaction data refresh.
-
-The dashboard loads the latest 100 transfers for its transaction-based visualizations. The transaction count is retrieved from the paginated API response.
-
-### 6. Frontend
-
-The responsive React application currently provides:
-
-- Authentication interface.
-- Financial dashboard.
-- Account listing.
-- Account creation.
-- Internal account transfers.
-- Transaction history.
-- Pagination and transaction search.
-- Account balance visualization.
-- API integration with the Spring Boot backend.
-- Responsive navigation and layouts.
+Transfers use database transactions, pessimistic locking, stable account-locking order, idempotency keys, payload fingerprints, and safe replay of completed requests.
 
 ## Roadmap
 
-The roadmap prioritizes secure financial operations, reliable transaction processing, asynchronous integration, and observability.
-
-### Phase 1 — Account Management and Transaction Processing
-
-- [x] Spring Boot application.
-- [x] Account entity and repository.
-- [x] Account creation and retrieval endpoints.
-- [x] Input validation.
-- [x] Centralized exception handling.
-- [x] PostgreSQL integration.
-- [x] Docker configuration.
-- [x] Backend deployment.
-- [x] Frontend deployment.
-- [x] Internal account transfer endpoint.
-- [x] Debit and credit operations.
-- [x] Database transaction management.
+### Phase 1 — Core Financial Transaction Processing
+- [x] Account management.
+- [x] Account creation and retrieval.
+- [x] Internal account transfers.
+- [x] Transactional debit and credit.
 - [x] Atomic transfer operations.
 - [x] Concurrency control.
-- [x] Insufficient funds validation.
-- [x] Integration tests.
-- [x] Paginated transaction history API.
-- [x] Transaction history frontend.
-- [x] Responsive financial dashboard.
+- [x] Insufficient-funds validation.
+- [x] Paginated transaction history.
+- [x] Integration testing.
+- [x] Backend and frontend deployment.
 
 ### Phase 2 — Authentication and Security
-
 - [x] Spring Security integration.
 - [x] Email and password authentication.
 - [x] Google OAuth 2.0 / OpenID Connect.
 - [x] Email verification.
 - [x] Password recovery.
-- [x] User identity and persistence.
-- [x] Account ownership model.
-- [x] Authorization rules for account access.
-- [x] Protection of account and transfer endpoints.
+- [x] Session-based authentication.
 - [x] CSRF protection.
+- [x] User ownership and authorization.
 
-### Phase 3 — Idempotency and Transaction Reliability
+### Phase 3 — Investment Management
+- [x] Investor registry.
+- [x] Investment instrument catalog.
+- [x] Portfolio management.
+- [x] Investment transaction history.
+- [x] BUY/SELL operations.
+- [x] Position projections.
+- [x] FIFO lot accounting.
+- [x] Realized P&L and cost basis.
+- [x] Short-selling support.
+- [x] Audited transaction corrections.
 
-- [x] Idempotency keys for transfer requests.
-- [x] Persistent idempotency records.
-- [x] Safe response replay for repeated requests.
-- [x] Validation of payloads associated with existing keys.
-- [x] Idempotency and concurrency tests.
+### Phase 4 — Cash Management and Accounting
+- [x] Cash ledger.
+- [x] Investment settlements.
+- [x] Contributions and withdrawals.
+- [x] Dividends and interest.
+- [x] Fees, taxes, and amortization.
+- [x] Compensating reversal entries.
+- [x] Daily per-currency cash history.
 
-### Phase 4 — Asynchronous Processing
+### Phase 5 — Event-Driven Architecture
+- [x] Transactional Outbox.
+- [x] Kafka producer and consumer.
+- [x] Versioned domain event envelope.
+- [x] Consumer Inbox and event-ID deduplication.
+- [x] Retry policies.
+- [x] Dead Letter Topic configuration.
+- [x] Selected end-to-end event flow verification.
+- [ ] Expanded failure-injection and recovery testing.
 
-- [ ] Apache Kafka integration.
-- [ ] Spring Kafka producers and consumers.
-- [ ] Transfer completion events.
-- [ ] Transactional Outbox Pattern.
-- [ ] Outbox event publisher.
-- [ ] Consumer idempotency.
-- [ ] Retry policies.
-- [ ] Dead Letter Queue.
-- [ ] Integration and failure-recovery tests.
+### Phase 6 — Market Data
+- [ ] Provider registry.
+- [ ] CVM integration.
+- [ ] Tesouro Direto integration.
+- [ ] Banco Central integration.
+- [ ] B3 and commercial provider licensing evaluation.
+- [ ] Manual price imports.
+- [ ] Scheduled imports.
+- [ ] External instrument identifier mapping.
+- [ ] Source prioritization and price validation.
+- [ ] Historical market data.
+- [ ] Import monitoring and error tracking.
 
-### Phase 5 — Observability
+### Phase 7 — Portfolio Experience
+- [ ] Complete portfolio dashboard.
+- [ ] Asset allocation visualization.
+- [ ] Historical portfolio performance.
+- [ ] Advanced realized and unrealized results.
+- [ ] Dividend and income reporting.
+- [ ] Portfolio reports and exports.
+- [ ] Improved fixed-income tracking.
 
+### Phase 8 — Observability and Reliability
 - [ ] OpenTelemetry instrumentation.
-- [ ] Distributed tracing.
-- [ ] Trace context propagation across Kafka messages.
-- [ ] Metrics instrumentation.
-- [ ] Structured logging.
-- [ ] OpenTelemetry Collector.
-- [ ] Jaeger integration.
-- [ ] Prometheus integration.
-- [ ] Grafana dashboards.
+- [ ] HTTP distributed tracing.
+- [ ] PostgreSQL instrumentation.
+- [ ] Kafka producer and consumer tracing.
+- [ ] OTLP export and trace context propagation.
+- [ ] Business and infrastructure metrics.
+- [ ] Outbox backlog and consumer lag monitoring.
+- [ ] Retry and DLT monitoring.
+- [ ] Operational dashboards and alerts.
 
-### Phase 6 — Quality and Delivery
+### Phase 9 — Microservices Evolution
+- [ ] Define bounded contexts and service boundaries.
+- [ ] Document domain event contracts and schema versioning.
+- [ ] Extract Market Data as the first independent service.
+- [ ] Establish independent data ownership for extracted services.
+- [ ] Implement service-level Outbox and Inbox patterns.
+- [ ] Establish asynchronous communication through Kafka.
+- [ ] Evaluate Portfolio Valuation / Projection extraction.
+- [ ] Evaluate Notification Service extraction.
+- [ ] Implement cross-service observability.
+- [ ] Establish independent CI/CD pipelines.
+- [ ] Add contract, integration, and resilience testing.
+- [ ] Document eventual consistency and failure-recovery strategies.
 
-- [x] Integration testing with Testcontainers.
-- [x] CI/CD automation with GitHub Actions.
-- [ ] Expanded unit and integration test coverage.
-- [ ] API documentation with OpenAPI / Swagger.
-- [ ] Load testing.
-- [ ] Architecture and deployment documentation.
+### Phase 10 — Advanced Financial Features
+- [ ] Fixed-income yield curves.
+- [ ] Accrued interest.
+- [ ] Mark-to-curve valuation.
+- [ ] FX conversion.
+- [ ] Additional asset classes.
+- [ ] Advanced portfolio analytics.
+- [ ] Historical and comparative reporting.
 
 ## Running Locally
 
 ### Prerequisites
-
-- Java 25
-- Docker
-- Docker Compose
-- Node.js and npm
+- Java 25.
+- Docker and Docker Compose.
+- Node.js and npm.
 
 ### 1. Clone the repository
 
@@ -493,14 +557,7 @@ export DB_USERNAME="ledgerflow"
 export DB_PASSWORD="your_local_password"
 ```
 
-For Google login, configure the OAuth client credentials:
-
-```bash
-export GOOGLE_CLIENT_ID="your_google_client_id"
-export GOOGLE_CLIENT_SECRET="your_google_client_secret"
-```
-
-Configure the email provider and frontend URL according to the application's environment configuration.
+Configure Google OAuth, email provider credentials, and frontend URL according to the application's environment configuration.
 
 Never commit credentials, API keys, or `.env` files.
 
@@ -518,15 +575,9 @@ From the repository root:
 ./mvnw spring-boot:run
 ```
 
-Backend default address:
-
-```text
-http://localhost:8080
-```
+Backend default address: `http://localhost:8080`
 
 ### 5. Start the frontend
-
-Open another terminal:
 
 ```bash
 cd frontend
@@ -534,19 +585,11 @@ npm install
 npm run dev -- --host 0.0.0.0
 ```
 
-Frontend default address:
+Frontend default address: `http://localhost:5173`
 
-```text
-http://localhost:5173
-```
-
-The frontend uses `VITE_API_URL` to configure the backend API address.
-
-For local browser testing, make sure the backend CORS configuration allows the local frontend origin.
+Configure `VITE_API_URL` to point to the backend. Ensure the backend CORS configuration allows the local frontend origin.
 
 ### 6. Run backend tests
-
-From the repository root:
 
 ```bash
 ./mvnw clean test
@@ -573,20 +616,25 @@ npm run build
 
 ## Engineering Principles
 
-LedgerFlow is designed around the following software engineering principles:
-
-- Data consistency and integrity.
+- Financial data consistency and integrity.
 - Atomic database transactions.
 - Concurrency control.
-- Idempotent API operations.
+- Idempotent operations.
+- Immutable financial history where appropriate.
+- Auditable corrections.
 - Authentication and authorization.
-- Separation of concerns.
-- Clear API contracts.
-- Centralized exception handling.
+- User data isolation.
+- Clear business-domain boundaries.
+- Reliable asynchronous processing.
 - Automated integration testing.
-- Reliable transaction processing.
+- Observability for distributed systems.
 - Incremental architectural evolution.
-- Observability as an essential part of distributed systems.
+
+## Contributing
+
+LedgerFlow is an open-source project and welcomes contributions in financial domain modeling, investment accounting, market data integrations, backend development, frontend experience, automated testing, documentation, and observability.
+
+Contributions should preserve financial consistency, user data isolation, and traceability.
 
 ## Author
 
@@ -599,4 +647,4 @@ Software Engineer | Senior Systems Analyst
 
 ---
 
-*LedgerFlow is an ongoing personal project focused on learning, experimentation, and demonstrating software engineering practices in financial systems.*
+*LedgerFlow is an ongoing open-source software engineering project focused on financial systems, individual investment portfolio management, and reliable backend architecture.*
