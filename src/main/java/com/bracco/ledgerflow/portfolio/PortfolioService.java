@@ -24,13 +24,14 @@ public class PortfolioService {
         String normalizedName = normalizeName(name);
         String normalizedCurrency = normalizeCurrency(baseCurrency);
 
-        if (portfolioRepository.existsByOwnerIdAndNameIgnoreCase(owner.getId(), normalizedName)) {
+        String normalizedKey = normalizedKey(normalizedName);
+        if (portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), normalizedKey)) {
             throw new PortfolioAlreadyExistsException(normalizedName);
         }
 
         try {
             return portfolioRepository.saveAndFlush(
-                    new Portfolio(normalizedName, normalizeDescription(description), normalizedCurrency, owner));
+                    new Portfolio(normalizedName, normalizedKey, normalizeDescription(description), normalizedCurrency, owner));
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_portfolios_owner_name")) {
                 throw new PortfolioAlreadyExistsException(normalizedName);
@@ -56,11 +57,12 @@ public class PortfolioService {
     public Portfolio update(UUID id, String name, String description, UUID ownerId) {
         Portfolio portfolio = getById(id, ownerId);
         String normalizedName = normalizeName(name);
-        if (!portfolio.getName().equalsIgnoreCase(normalizedName)
-                && portfolioRepository.existsByOwnerIdAndNameIgnoreCase(ownerId, normalizedName)) {
+        String normalizedKey = normalizedKey(normalizedName);
+        if (!portfolio.getNormalizedName().equals(normalizedKey)
+                && portfolioRepository.existsByOwnerIdAndNormalizedName(ownerId, normalizedKey)) {
             throw new PortfolioAlreadyExistsException(normalizedName);
         }
-        portfolio.updateDetails(normalizedName, normalizeDescription(description));
+        portfolio.updateDetails(normalizedName, normalizedKey, normalizeDescription(description));
         return portfolio;
     }
 
@@ -103,6 +105,10 @@ public class PortfolioService {
             throw new IllegalArgumentException("Portfolio description cannot exceed 500 characters");
         }
         return normalized;
+    }
+
+    private String normalizedKey(String name) {
+        return name.toLowerCase(Locale.ROOT);
     }
 
     private String normalizeCurrency(String currency) {
