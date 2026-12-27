@@ -30,7 +30,9 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Idempotent investment transaction creation with portfolio-level locking and insufficient-position protection.
 - Transactional Outbox events for investment transaction creation.
 - Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
-- Event-driven portfolio position projection with weighted average cost, cost basis and realized P&L.
+- Event-driven portfolio position projection with FIFO lot-based realized P&L and consolidated cost basis.
+- Investment lot accounting with one lot per purchase, FIFO sale allocations, per-sale strategy snapshots and immutable allocation history.
+- Legacy open positions are adopted as opening lots without reconstructing unknown historical trades or contract terms.
 - Instrument price history with source, currency and effective timestamp.
 - Event-driven mark-to-market valuation with market value and unrealized P&L.
 - Portfolio position API with owner-scoped access.
