@@ -259,7 +259,6 @@ export default function PortfolioWorkspace({
   const loadInvestors = useCallback(async () => {
     const data = await request<Investor[]>('/api/investors?status=ACTIVE')
     setInvestors(data)
-    setSelectedInvestorId(current => current || data[0]?.id || '')
   }, [request])
 
   const loadInstruments = useCallback(async () => {
@@ -619,6 +618,7 @@ export default function PortfolioWorkspace({
                     <div className="mt-6">
                       <p className="text-2xl font-bold">{selectedPortfolio.name}</p>
                       <p className="mt-1 text-sm text-slate-500">{selectedPortfolio.description || 'No description'}</p>
+                      <p className="mt-2 text-xs text-slate-500">Investor: {selectedPortfolio.investorName || 'Not linked'}</p>
                       <div className="mt-4 flex flex-wrap gap-2 text-xs">
                         <span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-700">{selectedPortfolio.baseCurrency}</span>
                         <span className="rounded-full bg-green-50 px-3 py-1.5 font-semibold text-green-700">{selectedPortfolio.status}</span>
