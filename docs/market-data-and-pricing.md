@@ -49,13 +49,27 @@ Planned provider responsibilities:
 
 | Provider | Initial use cases | Important constraint |
 |---|---|---|
-| CVM | Fund registry, daily fund information and published NAV | The open-data Informe Diário dataset contains fund NAV and is refreshed daily; it is not an intraday exchange quotation. Respect publication dates and resubmissions. |
-| B3 | Listed equities, ETFs, FIIs and exchange-traded fixed income | Market Data distribution may be real-time or delayed and requires the appropriate B3 entitlement/licensing. Do not scrape public pages as a substitute. |
+| CVM | Fund registry, daily fund information and published NAV | Monthly ZIPs; current and previous month are republished daily, older months weekly. Supports legacy and CVM 175 class/subclass identifiers. |
+| B3 | Listed equities, ETFs, FIIs and exchange-traded fixed income | UMDF supports real-time or 15-minute delayed distribution; contract and entitlement depend on use and market segment. UP2DATA is a contracted EOD/reference-data product. |
 | Tesouro Direto / Tesouro Transparente | Daily public-bond prices and rates | The initial adapter reads the official CKAN dataset and imports PU Base Manha (D0) as the mark-to-market observation. Preserve title family, maturity and reference date. |
 | ANBIMA | Reference prices and fixed-income curves | Validate data licensing and permitted use before production ingestion. |
 | Banco Central | Macroeconomic reference series and FX rates | These are inputs/benchmarks, not a substitute for instrument-specific market prices. |
 
 No provider endpoint, credential, entitlement or refresh cadence should be hard-coded until the official current specification and permitted access method have been verified.
+
+## CVM fund-data source
+
+The first CVM integration target is the public *Informe Diário* dataset, not an undocumented private endpoint. The official catalog exposes monthly ZIP resources through CKAN. Each report contains the fund/class identifier, competence date, quota value (`VL_QUOTA`), net asset value, subscriptions, redemptions and investor count.
+
+The current and previous month are republished daily (Monday through Saturday, around 08:00 Brasília time) to include resubmissions; older months in the rolling twelve-month window are refreshed weekly. Historical archives are also available but are not subject to the same update policy. The dataset is licensed under ODbL, so any derived database/distribution must preserve the applicable attribution and share-alike obligations.
+
+The importer must support both the legacy `CNPJ_FUNDO` layout and the post-Resolução CVM 175 `CNPJ_FUNDO_CLASSE` plus `ID_SUBCLASSE` layout. The reported quota is an administrator-reported NAV, not an exchange-traded quote. A CVM adapter should therefore use `priceType=NAV`, preserve the competence date, and handle monthly re-presentations as corrections rather than assuming a published value is immutable.
+
+## B3 market-data access
+
+B3's Market Data service distributes data through UMDF, with real-time and delayed (15-minute) options and different market segments/depth levels. Access and redistribution are governed by B3's consumption/commercial policies and the relevant agreement; this is not a public unauthenticated API that LedgerFlow can simply call. UP2DATA is a separate contracted end-of-day/reference-data product with configurable delivery formats and access methods.
+
+Before implementing a B3 adapter, LedgerFlow must have a legitimate entitlement for the intended use (internal use versus customer display/redistribution), the exact product/segment, delivery format, and historical-data rights. Until then, the B3 provider remains an integration port/design target only; no scraping or unofficial quote source will be represented as B3 data.
 
 ## Tesouro Direto adapter
 
