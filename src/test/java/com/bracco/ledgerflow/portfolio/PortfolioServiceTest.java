@@ -24,7 +24,7 @@ class PortfolioServiceTest {
     @Test
     void shouldCreatePortfolioWithBRLAsDefaultCurrency() {
         User owner = new User("Portfolio Owner", null);
-        when(portfolioRepository.existsByOwnerIdAndNameIgnoreCase(owner.getId(), "Long Term"))
+        when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "long term"))
                 .thenReturn(false);
         when(portfolioRepository.saveAndFlush(any(Portfolio.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
