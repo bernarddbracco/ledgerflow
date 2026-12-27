@@ -42,6 +42,11 @@ import com.bracco.ledgerflow.account.AccountType;
 import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransaction;
+import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.lending.LendingDirection;
 import com.bracco.ledgerflow.lending.SecuritiesLendingService;
 import com.bracco.ledgerflow.lending.SecuritiesLendingStatus;
@@ -129,6 +134,12 @@ class TransferServiceIntegrationTest {
 
     @Autowired
     private SecuritiesLendingService securitiesLendingService;
+
+    @Autowired
+    private InvestmentTransactionRepository investmentTransactionRepository;
+
+    @Autowired
+    private InvestmentLotRepository investmentLotRepository;
 
     @Autowired
     private InvestmentTransactionRepository investmentTransactionRepository;
@@ -276,6 +287,13 @@ class TransferServiceIntegrationTest {
                 "BRL", null, "Test issuer", "B3", null));
 
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        var purchase = investmentTransactionRepository.saveAndFlush(new InvestmentTransaction(
+                testUser, testPortfolio, stock, sourceAccount, InvestmentTransactionSide.BUY,
+                new BigDecimal("200.00000000"), new BigDecimal("10.00000000"), BigDecimal.ZERO,
+                new BigDecimal("2000.00000000"), new BigDecimal("2000.00000000"),
+                "BRL", today.minusDays(5), today.minusDays(5), "seed-lending-position", "seed-lending-position"));
+        investmentLotRepository.saveAndFlush(new InvestmentLot(purchase));
+
         var request = new CreateSecuritiesLendingRequest(
                 testPortfolio.getId(), stock.getId(), sourceAccount.getId(), LendingDirection.LEND,
                 new BigDecimal("100.00000000"), new BigDecimal("2.50000000"),
@@ -286,9 +304,21 @@ class TransferServiceIntegrationTest {
         assertEquals(SecuritiesLendingStatus.OPEN, created.getStatus());
         assertEquals(1, securitiesLendingService.list(testUser.getId(), testPortfolio.getId()).size());
 
+        assertThrows(IllegalArgumentException.class, () -> securitiesLendingService.create(
+                testUser.getId(), new CreateSecuritiesLendingRequest(
+                        testPortfolio.getId(), stock.getId(), sourceAccount.getId(), LendingDirection.LEND,
+                        new BigDecimal("150.00000000"), new BigDecimal("2.50000000"),
+                        null, today, today.plusDays(30), "Broker", "LEND-002", null)));
+
         var closed = securitiesLendingService.close(testUser.getId(), created.getId(), "Contract settled");
         assertEquals(SecuritiesLendingStatus.CLOSED, closed.getStatus());
         assertEquals("Contract settled", closed.getCloseReason());
+        var second = securitiesLendingService.create(
+                testUser.getId(), new CreateSecuritiesLendingRequest(
+                        testPortfolio.getId(), stock.getId(), sourceAccount.getId(), LendingDirection.LEND,
+                        new BigDecimal("150.00000000"), new BigDecimal("2.50000000"),
+                        null, today, today.plusDays(30), "Broker", "LEND-003", null));
+        assertEquals(SecuritiesLendingStatus.OPEN, second.getStatus());
     }
 
     @Test
