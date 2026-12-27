@@ -241,6 +241,36 @@ public class InstrumentPriceService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.List<InstrumentPriceAuditEntryResponse> getAuditHistory(UUID instrumentId, UUID priceId) {
+        if (!priceRepository.existsByIdAndInstrumentId(priceId, instrumentId)) {
+            throw new InstrumentPriceNotFoundException(instrumentId);
+        }
+        return jdbcTemplate.query("""
+                SELECT id, instrument_price_id, action, actor, reason, occurred_at,
+                       previous_price, new_price, previous_effective_at, new_effective_at,
+                       related_price_id
+                FROM public.instrument_price_audit_logs
+                WHERE instrument_price_id = ?
+                ORDER BY occurred_at DESC, id DESC
+                """,
+                (resultSet, rowNumber) -> new InstrumentPriceAuditEntryResponse(
+                        resultSet.getObject("id", UUID.class),
+                        resultSet.getObject("instrument_price_id", UUID.class),
+                        resultSet.getString("action"),
+                        resultSet.getString("actor"),
+                        resultSet.getString("reason"),
+                        resultSet.getTimestamp("occurred_at").toInstant(),
+                        resultSet.getBigDecimal("previous_price"),
+                        resultSet.getBigDecimal("new_price"),
+                        resultSet.getTimestamp("previous_effective_at") == null
+                                ? null : resultSet.getTimestamp("previous_effective_at").toInstant(),
+                        resultSet.getTimestamp("new_effective_at") == null
+                                ? null : resultSet.getTimestamp("new_effective_at").toInstant(),
+                        resultSet.getObject("related_price_id", UUID.class)),
+                priceId);
+    }
+
+    @Transactional(readOnly = true)
     public InstrumentPrice getLatest(UUID instrumentId) {
         if (!instrumentRepository.existsById(instrumentId)) {
             throw new InstrumentNotFoundException(instrumentId);
