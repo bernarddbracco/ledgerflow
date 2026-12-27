@@ -155,7 +155,7 @@ public class InvestmentTransactionCorrectionService {
                 ) VALUES (?, ?, ?, 'CORRECTED', ?, ?, ?, ?::jsonb, ?::jsonb)
                 """,
                 UUID.randomUUID(), transactionId, nextRevision, actor, request.reason().trim(),
-                occurredAt, beforeValues, afterValues);
+                java.sql.Timestamp.from(occurredAt), beforeValues, afterValues);
 
         InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
@@ -265,7 +265,8 @@ public class InvestmentTransactionCorrectionService {
                     UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                     transaction.getCurrency(), previous.effectiveDate(), previous.signedAmount().negate(),
                     "Reversal of prior cash impact due to transaction correction", previous.id(),
-                    correctionGroupId, transaction.getOwner().getId().toString(), correctionReason, occurredAt);
+                    correctionGroupId, transaction.getOwner().getId().toString(), correctionReason,
+                    java.sql.Timestamp.from(occurredAt));
         }
         BigDecimal signedAmount = transaction.getSide() == InvestmentTransactionSide.BUY
                 ? transaction.getNetAmount().negate() : transaction.getNetAmount();
@@ -283,7 +284,7 @@ public class InvestmentTransactionCorrectionService {
                 transaction.getSettlementDate(), signedAmount,
                 "Corrected cash impact for investment transaction revision " + transaction.getRevision(),
                 transaction.getId(), correctionGroupId, transaction.getOwner().getId().toString(),
-                correctionReason, occurredAt);
+                correctionReason, java.sql.Timestamp.from(occurredAt));
     }
 
     private record CashLedgerEntry(UUID id, BigDecimal signedAmount, java.time.LocalDate effectiveDate) { }
