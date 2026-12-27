@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.investor;
 
 import com.bracco.ledgerflow.user.User;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -124,7 +125,9 @@ public class InvestorService {
         return new InvestorData(
                 type,
                 normalizedName,
-                normalizedName.toLowerCase(Locale.ROOT),
+                Normalizer.normalize(normalizedName, Normalizer.Form.NFD)
+                        .replaceAll("\\\\p{M}+", "")
+                        .toLowerCase(Locale.ROOT),
                 normalizedDocument,
                 normalizedEmail,
                 normalizedPhone
