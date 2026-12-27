@@ -60,6 +60,10 @@ public class InstrumentPrice {
     @Column(name = "manual_reason", length = 500)
     private String manualReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private InstrumentPriceStatus status = InstrumentPriceStatus.ACTIVE;
+
     @Column(name = "effective_at", nullable = false)
     private Instant effectiveAt;
 
@@ -117,6 +121,7 @@ public class InstrumentPrice {
     }
 
     public UUID getId() { return id; }
+    public InstrumentPriceStatus getStatus() { return status; }
     public InvestmentInstrument getInstrument() { return instrument; }
     public BigDecimal getPrice() { return price; }
     public String getCurrency() { return currency; }
