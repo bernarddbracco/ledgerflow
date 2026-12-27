@@ -48,9 +48,9 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM instrument_price_audit_logs WHERE instrument_price_id = ? "
                         + "AND action = 'CORRECTED' AND actor = 'SYSTEM_MIGRATION'",
-                Integer.class, java.util.UUID.fromString(jdbc.queryForObject(
+                Integer.class, jdbc.queryForObject(
                         "SELECT id FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED'",
-                        String.class, instrumentId))));
+                        java.util.UUID.class, instrumentId)));
         assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
