@@ -43,6 +43,8 @@ public record CreateInvestmentTransactionRequest(
 
         LotAllocationMethod allocationMethod,
 
-        FixedIncomeContractTerms fixedIncomeTerms
+        FixedIncomeContractTerms fixedIncomeTerms,
+
+        boolean confirmShortSelling
 ) {
 }
