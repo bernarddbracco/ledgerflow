@@ -336,7 +336,7 @@ export default function PortfolioWorkspace({
   const loadPortfolios = useCallback(async () => {
     const data = await request<Portfolio[]>('/api/portfolios')
     setPortfolios(data)
-    setSelectedPortfolioId(current => current || data[0]?.id || '')
+    setSelectedPortfolioId(current => data.some(item => item.id === current && item.status === 'ACTIVE') ? current : '')
   }, [request])
 
   const loadInvestors = useCallback(async () => {
@@ -953,9 +953,19 @@ export default function PortfolioWorkspace({
             Manage portfolios, instruments, investment operations and mark-to-market positions.
           </p>
         </div>
-        <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadLots(); void loadPrices() }} className={secondaryButtonClass}>
-          <RefreshCw size={16} /> Refresh workspace
-        </button>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full min-w-[220px] sm:w-64">
+            <Field label="Selected portfolio">
+              <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
+                <option value="">Choose a portfolio</option>
+                {portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </Field>
+          </div>
+          <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadLots(); void loadPrices() }} className={secondaryButtonClass}>
+            <RefreshCw size={16} /> Refresh workspace
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2">
@@ -1153,7 +1163,7 @@ export default function PortfolioWorkspace({
           {tab === 'transactions' && (
             <div className="space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">BUY and SELL operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">Every BUY and SELL requires an explicitly selected portfolio. Operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
                 <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
                   <button type="button" onClick={() => setTransactionAssetGroup('FIXED_INCOME')}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${transactionAssetGroup === 'FIXED_INCOME' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
