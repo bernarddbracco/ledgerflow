@@ -2,7 +2,7 @@ package com.bracco.ledgerflow.investor;
 
 public class InvestorAlreadyExistsException extends RuntimeException {
 
-    public InvestorAlreadyExistsException(String identifier) {
-        super("An investor with identifier '" + identifier + "' already exists for this user");
+    public InvestorAlreadyExistsException() {
+        super("An investor with this name or document number already exists for this user");
     }
 }
