@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -42,7 +43,6 @@ public class TreasuryDirectMarketDataService {
     private final String metadataUrl;
 
     public TreasuryDirectMarketDataService(
-            RestClient.Builder restClientBuilder,
             TreasuryDirectCsvParser csvParser,
             InstrumentService instrumentService,
             InvestmentInstrumentRepository instrumentRepository,
@@ -51,7 +51,7 @@ public class TreasuryDirectMarketDataService {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(10));
         requestFactory.setReadTimeout(Duration.ofSeconds(90));
-        this.restClient = restClientBuilder.requestFactory(requestFactory).build();
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
         this.csvParser = csvParser;
         this.instrumentService = instrumentService;
         this.instrumentRepository = instrumentRepository;
@@ -66,7 +66,11 @@ public class TreasuryDirectMarketDataService {
         }
 
         String csvUrl = findCsvUrl(metadata.path("result").path("resources"));
-        String csv = restClient.get().uri(csvUrl).retrieve().body(String.class);
+        byte[] csvBytes = restClient.get().uri(csvUrl).retrieve().body(byte[].class);
+        if (csvBytes == null || csvBytes.length == 0) {
+            throw new IllegalStateException("Tesouro Transparente CSV resource is empty");
+        }
+        String csv = new String(csvBytes, StandardCharsets.UTF_8);
         List<TreasuryDirectQuote> quotes = csvParser.parseLatestQuotes(csv);
         Instant observedAt = Instant.now();
 
