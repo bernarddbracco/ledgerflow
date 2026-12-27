@@ -118,7 +118,7 @@ class LiquibaseBootstrapIntegrationTest {
         jdbc.update(
                 "INSERT INTO investment_lot_terms_audit_logs "
                         + "(investment_lot_id, changed_by_user_id, previous_terms, new_terms) "
-                        + "VALUES (?, ?, '{}'::jsonb, '{\\"indexer\\":\\"CDI\\"}'::jsonb)",
+                        + "VALUES (?, ?, '{}'::jsonb, jsonb_build_object('indexer', 'CDI'))",
                 lotId, ownerId);
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "UPDATE investment_lot_terms_audit_logs SET new_terms = '{}'::jsonb WHERE investment_lot_id = ?",
