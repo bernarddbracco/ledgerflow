@@ -234,3 +234,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-019-immutable-cash-ledger
+      author: ledgerflow
+      comment: Add cash ledger actor/reason metadata and enforce append-only history.
+      changes:
+        - sqlFile:
+            path: sql/20261227-019-immutable-cash-ledger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
