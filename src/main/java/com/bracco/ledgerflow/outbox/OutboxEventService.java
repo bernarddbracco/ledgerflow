@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.outbox;
 
 import com.bracco.ledgerflow.transfer.Transfer;
+import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.github.f4b6a3.uuid.UuidCreator;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -18,6 +19,47 @@ public class OutboxEventService {
     public OutboxEventService(OutboxEventRepository repository, JsonMapper jsonMapper) {
         this.repository = repository;
         this.jsonMapper = jsonMapper;
+    }
+
+    public OutboxEvent recordInvestmentTransactionCreated(InvestmentTransaction transaction) {
+        Instant occurredAt = Instant.now();
+        var eventId = UuidCreator.getTimeOrderedEpoch();
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("transactionId", transaction.getId());
+        data.put("ownerId", transaction.getOwner().getId());
+        data.put("portfolioId", transaction.getPortfolio().getId());
+        data.put("instrumentId", transaction.getInstrument().getId());
+        data.put("instrumentCode", transaction.getInstrument().getCode());
+        data.put("side", transaction.getSide().name());
+        data.put("quantity", transaction.getQuantity().toPlainString());
+        data.put("unitPrice", transaction.getUnitPrice().toPlainString());
+        data.put("fees", transaction.getFees().toPlainString());
+        data.put("grossAmount", transaction.getGrossAmount().toPlainString());
+        data.put("netAmount", transaction.getNetAmount().toPlainString());
+        data.put("currency", transaction.getCurrency());
+        data.put("tradeDate", transaction.getTradeDate());
+        data.put("settlementDate", transaction.getSettlementDate());
+
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("eventId", eventId);
+        envelope.put("eventType", "investment.transaction.created");
+        envelope.put("schemaVersion", EVENT_SCHEMA_VERSION);
+        envelope.put("aggregateType", "InvestmentTransaction");
+        envelope.put("aggregateId", transaction.getId().toString());
+        envelope.put("occurredAt", occurredAt);
+        envelope.put("data", data);
+
+        OutboxEvent event = new OutboxEvent(
+                eventId,
+                "InvestmentTransaction",
+                transaction.getId().toString(),
+                "investment.transaction.created",
+                EVENT_SCHEMA_VERSION,
+                jsonMapper.writeValueAsString(envelope),
+                occurredAt
+        );
+        return repository.save(event);
     }
 
     public OutboxEvent recordTransferCompleted(Transfer transfer) {
