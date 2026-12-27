@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice, UUID> {
 
+    boolean existsByInstrumentId(UUID instrumentId);
+
     boolean existsByInstrumentIdAndSourceAndEffectiveAt(
             UUID instrumentId, String source, Instant effectiveAt);
 
