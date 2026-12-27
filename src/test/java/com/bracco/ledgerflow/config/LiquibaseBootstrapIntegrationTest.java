@@ -37,7 +37,6 @@ class LiquibaseBootstrapIntegrationTest {
     @Test
     void shouldCreateCompleteSchemaFromEmptyDatabase() throws Exception {
         runLiquibase();
-
         assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
         assertTrue(tableExists("investment_lots"));
@@ -56,7 +55,10 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(17, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
+                Integer.class));
     }
 
     @Test
@@ -76,8 +78,15 @@ class LiquibaseBootstrapIntegrationTest {
         jdbc.update(
                 "INSERT INTO instrument_prices "
                         + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
-                        + "VALUES (?, 'BRL', CURRENT_TIMESTAMP, 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
+                        + "VALUES (?, 'BRL', TIMESTAMPTZ '2026-12-27 12:00:00-03', 12.50, CURRENT_TIMESTAMP, 'B3', ?)",
                 java.util.UUID.randomUUID(), instrumentId);
+        java.util.UUID duplicatePriceId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO instrument_prices "
+                        + "(id, currency, effective_at, price, recorded_at, \"source\", instrument_id) "
+                        + "VALUES (?, 'BRL', TIMESTAMPTZ '2026-12-27 14:00:00-03', 12.75, "
+                        + "CURRENT_TIMESTAMP + INTERVAL '2 seconds', 'MANUAL', ?)",
+                duplicatePriceId, instrumentId);
 
         java.util.UUID ownerId = java.util.UUID.randomUUID();
         java.util.UUID portfolioId = java.util.UUID.randomUUID();
@@ -117,6 +126,21 @@ class LiquibaseBootstrapIntegrationTest {
                 sellTransactionId, instrumentId, ownerId, portfolioId);
 
         runLiquibase();
+ 
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'ACTIVE'",
+                Integer.class, instrumentId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED' "
+                        + "AND superseded_by_price_id = ?",
+                Integer.class, instrumentId, duplicatePriceId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM instrument_price_audit_logs WHERE instrument_price_id = ? "
+                        + "AND action = 'CORRECTED' AND actor = 'SYSTEM_MIGRATION'",
+                Integer.class, jdbc.queryForObject(
+                        "SELECT id FROM instrument_prices WHERE instrument_id = ? AND status = 'SUPERSEDED'",
+                        java.util.UUID.class, instrumentId)));
+
 
         assertEquals(25, applicationTableCount());
         assertTrue(tableExists("instrument_price_audit_logs"));
@@ -196,7 +220,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(16, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(17, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM databasechangelog WHERE id = '20261227-001-existing-schema-baseline'",
                 Integer.class));

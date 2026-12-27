@@ -674,7 +674,7 @@ class TransferServiceIntegrationTest {
     void shouldIgnoreStaleMarketPriceEvents() {
         createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-002");
         createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
-        createMarketPrice("24.00", "MANUAL", Instant.parse("2026-12-26T14:00:00Z"));
+        createMarketPrice("24.00", "MANUAL", Instant.parse("2026-12-25T14:00:00Z"));
 
         outboxEventRepository.findAll().stream()
                 .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
