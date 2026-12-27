@@ -48,6 +48,12 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioService;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorService;
+import com.bracco.ledgerflow.investor.InvestorType;
+import com.bracco.ledgerflow.investor.InvestorNotFoundException;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
@@ -93,6 +99,15 @@ class TransferServiceIntegrationTest {
     private PortfolioRepository portfolioRepository;
 
     @Autowired
+    private InvestorRepository investorRepository;
+
+    @Autowired
+    private InvestorService investorService;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @Autowired
     private InvestmentInstrumentRepository instrumentRepository;
 
     @Autowired
@@ -134,6 +149,7 @@ class TransferServiceIntegrationTest {
         portfolioPositionRepository.deleteAll();
         instrumentPriceRepository.deleteAll();
         portfolioRepository.deleteAll();
+        investorRepository.deleteAll();
         instrumentRepository.deleteAll();
         accountRepository.deleteAll();
         userRepository.deleteAll();
@@ -420,6 +436,49 @@ class TransferServiceIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+
+    @Test
+    void shouldAssociatePortfolioWithOwnedInvestor() {
+        Investor investor = investorService.create(
+                InvestorType.INDIVIDUAL,
+                "Jane Investor",
+                "529.982.247-25",
+                "jane@example.com",
+                null,
+                testUser
+        );
+
+        Portfolio portfolio = portfolioService.create(
+                "Jane Retirement",
+                "Long-term retirement portfolio",
+                "BRL",
+                investor.getId(),
+                testUser
+        );
+
+        assertEquals(investor.getId(), portfolio.getInvestor().getId());
+        assertEquals("Jane Investor", portfolio.getInvestor().getName());
+        assertEquals(investor.getId(), portfolioService.getById(portfolio.getId(), testUser.getId())
+                .getInvestor().getId());
+    }
+
+    @Test
+    void shouldPreventAssigningAnotherUsersInvestorToPortfolio() {
+        Investor investor = investorService.create(
+                InvestorType.INDIVIDUAL,
+                "Jane Investor",
+                "529.982.247-25",
+                null,
+                null,
+                testUser
+        );
+        User anotherUser = userRepository.saveAndFlush(new User("Another Owner", null));
+
+        assertThrows(InvestorNotFoundException.class, () ->
+                portfolioService.create(
+                        "Unauthorized Portfolio", null, "BRL", investor.getId(), anotherUser));
     }
 
     @Test
