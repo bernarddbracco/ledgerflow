@@ -9,11 +9,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.stereotype.Component;
 
 /**
  * Parser for the official Tesouro Transparente daily CSV.
  * The file uses semicolon separators, Brazilian decimal notation and DD/MM/YYYY dates.
  */
+@Component
 public class TreasuryDirectCsvParser {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu");
