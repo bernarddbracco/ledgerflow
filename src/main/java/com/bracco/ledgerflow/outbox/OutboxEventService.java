@@ -1,24 +1,23 @@
 package com.bracco.ledgerflow.outbox;
 
 import com.bracco.ledgerflow.transfer.Transfer;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.f4b6a3.uuid.UuidCreator;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class OutboxEventService {
 
     private static final int EVENT_SCHEMA_VERSION = 1;
     private final OutboxEventRepository repository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public OutboxEventService(OutboxEventRepository repository, ObjectMapper objectMapper) {
+    public OutboxEventService(OutboxEventRepository repository, JsonMapper jsonMapper) {
         this.repository = repository;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     public OutboxEvent recordTransferCompleted(Transfer transfer) {
@@ -42,19 +41,15 @@ public class OutboxEventService {
         envelope.put("occurredAt", occurredAt);
         envelope.put("data", data);
 
-        try {
-            OutboxEvent event = new OutboxEvent(
-                    eventId,
-                    "Transfer",
-                    transfer.getId().toString(),
-                    "account.transfer.completed",
-                    EVENT_SCHEMA_VERSION,
-                    objectMapper.writeValueAsString(envelope),
-                    occurredAt
-            );
-            return repository.save(event);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Unable to serialize transfer event", exception);
-        }
+        OutboxEvent event = new OutboxEvent(
+                eventId,
+                "Transfer",
+                transfer.getId().toString(),
+                "account.transfer.completed",
+                EVENT_SCHEMA_VERSION,
+                jsonMapper.writeValueAsString(envelope),
+                occurredAt
+        );
+        return repository.save(event);
     }
 }
