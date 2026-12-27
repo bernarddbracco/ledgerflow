@@ -235,6 +235,8 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [catalogSearchInput, setCatalogSearchInput] = useState('')
+  const [catalogSearch, setCatalogSearch] = useState('')
   const [transactions, setTransactions] = useState<InvestmentTransaction[]>([])
   const [positions, setPositions] = useState<PortfolioPosition[]>([])
   const [lots, setLots] = useState<InvestmentLot[]>([])
@@ -482,6 +484,11 @@ export default function PortfolioWorkspace({
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   useEffect(() => { if (selectedPortfolio?.baseCurrency) setCashCurrency(selectedPortfolio.baseCurrency) }, [selectedPortfolio?.baseCurrency])
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+  const catalogInstruments = instruments.filter(item => {
+    const query = catalogSearch.trim().toLocaleLowerCase()
+    return !query || [item.code, item.name, item.isin, item.issuer, item.exchange]
+      .some(value => value?.toLocaleLowerCase().includes(query))
+  })
   const latestPriorPrice = prices
     .filter(item => item.status === 'ACTIVE' && marketDate(item.effectiveAt) < priceEffectiveAt)
     .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
@@ -1088,11 +1095,21 @@ export default function PortfolioWorkspace({
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Instrument catalog" subtitle="Shared master data for supported asset classes." />
+                <form className="flex flex-wrap gap-2 border-b border-slate-100 p-4"
+                  onSubmit={event => { event.preventDefault(); setCatalogSearch(catalogSearchInput) }}>
+                  <label className="sr-only" htmlFor="catalog-search">Search instruments</label>
+                  <input id="catalog-search" className={`${inputClass} min-w-0 flex-1`}
+                    value={catalogSearchInput} onChange={event => setCatalogSearchInput(event.target.value)}
+                    placeholder="Code, name, ISIN, issuer or exchange" />
+                  <button type="submit" className={buttonClass}>Search</button>
+                  <button type="button" className={secondaryButtonClass}
+                    onClick={() => { setCatalogSearchInput(''); setCatalogSearch('') }}>Clear</button>
+                </form>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Asset class</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Issuer / exchange</th><th className="px-5 py-3">Actions</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
-                      {instruments.map(item => (
+                      {catalogInstruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p></td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>

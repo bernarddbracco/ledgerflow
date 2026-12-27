@@ -37,7 +37,8 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
               and (:assetClass is null or instrument.assetClass = :assetClass)
               and (lower(instrument.code) like lower(concat('%', :search, '%'))
                    or lower(instrument.name) like lower(concat('%', :search, '%'))
-                   or lower(coalesce(instrument.issuer, '')) like lower(concat('%', :search, '%')))
+                   or lower(coalesce(instrument.issuer, '')) like lower(concat('%', :search, '%'))
+                   or lower(coalesce(instrument.isin, '')) like lower(concat('%', :search, '%')))
             order by instrument.name asc
             """)
     List<InvestmentInstrument> search(
