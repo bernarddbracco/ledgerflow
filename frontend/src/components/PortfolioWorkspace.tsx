@@ -719,14 +719,15 @@ export default function PortfolioWorkspace({
         }
         throw new Error(body.message || 'Unable to correct investment transaction.')
       }
-      await response.json()
+      const correctionResult = await response.json() as { reprocessingStatus: string; calculationRevision: number; report: string[] }
       setEditingTransaction(null)
       setCorrectionShortConfirmation(null)
       setCorrectionReason('')
       setAuditTransactionId(null)
       setTransactionAuditEntries([])
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
-      setLocalSuccess('Investment transaction corrected. Positions, FIFO lots and cash history were rebuilt with an immutable audit record.')
+      const reportMessage = (correctionResult.report ?? []).join(' ')
+      setLocalSuccess('Investment transaction corrected. Calculation revision ' + correctionResult.calculationRevision + ': ' + reportMessage)
       onSuccess('Investment transaction corrected and portfolio projections rebuilt.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
