@@ -213,9 +213,9 @@ public class GlobalExceptionHandler {
                 Instant.now(),
                 HttpStatus.CONFLICT.value(),
                 exception.getMessage(),
-                exception.getAvailableQuantity(),
-                exception.getRequestedQuantity(),
-                exception.getShortQuantity(),
+                exception.getAvailableQuantity().toPlainString(),
+                exception.getRequestedQuantity().toPlainString(),
+                exception.getShortQuantity().toPlainString(),
                 request.getRequestURI()));
     }
 
