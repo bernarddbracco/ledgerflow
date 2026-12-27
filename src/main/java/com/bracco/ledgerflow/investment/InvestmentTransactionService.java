@@ -197,9 +197,6 @@ public class InvestmentTransactionService {
         }
 
         if (side == InvestmentTransactionSide.SELL) {
-            java.time.Instant legacyBaselineAt = baselineTimestamp == null
-                    ? lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId)
-                    : baselineTimestamp.toInstant();
             BigDecimal netPosition = legacyBaselineAt == null
                     ? transactionRepository.calculateNetQuantity(
                             portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
