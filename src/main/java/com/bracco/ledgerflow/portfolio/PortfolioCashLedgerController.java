@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.portfolio;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.dto.PortfolioCashLedgerEntryResponse;
 import com.bracco.ledgerflow.portfolio.dto.PortfolioCashSnapshotResponse;
+import com.bracco.ledgerflow.portfolio.dto.ReversePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
 import jakarta.validation.Valid;
@@ -40,6 +41,17 @@ public class PortfolioCashLedgerController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return cashLedgerService.createEntry(portfolioId, owner.getId(), request);
+    }
+
+    @PostMapping("/cash-ledger-entries/{entryId}/reversals")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PortfolioCashLedgerEntryResponse reverseEntry(
+            @PathVariable UUID portfolioId,
+            @PathVariable UUID entryId,
+            @Valid @RequestBody ReversePortfolioCashEntryRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return cashLedgerService.reverseEntry(portfolioId, entryId, owner.getId(), request);
     }
 
     @GetMapping("/cash-ledger-entries")
