@@ -179,6 +179,8 @@ class TransferServiceIntegrationTest {
                 eventId, "account.transfer.completed", "transfer-1", payload));
         assertFalse(processedDomainEventService.recordIfNew(
                 eventId, "account.transfer.completed", "transfer-1", payload));
+        assertThrows(IllegalStateException.class, () -> processedDomainEventService.recordIfNew(
+                eventId, "account.transfer.completed", "transfer-1", payload + " "));
         assertEquals(1, processedDomainEventRepository.count());
     }
 
