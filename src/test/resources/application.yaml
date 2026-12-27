@@ -6,6 +6,16 @@ app:
   outbox:
     publisher:
       enabled: false
+  brevo:
+    api-key: test-api-key
+    api-url: https://api.brevo.com
+    connect-timeout: 1s
+    read-timeout: 1s
+  mail:
+    from: test@ledgerflow.invalid
+    from-name: LedgerFlow Test
+  frontend:
+    url: http://localhost:5173
 
 spring:
   liquibase:
@@ -13,3 +23,14 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-client-id
+            client-secret: test-client-secret
+            scope:
+              - openid
+              - profile
+              - email
