@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,7 +55,8 @@ class InvestmentLotTermsServiceTest {
         lot = new InvestmentLot(purchase);
         when(lotRepository.findByIdAndPortfolioIdAndOwnerIdForUpdate(
                 lot.getId(), portfolio.getId(), owner.getId())).thenReturn(Optional.of(lot));
-        when(lotRepository.saveAndFlush(any(InvestmentLot.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(lotRepository.saveAndFlush(any(InvestmentLot.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
