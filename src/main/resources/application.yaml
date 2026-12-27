@@ -18,9 +18,11 @@ spring:
     username: ${DB_USERNAME:ledgerflow}
     password: ${DB_PASSWORD:ledgerflow_dev}
     driver-class-name: org.postgresql.Driver
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
     show-sql: false
   kafka:

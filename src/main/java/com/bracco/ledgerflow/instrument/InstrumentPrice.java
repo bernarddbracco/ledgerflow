@@ -12,7 +12,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,10 +19,6 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "instrument_prices",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_instrument_prices_source_effective",
-                columnNames = {"instrument_id", "source", "effective_at"}
-        ),
         indexes = @Index(
                 name = "idx_instrument_prices_instrument_effective",
                 columnList = "instrument_id,effective_at"

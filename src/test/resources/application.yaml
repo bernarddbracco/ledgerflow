@@ -1,18 +1,3 @@
-spring:
-  jpa:
-    hibernate:
-      ddl-auto: update
-    open-in-view: false
-  kafka:
-    bootstrap-servers: localhost:9092
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID:test-google-client-id}
-            client-secret: ${GOOGLE_CLIENT_SECRET:test-google-client-secret}
-
 app:
   kafka:
     enabled: false
@@ -22,12 +7,30 @@ app:
     publisher:
       enabled: false
   brevo:
-    api-key: ${BREVO_API_KEY:test-brevo-api-key}
-    api-url: ${BREVO_API_URL:https://api.brevo.com}
-    connect-timeout: ${BREVO_CONNECT_TIMEOUT:5s}
-    read-timeout: ${BREVO_READ_TIMEOUT:10s}
+    api-key: test-api-key
+    api-url: https://api.brevo.com
+    connect-timeout: 1s
+    read-timeout: 1s
   mail:
-    from: ${MAIL_FROM:ledgerflow.finance@gmail.com}
-    from-name: ${MAIL_FROM_NAME:LedgerFlow}
+    from: test@ledgerflow.invalid
+    from-name: LedgerFlow Test
   frontend:
-    url: ${FRONTEND_URL:https://ledgerflow.bracco42.workers.dev}
+    url: http://localhost:5173
+
+spring:
+  liquibase:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-client-id
+            client-secret: test-client-secret
+            scope:
+              - openid
+              - profile
+              - email
