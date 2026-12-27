@@ -140,7 +140,7 @@ CREATE TABLE public.portfolio_position_snapshots (
     calculation_version integer NOT NULL DEFAULT 1,
     calculated_at timestamptz(6) NOT NULL,
     CONSTRAINT uk_portfolio_position_snapshot_day
-        UNIQUE (portfolio_id, instrument_id, reference_date),
+        UNIQUE (portfolio_id, instrument_id, reference_date)
     -- Negative quantities are valid for short positions.
 );
 
