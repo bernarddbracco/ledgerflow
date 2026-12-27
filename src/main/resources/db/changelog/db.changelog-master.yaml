@@ -4,8 +4,8 @@ databaseChangeLog:
       author: ledgerflow
       comment: Add append-only audit history and lifecycle state to market prices.
       preConditions:
-        onFail: HALT
-        onError: HALT
+        - onFail: HALT
+        - onError: HALT
         - tableExists:
             schemaName: public
             tableName: instrument_prices

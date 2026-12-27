@@ -53,6 +53,26 @@ CREATE TABLE IF NOT EXISTS public.instrument_price_audit_logs (
     metadata jsonb NULL
 );
 
+-- Preserve a trace for prices that predate this audit feature. The original actor is
+-- unknowable, so it is explicitly attributed to the rollout process.
+INSERT INTO public.instrument_price_audit_logs (
+    id, instrument_price_id, action, actor, reason, occurred_at,
+    new_price, new_effective_at, metadata
+)
+SELECT
+    gen_random_uuid(), p.id, 'CREATED', 'SYSTEM_MIGRATION',
+    'Existing price snapshot imported during audit-history rollout',
+    COALESCE(p.recorded_at, CURRENT_TIMESTAMP),
+    p.price, p.effective_at,
+    jsonb_build_object('migration', '20261227-001')
+FROM public.instrument_prices p
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM public.instrument_price_audit_logs l
+    WHERE l.instrument_price_id = p.id
+      AND l.action = 'CREATED'
+);
+
 CREATE INDEX IF NOT EXISTS idx_price_audit_price_occurred
     ON public.instrument_price_audit_logs (instrument_price_id, occurred_at DESC);
 
