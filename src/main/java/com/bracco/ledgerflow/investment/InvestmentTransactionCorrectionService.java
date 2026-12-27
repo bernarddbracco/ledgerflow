@@ -7,6 +7,7 @@ import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
 import com.bracco.ledgerflow.portfolio.InvestmentTransactionReprocessingResult;
 import com.bracco.ledgerflow.outbox.OutboxEventService;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
+import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
@@ -35,6 +36,7 @@ public class InvestmentTransactionCorrectionService {
     private final InvestmentPositionProjectionService projectionService;
     private final JdbcTemplate jdbcTemplate;
     private final OutboxEventService outboxEventService;
+    private final PortfolioCashLedgerService cashLedgerService;
 
     public InvestmentTransactionCorrectionService(
             UserRepository userRepository,
@@ -43,7 +45,8 @@ public class InvestmentTransactionCorrectionService {
             InvestmentLotRepository lotRepository,
             InvestmentPositionProjectionService projectionService,
             JdbcTemplate jdbcTemplate,
-            OutboxEventService outboxEventService) {
+            OutboxEventService outboxEventService,
+            PortfolioCashLedgerService cashLedgerService) {
         this.userRepository = userRepository;
         this.portfolioRepository = portfolioRepository;
         this.transactionRepository = transactionRepository;
@@ -51,6 +54,7 @@ public class InvestmentTransactionCorrectionService {
         this.projectionService = projectionService;
         this.jdbcTemplate = jdbcTemplate;
         this.outboxEventService = outboxEventService;
+        this.cashLedgerService = cashLedgerService;
     }
 
     @Transactional
@@ -157,6 +161,7 @@ public class InvestmentTransactionCorrectionService {
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
         appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate, request.reason().trim());
+        cashLedgerService.rebuildCashSnapshots(transaction.getPortfolio().getId(), transaction.getCurrency());
         outboxEventService.recordInvestmentTransactionCorrected(
                 transaction, nextRevision, actor, request.reason().trim(), beforeValues, afterValues);
         return new CorrectInvestmentTransactionResponse(
