@@ -3,8 +3,11 @@ package com.bracco.ledgerflow.instrument;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,6 +67,39 @@ class InstrumentServiceTest {
                         "BRL", null, "Petrobras", "B3", null));
     }
 
+    @Test
+    void shouldListActiveInstrumentsWithoutPassingNullSearchParameterToSql() {
+        when(repository.findAllByStatusOrderByNameAsc(InstrumentStatus.ACTIVE))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), instrumentService.search(null, null, null));
+
+        verify(repository).findAllByStatusOrderByNameAsc(InstrumentStatus.ACTIVE);
+        verify(repository, never()).search(any(), any(), any());
+    }
+
+    @Test
+    void shouldFilterByAssetClassWhenSearchTextIsBlank() {
+        when(repository.findAllByStatusAndAssetClassOrderByNameAsc(
+                InstrumentStatus.ACTIVE, AssetClass.FIXED_INCOME))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), instrumentService.search("  ", AssetClass.FIXED_INCOME, null));
+
+        verify(repository).findAllByStatusAndAssetClassOrderByNameAsc(
+                InstrumentStatus.ACTIVE, AssetClass.FIXED_INCOME);
+        verify(repository, never()).search(any(), any(), any());
+    }
+
+    @Test
+    void shouldUseNonNullTextParameterForInstrumentSearch() {
+        when(repository.search(InstrumentStatus.ACTIVE, null, "tesouro"))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), instrumentService.search(" tesouro ", null, null));
+
+        verify(repository).search(InstrumentStatus.ACTIVE, null, "tesouro");
+    }
 
     @Test
     void shouldPreventCurrencyChangesAfterPriceHistoryExists() {
