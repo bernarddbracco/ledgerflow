@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.Comparator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,6 +37,9 @@ import com.bracco.ledgerflow.account.AccountRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
+import com.bracco.ledgerflow.instrument.InstrumentPriceService;
+import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.investment.InsufficientPositionException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
@@ -106,6 +110,15 @@ class TransferServiceIntegrationTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @Autowired
+    private InstrumentPriceRepository instrumentPriceRepository;
+
+    @Autowired
+    private InstrumentPriceService instrumentPriceService;
+
+    @Autowired
+    private MarketPriceProjectionService marketPriceProjectionService;
+
     private User testUser;
     private Account sourceAccount;
     private Account destinationAccount;
@@ -119,6 +132,7 @@ class TransferServiceIntegrationTest {
         transferRepository.deleteAll();
         investmentTransactionRepository.deleteAll();
         portfolioPositionRepository.deleteAll();
+        instrumentPriceRepository.deleteAll();
         portfolioRepository.deleteAll();
         instrumentRepository.deleteAll();
         accountRepository.deleteAll();
@@ -567,6 +581,65 @@ class TransferServiceIntegrationTest {
         assertEquals(0, portfolioPositionRepository.count());
     }
 
+
+    @Test
+    void shouldApplyMarketPriceAndCalculateUnrealizedPnl() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-001");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(new BigDecimal("250.00000000"), position.getMarketValue());
+        assertEquals(new BigDecimal("50.00000000"), position.getUnrealizedPnl());
+        assertEquals(Instant.parse("2026-12-26T15:00:00Z"), position.getPriceAt());
+    }
+
+    @Test
+    void shouldIgnoreStaleMarketPriceEvents() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-002");
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        createMarketPrice("24.00", "MANUAL", Instant.parse("2026-12-26T14:00:00Z"));
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(Instant.parse("2026-12-26T15:00:00Z"), position.getPriceAt());
+    }
+
+    @Test
+    void shouldInitializeNewPositionWithLatestPriceWhenPriceEventWasPublishedFirst() {
+        createMarketPrice("25.00", "MANUAL", Instant.parse("2026-12-26T15:00:00Z"));
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "valuation-buy-003");
+
+        outboxEventRepository.findAll().stream()
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition position = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("25.00000000"), position.getMarketPrice());
+        assertEquals(new BigDecimal("250.00000000"), position.getMarketValue());
+    }
+
+    private void createMarketPrice(String price, String source, Instant effectiveAt) {
+        instrumentPriceService.create(
+                testInstrument.getId(),
+                new BigDecimal(price),
+                "BRL",
+                source,
+                effectiveAt
+        );
+    }
+
     private boolean processOutboxEvent(OutboxEvent event) {
         JsonNode payload = jsonMapper.readTree(event.getPayload());
         return processedDomainEventService.processIfNew(
@@ -574,7 +647,13 @@ class TransferServiceIntegrationTest {
                 event.getEventType(),
                 event.getAggregateId(),
                 event.getPayload(),
-                () -> positionProjectionService.applyInvestmentTransactionCreated(payload)
+                () -> {
+                    if ("investment.transaction.created".equals(event.getEventType())) {
+                        positionProjectionService.applyInvestmentTransactionCreated(payload);
+                    } else if ("market.price.updated".equals(event.getEventType())) {
+                        marketPriceProjectionService.applyMarketPriceUpdated(payload);
+                    }
+                }
         );
     }
 
