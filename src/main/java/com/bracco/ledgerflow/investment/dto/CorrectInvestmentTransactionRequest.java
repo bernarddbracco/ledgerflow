@@ -5,12 +5,14 @@ import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record CorrectInvestmentTransactionRequest(
+        @Min(1) int expectedRevision,
         @NotNull InvestmentTransactionSide side,
         @NotNull @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal quantity,
         @NotNull @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal unitPrice,
