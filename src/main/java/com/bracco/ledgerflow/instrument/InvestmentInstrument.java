@@ -17,10 +17,10 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "investment_instruments",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_instruments_normalized_code",
-                columnNames = {"normalized_code"}
-        )
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_instruments_normalized_code", columnNames = {"normalized_code"}),
+                @UniqueConstraint(name = "uk_instruments_isin", columnNames = {"isin"})
+        }
 )
 public class InvestmentInstrument {
 
@@ -44,7 +44,7 @@ public class InvestmentInstrument {
     @Column(nullable = false, length = 3)
     private String currency;
 
-    @Column(length = 12, unique = true)
+    @Column(length = 12)
     private String isin;
 
     @Column(length = 150)
