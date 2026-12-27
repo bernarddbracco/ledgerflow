@@ -132,8 +132,8 @@ public class InstrumentService {
                 assetClass,
                 normalizedCurrency,
                 normalizedIsin,
-                normalizeOptional(issuer),
-                normalizeOptional(exchange),
+                normalizeOptional(issuer, 150, "Issuer"),
+                normalizeOptional(exchange, 30, "Exchange"),
                 maturityDate
         );
     }
@@ -153,8 +153,15 @@ public class InstrumentService {
         }
     }
 
-    private String normalizeOptional(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+    private String normalizeOptional(String value, int maxLength, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new IllegalArgumentException(field + " cannot exceed " + maxLength + " characters");
+        }
+        return normalized;
     }
 
     private RuntimeException translateConstraint(
