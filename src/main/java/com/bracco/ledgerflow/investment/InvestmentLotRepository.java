@@ -16,6 +16,7 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             where lot.portfolio.id = :portfolioId
               and lot.instrument.id = :instrumentId
               and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.LEGACY_OPENING
+              and lot.baselineLot is null
             """)
     BigDecimal sumLegacyOpeningQuantity(
             @Param("portfolioId") UUID portfolioId,
@@ -27,16 +28,46 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             where lot.portfolio.id = :portfolioId
               and lot.instrument.id = :instrumentId
               and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.LEGACY_OPENING
+              and lot.baselineLot is null
             """)
     java.time.Instant findLegacyOpeningBaselineAt(
             @Param("portfolioId") UUID portfolioId,
             @Param("instrumentId") UUID instrumentId);
 
-    boolean existsByPurchaseTransactionId(UUID transactionId);
+    @Query("select count(lot) > 0 from InvestmentLot lot where lot.purchaseTransaction.id = :transactionId and lot.supersededAt is null")
+    boolean existsActivePurchaseLot(@Param("transactionId") UUID transactionId);
 
-    boolean existsByShortOpeningTransactionId(UUID transactionId);
+    @Query("select count(lot) > 0 from InvestmentLot lot where lot.shortOpeningTransaction.id = :transactionId and lot.supersededAt is null")
+    boolean existsActiveShortOpeningLot(@Param("transactionId") UUID transactionId);
 
-    java.util.Optional<InvestmentLot> findByShortOpeningTransactionId(UUID transactionId);
+    @Query("select lot from InvestmentLot lot where lot.shortOpeningTransaction.id = :transactionId and lot.supersededAt is null")
+    java.util.Optional<InvestmentLot> findActiveByShortOpeningTransactionId(@Param("transactionId") UUID transactionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select lot
+            from InvestmentLot lot
+            where lot.portfolio.id = :portfolioId
+              and lot.instrument.id = :instrumentId
+              and lot.supersededAt is null
+            order by lot.acquisitionDate asc, lot.createdAt asc, lot.id asc
+            """)
+    List<InvestmentLot> findAllActiveForReprocessing(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
+
+    @Query("""
+            select lot
+            from InvestmentLot lot
+            where lot.portfolio.id = :portfolioId
+              and lot.instrument.id = :instrumentId
+              and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.LEGACY_OPENING
+              and lot.baselineLot is null
+            order by lot.createdAt asc, lot.id asc
+            """)
+    List<InvestmentLot> findOriginalLegacyBaselineLots(
+            @Param("portfolioId") UUID portfolioId,
+            @Param("instrumentId") UUID instrumentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -58,6 +89,7 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             join fetch lot.instrument instrument
             where lot.portfolio.id = :portfolioId
               and lot.owner.id = :ownerId
+              and lot.supersededAt is null
             order by lot.acquisitionDate asc, lot.createdAt asc, lot.id asc
             """)
     List<InvestmentLot> findAllByPortfolioIdAndOwnerId(
@@ -71,6 +103,7 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
             where lot.portfolio.id = :portfolioId
               and lot.instrument.id = :instrumentId
               and lot.quantityRemaining > 0
+              and lot.supersededAt is null
               and lot.origin <> com.bracco.ledgerflow.investment.InvestmentLotOrigin.SHORT_OPENING
             order by lot.acquisitionDate asc, lot.createdAt asc, lot.id asc
             """)
@@ -85,6 +118,7 @@ public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UU
               and lot.instrument.id = :instrumentId
               and lot.origin = com.bracco.ledgerflow.investment.InvestmentLotOrigin.SHORT_OPENING
               and lot.quantityRemaining > 0
+              and lot.supersededAt is null
             order by lot.acquisitionDate asc, lot.createdAt asc, lot.id asc
             """)
     List<InvestmentLot> findOpenShortLotsForUpdate(
