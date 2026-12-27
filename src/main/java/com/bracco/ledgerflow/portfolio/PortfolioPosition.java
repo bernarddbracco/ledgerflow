@@ -103,7 +103,7 @@ public class PortfolioPosition {
             BigDecimal netAmount,
             UUID eventId,
             Instant eventAt) {
-        apply(side, transactionQuantity, netAmount, null, eventId, eventAt);
+        apply(side, transactionQuantity, netAmount, (BigDecimal) null, eventId, eventAt);
     }
 
     public void apply(
