@@ -111,7 +111,7 @@ type InvestmentLot = {
   instrumentCode: string
   instrumentName: string
   currency: string
-  origin: 'PURCHASE' | 'LEGACY_OPENING'
+  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING'
   acquisitionDate: string
   quantityOriginal: number
   quantityRemaining: number
@@ -1060,8 +1060,8 @@ export default function PortfolioWorkspace({
                       <th className="px-5 py-3">Acquisition</th>
                       <th className="px-5 py-3">Original quantity</th>
                       <th className="px-5 py-3">Remaining quantity</th>
-                      <th className="px-5 py-3">Original cost</th>
-                      <th className="px-5 py-3">Remaining cost</th>
+                      <th className="px-5 py-3">Original cost / proceeds</th>
+                      <th className="px-5 py-3">Remaining cost / proceeds</th>
                       <th className="px-5 py-3">Unit price</th>
                       <th className="px-5 py-3">Indexer / rate</th>
                       <th className="px-5 py-3">Maturity</th>
@@ -1077,7 +1077,7 @@ export default function PortfolioWorkspace({
                             <p className="font-semibold">{lot.instrumentCode}</p>
                             <p className="text-xs text-slate-500">{lot.instrumentName}</p>
                             <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                              {lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
+                              {lot.origin === 'SHORT_OPENING' ? 'SHORT OPENING' : lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-slate-500">{dateOnly(lot.acquisitionDate)}</td>
