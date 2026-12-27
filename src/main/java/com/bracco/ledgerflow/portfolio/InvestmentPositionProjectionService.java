@@ -4,6 +4,8 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.instrument.InstrumentPrice;
+import com.bracco.ledgerflow.instrument.InstrumentPriceRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -17,14 +19,17 @@ public class InvestmentPositionProjectionService {
     private final PortfolioRepository portfolioRepository;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final PortfolioPositionRepository positionRepository;
+    private final InstrumentPriceRepository instrumentPriceRepository;
 
     public InvestmentPositionProjectionService(
             PortfolioRepository portfolioRepository,
             InvestmentInstrumentRepository instrumentRepository,
-            PortfolioPositionRepository positionRepository) {
+            PortfolioPositionRepository positionRepository,
+            InstrumentPriceRepository instrumentPriceRepository) {
         this.portfolioRepository = portfolioRepository;
         this.instrumentRepository = instrumentRepository;
         this.positionRepository = positionRepository;
+        this.instrumentPriceRepository = instrumentPriceRepository;
     }
 
     @Transactional
@@ -62,6 +67,15 @@ public class InvestmentPositionProjectionService {
         }
 
         position.apply(side, quantity, netAmount, eventId, eventAt);
+        // A price snapshot may have been committed before this transaction event was consumed.
+        instrumentPriceRepository.findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(instrumentId)
+                .ifPresent(latestPrice -> position.updateMarketPrice(
+                        latestPrice.getPrice(),
+                        latestPrice.getCurrency(),
+                        latestPrice.getEffectiveAt(),
+                        latestPrice.getId(),
+                        latestPrice.getRecordedAt()
+                ));
         positionRepository.saveAndFlush(position);
     }
 
