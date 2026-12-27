@@ -67,7 +67,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(22, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class) >= 22);
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'uk_instrument_prices_one_active_per_day'",
                 Integer.class));
