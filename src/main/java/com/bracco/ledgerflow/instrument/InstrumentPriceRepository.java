@@ -31,6 +31,21 @@ public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice
     boolean existsByInstrumentIdAndSourceStartingWithAndEffectiveAtAndPrice(
             UUID instrumentId, String sourcePrefix, Instant effectiveAt, java.math.BigDecimal price);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "instrument")
+    @Query("""
+            select price
+            from InstrumentPrice price
+            where price.id = :priceId and price.instrument.id = :instrumentId
+            """)
+    Optional<InstrumentPrice> findByIdAndInstrumentIdForUpdate(
+            @Param("priceId") UUID priceId,
+            @Param("instrumentId") UUID instrumentId);
+
+    @EntityGraph(attributePaths = "instrument")
+    Optional<InstrumentPrice> findTopByInstrumentIdAndStatusOrderByEffectiveAtDescRecordedAtDesc(
+            UUID instrumentId, InstrumentPriceStatus status);
+
     @EntityGraph(attributePaths = "instrument")
     Optional<InstrumentPrice> findTopByInstrumentIdOrderByEffectiveAtDescRecordedAtDesc(UUID instrumentId);
 
