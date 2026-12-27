@@ -137,6 +137,8 @@ type InstrumentPrice = {
   source: string
   effectiveAt: string
   recordedAt: string
+  status: 'ACTIVE' | 'SUPERSEDED' | 'VOIDED'
+  supersededByPriceId: string | null
 }
 
 type Page<T> = {
@@ -283,6 +285,9 @@ export default function PortfolioWorkspace({
   const [priceSource, setPriceSource] = useState('MANUAL')
   const [manualPriceReason, setManualPriceReason] = useState('')
   const [priceEffectiveAt, setPriceEffectiveAt] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [editingPrice, setEditingPrice] = useState<InstrumentPrice | null>(null)
+  const [priceCorrectionValue, setPriceCorrectionValue] = useState('')
+  const [priceCorrectionReason, setPriceCorrectionReason] = useState('')
 
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
@@ -423,7 +428,7 @@ export default function PortfolioWorkspace({
   const selectedPortfolio = portfolios.find(item => item.id === selectedPortfolioId)
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
   const latestPriorPrice = prices
-    .filter(item => marketDate(item.effectiveAt) < priceEffectiveAt)
+    .filter(item => item.status === 'ACTIVE' && marketDate(item.effectiveAt) < priceEffectiveAt)
     .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
   const repeatsPreviousPrice = Boolean(priceValue && latestPriorPrice
     && Number(priceValue) === latestPriorPrice.price)
@@ -684,6 +689,30 @@ export default function PortfolioWorkspace({
       onSuccess('Market price recorded successfully.')
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record market price.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitPriceCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingPrice) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<InstrumentPrice>('/api/instruments/' + editingPrice.instrumentId + '/prices/' + editingPrice.id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price: priceCorrectionValue, reason: priceCorrectionReason }),
+      })
+      setEditingPrice(null)
+      setPriceCorrectionValue('')
+      setPriceCorrectionReason('')
+      await loadPrices()
+      setLocalSuccess('Price corrected. The previous value remains in the audit history.')
+      onSuccess('Market price corrected successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct market price.')
     } finally {
       setSubmitting(false)
     }
@@ -1123,9 +1152,16 @@ export default function PortfolioWorkspace({
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[600px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th></tr></thead>
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">Currency</th><th className="px-5 py-3">Source</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {prices.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td><td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td><td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4">{item.source}</td></tr>)}
+                        {prices.map(item => <tr key={item.id}>
+                          <td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td>
+                          <td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td>
+                          <td className="px-5 py-4">{item.currency}</td>
+                          <td className="px-5 py-4">{item.source}</td>
+                          <td className="px-5 py-4"><span className={item.status === 'ACTIVE' ? 'rounded-full bg-green-50 px-2 py-1 text-xs font-semibold text-green-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600'}>{item.status}</span></td>
+                          <td className="px-5 py-4">{item.status === 'ACTIVE' && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingPrice(item); setPriceCorrectionValue(String(item.price)); setPriceCorrectionReason('') }}>Correct</button>}{item.supersededByPriceId && <p className="mt-1 text-[10px] text-slate-400">Replaced by {item.supersededByPriceId.slice(0, 8)}</p>}</td>
+                        </tr>)}
                       </tbody>
                     </table>
                     {prices.length === 0 && <EmptyState text="No market price snapshots for this instrument." />}
