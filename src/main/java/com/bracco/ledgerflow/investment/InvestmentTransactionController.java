@@ -52,7 +52,8 @@ public class InvestmentTransactionController {
                 request.tradeDate(),
                 request.settlementDate(),
                 owner,
-                idempotencyKey
+                idempotencyKey,
+                request.allocationMethod()
         );
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(InvestmentTransactionResponse.from(result.transaction()));
