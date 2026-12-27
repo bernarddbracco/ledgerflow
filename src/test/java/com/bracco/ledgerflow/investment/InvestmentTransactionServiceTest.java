@@ -85,8 +85,6 @@ class InvestmentTransactionServiceTest {
                 });
         when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
                 .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
-        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
-                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
 
         InvestmentTransactionResult result = transactionService.create(
                 portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
@@ -111,6 +109,8 @@ class InvestmentTransactionServiceTest {
                     saved.set(transaction);
                     return transaction;
                 });
+        when(transactionRepository.findByIdAndOwnerId(any(), org.mockito.ArgumentMatchers.eq(owner.getId())))
+                .thenAnswer(invocation -> Optional.ofNullable(saved.get()));
 
         InvestmentTransactionResult first = transactionService.create(
                 portfolio.getId(), instrument.getId(), InvestmentTransactionSide.BUY,
