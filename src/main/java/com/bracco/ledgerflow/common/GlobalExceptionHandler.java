@@ -17,6 +17,8 @@ import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentPriceNotFoundException;
 import com.bracco.ledgerflow.portfolio.PortfolioAlreadyExistsException;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
 import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
@@ -97,6 +99,20 @@ public class GlobalExceptionHandler {
             InstrumentAlreadyExistsException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentPriceAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleDuplicateInstrumentPrice(
+            InstrumentPriceAlreadyExistsException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentPriceNotFoundException.class)
+    public ResponseEntity<ApiError> handleInstrumentPriceNotFound(
+            InstrumentPriceNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(InstrumentNotFoundException.class)

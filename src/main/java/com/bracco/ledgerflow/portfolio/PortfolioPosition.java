@@ -58,6 +58,24 @@ public class PortfolioPosition {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Column(name = "market_price", precision = 24, scale = 8)
+    private BigDecimal marketPrice;
+
+    @Column(name = "market_value", precision = 24, scale = 8)
+    private BigDecimal marketValue;
+
+    @Column(name = "unrealized_pnl", precision = 24, scale = 8)
+    private BigDecimal unrealizedPnl;
+
+    @Column(name = "price_at")
+    private Instant priceAt;
+
+    @Column(name = "last_price_event_id")
+    private UUID lastPriceEventId;
+
+    @Column(name = "last_price_event_at")
+    private Instant lastPriceEventAt;
+
     @Column(name = "last_event_id", nullable = false)
     private UUID lastEventId;
 
@@ -120,8 +138,45 @@ public class PortfolioPosition {
             throw new IllegalArgumentException("Unsupported investment transaction side: " + side);
         }
 
+        if (this.marketPrice != null) {
+            this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
+            this.unrealizedPnl = this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+        }
         this.lastEventId = eventId;
         this.lastEventAt = eventAt;
+    }
+
+    /**
+     * Applies a market-price snapshot. Older snapshots are ignored so delayed
+     * messages cannot roll a position's valuation backwards.
+     */
+    public boolean updateMarketPrice(
+            BigDecimal price,
+            String priceCurrency,
+            Instant effectiveAt,
+            UUID eventId,
+            Instant eventAt) {
+        if (price == null || price.signum() <= 0 || effectiveAt == null || eventId == null || eventAt == null) {
+            throw new IllegalArgumentException("A valid market price event is required");
+        }
+        if (!this.currency.equals(priceCurrency)) {
+            throw new IllegalStateException("Market price currency does not match the portfolio position");
+        }
+        if (this.priceAt != null && effectiveAt.isBefore(this.priceAt)) {
+            return false;
+        }
+        if (this.priceAt != null && effectiveAt.equals(this.priceAt)
+                && this.lastPriceEventAt != null && eventAt.isBefore(this.lastPriceEventAt)) {
+            return false;
+        }
+
+        this.marketPrice = price.setScale(SCALE, RoundingMode.UNNECESSARY);
+        this.marketValue = this.quantity.multiply(this.marketPrice).setScale(SCALE, RoundingMode.HALF_UP);
+        this.unrealizedPnl = this.marketValue.subtract(this.costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+        this.priceAt = effectiveAt;
+        this.lastPriceEventId = eventId;
+        this.lastPriceEventAt = eventAt;
+        return true;
     }
 
     @PrePersist
@@ -144,6 +199,12 @@ public class PortfolioPosition {
     public BigDecimal getCostBasis() { return costBasis; }
     public BigDecimal getRealizedPnl() { return realizedPnl; }
     public String getCurrency() { return currency; }
+    public BigDecimal getMarketPrice() { return marketPrice; }
+    public BigDecimal getMarketValue() { return marketValue; }
+    public BigDecimal getUnrealizedPnl() { return unrealizedPnl; }
+    public Instant getPriceAt() { return priceAt; }
+    public UUID getLastPriceEventId() { return lastPriceEventId; }
+    public Instant getLastPriceEventAt() { return lastPriceEventAt; }
     public UUID getLastEventId() { return lastEventId; }
     public Instant getLastEventAt() { return lastEventAt; }
     public Instant getCreatedAt() { return createdAt; }

@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
+import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,14 +19,17 @@ public class DomainEventKafkaConsumer {
     private final JsonMapper jsonMapper;
     private final ProcessedDomainEventService processedEventService;
     private final InvestmentPositionProjectionService positionProjectionService;
+    private final MarketPriceProjectionService marketPriceProjectionService;
 
     public DomainEventKafkaConsumer(
             JsonMapper jsonMapper,
             ProcessedDomainEventService processedEventService,
-            InvestmentPositionProjectionService positionProjectionService) {
+            InvestmentPositionProjectionService positionProjectionService,
+            MarketPriceProjectionService marketPriceProjectionService) {
         this.jsonMapper = jsonMapper;
         this.processedEventService = processedEventService;
         this.positionProjectionService = positionProjectionService;
+        this.marketPriceProjectionService = marketPriceProjectionService;
     }
 
     @KafkaListener(
@@ -46,6 +50,14 @@ public class DomainEventKafkaConsumer {
                     aggregateId,
                     payload,
                     () -> positionProjectionService.applyInvestmentTransactionCreated(event)
+            );
+        } else if ("market.price.updated".equals(eventType)) {
+            firstDelivery = processedEventService.processIfNew(
+                    eventId,
+                    eventType,
+                    aggregateId,
+                    payload,
+                    () -> marketPriceProjectionService.applyMarketPriceUpdated(event)
             );
         } else {
             firstDelivery = processedEventService.recordIfNew(

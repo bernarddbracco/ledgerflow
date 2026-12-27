@@ -1,5 +1,6 @@
 package com.bracco.ledgerflow.instrument;
 
+import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -12,9 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class InstrumentService {
 
     private final InvestmentInstrumentRepository repository;
+    private final InstrumentPriceRepository priceRepository;
+    private final InvestmentTransactionRepository transactionRepository;
 
-    public InstrumentService(InvestmentInstrumentRepository repository) {
+    public InstrumentService(
+            InvestmentInstrumentRepository repository,
+            InstrumentPriceRepository priceRepository,
+            InvestmentTransactionRepository transactionRepository) {
         this.repository = repository;
+        this.priceRepository = priceRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     @Transactional
@@ -61,8 +69,14 @@ public class InstrumentService {
             String issuer,
             String exchange,
             java.time.LocalDate maturityDate) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate);
+        if (!instrument.getCurrency().equals(data.currency())
+                && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
+            throw new IllegalArgumentException(
+                    "Instrument currency cannot be changed after price or transaction history exists");
+        }
         ensureUnique(data, id);
         try {
             instrument.updateDetails(
@@ -76,14 +90,16 @@ public class InstrumentService {
 
     @Transactional
     public InvestmentInstrument deactivate(UUID id) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         instrument.deactivate();
         return instrument;
     }
 
     @Transactional
     public InvestmentInstrument activate(UUID id) {
-        InvestmentInstrument instrument = getById(id);
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
         instrument.activate();
         return instrument;
     }

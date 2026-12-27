@@ -30,6 +30,8 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Transactional Outbox events for investment transaction creation.
 - Kafka consumer inbox with event-ID deduplication and Dead Letter Topic retries.
 - Event-driven portfolio position projection with weighted average cost, cost basis and realized P&L.
+- Instrument price history with source, currency and effective timestamp.
+- Event-driven mark-to-market valuation with market value and unrealized P&L.
 - Portfolio position API with owner-scoped access.
 - Email and password authentication.
 - Email verification and password recovery flows.
@@ -60,12 +62,15 @@ The project demonstrates engineering practices relevant to fintech and banking e
 - Domain event topic: ledgerflow.domain-events and a matching dead-letter topic.
 - Kafka consumer with manual offset acknowledgement and bounded retry handling.
 - PostgreSQL inbox deduplication using the event ID as a unique key, including payload-collision detection.
-- Investment transaction events update portfolio positions in the same database transaction as the inbox claim.
+- Investment transaction and market price events update portfolio projections in the same database transaction as the inbox claim.
+- Stale market-price events are ignored so older snapshots cannot roll valuations backwards.
 - Retry handling with a dedicated Dead Letter Topic after repeated failures.
 - Integration coverage for atomic outbox persistence, duplicate deliveries, projection rollback and position calculations.
 
 ### Planned
 
+- Fixed-income yield curves, accrued interest and mark-to-curve valuation.
+- FX conversion for portfolios with multiple instrument currencies.
 - Operational monitoring for consumer lag, retry volume and dead-letter events.
 - OpenTelemetry instrumentation.
 - Distributed tracing and metrics.

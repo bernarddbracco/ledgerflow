@@ -98,7 +98,7 @@ public class InvestmentTransactionService {
             throw new PortfolioArchivedException();
         }
 
-        InvestmentInstrument instrument = instrumentRepository.findById(instrumentId)
+        InvestmentInstrument instrument = instrumentRepository.findByIdForUpdate(instrumentId)
                 .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
         if (instrument.getStatus() != InstrumentStatus.ACTIVE) {
             throw new InstrumentInactiveException(instrumentId);
