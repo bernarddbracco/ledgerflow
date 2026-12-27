@@ -182,8 +182,15 @@ public class InvestmentTransactionService {
             throw new IllegalArgumentException("Contract terms can only be supplied for fixed-income instruments");
         }
 
-        BigDecimal grossAmount = normalizedQuantity.multiply(normalizedUnitPrice)
-                .setScale(DECIMAL_SCALE, RoundingMode.HALF_UP);
+        BigDecimal grossAmount = normalizedQuantity.multiply(normalizedUnitPrice);
+        if (instrument.getAssetClass() == AssetClass.FUTURES) {
+            BigDecimal pointValue = instrument.getFuturesPointValue();
+            if (pointValue == null || pointValue.signum() <= 0) {
+                throw new IllegalArgumentException("Futures instruments require a positive point value");
+            }
+            grossAmount = grossAmount.multiply(pointValue);
+        }
+        grossAmount = grossAmount.setScale(DECIMAL_SCALE, RoundingMode.HALF_UP);
         if (grossAmount.signum() <= 0) {
             throw new IllegalArgumentException("Gross amount must be greater than zero");
         }
