@@ -27,6 +27,10 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       group-id: ${KAFKA_CONSUMER_GROUP:ledgerflow.domain-events}
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
   security:
     oauth2:
       client:
@@ -51,14 +55,14 @@ app:
       metadata-url: ${TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
       cron: ${TREASURY_DIRECT_SYNC_CRON:0 0 9 * * MON-FRI}
   kafka:
-    enabled: ${KAFKA_ENABLED:true}
+    enabled: ${KAFKA_ENABLED:false}
     consumer:
-      enabled: ${KAFKA_CONSUMER_ENABLED:true}
+      enabled: ${KAFKA_CONSUMER_ENABLED:false}
     topics:
       domain-events: ${KAFKA_DOMAIN_EVENTS_TOPIC:ledgerflow.domain-events}
   outbox:
     publisher:
-      enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+      enabled: ${OUTBOX_PUBLISHER_ENABLED:false}
       fixed-delay: ${OUTBOX_PUBLISHER_FIXED_DELAY:1000}
   brevo:
     api-key: ${BREVO_API_KEY}
