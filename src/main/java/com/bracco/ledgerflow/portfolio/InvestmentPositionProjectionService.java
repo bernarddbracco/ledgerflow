@@ -265,7 +265,7 @@ public class InvestmentPositionProjectionService {
                 ) VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED', ?, CURRENT_TIMESTAMP, ?::jsonb)
                 """,
                 UUID.randomUUID(), correctedTransactionId, portfolioId, instrumentId,
-                transactionRevision, nextCalculationRevision, fromTradeDate,
+                transactionRevision, nextCalculationRevision, actualReprocessedFrom,
                 "[\"" + report.get(0) + "\",\"" + report.get(1) + "\"]");
         return new InvestmentTransactionReprocessingResult(
                 nextCalculationRevision, "COMPLETED", actualReprocessedFrom, report);
