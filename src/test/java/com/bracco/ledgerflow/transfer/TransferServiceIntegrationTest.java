@@ -38,6 +38,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
+import com.bracco.ledgerflow.account.AccountType;
+import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
@@ -87,6 +89,9 @@ class TransferServiceIntegrationTest {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private FinancialInstitutionRepository institutionRepository;
 
     @Autowired
     private TransferRepository transferRepository;
@@ -199,7 +204,10 @@ class TransferServiceIntegrationTest {
                         "SRC001",
                         "Source Account",
                         new BigDecimal("1000.00"),
-                        testUser
+                        testUser,
+                        institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                        "BRL",
+                        AccountType.CHECKING
                 )
         );
 
@@ -208,7 +216,10 @@ class TransferServiceIntegrationTest {
                         "DST001",
                         "Destination Account",
                         new BigDecimal("500.00"),
-                        testUser
+                        testUser,
+                        institutionRepository.findByCatalogKey("OTHER").orElseThrow(),
+                        "BRL",
+                        AccountType.CHECKING
                 )
         );
     }
