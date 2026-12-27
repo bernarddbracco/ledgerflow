@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investment;
 
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
+import com.bracco.ledgerflow.outbox.OutboxEventService;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioArchivedException;
@@ -30,6 +31,7 @@ public class InvestmentTransactionCorrectionService {
     private final InvestmentLotRepository lotRepository;
     private final InvestmentPositionProjectionService projectionService;
     private final JdbcTemplate jdbcTemplate;
+    private final OutboxEventService outboxEventService;
 
     public InvestmentTransactionCorrectionService(
             UserRepository userRepository,
@@ -37,13 +39,15 @@ public class InvestmentTransactionCorrectionService {
             InvestmentTransactionRepository transactionRepository,
             InvestmentLotRepository lotRepository,
             InvestmentPositionProjectionService projectionService,
-            JdbcTemplate jdbcTemplate) {
+            JdbcTemplate jdbcTemplate,
+            OutboxEventService outboxEventService) {
         this.userRepository = userRepository;
         this.portfolioRepository = portfolioRepository;
         this.transactionRepository = transactionRepository;
         this.lotRepository = lotRepository;
         this.projectionService = projectionService;
         this.jdbcTemplate = jdbcTemplate;
+        this.outboxEventService = outboxEventService;
     }
 
     @Transactional
@@ -141,6 +145,8 @@ public class InvestmentTransactionCorrectionService {
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
         appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate);
+        outboxEventService.recordInvestmentTransactionCorrected(
+                transaction, nextRevision, actor, request.reason().trim(), beforeValues, afterValues);
         return transaction;
     }
 
