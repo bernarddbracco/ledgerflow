@@ -54,6 +54,16 @@ public class InvestmentLot {
     @Column(nullable = false, length = 24)
     private InvestmentLotOrigin origin;
 
+    @Column(name = "calculation_revision", nullable = false)
+    private int calculationRevision = 1;
+
+    @Column(name = "superseded_at")
+    private Instant supersededAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "baseline_lot_id", updatable = false)
+    private InvestmentLot baselineLot;
+
     @Column(name = "acquisition_date", nullable = false)
     private LocalDate acquisitionDate;
 
@@ -105,6 +115,11 @@ public class InvestmentLot {
     }
 
     public InvestmentLot(InvestmentTransaction transaction, BigDecimal quantity, BigDecimal costBasis) {
+        this(transaction, quantity, costBasis, 1);
+    }
+
+    public InvestmentLot(
+            InvestmentTransaction transaction, BigDecimal quantity, BigDecimal costBasis, int calculationRevision) {
         if (transaction == null || transaction.getSide() != InvestmentTransactionSide.BUY) {
             throw new IllegalArgumentException("A purchase transaction is required to create an investment lot");
         }
@@ -113,6 +128,7 @@ public class InvestmentLot {
         this.instrument = transaction.getInstrument();
         this.purchaseTransaction = transaction;
         this.origin = InvestmentLotOrigin.PURCHASE;
+        this.calculationRevision = calculationRevision;
         this.acquisitionDate = transaction.getTradeDate();
         this.quantityOriginal = quantity.setScale(SCALE, RoundingMode.UNNECESSARY);
         this.quantityRemaining = this.quantityOriginal;
@@ -123,6 +139,11 @@ public class InvestmentLot {
 
     public static InvestmentLot shortOpening(
             InvestmentTransaction transaction, BigDecimal quantity, BigDecimal proceeds) {
+        return shortOpening(transaction, quantity, proceeds, 1);
+    }
+
+    public static InvestmentLot shortOpening(
+            InvestmentTransaction transaction, BigDecimal quantity, BigDecimal proceeds, int calculationRevision) {
         if (transaction == null || transaction.getSide() != InvestmentTransactionSide.SELL
                 || quantity == null || quantity.signum() <= 0
                 || proceeds == null || proceeds.signum() < 0) {
@@ -134,6 +155,7 @@ public class InvestmentLot {
         lot.instrument = transaction.getInstrument();
         lot.shortOpeningTransaction = transaction;
         lot.origin = InvestmentLotOrigin.SHORT_OPENING;
+        lot.calculationRevision = calculationRevision;
         lot.acquisitionDate = transaction.getTradeDate();
         lot.quantityOriginal = quantity.setScale(SCALE, RoundingMode.UNNECESSARY);
         lot.quantityRemaining = lot.quantityOriginal;
@@ -141,6 +163,38 @@ public class InvestmentLot {
         lot.remainingCostBasis = lot.originalCostBasis;
         lot.acquisitionUnitPrice = transaction.getUnitPrice().setScale(SCALE, RoundingMode.UNNECESSARY);
         return lot;
+    }
+
+    public InvestmentLot copyLegacyBaseline(int revision) {
+        if (origin != InvestmentLotOrigin.LEGACY_OPENING || baselineLot != null) {
+            throw new IllegalStateException("Only an original legacy opening lot can be copied as a baseline");
+        }
+        InvestmentLot copy = new InvestmentLot();
+        copy.owner = owner;
+        copy.portfolio = portfolio;
+        copy.instrument = instrument;
+        copy.origin = InvestmentLotOrigin.LEGACY_OPENING;
+        copy.acquisitionDate = acquisitionDate;
+        copy.quantityOriginal = quantityOriginal;
+        copy.quantityRemaining = quantityOriginal;
+        copy.originalCostBasis = originalCostBasis;
+        copy.remainingCostBasis = originalCostBasis;
+        copy.acquisitionUnitPrice = acquisitionUnitPrice;
+        copy.indexer = indexer;
+        copy.contractedRate = contractedRate;
+        copy.contractedRateUnit = contractedRateUnit;
+        copy.maturityDate = maturityDate;
+        copy.dayCountConvention = dayCountConvention;
+        copy.amortizationType = amortizationType;
+        copy.calculationRevision = revision;
+        copy.baselineLot = this;
+        return copy;
+    }
+
+    public void supersede(Instant at) {
+        if (supersededAt == null) {
+            supersededAt = at == null ? Instant.now() : at;
+        }
     }
 
     public BigDecimal allocate(BigDecimal requestedQuantity) {
@@ -198,6 +252,9 @@ public class InvestmentLot {
     public InvestmentTransaction getPurchaseTransaction() { return purchaseTransaction; }
     public InvestmentTransaction getShortOpeningTransaction() { return shortOpeningTransaction; }
     public InvestmentLotOrigin getOrigin() { return origin; }
+    public int getCalculationRevision() { return calculationRevision; }
+    public Instant getSupersededAt() { return supersededAt; }
+    public InvestmentLot getBaselineLot() { return baselineLot; }
     public LocalDate getAcquisitionDate() { return acquisitionDate; }
     public BigDecimal getQuantityOriginal() { return quantityOriginal; }
     public BigDecimal getQuantityRemaining() { return quantityRemaining; }
