@@ -91,3 +91,9 @@ app:
     enabled: ${MARKET_DATA_KAFKA_ENABLED:false}
   imports:
     scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:false}
+  market-data:
+    import-token: ${MARKET_DATA_IMPORT_TOKEN:}
+    treasury-direct:
+      metadata-url: ${MARKET_DATA_TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
+      enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:false}
+      cron: ${MARKET_DATA_TREASURY_DIRECT_CRON:0 0 9 * * MON-FRI}
