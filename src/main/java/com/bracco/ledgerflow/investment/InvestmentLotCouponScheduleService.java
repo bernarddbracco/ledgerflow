@@ -25,7 +25,7 @@ public class InvestmentLotCouponScheduleService {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<InvestmentLotCouponResponse> list(UUID portfolioId, UUID lotId, User owner) {
         requireLot(portfolioId, lotId, owner);
         return jdbcTemplate.query("""
@@ -75,13 +75,24 @@ public class InvestmentLotCouponScheduleService {
     public InvestmentLotCouponResponse update(
             UUID portfolioId, UUID lotId, UUID couponId, User owner, UpdateInvestmentLotCouponRequest request) {
         InvestmentLot lot = requireLot(portfolioId, lotId, owner);
-        if (request.paymentDate().isBefore(lot.getAccrualStartDate())
+        if (lot.getAccrualStartDate() == null || lot.getMaturityDate() == null
+                || request.paymentDate().isBefore(lot.getAccrualStartDate())
                 || request.paymentDate().isAfter(lot.getMaturityDate())) {
             throw new IllegalArgumentException("Coupon payment date must be within the accrual and maturity dates");
         }
         String basis = request.amortizationBasis().trim().toUpperCase();
         if (!AMORTIZATION_BASES.contains(basis)) {
             throw new IllegalArgumentException("Amortization basis must be ISSUE_VALUE or COUPON_DATE_VALUE");
+        }
+        if ("ISSUE_VALUE".equals(basis)) {
+            BigDecimal otherIssueBaseAmortization = jdbcTemplate.queryForObject("""
+                    SELECT COALESCE(SUM(amortization_percent), 0)
+                    FROM public.investment_lot_coupon_schedule
+                    WHERE investment_lot_id = ? AND amortization_basis = 'ISSUE_VALUE' AND id <> ?
+                    """, BigDecimal.class, lotId, couponId);
+            if (otherIssueBaseAmortization.add(request.amortizationPercent()).compareTo(new BigDecimal("100")) > 0) {
+                throw new IllegalArgumentException("Total amortization based on issue value cannot exceed 100%");
+            }
         }
         int updated = jdbcTemplate.update("""
                 UPDATE public.investment_lot_coupon_schedule
