@@ -71,8 +71,7 @@ public class KafkaConfiguration {
             @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
             @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
             @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
-            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig,
-            MeterRegistry meterRegistry) {
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
@@ -88,7 +87,8 @@ public class KafkaConfiguration {
             @Value("${spring.kafka.consumer.group-id:ledgerflow.domain-events}") String groupId,
             @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
             @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
-            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig,
+            MeterRegistry meterRegistry) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
