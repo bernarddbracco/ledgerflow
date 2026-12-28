@@ -154,6 +154,23 @@ class InstrumentServiceTest {
     }
 
     @Test
+    void shouldAllowReclassifyingEquityAsOptions() {
+        InvestmentInstrument existing = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.saveAndFlush(existing)).thenReturn(existing);
+
+        InvestmentInstrument updated = instrumentService.update(
+                existing.getId(), "PETR4", "Petrobras PN", AssetClass.OPTIONS,
+                "BRL", null, "Petrobras", "B3", null, null, null);
+
+        assertEquals(AssetClass.OPTIONS, updated.getAssetClass());
+        verify(repository).saveAndFlush(existing);
+    }
+
+    @Test
     void shouldRequirePositivePointValueForFuturesOnly() {
         assertThrows(IllegalArgumentException.class, () -> instrumentService.create(
                 "WINFUT", "Mini Ibovespa", AssetClass.FUTURES,
