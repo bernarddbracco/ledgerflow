@@ -10,7 +10,7 @@ This guide describes the local observability stack. It is deliberately separate 
 - **Spring Kafka observations:** create producer and listener observations and propagate trace context through Kafka headers.
 - **OpenTelemetry Collector:** receives OTLP, batches telemetry, forwards traces to Jaeger, and exposes metrics for Prometheus.
 - **Jaeger:** stores local traces in its all-in-one in-memory storage and provides trace search.
-- **Prometheus:** scrapes metrics exposed by the Collector.
+- **Prometheus:** scrapes metrics exposed by the Collector and its own `/metrics` endpoint. Self-scraping makes Prometheus remote-write queue and delivery metrics available for local diagnosis and, when remote write is enabled, in Grafana Cloud.
 - **Grafana:** provides Prometheus and Jaeger data sources.
 
 ## 1. Start the local infrastructure
@@ -89,6 +89,17 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
 ```
 
 Check Prometheus at `http://localhost:9090` under **Status → Runtime & Build Information** and **Status → Configuration**, then inspect its logs for remote-write authentication or connectivity errors. In Grafana Cloud, query a metric such as `up` after the first successful scrape and remote-write cycle.
+
+Because Prometheus scrapes itself as the `prometheus` job, you can also inspect its remote-write health in Grafana Cloud with queries such as:
+
+```promql
+prometheus_remote_storage_bytes_total
+prometheus_remote_storage_samples_failed_total
+prometheus_remote_storage_samples_pending
+prometheus_remote_storage_queue_highest_sent_timestamp_seconds
+```
+
+A growing byte counter and an advancing highest-sent timestamp indicate successful delivery progress. A zero failed counter and a low/zero pending queue are healthy signs, but verify the actual application metric (for example `up{job="otel-collector"}`) as well; Prometheus internal metrics alone do not prove that the intended application telemetry is present.
 
 Do not use this local token as a Render production secret. Production export requires a separately reviewed, reachable OTLP/metrics ingestion design and dedicated credentials. Rotate the token in Grafana Cloud immediately if it is exposed.
 
