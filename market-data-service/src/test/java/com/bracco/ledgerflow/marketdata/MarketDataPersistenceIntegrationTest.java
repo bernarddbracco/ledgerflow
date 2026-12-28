@@ -33,14 +33,16 @@ class MarketDataPersistenceIntegrationTest {
     private MarketDataOutboxService outbox;
 
     @Test
-    void liquibaseCreatesIndependentMarketDataSchema() {
-        assertThat(count("market_data_providers")).isZero();
+    void liquibaseCreatesIndependentMarketDataSchemaAndSeedsProviders() {
+        assertThat(count("market_data_providers")).isEqualTo(6);
         assertThat(count("market_data_instruments")).isZero();
         assertThat(count("market_prices")).isZero();
         assertThat(count("market_data_indicators")).isZero();
         assertThat(count("market_data_indicator_observations")).isZero();
         assertThat(count("market_data_import_runs")).isZero();
         assertThat(count("market_data_outbox_events")).isZero();
+        assertThat(jdbc.queryForObject(
+                "select enabled from market_data_providers where code = 'ANBIMA'", Boolean.class)).isFalse();
     }
 
     @Test

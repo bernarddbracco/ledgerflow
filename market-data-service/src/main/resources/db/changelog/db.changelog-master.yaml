@@ -17,3 +17,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261228-003-provider-registry
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261228-003-provider-registry.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
