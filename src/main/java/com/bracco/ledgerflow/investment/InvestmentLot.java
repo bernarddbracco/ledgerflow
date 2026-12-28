@@ -92,8 +92,17 @@ public class InvestmentLot {
     @Column(name = "contracted_rate_unit", length = 40)
     private ContractedRateUnit contractedRateUnit;
 
+    @Column(name = "issue_date")
+    private LocalDate issueDate;
+
+    @Column(name = "accrual_start_date")
+    private LocalDate accrualStartDate;
+
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
+
+    @Column(name = "coupon_payments_per_year")
+    private Integer couponPaymentsPerYear;
 
     @Column(name = "day_count_convention", length = 30)
     private String dayCountConvention;
@@ -183,7 +192,10 @@ public class InvestmentLot {
         copy.indexer = indexer;
         copy.contractedRate = contractedRate;
         copy.contractedRateUnit = contractedRateUnit;
+        copy.issueDate = issueDate;
+        copy.accrualStartDate = accrualStartDate;
         copy.maturityDate = maturityDate;
+        copy.couponPaymentsPerYear = couponPaymentsPerYear;
         copy.dayCountConvention = dayCountConvention;
         copy.amortizationType = amortizationType;
         copy.calculationRevision = revision;
@@ -221,14 +233,20 @@ public class InvestmentLot {
             String indexer,
             BigDecimal contractedRate,
             String contractedRateUnit,
+            LocalDate issueDate,
+            LocalDate accrualStartDate,
             LocalDate maturityDate,
+            Integer couponPaymentsPerYear,
             String dayCountConvention,
             String amortizationType) {
         this.indexer = indexer;
         this.contractedRate = contractedRate;
         this.contractedRateUnit = contractedRateUnit == null
                 ? null : ContractedRateUnit.valueOf(contractedRateUnit);
+        this.issueDate = issueDate;
+        this.accrualStartDate = accrualStartDate;
         this.maturityDate = maturityDate;
+        this.couponPaymentsPerYear = couponPaymentsPerYear;
         this.dayCountConvention = dayCountConvention;
         this.amortizationType = amortizationType;
     }
@@ -264,7 +282,10 @@ public class InvestmentLot {
     public String getIndexer() { return indexer; }
     public BigDecimal getContractedRate() { return contractedRate; }
     public ContractedRateUnit getContractedRateUnit() { return contractedRateUnit; }
+    public LocalDate getIssueDate() { return issueDate; }
+    public LocalDate getAccrualStartDate() { return accrualStartDate; }
     public LocalDate getMaturityDate() { return maturityDate; }
+    public Integer getCouponPaymentsPerYear() { return couponPaymentsPerYear; }
     public String getDayCountConvention() { return dayCountConvention; }
     public String getAmortizationType() { return amortizationType; }
 }
