@@ -122,6 +122,9 @@ public record FixedIncomeContractTerms(
             } catch (ArithmeticException exception) {
                 throw new IllegalArgumentException("Pre-fixed rate cannot have more than 10 decimal places");
             }
+            if (preFixedRatePercent.precision() - preFixedRatePercent.scale() > 8) {
+                throw new IllegalArgumentException("Pre-fixed rate exceeds the supported precision");
+            }
         }
         if (yieldDayBasis != null && !Set.of("BUSINESS_DAYS", "CALENDAR_DAYS").contains(yieldDayBasis)) {
             throw new IllegalArgumentException("Yield day basis must be BUSINESS_DAYS or CALENDAR_DAYS");
