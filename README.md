@@ -99,12 +99,23 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Responsive React and TypeScript frontend.
 - Financial dashboard, account management, transfers, and transaction history.
 - JUnit and Testcontainers integration tests.
-- GitHub Actions CI/CD.
+- GitHub Actions CI/CD: backend tests and frontend build run on pushes and pull requests; successful pushes to `main` deploy the frontend to Cloudflare Workers.
 - Backend deployment on Render.
 - Frontend deployment on Cloudflare Workers.
 - PostgreSQL hosting with Neon.
+- Cloudflare Workers observability enabled for Worker logs, invocation logs, traces, and runtime issues (edge layer only).
 
 **Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
+
+### Edge Observability — Cloudflare Workers
+
+Cloudflare Workers observability is enabled in `frontend/wrangler.jsonc`:
+- Worker logs and invocation logs, with persistence enabled.
+- Worker traces, with persistence enabled.
+- Runtime issue reporting.
+- Query-string redaction for observability data.
+
+This covers the Cloudflare edge Worker. It does **not** mean the Spring Boot backend is already instrumented with OpenTelemetry, nor that Jaeger, Prometheus, or Grafana are deployed.
 
 ### Verified Kafka Event Flows
 
@@ -166,7 +177,7 @@ LedgerFlow currently follows a modular monolithic architecture. Business domains
                  Inbox / Projections
 ```
 
-The modular monolith keeps domain boundaries clear while preserving transactional consistency and avoiding premature distributed-system complexity.
+The modular monolith keeps domain boundaries clear while preserving transactional consistency and avoiding premature distributed-system complexity. The diagram is a logical view of modules inside one deployable backend, not a set of independently deployed services.
 
 ### Event-Driven Processing
 
@@ -289,16 +300,16 @@ Before extracting a service, the project must establish clear domain ownership, 
 - GitHub Actions — CI/CD
 - GitHub — source control
 
-### Planned Observability
-- OpenTelemetry
-- Micrometer Tracing
-- OTLP exporters
-- OpenTelemetry Collector
-- Jaeger
-- Prometheus
-- Grafana
+### Backend Observability — Planned
+- OpenTelemetry instrumentation through Spring Boot Actuator and Micrometer Observation/Tracing.
+- HTTP and database tracing.
+- Kafka producer/consumer tracing and context propagation.
+- OTLP export through an OpenTelemetry Collector.
+- Jaeger for distributed trace storage and investigation.
+- Prometheus metrics collection.
+- Grafana dashboards and alerting.
 
-OpenTelemetry and the observability stack are planned; they should not be considered implemented until instrumentation and telemetry export have been verified.
+Backend observability remains planned until instrumentation, export, and end-to-end telemetry have been verified. Cloudflare Worker observability is already enabled separately.
 
 ## Implemented Functional Domains
 
@@ -501,7 +512,8 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Expanded failure-injection and recovery testing.
 
 ### Phase 6 — Observability and Reliability
-- [ ] OpenTelemetry instrumentation.
+- [x] Enable Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
+- [ ] OpenTelemetry instrumentation in the Spring Boot backend.
 - [ ] HTTP distributed tracing.
 - [ ] PostgreSQL instrumentation.
 - [ ] Kafka producer and consumer tracing.
@@ -639,6 +651,8 @@ npm run build
 ```
 
 ## Deployment
+
+The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. The backend is hosted separately on Render.
 
 | Component | Platform |
 |---|---|
