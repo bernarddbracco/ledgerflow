@@ -27,3 +27,21 @@ groups:
         annotations:
           summary: "LedgerFlow OpenTelemetry Collector is unavailable"
           description: "Prometheus cannot scrape the OpenTelemetry Collector."
+
+      - alert: LedgerFlowKafkaDeliveryRetries
+        expr: increase(ledgerflow_kafka_delivery_retry_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LedgerFlow Kafka consumer is retrying records"
+          description: "More than ten record delivery failures occurred during the last five minutes."
+
+      - alert: LedgerFlowDeadLetterPublicationFailure
+        expr: increase(ledgerflow_kafka_dlt_publish_failure_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LedgerFlow failed to publish a Dead Letter record"
+          description: "A Kafka Dead Letter Topic publication failed during the last five minutes."
