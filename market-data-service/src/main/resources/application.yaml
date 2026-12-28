@@ -90,10 +90,22 @@ app:
     topic: ${KAFKA_MARKET_DATA_TOPIC:ledgerflow.domain-events}
     enabled: ${MARKET_DATA_KAFKA_ENABLED:false}
   imports:
-    scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:false}
+    scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:true}
   market-data:
     import-token: ${MARKET_DATA_IMPORT_TOKEN:}
+    cvm:
+      metadata-url: ${MARKET_DATA_CVM_METADATA_URL:https://dados.cvm.gov.br/api/3/action/package_show?id=fi-doc-inf_diario}
+      enabled: ${MARKET_DATA_CVM_ENABLED:true}
+      cron: ${MARKET_DATA_CVM_CRON:0 15 9 * * MON-SAT}
+    bcb-sgs:
+      base-url: ${MARKET_DATA_BCB_SGS_BASE_URL:https://www3.bcb.gov.br/sgspub/rest/odata}
+      series-code-field: ${MARKET_DATA_BCB_SERIES_CODE_FIELD:CodigoSerie}
+      reference-date-field: ${MARKET_DATA_BCB_REFERENCE_DATE_FIELD:Data}
+      value-field: ${MARKET_DATA_BCB_VALUE_FIELD:Valor}
+      page-size: ${MARKET_DATA_BCB_PAGE_SIZE:1000}
+      enabled: ${MARKET_DATA_BCB_ENABLED:true}
+      cron: ${MARKET_DATA_BCB_CRON:0 30 9 * * MON-FRI}
     treasury-direct:
       metadata-url: ${MARKET_DATA_TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
-      enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:false}
+      enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:true}
       cron: ${MARKET_DATA_TREASURY_DIRECT_CRON:0 0 9 * * MON-FRI}
