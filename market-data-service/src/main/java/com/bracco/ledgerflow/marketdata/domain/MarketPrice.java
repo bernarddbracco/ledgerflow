@@ -83,14 +83,14 @@ public class MarketPrice {
                 || !priceType.equals(newPriceType)
                 || !effectiveAt.equals(newEffectiveAt)
                 || (methodology == null ? newMethodology != null : !methodology.equals(newMethodology));
+        this.observedAt = newObservedAt;
+        this.providerReference = newProviderReference;
         if (!changed) return false;
         this.price = newPrice;
         this.currency = newCurrency;
         this.priceType = newPriceType;
         this.methodology = newMethodology;
         this.effectiveAt = newEffectiveAt;
-        this.observedAt = newObservedAt;
-        this.providerReference = newProviderReference;
         return true;
     }
 
