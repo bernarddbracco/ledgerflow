@@ -557,7 +557,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Prometheus operational alert rules for HTTP, Outbox, Kafka, Collector, and remote-write health.
 - [x] Grafana Cloud hosted trace and metrics export configuration for the Render backend.
 - [x] Production trace sampling configured at 100% for the current validation phase.
-- [ ] Verify representative production traces end to end in Grafana Cloud and validate span coverage.
+- [x] Verify representative production traces end to end in Grafana Cloud and validate span coverage.
 - [ ] Configure Alertmanager notification routing and delivery channels.
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 
