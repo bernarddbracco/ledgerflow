@@ -9,6 +9,7 @@ import com.bracco.ledgerflow.portfolio.PortfolioRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
+import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -42,8 +43,48 @@ class MarketPriceProjectionIntegrationTest {
     @Autowired private PortfolioPositionRepository positions;
     @Autowired private InstrumentService instruments;
     @Autowired private MarketPriceProjectionService projection;
+    @Autowired private EconomicIndicatorProjectionService indicatorProjection;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+
+
+    @Test
+    void projectsAndCorrectsOfficialEconomicIndicatorObservationsIdempotently() throws Exception {
+        var first = json.readTree("""
+                {"data":{
+                  "canonicalCode":"BR:BCB:IPCA_MONTHLY",
+                  "indicatorName":"Índice nacional de preços ao consumidor-amplo (IPCA)",
+                  "providerCode":"BCB_SGS",
+                  "sourceRecordKey":"433|2026-11-01",
+                  "referenceDate":"2026-11-01",
+                  "value":"0.36",
+                  "unit":"% a.m.",
+                  "observedAt":"2026-12-28T18:00:00Z"
+                }}
+                """);
+        var correction = json.readTree("""
+                {"data":{
+                  "canonicalCode":"BR:BCB:IPCA_MONTHLY",
+                  "indicatorName":"Índice nacional de preços ao consumidor-amplo (IPCA)",
+                  "providerCode":"BCB_SGS",
+                  "sourceRecordKey":"433|2026-11-01",
+                  "referenceDate":"2026-11-01",
+                  "value":"0.37",
+                  "unit":"% a.m.",
+                  "observedAt":"2026-12-28T18:10:00Z"
+                }}
+                """);
+
+        indicatorProjection.applyMarketIndicatorObservationUpdated(first);
+        indicatorProjection.applyMarketIndicatorObservationUpdated(correction);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from market_data_indicator_observations where provider_code = 'BCB_SGS'",
+                Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select value from market_data_indicator_observations where source_record_key = '433|2026-11-01'",
+                BigDecimal.class)).isEqualByComparingTo("0.37");
+    }
 
     @Test
     void mapsTesouroProviderIdentifierToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
