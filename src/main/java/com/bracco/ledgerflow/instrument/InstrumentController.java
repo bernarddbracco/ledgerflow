@@ -40,6 +40,7 @@ public class InstrumentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InstrumentResponse create(@Valid @RequestBody CreateInstrumentRequest request) {
+        if (request.assetClass() == AssetClass.FIXED_INCOME) throw new IllegalArgumentException("Register fixed-income securities through the bond catalog endpoint");
         return InstrumentResponse.from(instrumentService.create(
                 request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
@@ -81,6 +82,7 @@ public class InstrumentController {
             @AuthenticationPrincipal Object principal) {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         var official = instrumentService.getById(id);
+        if (official.getAssetClass() == AssetClass.FIXED_INCOME || request.assetClass() == AssetClass.FIXED_INCOME) throw new IllegalArgumentException("Manage fixed-income securities through the bond catalog endpoint");
         var updated = instrumentService.update(
                 id, request.code(), official.getName(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),

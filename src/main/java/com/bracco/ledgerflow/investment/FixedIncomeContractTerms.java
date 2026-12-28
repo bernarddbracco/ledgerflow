@@ -6,8 +6,9 @@ import java.time.LocalDate;
 import java.util.Set;
 
 /**
- * Contractual terms supplied at acquisition time. These values are stored on the
- * resulting investment lot; they are not used for yield or valuation calculations.
+ * Shared validation and normalization for fixed-income contractual terms.
+ * New canonical terms are stored on the Bond master record; the legacy lot fields
+ * remain only to preserve historical records.
  */
 public record FixedIncomeContractTerms(
         String indexer,

@@ -45,6 +45,9 @@ public class Portfolio {
     @Column(name = "base_currency", nullable = false, length = 3)
     private String baseCurrency;
 
+    @Column(name = "country_code", length = 2)
+    private String countryCode;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "default_lot_allocation_method", nullable = false, length = 20)
     private LotAllocationMethod defaultLotAllocationMethod = LotAllocationMethod.FIFO;
@@ -71,7 +74,7 @@ public class Portfolio {
     }
 
     public Portfolio(String name, String normalizedName, String description, String baseCurrency, User owner) {
-        this(name, normalizedName, description, baseCurrency, owner, null);
+        this(name, normalizedName, description, baseCurrency, null, owner, null);
     }
 
     public Portfolio(
@@ -81,10 +84,16 @@ public class Portfolio {
             String baseCurrency,
             User owner,
             Investor investor) {
+        this(name, normalizedName, description, baseCurrency, null, owner, investor);
+    }
+
+    public Portfolio(String name, String normalizedName, String description, String baseCurrency,
+            String countryCode, User owner, Investor investor) {
         this.name = name;
         this.normalizedName = normalizedName;
         this.description = description;
         this.baseCurrency = baseCurrency;
+        this.countryCode = countryCode;
         this.owner = owner;
         this.investor = investor;
         this.status = PortfolioStatus.ACTIVE;
@@ -111,6 +120,11 @@ public class Portfolio {
         this.description = description;
     }
 
+    public void updateCountryCode(String countryCode) {
+        if (this.status == PortfolioStatus.ARCHIVED) throw new PortfolioArchivedException();
+        this.countryCode = countryCode;
+    }
+
     public void archive() {
         this.status = PortfolioStatus.ARCHIVED;
     }
@@ -120,6 +134,7 @@ public class Portfolio {
     public String getNormalizedName() { return normalizedName; }
     public String getDescription() { return description; }
     public String getBaseCurrency() { return baseCurrency; }
+    public String getCountryCode() { return countryCode; }
     public PortfolioStatus getStatus() { return status; }
     public LotAllocationMethod getDefaultLotAllocationMethod() { return defaultLotAllocationMethod; }
     public User getOwner() { return owner; }

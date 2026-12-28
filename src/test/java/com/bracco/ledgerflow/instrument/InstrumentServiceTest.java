@@ -45,7 +45,8 @@ class InstrumentServiceTest {
 
     @Test
     void shouldCreateInstrumentWithBRLAndNormalizedCode() {
-        when(repository.findByNormalizedCode("tesouro.selic.2029")).thenReturn(Optional.empty());
+        when(repository.findByNormalizedCodeAndMaturityDate(
+                "tesouro.selic.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -57,14 +58,58 @@ class InstrumentServiceTest {
                 null,
                 "Tesouro Nacional",
                 null,
-                null
+                java.time.LocalDate.of(2029, 1, 1)
         );
 
         assertEquals("TESOURO.SELIC.2029", instrument.getCode());
         assertEquals("tesouro.selic.2029", instrument.getNormalizedCode());
         assertEquals("BRL", instrument.getCurrency());
         assertEquals(AssetClass.FIXED_INCOME, instrument.getAssetClass());
+        assertEquals(java.time.LocalDate.of(2029, 1, 1), instrument.getMaturityDate());
         assertEquals(InstrumentStatus.ACTIVE, instrument.getStatus());
+    }
+
+
+    @Test
+    void shouldAllowTheSameBondCodeWithDifferentMaturityDates() {
+        when(repository.findByNormalizedCodeAndMaturityDate(
+                "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.empty());
+        when(repository.findByNormalizedCodeAndMaturityDate(
+                "ntnb", java.time.LocalDate.of(2035, 5, 15))).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(InvestmentInstrument.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        InvestmentInstrument first = instrumentService.create(
+                "NTNB", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2030, 5, 15));
+        InvestmentInstrument second = instrumentService.create(
+                "NTNB", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2035, 5, 15));
+
+        assertEquals(first.getNormalizedCode(), second.getNormalizedCode());
+        assertEquals(java.time.LocalDate.of(2030, 5, 15), first.getMaturityDate());
+        assertEquals(java.time.LocalDate.of(2035, 5, 15), second.getMaturityDate());
+        org.junit.jupiter.api.Assertions.assertNotEquals(first.getId(), second.getId());
+    }
+
+    @Test
+    void shouldReuseBondOnlyWhenBothCodeAndMaturityMatch() {
+        InvestmentInstrument existing = new InvestmentInstrument(
+                "NTNB", "ntnb", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2030, 5, 15));
+        when(repository.findByNormalizedCodeAndMaturityDate(
+                "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.of(existing));
+
+        assertSame(existing, instrumentService.create(
+                "NTNB", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2030, 5, 15)));
+    }
+
+    @Test
+    void shouldRequireMaturityDateForFixedIncomeBondIdentity() {
+        assertThrows(IllegalArgumentException.class, () -> instrumentService.create(
+                "NTNB", "Tesouro IPCA+", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "B3", null));
     }
 
     @Test
@@ -72,7 +117,7 @@ class InstrumentServiceTest {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
-        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr4", AssetClass.FIXED_INCOME)).thenReturn(Optional.of(existing));
 
         assertSame(existing, instrumentService.create(
                 "petr4", "Petrobras PN", AssetClass.EQUITY,
@@ -83,7 +128,7 @@ class InstrumentServiceTest {
     void shouldRejectConflictingIsinForTheSameCode() {
         var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
                 AssetClass.EQUITY, "BRL", "BRPETRACNPR6", null, "B3", null);
-        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr4", AssetClass.FIXED_INCOME)).thenReturn(Optional.of(existing));
         assertThrows(InstrumentAlreadyExistsException.class, () -> instrumentService.create(
                 "PETR4", "Other", AssetClass.EQUITY, "BRL", "BROTHERACN12", null, "B3", null));
     }
@@ -205,7 +250,8 @@ class InstrumentServiceTest {
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
         when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
-        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr4", AssetClass.FIXED_INCOME))
+                .thenReturn(Optional.of(existing));
         when(repository.saveAndFlush(existing)).thenReturn(existing);
 
         InvestmentInstrument updated = instrumentService.update(

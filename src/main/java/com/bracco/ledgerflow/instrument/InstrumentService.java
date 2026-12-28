@@ -68,7 +68,12 @@ public class InstrumentService {
         boolean hasCode = code != null && !code.isBlank();
         if (!hasCode && isin != null && !isin.isBlank()) code = "ISIN-" + isin.trim();
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
-        var byCode = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+        if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
+            throw new IllegalArgumentException("Fixed-income bonds require a maturity date");
+        }
+        var byCode = data.assetClass() == AssetClass.FIXED_INCOME
+                ? repository.findByNormalizedCodeAndMaturityDate(data.normalizedCode(), data.maturityDate())
+                : findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
         var byIsin = data.isin() == null ? java.util.Optional.<InvestmentInstrument>empty()
                 : findIdentity(InstrumentIdentifier.Kind.ISIN, data.isin());
         if (byCode.isPresent() && byIsin.isPresent()
@@ -79,7 +84,14 @@ public class InstrumentService {
         if (matched.isPresent()) {
             var instrument = matched.get();
             checkIsinCompatible(instrument, data.isin());
-            if (hasCode) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
+                    && (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
+                    || !instrument.getNormalizedCode().equals(data.normalizedCode()))) {
+                throw new InstrumentAlreadyExistsException(data.code());
+            }
+            if (hasCode && data.assetClass() != AssetClass.FIXED_INCOME) {
+                registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            }
             if (data.isin() != null) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.ISIN, data.isin());
             return instrument;
         }
@@ -88,7 +100,9 @@ public class InstrumentService {
                     data.code(), data.normalizedCode(), data.name(), data.assetClass(),
                     data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate(),
                     data.futuresPointValue(), data.fundType()));
-            registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (data.assetClass() != AssetClass.FIXED_INCOME) {
+                registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            }
             if (data.isin() != null) registerIdentifier(instrument.getId(), InstrumentIdentifier.Kind.ISIN, data.isin());
             return instrument;
         } catch (DataIntegrityViolationException exception) {
@@ -143,8 +157,20 @@ public class InstrumentService {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
-        if (!instrument.getCode().equals(data.code())) {
-            throw new IllegalArgumentException("Instrument code cannot be changed after creation");
+        if (!instrument.getCode().equals(data.code())) throw new IllegalArgumentException("Instrument code cannot be changed after creation");
+        boolean completingLegacyBond = instrument.getAssetClass() == AssetClass.FIXED_INCOME
+                && instrument.getMaturityDate() == null && data.maturityDate() != null
+                && data.assetClass() == AssetClass.FIXED_INCOME
+                && instrument.getNormalizedCode().equals(data.normalizedCode());
+        if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
+                && (data.assetClass() != AssetClass.FIXED_INCOME
+                || !instrument.getNormalizedCode().equals(data.normalizedCode())
+                || (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
+                && !completingLegacyBond))) {
+            throw new IllegalArgumentException("Bond code and maturity date are its identity and cannot be changed");
+        }
+        if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
+            throw new IllegalArgumentException("Fixed-income bonds require a maturity date");
         }
         if (!instrument.getCurrency().equals(data.currency())
                 && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
@@ -153,9 +179,11 @@ public class InstrumentService {
         }
         ensureUnique(data, id);
         checkIsinCompatible(instrument, data.isin());
-        var codeIdentity = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
-        if (codeIdentity.isPresent() && !codeIdentity.get().getId().equals(id)) {
-            throw new InstrumentAlreadyExistsException(data.code());
+        if (data.assetClass() != AssetClass.FIXED_INCOME) {
+            var codeIdentity = findIdentity(InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (codeIdentity.isPresent() && !codeIdentity.get().getId().equals(id)) {
+                throw new InstrumentAlreadyExistsException(data.code());
+            }
         }
         if (data.isin() != null) {
             var isinIdentity = findIdentity(InstrumentIdentifier.Kind.ISIN, data.isin());
@@ -169,7 +197,9 @@ public class InstrumentService {
                     data.currency(), data.isin(), data.issuer(), data.exchange(), data.maturityDate(),
                     data.futuresPointValue(), data.fundType());
             var saved = repository.saveAndFlush(instrument);
-            registerIdentifier(id, InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            if (data.assetClass() != AssetClass.FIXED_INCOME) {
+                registerIdentifier(id, InstrumentIdentifier.Kind.CODE, data.normalizedCode());
+            }
             if (data.isin() != null) registerIdentifier(id, InstrumentIdentifier.Kind.ISIN, data.isin());
             return saved;
         } catch (DataIntegrityViolationException exception) {
@@ -293,7 +323,10 @@ public class InstrumentService {
     }
 
     private void ensureUnique(InstrumentData data, UUID currentId) {
-        repository.findByNormalizedCode(data.normalizedCode()).ifPresent(existing -> {
+        java.util.Optional<InvestmentInstrument> existingCode = data.assetClass() == AssetClass.FIXED_INCOME
+                ? repository.findByNormalizedCodeAndMaturityDate(data.normalizedCode(), data.maturityDate())
+                : repository.findByNormalizedCodeAndAssetClassNot(data.normalizedCode(), AssetClass.FIXED_INCOME);
+        existingCode.ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
                 throw new InstrumentAlreadyExistsException(data.code());
             }
@@ -311,7 +344,8 @@ public class InstrumentService {
         var identifier = identifiers.findByKindAndNormalizedValue(kind, value);
         if (identifier.isPresent()) return repository.findById(identifier.get().getInstrumentId());
         return kind == InstrumentIdentifier.Kind.CODE
-                ? repository.findByNormalizedCode(value) : repository.findByIsin(value);
+                ? repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME)
+                : repository.findByIsin(value);
     }
 
     private void checkIsinCompatible(InvestmentInstrument instrument, String isin) {
@@ -352,7 +386,7 @@ public class InstrumentService {
         if (message != null && message.contains("uk_instruments_isin")) {
             return new InstrumentAlreadyExistsException(isin);
         }
-        if (message != null && message.contains("uk_instruments_normalized_code")) {
+        if (message != null && (message.contains("uk_instruments_non_fixed_income_code") || message.contains("uk_instruments_fixed_income_code_maturity"))) {
             return new InstrumentAlreadyExistsException(code);
         }
         return exception;

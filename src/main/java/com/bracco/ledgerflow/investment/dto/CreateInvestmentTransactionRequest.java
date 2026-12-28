@@ -11,60 +11,39 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 public record CreateInvestmentTransactionRequest(
-        @NotNull
-        UUID portfolioId,
-
-        @NotNull
-        UUID instrumentId,
-
-        @NotNull
-        UUID accountId,
-
-        @NotNull
-        InvestmentTransactionSide side,
-
-        @NotNull
-        @DecimalMin("0.00000001")
-        @Digits(integer = 16, fraction = 8)
-        BigDecimal quantity,
-
-        @NotNull
-        @DecimalMin("0.00000001")
-        @Digits(integer = 16, fraction = 8)
-        BigDecimal unitPrice,
-
-        @NotNull
-        @DecimalMin("0.00")
-        @Digits(integer = 16, fraction = 8)
-        BigDecimal fees,
-
-        @NotNull
-        LocalDate tradeDate,
-
-        @NotNull
-        LocalDate settlementDate,
-
+        @NotNull UUID portfolioId,
+        @NotNull UUID instrumentId,
+        @NotNull UUID accountId,
+        @NotNull InvestmentTransactionSide side,
+        @NotNull @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal quantity,
+        @NotNull @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal unitPrice,
+        @NotNull @DecimalMin("0.00") @Digits(integer = 16, fraction = 8) BigDecimal fees,
+        @NotNull LocalDate tradeDate,
+        @NotNull LocalDate settlementDate,
         LotAllocationMethod allocationMethod,
-
-        FixedIncomeContractTerms fixedIncomeTerms,
-
-        @DecimalMin("0.00000001")
-        @Digits(integer = 16, fraction = 8)
-        BigDecimal confirmedShortQuantity
+        @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal confirmedShortQuantity
 ) {
+    /**
+     * Compatibility constructor for older internal callers. Contractual bond terms are
+     * deliberately ignored here because they belong to the bond master record.
+     */
+    @Deprecated
     public CreateInvestmentTransactionRequest(
-            UUID portfolioId,
-            UUID instrumentId,
-            InvestmentTransactionSide side,
-            BigDecimal quantity,
-            BigDecimal unitPrice,
-            BigDecimal fees,
-            LocalDate tradeDate,
-            LocalDate settlementDate,
-            LotAllocationMethod allocationMethod,
-            FixedIncomeContractTerms fixedIncomeTerms,
-            BigDecimal confirmedShortQuantity) {
+            UUID portfolioId, UUID instrumentId, UUID accountId, InvestmentTransactionSide side,
+            BigDecimal quantity, BigDecimal unitPrice, BigDecimal fees, LocalDate tradeDate,
+            LocalDate settlementDate, LotAllocationMethod allocationMethod,
+            FixedIncomeContractTerms ignoredTerms, BigDecimal confirmedShortQuantity) {
+        this(portfolioId, instrumentId, accountId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity);
+    }
+
+    @Deprecated
+    public CreateInvestmentTransactionRequest(
+            UUID portfolioId, UUID instrumentId, InvestmentTransactionSide side,
+            BigDecimal quantity, BigDecimal unitPrice, BigDecimal fees, LocalDate tradeDate,
+            LocalDate settlementDate, LotAllocationMethod allocationMethod,
+            FixedIncomeContractTerms ignoredTerms, BigDecimal confirmedShortQuantity) {
         this(portfolioId, instrumentId, null, side, quantity, unitPrice, fees,
-                tradeDate, settlementDate, allocationMethod, fixedIncomeTerms, confirmedShortQuantity);
+                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity);
     }
 }

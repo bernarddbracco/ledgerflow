@@ -27,19 +27,21 @@ public class PortfolioService {
 
     @Transactional
     public Portfolio create(String name, String description, String baseCurrency, User owner) {
-        return create(name, description, baseCurrency, null, owner);
+        return create(name, description, baseCurrency, "BR", null, owner);
+    }
+
+    @Transactional
+    public Portfolio create(String name, String description, String baseCurrency, UUID investorId, User owner) {
+        return create(name, description, baseCurrency, "BR", investorId, owner);
     }
 
     @Transactional
     public Portfolio create(
-            String name,
-            String description,
-            String baseCurrency,
-            UUID investorId,
-            User owner) {
+            String name, String description, String baseCurrency, String countryCode, UUID investorId, User owner) {
         requireOwner(owner);
         String normalizedName = normalizeName(name);
         String normalizedCurrency = normalizeCurrency(baseCurrency);
+        String normalizedCountry = normalizeCountryCode(countryCode);
 
         Investor investor = null;
         if (investorId != null) {
@@ -57,13 +59,20 @@ public class PortfolioService {
 
         try {
             return portfolioRepository.saveAndFlush(
-                    new Portfolio(normalizedName, normalizedKey, normalizeDescription(description), normalizedCurrency, owner, investor));
+                    new Portfolio(normalizedName, normalizedKey, normalizeDescription(description), normalizedCurrency, normalizedCountry, owner, investor));
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_portfolios_owner_name")) {
                 throw new PortfolioAlreadyExistsException(normalizedName);
             }
             throw exception;
         }
+    }
+
+    @Transactional
+    public Portfolio updateCountryCode(UUID id, String countryCode, UUID ownerId) {
+        Portfolio portfolio = getById(id, ownerId);
+        portfolio.updateCountryCode(normalizeCountryCode(countryCode));
+        return portfolioRepository.saveAndFlush(portfolio);
     }
 
     @Transactional(readOnly = true)
@@ -142,6 +151,11 @@ public class PortfolioService {
 
     private String normalizedKey(String name) {
         return name.toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeCountryCode(String countryCode) {
+        if (countryCode == null || !countryCode.trim().matches("[A-Za-z]{2}")) throw new IllegalArgumentException("Portfolio country must be a 2-letter ISO 3166-1 alpha-2 code");
+        return countryCode.trim().toUpperCase(Locale.ROOT);
     }
 
     private String normalizeCurrency(String currency) {

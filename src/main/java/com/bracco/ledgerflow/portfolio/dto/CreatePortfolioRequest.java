@@ -16,6 +16,10 @@ public record CreatePortfolioRequest(
         @Pattern(regexp = "[A-Za-z]{3}", message = "Base currency must be a 3-letter ISO code")
         String baseCurrency,
 
+        @NotBlank
+        @Pattern(regexp = "[A-Za-z]{2}", message = "Country must be a 2-letter ISO 3166-1 alpha-2 code")
+        String countryCode,
+
         UUID investorId
 ) {
 }

@@ -90,6 +90,8 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Financial market calendars and reference data -->
+        <dependency><groupId>com.opengamma.strata</groupId><artifactId>strata-basics</artifactId><version>2.12.78</version></dependency>
         <!-- UUID generation -->
         <dependency>
             <groupId>com.github.f4b6a3</groupId>
