@@ -39,7 +39,7 @@ class InstrumentServiceTest {
     @Test
     void shouldCreateInstrumentWithBRLAndNormalizedCode() {
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "TESOURO.SELIC.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
+                "tesouro.selic.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -66,9 +66,9 @@ class InstrumentServiceTest {
     @Test
     void shouldAllowTheSameBondCodeWithDifferentMaturityDates() {
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "NTNB", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.empty());
+                "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.empty());
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "NTNB", java.time.LocalDate.of(2035, 5, 15))).thenReturn(Optional.empty());
+                "ntnb", java.time.LocalDate.of(2035, 5, 15))).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
