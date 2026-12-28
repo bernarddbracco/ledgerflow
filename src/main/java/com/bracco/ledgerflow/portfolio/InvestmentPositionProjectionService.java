@@ -313,6 +313,9 @@ public class InvestmentPositionProjectionService {
         String accrualStart = optionalText(node, "accrualStartDate");
         String maturity = optionalText(node, "maturityDate");
         String couponFrequency = optionalText(node, "couponPaymentsPerYear");
+        String preFixedRate = optionalText(node, "preFixedRatePercent");
+        String yieldDayBasis = optionalText(node, "yieldDayBasis");
+        String yieldRateConvention = optionalText(node, "yieldRateConvention");
         String dayCount = optionalText(node, "dayCountConvention");
         String amortization = optionalText(node, "amortizationType");
         return new FixedIncomeContractTerms(
@@ -323,6 +326,9 @@ public class InvestmentPositionProjectionService {
                 accrualStart == null ? null : java.time.LocalDate.parse(accrualStart),
                 maturity == null ? null : java.time.LocalDate.parse(maturity),
                 couponFrequency == null ? null : Integer.valueOf(couponFrequency),
+                preFixedRate == null ? null : new BigDecimal(preFixedRate),
+                yieldDayBasis,
+                yieldRateConvention,
                 dayCount,
                 amortization
         );
