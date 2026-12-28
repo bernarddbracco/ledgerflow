@@ -139,6 +139,9 @@ class MarketDataPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select records_received from market_data_import_runs where id = ?", Long.class, runId))
                 .isEqualTo(10L);
+        assertThat(jdbc.queryForObject(
+                "select parameters ->> 'month' from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("2026-12");
         assertThat(count("market_data_outbox_events")).isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "select event_type from market_data_outbox_events", String.class))
