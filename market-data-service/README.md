@@ -11,7 +11,7 @@ This directory contains the service foundation only:
 - health/readiness endpoints and OpenTelemetry configuration;
 - Kafka client configuration by environment.
 
-Provider adapters, authenticated import APIs, Outbox/Inbox processing and Core projections are being implemented in subsequent increments. The presence of a provider in the architecture or database model is not evidence that its live integration is active.
+Provider adapters, authenticated import APIs, Inbox processing and Core projections are being implemented in subsequent increments. The presence of a provider in the registry is not evidence that its live integration is active.
 
 ## Boundaries
 
@@ -26,7 +26,7 @@ LedgerFlow Core continues to own:
 - portfolio-specific instrument context and valuation;
 - local projections of market observations required for valuation.
 
-The services must not share tables or use a shared database schema. Core must not make synchronous provider calls. Market Data publishes versioned events; Core consumes them idempotently and maintains its own local projection.
+The services must not share tables or use a shared database schema. Core must not synchronously query provider APIs. Market Data publishes versioned events; Core consumes them idempotently and maintains its own local projection.
 
 ## Local development
 
@@ -59,7 +59,7 @@ Health: `GET /actuator/health`. Liveness and readiness probes are exposed by Act
 | `KAFKA_SECURITY_PROTOCOL` | Kafka security protocol (local default PLAINTEXT) |
 | `KAFKA_SASL_MECHANISM` | Kafka SASL mechanism |
 | `KAFKA_SASL_JAAS_CONFIG` | Kafka SASL configuration; secret, never commit |
-| `KAFKA_MARKET_DATA_TOPIC` | Topic for market-data domain events |
+| `KAFKA_MARKET_DATA_TOPIC` | Kafka topic (defaults to Core's `ledgerflow.domain-events`) |
 | `OTEL_SERVICE_NAME` | Telemetry service name |
 | `OTEL_TRACES_EXPORT_ENABLED` | Enable OTLP trace export |
 | `OTEL_METRICS_EXPORT_ENABLED` | Enable OTLP metrics export |

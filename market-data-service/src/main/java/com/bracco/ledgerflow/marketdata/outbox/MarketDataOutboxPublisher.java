@@ -24,7 +24,7 @@ public class MarketDataOutboxPublisher {
 
     public MarketDataOutboxPublisher(MarketDataOutboxEventRepository repository,
             KafkaTemplate<String, String> kafkaTemplate,
-            @Value("${app.kafka.topic:ledgerflow.market-data}") String topic) {
+            @Value("${app.kafka.topic:ledgerflow.domain-events}") String topic) {
         this.repository = repository;
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
