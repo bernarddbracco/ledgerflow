@@ -18,6 +18,10 @@ public record CreateReferenceIndexRequest(
         @Pattern(regexp = "^(DAILY|MONTHLY)$")
         String periodicity,
 
+        @NotBlank
+        @Pattern(regexp = "^(PERIOD_RATE|ANNUALIZED_RATE)$")
+        String rateBasis,
+
         Boolean referencePreviousMonth,
 
         @Size(max = 80)
