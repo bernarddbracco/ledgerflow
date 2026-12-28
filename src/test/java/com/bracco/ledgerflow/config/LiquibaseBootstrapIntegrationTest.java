@@ -51,7 +51,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(tableExists("reference_indices"));
         assertTrue(tableExists("reference_index_observations"));
-        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM reference_indices WHERE code = 'CDI'", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM reference_indices WHERE code = 'CDI' AND rate_basis = 'ANNUALIZED_RATE'", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM reference_indices WHERE code = 'IPCA' AND reference_previous_month = TRUE", Integer.class));
         assertTrue(columnExists("portfolio_cash_ledger_entries", "actor"));
         assertTrue(columnExists("portfolio_cash_ledger_entries", "reason"));
