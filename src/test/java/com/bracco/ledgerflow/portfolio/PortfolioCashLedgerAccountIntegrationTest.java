@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -43,12 +44,30 @@ class PortfolioCashLedgerAccountIntegrationTest {
     @Autowired UserRepository users;
     @Autowired PortfolioRepository portfolios;
     @Autowired AccountRepository accounts;
+    @Autowired JdbcTemplate jdbcTemplate;
     @Autowired FinancialInstitutionRepository institutions;
     @Autowired PortfolioCashLedgerService cashLedger;
     @Autowired InvestmentInstrumentRepository instruments;
     @Autowired InvestmentTransactionRepository transactions;
     @Autowired InvestmentPositionProjectionService projections;
     @Autowired JsonMapper jsonMapper;
+
+    @Test
+    void shouldAssignOtherInstitutionWhenAccountIsPersistedWithoutInstitution() {
+        User owner = users.saveAndFlush(new User("Default institution owner", null));
+        Account account = accounts.saveAndFlush(new Account(
+                "ACC-" + UUID.randomUUID(), "Default institution owner",
+                BigDecimal.ZERO.setScale(2), owner, null, "BRL", AccountType.CHECKING));
+
+        String catalogKey = jdbcTemplate.queryForObject("""
+                SELECT institution.catalog_key
+                  FROM accounts account
+                  JOIN financial_institutions institution ON institution.id = account.institution_id
+                 WHERE account.id = ?
+                """, String.class, account.getId());
+
+        assertThat(catalogKey).isEqualTo("OTHER");
+    }
 
     @Test
     void shouldPersistSourceAndDestinationAccountsOnCashEntries() {
