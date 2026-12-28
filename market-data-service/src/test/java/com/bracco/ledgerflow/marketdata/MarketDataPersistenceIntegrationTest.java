@@ -130,7 +130,7 @@ class MarketDataPersistenceIntegrationTest {
 
     @Test
     void recordsImportRunCompletionAndPublishesAuditEvent() {
-        UUID runId = importRuns.start("CVM", "FUND_NAV", "{\"month\":\"2026-12\"}", "integration-test");
+        UUID runId = importRuns.start("CVM", "FUND_NAV", Map.of("month", "2026-12"), "integration-test");
         importRuns.complete(runId, 10, 8, 1, 1, 0);
 
         assertThat(jdbc.queryForObject(
