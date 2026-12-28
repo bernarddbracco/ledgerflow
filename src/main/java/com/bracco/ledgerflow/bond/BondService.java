@@ -226,11 +226,16 @@ public class BondService {
         }
         String basis = request.amortizationBasis().trim().toUpperCase();
         if (!AMORTIZATION_BASES.contains(basis)) throw new IllegalArgumentException("Unsupported amortization basis");
-        var previous = jdbc.queryForMap("""
-                SELECT coupon_number, payment_date, amortization_percent, amortization_basis, interest_reincorporated
-                FROM public.bond_coupon_schedule
-                WHERE id = ? AND code = ? AND maturity_date = ?
-                """, couponId, code, maturityDate);
+        java.util.Map<String, Object> previous;
+        try {
+            previous = jdbc.queryForMap("""
+                    SELECT coupon_number, payment_date, amortization_percent, amortization_basis, interest_reincorporated
+                    FROM public.bond_coupon_schedule
+                    WHERE id = ? AND code = ? AND maturity_date = ?
+                    """, couponId, code, maturityDate);
+        } catch (EmptyResultDataAccessException exception) {
+            throw new BondCouponNotFoundException(couponId);
+        }
         int couponNumber = ((Number) previous.get("coupon_number")).intValue();
         Integer lastCouponNumber = jdbc.queryForObject("""
                 SELECT MAX(coupon_number) FROM public.bond_coupon_schedule
