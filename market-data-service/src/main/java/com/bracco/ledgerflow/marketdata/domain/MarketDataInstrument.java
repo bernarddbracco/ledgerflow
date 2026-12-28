@@ -26,10 +26,10 @@ public class MarketDataInstrument {
     @Column(nullable = false, length = 250)
     private String name;
 
-    @Column(nullable = false, length = 3)
+    @Column(nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency;
 
-    @Column(length = 12)
+    @Column(length = 12, columnDefinition = "char(12)")
     private String isin;
 
     @Column(nullable = false, length = 20)
