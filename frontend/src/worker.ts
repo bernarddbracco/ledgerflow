@@ -2,8 +2,9 @@ interface Env {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
-  BACKEND_ORIGIN: string;
 }
+
+const BACKEND_ORIGIN = 'https://ledgerflow-x1x4.onrender.com';
 
 const PROXY_PATHS = [
   '/api',
@@ -38,7 +39,7 @@ export default {
 
     const backendUrl = new URL(
       `${url.pathname}${url.search}`,
-      env.BACKEND_ORIGIN,
+      BACKEND_ORIGIN,
     );
 
     try {
