@@ -103,4 +103,26 @@ class BondPaymentScheduleGeneratorTest {
 
         assertTrue(schedule.isEmpty());
     }
+
+    @Test
+    void anchorsCouponDatesToIssueDateWhenAccrualStartsLater() {
+        List<BondCouponInput> schedule = BondPaymentScheduleGenerator.generate(
+                LocalDate.of(2026, 3, 15), LocalDate.of(2026, 4, 1),
+                LocalDate.of(2027, 3, 15), 4, "PERIODIC_INTEREST", "ISSUE_VALUE");
+        assertEquals(List.of(LocalDate.of(2026, 6, 15), LocalDate.of(2026, 9, 15),
+                LocalDate.of(2026, 12, 15), LocalDate.of(2027, 3, 15)),
+                schedule.stream().map(BondCouponInput::paymentDate).toList());
+    }
+
+    @Test
+    void preservesEndOfMonthCouponDatesAcrossShortMonths() {
+        List<BondCouponInput> schedule = BondPaymentScheduleGenerator.generate(
+                LocalDate.of(2026, 1, 31), LocalDate.of(2026, 1, 31),
+                LocalDate.of(2026, 7, 31), 12, "PERIODIC_INTEREST", "ISSUE_VALUE");
+        assertEquals(List.of(LocalDate.of(2026, 2, 28), LocalDate.of(2026, 3, 31),
+                LocalDate.of(2026, 4, 30), LocalDate.of(2026, 5, 31),
+                LocalDate.of(2026, 6, 30), LocalDate.of(2026, 7, 31)),
+                schedule.stream().map(BondCouponInput::paymentDate).toList());
+    }
+
 }
