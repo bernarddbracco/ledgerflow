@@ -5,12 +5,12 @@ import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@org.springframework.boot.autoconfigure.condition.ConditionalOnExpression("\${app.imports.scheduling-enabled:false} && \${app.market-data.b3-cotahist.file-enabled:false}")
+@ConditionalOnExpression("${app.imports.scheduling-enabled:false} && ${app.market-data.b3-cotahist.file-enabled:false}")
 public class B3CotahistScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(B3CotahistScheduler.class);
