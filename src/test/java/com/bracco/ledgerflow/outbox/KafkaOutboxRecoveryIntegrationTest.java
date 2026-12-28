@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -59,6 +61,8 @@ class KafkaOutboxRecoveryIntegrationTest {
     @Autowired JsonMapper json;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ObservationRegistry observationRegistry;
+    @Autowired MeterRegistry meterRegistry;
 
     @Test
     void retriesAfterARealConnectionFailureAndDeduplicatesKafkaDeliveries() throws Exception {
@@ -104,7 +108,7 @@ class KafkaOutboxRecoveryIntegrationTest {
                     "127.0.0.1:" + unavailable.getLocalPort());
             var factory = new DefaultKafkaProducerFactory<String, String>(producerConfig);
             var template = new KafkaTemplate<>(factory);
-            var publisher = new OutboxPublisherService(events, template, topic);
+            var publisher = new OutboxPublisherService(events, template, topic, observationRegistry, meterRegistry);
             events.saveAndFlush(new OutboxEvent(id, "test", id.toString(), "test.recovery",
                     1, payload, Instant.now().minusSeconds(10)));
             try {
