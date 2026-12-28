@@ -6,6 +6,7 @@ import {
   CheckCircle2
 } from 'lucide-react'
 import { apiFetch } from '../api'
+import { useI18n } from '../i18n'
 
 interface Account {
   id: string
@@ -28,6 +29,7 @@ export default function Transfers({
   apiBaseUrl,
   onTransferSuccess,
 }: TransfersProps) {
+  const { t } = useI18n()
   const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
   const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
     try {
@@ -219,7 +221,7 @@ export default function Transfers({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">Transfers</h2>
+        <h2 className="text-2xl font-bold text-slate-900">{t("Transfers")}</h2>
         <p className="mt-1 text-sm text-slate-500">
           Move funds securely between LedgerFlow accounts.
         </p>
@@ -232,7 +234,7 @@ export default function Transfers({
               <ArrowDownUp size={24} />
             </div>
             <div>
-              <h3 className="text-lg font-bold">New Transfer</h3>
+              <h3 className="text-lg font-bold">{t("New Transfer")}</h3>
               <p className="text-sm text-slate-500">
                 Select the accounts and enter the amount.
               </p>
@@ -255,7 +257,7 @@ export default function Transfers({
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
-                <option value="">Select source account</option>
+                <option value="">{t("Select source account")}</option>
                 {accounts.map(account => (
                   <option key={account.id} value={account.id}>
                     {account.accountHolder} — {account.accountNumber} · {account.currency}
@@ -293,7 +295,7 @@ export default function Transfers({
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
-                <option value="">Select destination account</option>
+                <option value="">{t("Select destination account")}</option>
                 {accounts
                   .filter(account => account.id !== sourceAccountId && (!sourceAccount || account.currency === sourceAccount.currency))
                   .map(account => (

@@ -39,6 +39,8 @@ import {
 import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
 import { apiFetch } from './api'
+import { getIntlLocale, useI18n } from './i18n'
+import LanguageSwitcher from './components/LanguageSwitcher'
 
 type Account = {
   id: string
@@ -110,21 +112,21 @@ const TRANSACTIONS_PAGE_SIZE = 10
 const DASHBOARD_PAGE_SIZE = 100
 
 function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(getIntlLocale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value)
 }
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString('en-US', {
+  return new Date(value).toLocaleString(getIntlLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
 }
 
 function formatShortDate(value: string): string {
-  return new Date(value).toLocaleDateString('en-US', {
+  return new Date(value).toLocaleDateString(getIntlLocale(), {
     month: 'short',
     day: 'numeric',
   })
@@ -149,6 +151,7 @@ function LoginScreen({
   onAuthenticated: () => void
   onScreenChange: (screen: AuthScreen) => void
 }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -256,7 +259,7 @@ function LoginScreen({
               )}
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+                <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
                   <input
@@ -272,7 +275,7 @@ function LoginScreen({
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+                <span className="mb-2 block text-sm font-medium text-slate-700">{t("Password")}</span>
                 <div className="relative">
                   <LockKeyhole className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
                   <input
@@ -360,6 +363,7 @@ function LoginScreen({
 }
 
 function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -395,7 +399,7 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
           {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
@@ -410,6 +414,7 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
 }
 
 function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const { t } = useI18n()
   const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -471,6 +476,7 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
 }
 
 function PasswordSettings() {
+  const { t } = useI18n()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -525,6 +531,7 @@ function PasswordSettings() {
 }
 
 function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -568,7 +575,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
           </div>
           <span className="text-xl font-bold">LedgerFlow</span>
         </div>
-        <h1 className="text-3xl font-bold text-slate-950">Create account</h1>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Create account")}</h1>
         <p className="mt-2 text-sm text-slate-500">Register and verify your email to sign in.</p>
 
         <form onSubmit={submit} className="mt-7 space-y-5">
@@ -576,17 +583,17 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
           {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
 
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Name</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Name")}</span>
             <input value={name} onChange={event => setName(event.target.value)} required maxLength={150} autoComplete="name"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Password")}</span>
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
@@ -601,6 +608,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
 }
 
 function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -609,7 +617,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Resend verification</h1>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Resend verification")}</h1>
         <p className="mt-2 text-sm text-slate-500">Enter your email to receive a new verification link.</p>
         <form
           onSubmit={async event => {
@@ -637,7 +645,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
           {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
@@ -652,6 +660,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
 }
 
 function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const { t } = useI18n()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [message, setMessage] = useState('Verifying your email...')
   const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
@@ -701,6 +710,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
 }
 
 function LedgerApp({ onLogout }: { onLogout: () => void }) {
+  const { t } = useI18n()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [institutions, setInstitutions] = useState<FinancialInstitution[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
@@ -1021,7 +1031,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
           <div>
-            <h3 className="text-lg font-bold">Accounts</h3>
+            <h3 className="text-lg font-bold">{t("Accounts")}</h3>
             <p className="mt-1 text-sm text-slate-500">
               Accounts retrieved from the LedgerFlow API
             </p>
@@ -1046,12 +1056,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <table className="w-full min-w-[620px] text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-6 py-4">Account holder</th>
-                <th className="px-6 py-4">Account number</th>
-                <th className="px-6 py-4">Institution</th>
-                <th className="px-6 py-4">Currency</th>
-                <th className="px-6 py-4">Balance</th>
-                <th className="px-6 py-4">Created at</th>
+                <th className="px-6 py-4">{t("Account holder")}</th>
+                <th className="px-6 py-4">{t("Account number")}</th>
+                <th className="px-6 py-4">{t("Institution")}</th>
+                <th className="px-6 py-4">{t("Currency")}</th>
+                <th className="px-6 py-4">{t("Balance")}</th>
+                <th className="px-6 py-4">{t("Created at")}</th>
               </tr>
             </thead>
 
@@ -1222,7 +1232,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-xl font-bold">Transaction History</h3>
+            <h3 className="text-xl font-bold">{t("Transaction History")}</h3>
             <p className="mt-1 text-sm text-slate-500">
               All transfers recorded by LedgerFlow.
             </p>
@@ -1244,7 +1254,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div>
-              <h4 className="font-bold">Transfers</h4>
+              <h4 className="font-bold">{t("Transfers")}</h4>
               <p className="mt-1 text-xs text-slate-500">
                 {totalTransactions} transaction(s) recorded
               </p>
@@ -1351,7 +1361,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <div className="min-w-0 space-y-6 sm:space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-xl font-bold">Financial Overview</h3>
+            <h3 className="text-xl font-bold">{t("Financial Overview")}</h3>
             <p className="mt-1 text-sm text-slate-500">
               Monitor your platform's performance.
             </p>
@@ -1578,7 +1588,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-xl font-bold">Accounts</h3>
+              <h3 className="text-xl font-bold">{t("Accounts")}</h3>
               <p className="mt-1 text-sm text-slate-500">
                 View and create LedgerFlow accounts.
               </p>
@@ -1638,7 +1648,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               </div>
               <div className="min-w-0">
                 <h1 className="text-xl font-bold">LedgerFlow</h1>
-                <p className="text-xs text-slate-400">Financial Platform</p>
+                <p className="text-xs text-slate-400">{t("Financial Platform")}</p>
               </div>
             </div>
 
@@ -1661,7 +1671,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="space-y-2">
             {navigationItems.map(item => (
               <button
-                key={item.label}
+                key={t(item.label)}
                 onClick={() => navigateTo(item.label)}
                 className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
                   activeSection === item.label
@@ -1693,7 +1703,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         </nav>
 
         <div className="border-t border-slate-800 p-5">
-          <p className="text-sm font-medium">LedgerFlow Demo</p>
+          <p className="text-sm font-medium">{t("LedgerFlow Demo")}</p>
           <p className="mt-1 text-xs text-slate-500">
             Development environment
           </p>
@@ -1724,10 +1734,10 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
             <div className="min-w-0">
               <h2 className="truncate text-xl font-bold sm:text-2xl">
-                {activeSection}
+                {t(activeSection)}
               </h2>
               <p className="mt-1 hidden text-sm text-slate-500 sm:block">
-                {pageDescriptions[activeSection]}
+                {t(pageDescriptions[activeSection])}
               </p>
             </div>
           </div>
@@ -1736,11 +1746,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <div className="hidden items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 lg:flex">
               <Search size={18} className="text-slate-400" />
               <input
-                placeholder="Search..."
+                placeholder={t("Search...")}
                 className="w-36 bg-transparent text-sm outline-none"
               />
             </div>
 
+            <LanguageSwitcher />
             <div className="relative hidden rounded-lg p-2 text-slate-500 sm:block">
               <Bell size={21} />
             </div>
@@ -1862,7 +1873,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="accountCurrency" className="mb-2 block text-sm font-semibold text-slate-700">Currency</label>
+                  <label htmlFor="accountCurrency" className="mb-2 block text-sm font-semibold text-slate-700">{t("Currency")}</label>
                   <select id="accountCurrency" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option>BRL</option><option>USD</option><option>EUR</option></select>
                 </div>
                 <div>
@@ -1931,6 +1942,7 @@ function ApiStatus({
   loading: boolean
   error: string | null
 }) {
+  const { t } = useI18n()
   return (
     <div
       className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${
@@ -1958,6 +1970,7 @@ function MetricCard({
   description: string
   icon: ReactNode
 }) {
+  const { t } = useI18n()
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
