@@ -1333,7 +1333,7 @@ export default function PortfolioWorkspace({
                     setLocalSuccess('Bond master data and payment schedule saved.')
                     onSuccess('Bond master data saved successfully.')
                   }}
-                  onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
+                  onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY'); setSelectedAssetClass('ALL') }}
                 />
               )}
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
