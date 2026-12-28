@@ -54,8 +54,8 @@ public class InvestmentLotCouponScheduleService {
             throw new IllegalArgumentException(
                     "Coupon frequency, accrual start date and maturity date are required to generate a schedule");
         }
-        if (maturity.isBefore(accrualStart)) {
-            throw new IllegalArgumentException("Maturity date cannot precede accrual start date");
+        if (!maturity.isAfter(accrualStart)) {
+            throw new IllegalArgumentException("Maturity date must be after accrual start date");
         }
         int intervalMonths = 12 / frequency;
         jdbcTemplate.update("DELETE FROM public.investment_lot_coupon_schedule WHERE investment_lot_id = ?", lotId);
@@ -76,7 +76,7 @@ public class InvestmentLotCouponScheduleService {
             UUID portfolioId, UUID lotId, UUID couponId, User owner, UpdateInvestmentLotCouponRequest request) {
         InvestmentLot lot = requireLot(portfolioId, lotId, owner);
         if (lot.getAccrualStartDate() == null || lot.getMaturityDate() == null
-                || request.paymentDate().isBefore(lot.getAccrualStartDate())
+                || !request.paymentDate().isAfter(lot.getAccrualStartDate())
                 || request.paymentDate().isAfter(lot.getMaturityDate())) {
             throw new IllegalArgumentException("Coupon payment date must be within the accrual and maturity dates");
         }
