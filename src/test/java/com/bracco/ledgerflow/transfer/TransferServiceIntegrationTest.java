@@ -235,15 +235,18 @@ class TransferServiceIntegrationTest {
         portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
                 new CreatePortfolioCashEntryRequest(
                         PortfolioCashEntryType.CONTRIBUTION, today.minusDays(2), "BRL",
-                        new BigDecimal("1000.00000000"), "Opening contribution", "Initial cash funding"));
+                        new BigDecimal("1000.00000000"), "Opening contribution", "Initial cash funding",
+                        null, sourceAccount.getId(), null));
         portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
                 new CreatePortfolioCashEntryRequest(
                         PortfolioCashEntryType.FEE, today.minusDays(1), "BRL",
-                        new BigDecimal("25.00000000"), "Custody fee", "Broker fee statement"));
+                        new BigDecimal("25.00000000"), "Custody fee", "Broker fee statement",
+                        null, sourceAccount.getId(), null));
         portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
                 new CreatePortfolioCashEntryRequest(
                         PortfolioCashEntryType.WITHDRAWAL, today, "BRL",
-                        new BigDecimal("100.00000000"), "Cash withdrawal", "Bank transfer"));
+                        new BigDecimal("100.00000000"), "Cash withdrawal", "Bank transfer",
+                        null, null, destinationAccount.getId()));
 
         var history = portfolioCashLedgerService.getCashHistory(testPortfolio.getId(), testUser.getId(), "BRL");
         assertEquals(3, history.size());
