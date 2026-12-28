@@ -1,6 +1,10 @@
 package com.bracco.ledgerflow.instrument;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
+import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Currency;
@@ -18,16 +22,22 @@ public class InstrumentService {
     private final InstrumentPriceRepository priceRepository;
     private final InvestmentTransactionRepository transactionRepository;
     private final InstrumentIdentifierRepository identifiers;
+    private final PortfolioPositionRepository positions;
+    private final InvestmentLotRepository lots;
 
     public InstrumentService(
             InvestmentInstrumentRepository repository,
             InstrumentPriceRepository priceRepository,
             InvestmentTransactionRepository transactionRepository,
-            InstrumentIdentifierRepository identifiers) {
+            InstrumentIdentifierRepository identifiers,
+            PortfolioPositionRepository positions,
+            InvestmentLotRepository lots) {
         this.repository = repository;
         this.priceRepository = priceRepository;
         this.transactionRepository = transactionRepository;
         this.identifiers = identifiers;
+        this.positions = positions;
+        this.lots = lots;
     }
 
     @Transactional
@@ -147,6 +157,7 @@ public class InstrumentService {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
+        if (!instrument.getCode().equals(data.code())) throw new IllegalArgumentException("Instrument code cannot be changed after creation");
         boolean completingLegacyBond = instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && instrument.getMaturityDate() == null && data.maturityDate() != null
                 && data.assetClass() == AssetClass.FIXED_INCOME
@@ -200,8 +211,30 @@ public class InstrumentService {
     public InvestmentInstrument deactivate(UUID id) {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
+        // Include confirmed trades that have not yet reached the position projection.
+        if (positions.countOpenPositions(id) > 0 || hasUnsettledPosition(id)) {
+            throw new InstrumentHasPositionsException();
+        }
         instrument.deactivate();
         return instrument;
+    }
+
+    private boolean hasUnsettledPosition(UUID instrumentId) {
+        for (UUID portfolioId : transactionRepository.findPortfoliosForInstrument(
+                instrumentId, InvestmentTransactionStatus.CONFIRMED)) {
+            var baseline = lots.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
+            var trades = baseline == null
+                    ? transactionRepository.calculateNetQuantity(portfolioId, instrumentId,
+                            InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY)
+                    : transactionRepository.calculateNetQuantityAfter(portfolioId, instrumentId,
+                            InvestmentTransactionStatus.CONFIRMED, InvestmentTransactionSide.BUY, baseline);
+            var opening = lots.sumLegacyOpeningQuantity(portfolioId, instrumentId);
+            if ((trades == null ? BigDecimal.ZERO : trades)
+                    .add(opening == null ? BigDecimal.ZERO : opening).signum() != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional

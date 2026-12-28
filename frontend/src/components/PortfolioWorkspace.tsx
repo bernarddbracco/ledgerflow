@@ -68,6 +68,7 @@ type Instrument = {
   id: string
   code: string
   name: string
+  personalName: string | null
   assetClass: AssetClass
   currency: string
   isin: string | null
@@ -336,6 +337,7 @@ export default function PortfolioWorkspace({
   const [investorPhone, setInvestorPhone] = useState('')
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
+  const [personalNameDraft, setPersonalNameDraft] = useState('')
   const [instrumentCode, setInstrumentCode] = useState('')
   const [instrumentName, setInstrumentName] = useState('')
   const [instrumentClass, setInstrumentClass] = useState<AssetClass>('EQUITY')
@@ -574,6 +576,9 @@ export default function PortfolioWorkspace({
     }
   }, [cashCurrency, settlementAccounts, cashSourceAccountId, cashDestinationAccountId])
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+  function instrumentDisplayName(instrumentId: string, officialName: string) {
+    return instruments.find(item => item.id === instrumentId)?.personalName || officialName
+  }
   const catalogInstruments = instruments.filter(item => {
     const query = catalogSearch.trim().toLocaleLowerCase()
     const classMatches = selectedAssetClass === 'ALL'
@@ -582,7 +587,7 @@ export default function PortfolioWorkspace({
         : selectedAssetClass === 'OTHER'
           ? ['OTHER', 'CASH'].includes(item.assetClass)
           : item.assetClass === selectedAssetClass)
-    const queryMatches = !query || [item.code, item.name, item.isin, item.issuer, item.exchange]
+    const queryMatches = !query || [item.code, item.name, item.personalName, item.isin, item.issuer, item.exchange]
       .some(value => value?.toLocaleLowerCase().includes(query))
     return classMatches && queryMatches
   })
@@ -690,22 +695,14 @@ export default function PortfolioWorkspace({
 
   function startEditingInstrument(instrument: Instrument) {
     setEditingInstrumentId(instrument.id)
-    setInstrumentCode(instrument.code)
-    setInstrumentName(instrument.name)
-    setInstrumentClass(instrument.assetClass)
-    setInstrumentCurrency(instrument.currency)
-    setInstrumentIsin(instrument.isin ?? '')
-    setInstrumentIssuer(instrument.issuer ?? '')
-    setInstrumentExchange(instrument.exchange ?? '')
-    setInstrumentMaturity(instrument.maturityDate ?? '')
-    setInstrumentFuturesPointValue(instrument.futuresPointValue?.toString() ?? '')
-    setInstrumentFundType(instrument.fundType ?? '')
+    setPersonalNameDraft(instrument.personalName ?? '')
     setFormError(null)
     setLocalSuccess(null)
   }
 
   function resetInstrumentForm() {
     setEditingInstrumentId(null)
+    setPersonalNameDraft('')
     setInstrumentCode('')
     setInstrumentName('')
     setInstrumentClass('EQUITY')
@@ -725,9 +722,9 @@ export default function PortfolioWorkspace({
     setFormError(null)
     try {
       const saved = await request<Instrument>(
-        editingInstrumentId ? `/api/instruments/${editingInstrumentId}` : '/api/instruments',
+        '/api/instruments',
         {
-        method: editingInstrumentId ? 'PUT' : 'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: instrumentCode,
@@ -742,14 +739,59 @@ export default function PortfolioWorkspace({
           fundType: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundType || null : null,
         }),
       })
+      if (personalNameDraft.trim()) {
+        await request<void>(portfolioRoute('personalName', { instrumentId: saved.id }), {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ personalName: personalNameDraft }),
+        })
+      }
       resetInstrumentForm()
       await loadInstruments()
       setSelectedInstrumentId(saved.id)
-      const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
+      const message = 'Instrument added to the catalog.'
       setLocalSuccess(message)
       onSuccess(message)
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to save instrument.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function savePersonalName(remove = false) {
+    if (!editingInstrumentId) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<void>(portfolioRoute('personalName', { instrumentId: editingInstrumentId }), {
+        method: remove ? 'DELETE' : 'PUT',
+        ...(remove ? {} : {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ personalName: personalNameDraft }),
+        }),
+      })
+      resetInstrumentForm()
+      await Promise.all([loadInstruments(), loadPositions()])
+      onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function removeInstrument(instrument: Instrument) {
+    if (!window.confirm(`Remove ${instrument.code} from the active catalog? Existing history will be preserved.`)) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<void>(`/api/instruments/${instrument.id}`, { method: 'DELETE' })
+      if (editingInstrumentId === instrument.id) resetInstrumentForm()
+      setSelectedInstrumentId('')
+      await loadInstruments()
+      onSuccess('Instrument removed from the active catalog.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to remove instrument.')
     } finally {
       setSubmitting(false)
     }
@@ -916,10 +958,10 @@ export default function PortfolioWorkspace({
         }),
       })
       setEditingAlias(null)
-      await loadPositions()
-      onSuccess(remove ? 'Portfolio alias removed.' : 'Portfolio alias saved.')
+      await Promise.all([loadPositions(), loadInstruments()])
+      onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save portfolio alias.')
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
     } finally {
       setSubmitting(false)
     }
@@ -1285,10 +1327,10 @@ export default function PortfolioWorkspace({
                     <tbody className="divide-y divide-slate-100">
                       {catalogInstruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
-                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">Maturity: {dateOnly(item.maturityDate)}</p>}</td>
+                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.personalName || item.name}</p><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">Maturity: {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
-                          <td className="px-5 py-4"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>Edit</button></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>Personal name</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>Remove</button></div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1317,13 +1359,21 @@ export default function PortfolioWorkspace({
                 />
               ) : (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? 'Edit instrument' : 'Add instrument'}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>Cancel</button>}</div>
-                  <form onSubmit={submitInstrument} className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? 'Personal name' : 'Add instrument'}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>Cancel</button>}</div>
+                  {editingInstrumentId ? (
+                    <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
+                      <Field label="Code"><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
+                      <Field label="Personal name"><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
+                      <p className="text-xs text-slate-500">This name applies to your views of the instrument. The official name and code remain unchanged.</p>
+                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>Save personal name</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>Clear personal name</button></div>
+                    </form>
+                  ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                     <div className="grid grid-cols-2 gap-3">
-                      <Field label="Code"><input required={Boolean(editingInstrumentId) || !instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
+                      <Field label="Code"><input required={!instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder="PETR4" /></Field>
                       <Field label="Currency"><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                     </div>
-                    <Field label="Name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
+                    <Field label="Official name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
+                    <Field label="Personal name (optional)"><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                     <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => { const next = event.target.value as AssetClass; setInstrumentClass(next); if (next !== 'FUTURES') setInstrumentFuturesPointValue(''); if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('') }}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                     <Field label="ISIN"><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                     <div className="grid grid-cols-2 gap-3">
@@ -1334,7 +1384,7 @@ export default function PortfolioWorkspace({
                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label="Fund classification"><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">Select classification</option><option value="EQUITY">Equity</option><option value="FIXED_INCOME">Fixed income</option><option value="MULTIMARKET">Multimarket</option><option value="FOREIGN_EXCHANGE">Foreign exchange</option><option value="INDEX">Index</option><option value="REAL_ESTATE">Real estate</option><option value="COMMODITIES">Commodities</option><option value="OTHER">Other</option></select><span className="mt-1 block text-xs text-slate-500">Economic classification for future tax rules; not a tax treatment calculation.</span></Field>}
                     {editingInstrumentId && <p className="text-xs text-slate-500">Currency cannot be changed after the instrument has price or transaction history.</p>}
                     <button disabled={submitting} className={buttonClass}>{submitting ? 'Saving...' : editingInstrumentId ? 'Save changes' : 'Add instrument'}</button>
-                  </form>
+                  </form>}
                 </section>
               )}
             </div>
@@ -1394,7 +1444,7 @@ export default function PortfolioWorkspace({
                     <table className="w-full min-w-[1050px] text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Settlement account</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentName}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? "Legacy / not informed"}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
+                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? "Legacy / not informed"}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
@@ -1471,9 +1521,9 @@ export default function PortfolioWorkspace({
               </div>
               {editingAlias && (
                 <form className="flex flex-wrap items-end gap-3 border-b border-blue-100 bg-blue-50/50 px-5 py-4" onSubmit={event => { event.preventDefault(); void saveAlias() }}>
-                  <Field label="Portfolio alias"><input required maxLength={150} className={inputClass} value={editingAlias.alias} onChange={event => setEditingAlias({ ...editingAlias, alias: event.target.value })} /></Field>
-                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>Save alias</button>
-                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>Remove alias</button>
+                  <Field label="Personal name"><input required maxLength={150} className={inputClass} value={editingAlias.alias} onChange={event => setEditingAlias({ ...editingAlias, alias: event.target.value })} /></Field>
+                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>Save personal name</button>
+                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>Clear personal name</button>
                   <button type="button" className={secondaryButtonClass} onClick={() => setEditingAlias(null)}>Cancel</button>
                 </form>
               )}
@@ -1481,7 +1531,7 @@ export default function PortfolioWorkspace({
                 <table className="w-full min-w-[1050px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost / short entry</th><th className="px-5 py-3">Cost basis / short proceeds</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
-                    {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentAlias || item.instrumentCode}</p><p className="text-xs text-slate-500">{item.instrumentCode} ? {item.instrumentName}</p><button type="button" className="mt-1 text-xs font-semibold text-blue-600" onClick={() => setEditingAlias({ instrumentId: item.instrumentId, alias: item.instrumentAlias ?? '' })}>Edit portfolio alias</button></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}{item.priceSource && <p className="text-xs text-slate-500">{item.priceSource} ? {item.priceReferenceDate && dateOnly(item.priceReferenceDate)}</p>}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
+                    {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentAlias || item.instrumentName}</p><p className="text-xs text-slate-500">{item.instrumentCode}</p><button type="button" className="mt-1 text-xs font-semibold text-blue-600" onClick={() => setEditingAlias({ instrumentId: item.instrumentId, alias: item.instrumentAlias ?? '' })}>Edit personal name</button></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}{item.priceSource && <p className="text-xs text-slate-500">{item.priceSource} ? {item.priceReferenceDate && dateOnly(item.priceReferenceDate)}</p>}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
                   </tbody>
                 </table>
                 {positions.length === 0 && <EmptyState text="No positions yet. Record an investment operation to build the portfolio position." />}
@@ -1522,7 +1572,7 @@ export default function PortfolioWorkspace({
                         <tr key={lot.id}>
                           <td className="px-5 py-4">
                             <p className="font-semibold">{lot.instrumentCode}</p>
-                            <p className="text-xs text-slate-500">{lot.instrumentName}</p>
+                            <p className="text-xs text-slate-500">{instrumentDisplayName(lot.instrumentId, lot.instrumentName)}</p>
                             <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                               {lot.origin === 'SHORT_OPENING' ? 'SHORT OPENING' : lot.origin === 'LEGACY_OPENING' ? 'LEGACY OPENING' : 'PURCHASE'}
                             </span>
@@ -1570,7 +1620,7 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Market price history" subtitle="One active price per instrument and market date. Corrections preserve the previous value in audit history." />
                 <div className="border-b border-slate-100 px-5 py-4">
-                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
                   <>
@@ -1693,7 +1743,7 @@ export default function PortfolioWorkspace({
                           <select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}>
                             <option value="">No linked asset</option>
                             {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && !lots.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
-                            {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
+                            {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}
                           </select>
                         </Field>
                         <Field label="Source account"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">No source account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
@@ -1724,7 +1774,7 @@ export default function PortfolioWorkspace({
                         <tbody className="divide-y divide-slate-100">
                           {lendingContracts.map(contract => (
                             <tr key={contract.id}>
-                              <td className="px-5 py-3"><p className="font-semibold">{contract.instrumentCode}</p><p className="text-xs text-slate-500">{contract.instrumentName}</p></td>
+                              <td className="px-5 py-3"><p className="font-semibold">{contract.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(contract.instrumentId, contract.instrumentName)}</p></td>
                               <td className="px-5 py-3">{contract.direction === 'LEND' ? 'Lending' : 'Borrowing'}</td>
                               <td className="px-5 py-3">{quantity(contract.quantity)}</td>
                               <td className="px-5 py-3">{contract.annualFeeRate.toLocaleString('pt-BR')}% p.a.</td>
@@ -1750,7 +1800,7 @@ export default function PortfolioWorkspace({
                     <p className="mt-1 text-xs text-slate-500">For listed stocks and ETFs. Choose the portfolio and settlement account explicitly.</p>
                     <form onSubmit={submitLendingContract} className="mt-4 space-y-4">
                       <Field label="Direction"><select className={inputClass} value={lendingDirection} onChange={event => setLendingDirection(event.target.value as 'LEND' | 'BORROW')}><option value="LEND">Lend my securities</option><option value="BORROW">Borrow securities</option></select></Field>
-                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">Select instrument</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">Select instrument</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
                       <Field label="Settlement account"><select required className={inputClass} value={lendingAccountId} onChange={event => setLendingAccountId(event.target.value)}><option value="">Select account</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === lendingInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                       <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingQuantity} onChange={event => setLendingQuantity(event.target.value)} /></Field>
                       <Field label="Annual fee rate (%)"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingAnnualFeeRate} onChange={event => setLendingAnnualFeeRate(event.target.value)} placeholder="e.g. 2.5" /></Field>

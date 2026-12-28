@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface PortfolioPositionRepository extends JpaRepository<PortfolioPosition, UUID> {
 
+    @Query("select count(p) from PortfolioPosition p where p.instrument.id = :instrumentId and p.quantity <> 0")
+    long countOpenPositions(@Param("instrumentId") UUID instrumentId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select position

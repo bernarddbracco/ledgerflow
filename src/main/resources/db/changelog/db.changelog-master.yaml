@@ -401,23 +401,51 @@ databaseChangeLog:
             stripComments: true
 
   - changeSet:
-      id: 20261228-034-bond-master-and-coupon-schedule
+      id: 20261228-034-user-instrument-names
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: sql/20261228-034-user-instrument-names.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+  - changeSet:
+      id: 20261228-035-immutable-instrument-code-function
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: sql/20261228-035-immutable-instrument-code-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+  - changeSet:
+      id: 20261228-036-immutable-instrument-code-trigger
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: sql/20261228-036-immutable-instrument-code-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
+      id: 20261228-037-bond-master-and-coupon-schedule
       author: ledgerflow
       comment: Introduce bond master data keyed by code and maturity with editable and auditable coupon schedules.
       changes:
         - sqlFile:
-            path: sql/20261228-034-bond-master-and-coupon-schedule.sql
+            path: sql/20261228-037-bond-master-and-coupon-schedule.sql
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
 
   - changeSet:
-      id: 20261228-035-portfolio-country-and-bond-business-day-convention
+      id: 20261228-038-portfolio-country-and-bond-business-day-convention
       author: ledgerflow
       comment: Store portfolio country independently from currency and contractual bond date-adjustment convention.
       changes:
         - sqlFile:
-            path: sql/20261228-035-portfolio-country-and-bond-business-day-convention.sql
+            path: sql/20261228-038-portfolio-country-and-bond-business-day-convention.sql
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true

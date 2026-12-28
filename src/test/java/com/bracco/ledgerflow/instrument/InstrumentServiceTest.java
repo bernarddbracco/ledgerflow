@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class InstrumentServiceTest {
@@ -32,6 +33,12 @@ class InstrumentServiceTest {
 
     @Mock
     private InstrumentIdentifierRepository identifiers;
+
+    @Mock
+    private PortfolioPositionRepository positions;
+
+    @Mock
+    private com.bracco.ledgerflow.investment.InvestmentLotRepository lots;
 
     @InjectMocks
     private InstrumentService instrumentService;
@@ -196,6 +203,45 @@ class InstrumentServiceTest {
                 instrumentService.update(
                         existing.getId(), "PETR4", "Petrobras PN", AssetClass.EQUITY,
                         "USD", null, "Petrobras", "B3", null));
+    }
+
+    @Test
+    void shouldRejectChangingTheOriginalCode() {
+        var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
+                AssetClass.EQUITY, "BRL", null, null, null, null);
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        assertThrows(IllegalArgumentException.class, () -> instrumentService.update(
+                existing.getId(), "PETR3", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, null, null, null));
+    }
+
+    @Test
+    void shouldNotDeactivateAnInstrumentWithOpenPositions() {
+        var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
+                AssetClass.EQUITY, "BRL", null, null, null, null);
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        when(positions.countOpenPositions(existing.getId())).thenReturn(1L);
+        assertThrows(InstrumentHasPositionsException.class, () -> instrumentService.deactivate(existing.getId()));
+        assertEquals(InstrumentStatus.ACTIVE, existing.getStatus());
+    }
+
+    @Test
+    void shouldAccountForLegacyOpeningWhenCheckingPendingPositions() {
+        var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
+                AssetClass.EQUITY, "BRL", null, null, null, null);
+        var portfolioId = java.util.UUID.randomUUID();
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        when(transactionRepository.findPortfoliosForInstrument(existing.getId(),
+                com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED))
+                .thenReturn(List.of(portfolioId));
+        var baseline = java.time.Instant.now();
+        when(lots.findLegacyOpeningBaselineAt(portfolioId, existing.getId())).thenReturn(baseline);
+        when(lots.sumLegacyOpeningQuantity(portfolioId, existing.getId())).thenReturn(new BigDecimal("5"));
+        when(transactionRepository.calculateNetQuantityAfter(portfolioId, existing.getId(),
+                com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED,
+                com.bracco.ledgerflow.investment.InvestmentTransactionSide.BUY, baseline))
+                .thenReturn(new BigDecimal("-5"));
+        assertEquals(InstrumentStatus.INACTIVE, instrumentService.deactivate(existing.getId()).getStatus());
     }
 
     @Test
