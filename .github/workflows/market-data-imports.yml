@@ -42,4 +42,4 @@ jobs:
           post_import "cvm"
           post_import "bcb-sgs?lookbackDays=90"
           post_import "bls-cpi"
-          post_import "b3-cotahist/daily"
+          # B3 COTAHIST is an authorized file upload, not an automated public download.
