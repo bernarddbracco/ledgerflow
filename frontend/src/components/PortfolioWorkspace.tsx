@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { apiFetch } from '../api'
 import { portfolioRoute } from '../portfolioRoutes'
+import ReferenceIndices from './ReferenceIndices'
 
 type AssetClass =
   | 'FIXED_INCOME'
@@ -122,6 +123,8 @@ type PortfolioPosition = {
   updatedAt: string
 }
 
+type ReferenceIndex = { id: string; code: string; name: string; periodicity: 'DAILY' | 'MONTHLY'; referencePreviousMonth: boolean; active: boolean; source: string; createdAt: string }
+
 type InvestmentLot = {
   id: string
   portfolioId: string
@@ -139,7 +142,10 @@ type InvestmentLot = {
   indexer: string | null
   contractedRate: number | null
   contractedRateUnit: 'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | null
+  issueDate: string | null
+  accrualStartDate: string | null
   maturityDate: string | null
+  couponPaymentsPerYear: number | null
   dayCountConvention: string | null
   amortizationType: string | null
   purchaseTransactionId: string | null
@@ -175,7 +181,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -251,6 +257,7 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [referenceIndices, setReferenceIndices] = useState<ReferenceIndex[]>([])
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
@@ -349,7 +356,10 @@ export default function PortfolioWorkspace({
   const [fixedIncomeIndexer, setFixedIncomeIndexer] = useState('')
   const [fixedIncomeRate, setFixedIncomeRate] = useState('')
   const [fixedIncomeRateUnit, setFixedIncomeRateUnit] = useState<'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | ''>('')
+  const [fixedIncomeIssueDate, setFixedIncomeIssueDate] = useState('')
+  const [fixedIncomeAccrualStartDate, setFixedIncomeAccrualStartDate] = useState('')
   const [fixedIncomeMaturity, setFixedIncomeMaturity] = useState('')
+  const [fixedIncomeCouponFrequency, setFixedIncomeCouponFrequency] = useState('')
   const [fixedIncomeDayCount, setFixedIncomeDayCount] = useState('')
   const [fixedIncomeAmortization, setFixedIncomeAmortization] = useState('')
 
@@ -389,6 +399,10 @@ export default function PortfolioWorkspace({
     setInstruments(data)
     setSelectedInstrumentId(current => current || data[0]?.id || '')
     setTransactionInstrumentId(current => current || data[0]?.id || '')
+  }, [request])
+
+  const loadReferenceIndices = useCallback(async () => {
+    setReferenceIndices(await request<ReferenceIndex[]>('/api/reference-indices'))
   }, [request])
 
   const loadTransactions = useCallback(async () => {
@@ -523,13 +537,13 @@ export default function PortfolioWorkspace({
     setLoading(true)
     setError(null)
     try {
-      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts()])
+      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts(), loadReferenceIndices()])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
     } finally {
       setLoading(false)
     }
-  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts])
+  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts, loadReferenceIndices])
 
   useEffect(() => {
     void refreshMasterData()
@@ -760,7 +774,9 @@ export default function PortfolioWorkspace({
           tradeDate, settlementDate, confirmedShortQuantity,
           fixedIncomeTerms: transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY'
             ? { indexer: fixedIncomeIndexer || null, contractedRate: fixedIncomeRate || null,
-                contractedRateUnit: fixedIncomeRateUnit || null, maturityDate: fixedIncomeMaturity || null,
+                contractedRateUnit: fixedIncomeRateUnit || null, issueDate: fixedIncomeIssueDate || null,
+                accrualStartDate: fixedIncomeAccrualStartDate || null, maturityDate: fixedIncomeMaturity || null,
+                couponPaymentsPerYear: fixedIncomeCouponFrequency === '' ? null : Number(fixedIncomeCouponFrequency),
                 dayCountConvention: fixedIncomeDayCount || null, amortizationType: fixedIncomeAmortization || null }
             : null,
         }),
@@ -774,7 +790,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       setFixedIncomeIndexer(''); setFixedIncomeRate(''); setFixedIncomeRateUnit('')
-      setFixedIncomeMaturity(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
+      setFixedIncomeIssueDate(''); setFixedIncomeAccrualStartDate(''); setFixedIncomeMaturity(''); setFixedIncomeCouponFrequency(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
@@ -808,7 +824,10 @@ export default function PortfolioWorkspace({
             indexer: editingLot.indexer || null,
             contractedRate: contractedRateDraft === '' ? null : contractedRateDraft,
             contractedRateUnit: editingLot.contractedRateUnit,
+            issueDate: editingLot.issueDate || null,
+            accrualStartDate: editingLot.accrualStartDate || null,
             maturityDate: editingLot.maturityDate || null,
+            couponPaymentsPerYear: editingLot.couponPaymentsPerYear,
             dayCountConvention: editingLot.dayCountConvention,
             amortizationType: editingLot.amortizationType,
           }),
@@ -1116,6 +1135,7 @@ export default function PortfolioWorkspace({
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
+    { id: 'indices', label: 'Reference indices', icon: <ChartNoAxesCombined size={17} /> },
     { id: 'cash', label: 'Cash & income', icon: <Wallet size={17} /> },
     { id: 'lending', label: 'Securities lending', icon: <ArrowLeftRight size={17} /> },
   ]
@@ -1380,10 +1400,13 @@ export default function PortfolioWorkspace({
                       <h4 className="font-semibold text-slate-900">Contractual terms for this purchase</h4>
                       <p className="mt-1 text-xs text-slate-600">These details belong to this specific lot. Leave unknown terms blank; they can be completed later with an audited edit. No yield or valuation is calculated from these fields yet.</p>
                       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        <Field label="Indexer"><input maxLength={30} className={inputClass} value={fixedIncomeIndexer} onChange={event => setFixedIncomeIndexer(event.target.value)} placeholder="CDI, IPCA, PREFIXED..." /></Field>
+                        <Field label="Indexer"><select className={inputClass} value={fixedIncomeIndexer} onChange={event => setFixedIncomeIndexer(event.target.value)}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select></Field>
                         <Field label="Contracted rate"><input type="number" min="0" step="0.0000000001" className={inputClass} value={fixedIncomeRate} onChange={event => setFixedIncomeRate(event.target.value)} placeholder="e.g. 110" /></Field>
                         <Field label="Rate unit"><select className={inputClass} value={fixedIncomeRateUnit} onChange={event => setFixedIncomeRateUnit(event.target.value as typeof fixedIncomeRateUnit)}><option value="">Not informed</option><option value="PERCENTAGE_POINTS_PER_YEAR">% points per year (e.g. 12.5%)</option><option value="PERCENTAGE_OF_INDEX">% of index (e.g. 110% CDI)</option></select></Field>
+                        <Field label="Issue date (optional)"><input type="date" max={tradeDate} className={inputClass} value={fixedIncomeIssueDate} onChange={event => setFixedIncomeIssueDate(event.target.value)} /></Field>
+                        <Field label="Accrual start date (optional)"><input type="date" min={fixedIncomeIssueDate || undefined} max={fixedIncomeMaturity || undefined} className={inputClass} value={fixedIncomeAccrualStartDate} onChange={event => setFixedIncomeAccrualStartDate(event.target.value)} /></Field>
                         <Field label="Maturity date"><input type="date" min={tradeDate} className={inputClass} value={fixedIncomeMaturity} onChange={event => setFixedIncomeMaturity(event.target.value)} /></Field>
+                        <Field label="Coupon payments per year"><select className={inputClass} value={fixedIncomeCouponFrequency} onChange={event => setFixedIncomeCouponFrequency(event.target.value)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select></Field>
                         <Field label="Day-count convention"><select className={inputClass} value={fixedIncomeDayCount} onChange={event => setFixedIncomeDayCount(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></Field>
                         <Field label="Amortization"><select className={inputClass} value={fixedIncomeAmortization} onChange={event => setFixedIncomeAmortization(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></Field>
                       </div>
@@ -1525,7 +1548,7 @@ export default function PortfolioWorkspace({
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Field label="Indexer">
-                      <input maxLength={30} className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value } : current)} placeholder="e.g. CDI, IPCA, PREFIXED" />
+                      <select className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value || null } : current)}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select>
                     </Field>
                     <Field label="Contracted rate">
                       <input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRateDraft} onChange={event => setContractedRateDraft(event.target.value)} />
@@ -1537,8 +1560,17 @@ export default function PortfolioWorkspace({
                         <option value="PERCENTAGE_OF_INDEX">% of index (e.g. CDI)</option>
                       </select>
                     </Field>
+                    <Field label="Issue date (optional)">
+                      <input type="date" max={editingLot.acquisitionDate} className={inputClass} value={editingLot.issueDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, issueDate: event.target.value || null } : current)} />
+                    </Field>
+                    <Field label="Accrual start date (optional)">
+                      <input type="date" min={editingLot.issueDate ?? undefined} max={editingLot.maturityDate ?? undefined} className={inputClass} value={editingLot.accrualStartDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, accrualStartDate: event.target.value || null } : current)} />
+                    </Field>
                     <Field label="Maturity date">
                       <input type="date" min={editingLot.acquisitionDate} className={inputClass} value={editingLot.maturityDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, maturityDate: event.target.value || null } : current)} />
+                    </Field>
+                    <Field label="Coupon payments per year">
+                      <select className={inputClass} value={editingLot.couponPaymentsPerYear == null ? '' : String(editingLot.couponPaymentsPerYear)} onChange={event => setEditingLot(current => current ? { ...current, couponPaymentsPerYear: event.target.value === '' ? null : Number(event.target.value) } : current)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select>
                     </Field>
                     <Field label="Day-count convention">
                       <select className={inputClass} value={editingLot.dayCountConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, dayCountConvention: event.target.value || null } : current)}>
@@ -1579,7 +1611,8 @@ export default function PortfolioWorkspace({
                       <th className="px-5 py-3">Remaining cost / proceeds</th>
                       <th className="px-5 py-3">Unit price</th>
                       <th className="px-5 py-3">Indexer / rate</th>
-                      <th className="px-5 py-3">Maturity</th>
+                      <th className="px-5 py-3">Issue / accrual / maturity</th>
+                      <th className="px-5 py-3">Coupons / year</th>
                       <th className="px-5 py-3">Status</th>
                     </tr>
                   </thead>
@@ -1605,7 +1638,8 @@ export default function PortfolioWorkspace({
                             {lot.indexer ?? '—'}
                             {lot.contractedRate !== null ? <p className="text-xs text-slate-500">Rate: {lot.contractedRate} {lot.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR' ? '% p.a.' : lot.contractedRateUnit === 'PERCENTAGE_OF_INDEX' ? '% of index' : '(unit missing)'}</p> : null}
                           </td>
-                          <td className="px-5 py-4">{lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</td>
+                          <td className="px-5 py-4"><p>Issue: {lot.issueDate ? dateOnly(lot.issueDate) : '—'}</p><p className="text-xs text-slate-500">Accrual: {lot.accrualStartDate ? dateOnly(lot.accrualStartDate) : '—'}</p><p className="text-xs text-slate-500">Maturity: {lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</p></td>
+                          <td className="px-5 py-4">{lot.couponPaymentsPerYear == null ? '—' : lot.couponPaymentsPerYear === 0 ? 'None' : lot.couponPaymentsPerYear}</td>
                           <td className="px-5 py-4">
                             <span className={closed ? 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500' : 'rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700'}>
                               {closed ? 'CLOSED' : 'OPEN'}
@@ -1627,6 +1661,8 @@ export default function PortfolioWorkspace({
             </section>
             </>
           )}
+
+          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} />}
 
           {tab === 'prices' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
