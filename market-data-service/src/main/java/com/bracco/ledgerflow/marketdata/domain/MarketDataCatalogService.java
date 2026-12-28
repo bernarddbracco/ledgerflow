@@ -22,8 +22,10 @@ public class MarketDataCatalogService {
     public MarketDataInstrument resolveInstrument(String canonicalKey, String instrumentType, String name,
             String currency, String isin, String providerCode, String identifierType, String externalIdentifier,
             LocalDate validFrom, LocalDate validTo) {
-        if (!providers.existsById(providerCode)) {
-            throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
+        var provider = providers.findById(providerCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: " + providerCode));
+        if (!provider.isEnabled()) {
+            throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         }
         var existingIdentifier = identifiers.findByProviderCodeAndIdentifierTypeAndExternalIdentifier(
                 providerCode, identifierType, externalIdentifier);
