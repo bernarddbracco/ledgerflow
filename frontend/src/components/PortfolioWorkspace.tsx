@@ -55,6 +55,7 @@ type Portfolio = {
   name: string
   description: string | null
   baseCurrency: string
+  countryCode: string | null
   status: PortfolioStatus
   investorId: string | null
   investorName: string | null
@@ -327,6 +328,7 @@ export default function PortfolioWorkspace({
   const [portfolioName, setPortfolioName] = useState('')
   const [portfolioDescription, setPortfolioDescription] = useState('')
   const [portfolioCurrency, setPortfolioCurrency] = useState('BRL')
+  const [portfolioCountry, setPortfolioCountry] = useState('BR')
   const [investorType, setInvestorType] = useState<InvestorType>('INDIVIDUAL')
   const [investorName, setInvestorName] = useState('')
   const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
@@ -638,6 +640,7 @@ export default function PortfolioWorkspace({
           name: portfolioName,
           description: portfolioDescription || null,
           baseCurrency: portfolioCurrency,
+          countryCode: portfolioCountry,
           investorId: selectedInvestorId || null,
         }),
       })
@@ -1197,7 +1200,7 @@ export default function PortfolioWorkspace({
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? e.message : "Unable to update portfolio country.") } }}><option value="" disabled>Set country</option><option value="BR">BR · Brazil</option><option value="US">US · United States</option><option value="GB">GB · United Kingdom</option><option value="DE">DE · Germany</option><option value="FR">FR · France</option><option value="CH">CH · Switzerland</option><option value="JP">JP · Japan</option><option value="CA">CA · Canada</option><option value="MX">MX · Mexico</option><option value="AU">AU · Australia</option><option value="NZ">NZ · New Zealand</option></select></td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1211,6 +1214,7 @@ export default function PortfolioWorkspace({
                   <Field label="Portfolio name"><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder="Long-term investments" /></Field>
                   <Field label="Description"><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder="Investment objective" /></Field>
                   <Field label="Base currency"><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
+                  <Field label="Portfolio country (holiday calendar)"><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="BR">Brazil</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="DE">Germany</option><option value="FR">France</option><option value="CH">Switzerland</option><option value="JP">Japan</option><option value="CA">Canada</option><option value="MX">Mexico</option><option value="AU">Australia</option><option value="NZ">New Zealand</option></select></Field>
                   <Field label="Investor (optional)"><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">No investor linked</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</option>)}</select></Field>
                   <button disabled={submitting} className={buttonClass}>Create portfolio</button>
                 </form>
