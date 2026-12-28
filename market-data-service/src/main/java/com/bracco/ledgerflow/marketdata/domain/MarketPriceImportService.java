@@ -70,6 +70,7 @@ public class MarketPriceImportService {
                         Map.entry("canonicalKey", instrument.getCanonicalKey()),
                         Map.entry("instrumentType", instrument.getInstrumentType()),
                         Map.entry("instrumentName", instrument.getName()),
+                        Map.entry("isin", instrument.getIsin() == null ? "" : instrument.getIsin()),
                         Map.entry("providerCode", price.getProviderCode()),
                         Map.entry("providerIdentifier", providerIdentifier.map(MarketDataInstrumentIdentifier::getExternalIdentifier).orElse("")),
                         Map.entry("identifierType", providerIdentifier.map(MarketDataInstrumentIdentifier::getIdentifierType).orElse("")),
