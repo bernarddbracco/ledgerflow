@@ -90,6 +90,39 @@ class MarketPriceProjectionIntegrationTest {
     }
 
     @Test
+    void ignoresProviderPricesForInstrumentsNotYetOnboardedInCore() throws Exception {
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:UNMAPPED1",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Not onboarded in Core",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "UNMAPPED1",
+                    "identifierType": "TICKER",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject("select count(*) from portfolio_positions", Long.class)).isZero();
+    }
+
+    @Test
     void mapsTesouroProviderIdentifierToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
         User user = users.saveAndFlush(new User("Market Data Projection", null));
         Portfolio portfolio = portfolios.saveAndFlush(
