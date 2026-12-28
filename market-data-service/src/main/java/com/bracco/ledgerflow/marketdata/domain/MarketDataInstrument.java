@@ -6,6 +6,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.Locale;
@@ -26,9 +28,11 @@ public class MarketDataInstrument {
     @Column(nullable = false, length = 250)
     private String name;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(length = 12, columnDefinition = "char(12)")
     private String isin;
 
