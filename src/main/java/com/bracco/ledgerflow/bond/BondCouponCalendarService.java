@@ -16,12 +16,13 @@ public class BondCouponCalendarService {
         this.bondService = bondService; this.portfolioService = portfolioService;
     }
     @Transactional(readOnly = true)
-    public List<AdjustedBondCouponResponse> adjustedSchedule(String code, LocalDate maturityDate, UUID portfolioId, UUID ownerId) {
+    public List<AdjustedBondCouponResponse> adjustedSchedule(String code, LocalDate maturityDate, UUID portfolioId, UUID ownerId, String requestedConvention) {
         Portfolio portfolio = portfolioService.getById(portfolioId, ownerId);
         if (portfolio.getCountryCode() == null || portfolio.getCountryCode().isBlank())
             throw new IllegalArgumentException("Set the portfolio country before calculating adjusted coupon dates");
         BondResponse bond = bondService.get(code, maturityDate);
-        String convention = BondPaymentScheduleGenerator.normalizeBusinessDayConvention(bond.businessDayConvention());
+        String convention = BondPaymentScheduleGenerator.normalizeBusinessDayConvention(
+                requestedConvention == null || requestedConvention.isBlank() ? bond.businessDayConvention() : requestedConvention);
         if (convention == null) throw new IllegalArgumentException("Set the Bond business day convention before calculating adjusted coupon dates");
         String calendarId = BusinessDayDateAdjuster.calendarIdForCountry(portfolio.getCountryCode());
         return bond.coupons().stream().map(coupon -> new AdjustedBondCouponResponse(
