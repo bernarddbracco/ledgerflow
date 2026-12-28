@@ -49,7 +49,7 @@ public class MarketDataInstrument {
         this.canonicalKey = requireText(canonicalKey, "canonicalKey", 200);
         this.instrumentType = requireText(instrumentType, "instrumentType", 50);
         this.name = requireText(name, "name", 250);
-        this.currency = requireText(currency, "currency", 3).toUpperCase();
+        this.currency = requireText(currency, "currency", 3).toUpperCase(Locale.ROOT);
         this.isin = isin == null || isin.isBlank() ? null : isin.trim().toUpperCase(Locale.ROOT);
     }
 
