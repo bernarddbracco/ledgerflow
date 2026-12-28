@@ -145,6 +145,28 @@
         "x": 9,
         "y": 14
       }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Kafka consumer maximum fetch lag",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_consumer_fetch_manager_records_lag_max)",
+          "legendFormat": "max records behind"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 18,
+        "y": 14
+      }
     }
   ]
 }
