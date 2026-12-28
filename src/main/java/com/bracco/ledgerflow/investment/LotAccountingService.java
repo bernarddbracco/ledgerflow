@@ -91,6 +91,9 @@ public class LotAccountingService {
                         fixedIncomeTerms.accrualStartDate(),
                         fixedIncomeTerms.maturityDate(),
                         fixedIncomeTerms.couponPaymentsPerYear(),
+                        fixedIncomeTerms.preFixedRatePercent(),
+                        fixedIncomeTerms.yieldDayBasis(),
+                        fixedIncomeTerms.yieldRateConvention(),
                         fixedIncomeTerms.normalizedDayCountConvention(),
                         fixedIncomeTerms.normalizedAmortizationType());
             }
