@@ -9,6 +9,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Map;
 
 @Entity
 @Table(name = "market_data_import_runs")
@@ -52,18 +53,18 @@ public class MarketDataImportRun {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "parameters", nullable = false, columnDefinition = "jsonb")
-    private String parameters = "{}";
+    private Map<String, Object> parameters = Map.of();
 
     @Column(name = "requested_by", length = 150)
     private String requestedBy;
 
     protected MarketDataImportRun() {}
 
-    public MarketDataImportRun(String providerCode, String importType, String parameters, String requestedBy) {
+    public MarketDataImportRun(String providerCode, String importType, Map<String, Object> parameters, String requestedBy) {
         this.id = UUID.randomUUID();
         this.providerCode = providerCode;
         this.importType = importType;
-        this.parameters = parameters == null || parameters.isBlank() ? "{}" : parameters;
+        this.parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
         this.requestedBy = requestedBy;
         this.status = "RUNNING";
     }
