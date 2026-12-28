@@ -80,6 +80,8 @@ class MarketDataPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select enabled from market_data_providers where code = 'BCB_SGS'", Boolean.class)).isTrue();
         assertThat(jdbc.queryForObject(
+                "select enabled from market_data_providers where code = 'BLS_CPI'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
                 "select enabled from market_data_providers where code = 'ANBIMA'", Boolean.class)).isFalse();
     }
 
