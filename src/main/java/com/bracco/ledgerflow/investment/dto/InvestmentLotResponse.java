@@ -26,6 +26,9 @@ public record InvestmentLotResponse(
         LocalDate accrualStartDate,
         LocalDate maturityDate,
         Integer couponPaymentsPerYear,
+        BigDecimal preFixedRatePercent,
+        String yieldDayBasis,
+        String yieldRateConvention,
         String dayCountConvention,
         String amortizationType,
         UUID purchaseTransactionId
@@ -52,6 +55,9 @@ public record InvestmentLotResponse(
                 lot.getAccrualStartDate(),
                 lot.getMaturityDate(),
                 lot.getCouponPaymentsPerYear(),
+                lot.getPreFixedRatePercent(),
+                lot.getYieldDayBasis(),
+                lot.getYieldRateConvention(),
                 lot.getDayCountConvention(),
                 lot.getAmortizationType(),
                 lot.getPurchaseTransaction() == null ? null : lot.getPurchaseTransaction().getId()
