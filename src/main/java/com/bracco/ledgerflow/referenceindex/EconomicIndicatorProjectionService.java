@@ -3,7 +3,7 @@ package com.bracco.ledgerflow.referenceindex;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
+import java.sql.Timestamp;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +54,7 @@ public class EconomicIndicatorProjectionService {
                    OR public.market_data_indicator_observations.unit IS DISTINCT FROM EXCLUDED.unit
                    OR public.market_data_indicator_observations.observed_at IS DISTINCT FROM EXCLUDED.observed_at
                 """, UuidCreator.getTimeOrderedEpoch(), canonicalCode, indicatorName, providerCode,
-                sourceRecordKey, referenceDate, value, unit, observedAt);
+                sourceRecordKey, referenceDate, value, unit, Timestamp.from(observedAt));
     }
 
     private String requiredText(JsonNode node, String field) {
