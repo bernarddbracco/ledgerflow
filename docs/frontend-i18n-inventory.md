@@ -86,7 +86,7 @@ Implemented in this PR:
 - English is the initial default. The user's selection is persisted in browser storage.
 - A language selector is available on the sign-in screen and in the authenticated application header.
 - The document `lang` attribute follows the active locale.
-- Portuguese and French dictionaries currently contain 385 keys each, with matching key coverage.
+- Portuguese and French dictionaries currently contain 450 keys each, with matching key coverage.
 - Static copy has been externalized across the application shell, authentication screens, dashboard, accounts, transfers, portfolio workspace, investors, instruments, bond master/coupon schedule, cash ledger, securities lending, and reference indices.
 - Selected validation, success, and workflow feedback messages are localized, including bond date validation and transfer feedback.
 - Dashboard and investment workspace number/date formatting follows the selected locale where formatting is user-facing.
