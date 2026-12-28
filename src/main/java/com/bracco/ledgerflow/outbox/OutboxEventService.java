@@ -79,6 +79,8 @@ public class OutboxEventService {
         data.put("portfolioId", transaction.getPortfolio().getId());
         data.put("instrumentId", transaction.getInstrument().getId());
         data.put("instrumentCode", transaction.getInstrument().getCode());
+        data.put("settlementAccountId", transaction.getSettlementAccount() == null
+                ? null : transaction.getSettlementAccount().getId());
         data.put("side", transaction.getSide().name());
         data.put("allocationMethod", transaction.getAllocationMethod() == null
                 ? null : transaction.getAllocationMethod().name());
