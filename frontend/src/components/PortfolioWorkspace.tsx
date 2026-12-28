@@ -1194,8 +1194,8 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Portfolios" subtitle="Owner-scoped investment portfolios." />
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[560px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th><th className="px-5 py-3">Created</th></tr></thead>
+                  <table className="w-full min-w-[700px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Name</th><th className="px-5 py-3">Investor</th><th className="px-5 py-3">Base currency</th><th className="px-5 py-3">Country / calendar</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
