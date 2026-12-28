@@ -28,6 +28,19 @@ const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white 
 const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
 const secondaryButtonClass = 'inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50'
 
+function percentToDecimal(value: string) {
+  const normalized = value.trim()
+  const negative = normalized.startsWith('-')
+  const unsigned = negative ? normalized.slice(1) : normalized
+  const [whole = '0', fraction = ''] = unsigned.split('.')
+  const digits = `${whole || '0'}${fraction}`
+  const decimalPosition = whole.length - 2
+  const result = decimalPosition <= 0
+    ? `0.${'0'.repeat(-decimalPosition)}${digits}`
+    : `${digits.slice(0, decimalPosition)}.${digits.slice(decimalPosition)}`
+  return `${negative ? '-' : ''}${result}`
+}
+
 function percent(value: number) {
   return `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 10 })}%`
 }
@@ -134,7 +147,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
     setError(null)
     setSuccess(null)
     try {
-      const decimalValue = String(Number(valuePercent) / 100)
+      const decimalValue = percentToDecimal(valuePercent)
       await request<Observation>(`/api/reference-indices/${selectedIndex.id}/observations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
