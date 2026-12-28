@@ -221,13 +221,15 @@ public class InvestmentPositionProjectionService {
         for (InvestmentLot lot : activeLots) {
             if (lot.getPurchaseTransaction() != null
                     && (lot.getIndexer() != null || lot.getContractedRate() != null
-                        || lot.getMaturityDate() != null || lot.getDayCountConvention() != null
+                        || lot.getIssueDate() != null || lot.getAccrualStartDate() != null
+                        || lot.getMaturityDate() != null || lot.getCouponPaymentsPerYear() != null || lot.getDayCountConvention() != null
                         || lot.getAmortizationType() != null)) {
                 fixedIncomeTermsByTransaction.put(
                         lot.getPurchaseTransaction().getId(),
                         new FixedIncomeContractTerms(
                                 lot.getIndexer(), lot.getContractedRate(), lot.getContractedRateUnit(),
-                                lot.getMaturityDate(), lot.getDayCountConvention(), lot.getAmortizationType()));
+                                lot.getIssueDate(), lot.getAccrualStartDate(), lot.getMaturityDate(),
+                                lot.getCouponPaymentsPerYear(), lot.getDayCountConvention(), lot.getAmortizationType()));
             }
             lot.supersede(Instant.now());
         }
@@ -307,14 +309,26 @@ public class InvestmentPositionProjectionService {
         String indexer = optionalText(node, "indexer");
         String rate = optionalText(node, "contractedRate");
         String rateUnit = optionalText(node, "contractedRateUnit");
+        String issue = optionalText(node, "issueDate");
+        String accrualStart = optionalText(node, "accrualStartDate");
         String maturity = optionalText(node, "maturityDate");
+        String couponFrequency = optionalText(node, "couponPaymentsPerYear");
+        String preFixedRate = optionalText(node, "preFixedRatePercent");
+        String yieldDayBasis = optionalText(node, "yieldDayBasis");
+        String yieldRateConvention = optionalText(node, "yieldRateConvention");
         String dayCount = optionalText(node, "dayCountConvention");
         String amortization = optionalText(node, "amortizationType");
         return new FixedIncomeContractTerms(
                 indexer,
                 rate == null ? null : new BigDecimal(rate),
                 rateUnit == null ? null : ContractedRateUnit.valueOf(rateUnit),
+                issue == null ? null : java.time.LocalDate.parse(issue),
+                accrualStart == null ? null : java.time.LocalDate.parse(accrualStart),
                 maturity == null ? null : java.time.LocalDate.parse(maturity),
+                couponFrequency == null ? null : Integer.valueOf(couponFrequency),
+                preFixedRate == null ? null : new BigDecimal(preFixedRate),
+                yieldDayBasis,
+                yieldRateConvention,
                 dayCount,
                 amortization
         );
@@ -322,7 +336,7 @@ public class InvestmentPositionProjectionService {
 
     private String optionalText(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        return value == null || value.isNull() ? null : value.asString();
+        return value == null || value.isNull() ? null : value.isString() ? value.asString() : value.toString();
     }
 
     private String requiredText(JsonNode node, String field) {

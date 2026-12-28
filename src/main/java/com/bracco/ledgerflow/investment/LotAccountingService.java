@@ -87,7 +87,13 @@ public class LotAccountingService {
                         fixedIncomeTerms.contractedRate(),
                         fixedIncomeTerms.contractedRateUnit() == null
                                 ? null : fixedIncomeTerms.contractedRateUnit().name(),
+                        fixedIncomeTerms.issueDate(),
+                        fixedIncomeTerms.accrualStartDate(),
                         fixedIncomeTerms.maturityDate(),
+                        fixedIncomeTerms.couponPaymentsPerYear(),
+                        fixedIncomeTerms.preFixedRatePercent(),
+                        fixedIncomeTerms.yieldDayBasis(),
+                        fixedIncomeTerms.yieldRateConvention(),
                         fixedIncomeTerms.normalizedDayCountConvention(),
                         fixedIncomeTerms.normalizedAmortizationType());
             }

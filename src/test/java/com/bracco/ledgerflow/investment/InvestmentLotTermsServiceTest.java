@@ -79,6 +79,24 @@ class InvestmentLotTermsServiceTest {
     }
 
     @Test
+    void shouldPersistPreFixedRateAndOffshoreYieldConventionsInAudit() {
+        var request = new UpdateInvestmentLotTermsRequest(
+                "PREFIXED", null, null,
+                LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 1),
+                LocalDate.of(2029, 1, 1), 2,
+                new BigDecimal("12.7500000000"), "CALENDAR_DAYS", "LINEAR",
+                "ACT_365", "PERIODIC_INTEREST");
+
+        InvestmentLot updated = service.update(portfolio.getId(), lot.getId(), owner, request);
+
+        assertEquals(new BigDecimal("12.7500000000"), updated.getPreFixedRatePercent());
+        assertEquals("CALENDAR_DAYS", updated.getYieldDayBasis());
+        assertEquals("LINEAR", updated.getYieldRateConvention());
+        verify(jdbcTemplate).update(any(String.class), eq(lot.getId()), eq(owner.getId()),
+                any(String.class), any(String.class));
+    }
+
+    @Test
     void shouldRejectRateWithoutExplicitUnitAndAvoidAuditWrite() {
         var request = new UpdateInvestmentLotTermsRequest(
                 "CDI", new BigDecimal("110"), null, null, null, null);

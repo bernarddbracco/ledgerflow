@@ -69,7 +69,7 @@ public class PortfolioCashLedgerService {
         BigDecimal signedAmount = signedAmount(request.entryType(), amount);
         String description = normalizeOptionalText(request.description());
         String reason = request.reason().trim();
-        validateLinkedReferences(ownerId, currency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
+        validateLinkedReferences(portfolioId, ownerId, currency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         Instant createdAt = Instant.now();
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
@@ -211,7 +211,7 @@ public class PortfolioCashLedgerService {
         }
 
         String correctedCurrency = normalizeCurrency(request.currency());
-        validateLinkedReferences(ownerId, correctedCurrency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
+        validateLinkedReferences(portfolioId, ownerId, correctedCurrency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         BigDecimal correctedAmount = normalizeAmount(request.amount());
         BigDecimal correctedSignedAmount = signedAmount(request.entryType(), correctedAmount);
         String description = normalizeOptionalText(request.description());
@@ -385,13 +385,28 @@ public class PortfolioCashLedgerService {
     }
 
     private void validateLinkedReferences(
-            UUID ownerId, String currency, UUID instrumentId,
+            UUID portfolioId, UUID ownerId, String currency, UUID instrumentId,
             UUID sourceAccountId, UUID destinationAccountId) {
         if (sourceAccountId == null && destinationAccountId == null) {
             throw new IllegalArgumentException("At least one source or destination account is required for a cash movement");
         }
-        if (instrumentId != null && !instrumentRepository.existsById(instrumentId)) {
-            throw new IllegalArgumentException("Linked investment instrument was not found");
+        if (instrumentId != null) {
+            var instrument = instrumentRepository.findById(instrumentId)
+                    .orElseThrow(() -> new IllegalArgumentException("Linked investment instrument was not found"));
+            if (!currency.equals(instrument.getCurrency())) {
+                throw new IllegalArgumentException("Cash ledger currency must match the linked instrument currency");
+            }
+            Integer linkedAsset = jdbcTemplate.queryForObject("""
+                    SELECT (
+                        EXISTS (SELECT 1 FROM public.portfolio_positions
+                                WHERE portfolio_id = ? AND instrument_id = ?)
+                        OR EXISTS (SELECT 1 FROM public.investment_lots
+                                   WHERE portfolio_id = ? AND instrument_id = ? AND superseded_at IS NULL)
+                    )::int
+                    """, Integer.class, portfolioId, instrumentId, portfolioId, instrumentId);
+            if (linkedAsset == null || linkedAsset != 1) {
+                throw new IllegalArgumentException("Linked instrument must belong to the selected portfolio");
+            }
         }
         if (sourceAccountId != null && sourceAccountId.equals(destinationAccountId)) {
             throw new IllegalArgumentException("Source and destination accounts must be different");

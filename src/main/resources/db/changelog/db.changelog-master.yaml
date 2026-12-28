@@ -366,3 +366,36 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261228-031-reference-indices
+      author: ledgerflow
+      comment: Add reference index catalog and dated index observations with derived daily rates.
+      changes:
+        - sqlFile:
+            path: sql/20261228-031-reference-indices.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
+      id: 20261228-032-fixed-income-lot-dates-coupons
+      author: ledgerflow
+      comment: Add issue/accrual dates and annual coupon frequency to fixed-income lots.
+      changes:
+        - sqlFile:
+            path: sql/20261228-032-fixed-income-lot-dates-coupons.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
+      id: 20261228-033-fixed-income-yield-and-coupon-schedule
+      author: ledgerflow
+      comment: Add pre-fixed rate conventions and per-coupon amortization instructions.
+      changes:
+        - sqlFile:
+            path: sql/20261228-033-fixed-income-yield-and-coupon-schedule.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

@@ -12,6 +12,10 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentLotCouponScheduleService;
+import com.bracco.ledgerflow.investment.dto.UpdateInvestmentLotCouponRequest;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
@@ -54,6 +58,8 @@ class PortfolioCashLedgerAccountIntegrationTest {
     @Autowired PortfolioCashLedgerService cashLedger;
     @Autowired InvestmentInstrumentRepository instruments;
     @Autowired InvestmentTransactionRepository transactions;
+    @Autowired InvestmentLotRepository lots;
+    @Autowired InvestmentLotCouponScheduleService couponSchedules;
     @Autowired InvestmentPositionProjectionService projections;
     @Autowired JsonMapper jsonMapper;
 
@@ -159,6 +165,100 @@ class PortfolioCashLedgerAccountIntegrationTest {
                     assertThat(entry.sourceAccountId()).isEqualTo(settlementAccount.getId());
                     assertThat(entry.destinationAccountId()).isNull();
                 });
+    }
+
+    @Test
+    void shouldLinkManualCashEntryToAnAssetHeldInTheSelectedPortfolio() {
+        User owner = users.saveAndFlush(new User("Cash asset owner", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Cash asset portfolio", "asset link", null, "BRL", owner));
+        FinancialInstitution institution = createInstitution();
+        Account account = createAccount(owner, institution, "BRL");
+        InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
+                "CASH" + UUID.randomUUID().toString().substring(0, 8),
+                "cash" + UUID.randomUUID().toString().substring(0, 8),
+                "Cash-linked asset", AssetClass.EQUITY, "BRL", null, "Issuer", "B3", null));
+        InvestmentTransaction purchase = transactions.saveAndFlush(new InvestmentTransaction(
+                owner, portfolio, instrument, account, InvestmentTransactionSide.BUY,
+                new BigDecimal("1.00000000"), new BigDecimal("100.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("100.00000000"),
+                new BigDecimal("100.00000000"), "BRL",
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 28),
+                "cash-asset-" + UUID.randomUUID(), "cash-asset-fingerprint"));
+        lots.saveAndFlush(new InvestmentLot(purchase));
+
+        var entry = cashLedger.createEntry(portfolio.getId(), owner.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.INTEREST, LocalDate.of(2026, 12, 28),
+                        "BRL", new BigDecimal("2.50"), "Coupon", "Interest received",
+                        instrument.getId(), null, account.getId()));
+
+        assertThat(entry.instrumentId()).isEqualTo(instrument.getId());
+        assertThat(cashLedger.getEntries(portfolio.getId(), owner.getId(), "BRL"))
+                .filteredOn(item -> item.id().equals(entry.id()))
+                .singleElement().satisfies(item -> assertThat(item.instrumentId()).isEqualTo(instrument.getId()));
+    }
+
+    @Test
+    void shouldRejectCashEntryLinkedToAnInstrumentOutsideTheSelectedPortfolio() {
+        User owner = users.saveAndFlush(new User("Foreign cash asset owner", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Foreign cash asset portfolio", "asset membership", null, "BRL", owner));
+        FinancialInstitution institution = createInstitution();
+        Account account = createAccount(owner, institution, "BRL");
+        InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
+                "OUT" + UUID.randomUUID().toString().substring(0, 8),
+                "out" + UUID.randomUUID().toString().substring(0, 8),
+                "Unheld asset", AssetClass.EQUITY, "BRL", null, "Issuer", "B3", null));
+
+        assertThatThrownBy(() -> cashLedger.createEntry(portfolio.getId(), owner.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.INTEREST, LocalDate.of(2026, 12, 28),
+                        "BRL", new BigDecimal("2.50"), "Coupon", "Interest received",
+                        instrument.getId(), null, account.getId())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must belong to the selected portfolio");
+    }
+
+    @Test
+    void shouldGenerateAndEditPerCouponAmortizationInstructions() {
+        User owner = users.saveAndFlush(new User("Coupon schedule owner", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Coupon schedule portfolio", "fixed income coupons", null, "BRL", owner));
+        FinancialInstitution institution = createInstitution();
+        Account account = createAccount(owner, institution, "BRL");
+        InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
+                "FIX" + UUID.randomUUID().toString().substring(0, 8),
+                "fix" + UUID.randomUUID().toString().substring(0, 8),
+                "Fixed income coupon test", AssetClass.FIXED_INCOME,
+                "BRL", null, "Issuer", null, null));
+        InvestmentTransaction purchase = transactions.saveAndFlush(new InvestmentTransaction(
+                owner, portfolio, instrument, account, InvestmentTransactionSide.BUY,
+                new BigDecimal("10.00000000"), new BigDecimal("100.00000000"),
+                BigDecimal.ZERO.setScale(8), new BigDecimal("1000.00000000"),
+                new BigDecimal("1000.00000000"), "BRL",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2),
+                "coupon-schedule-" + UUID.randomUUID(), "coupon-schedule-fingerprint"));
+        InvestmentLot lot = new InvestmentLot(purchase);
+        lot.updateContractTerms("PREFIXED", null, null,
+                LocalDate.of(2025, 12, 1), LocalDate.of(2026, 1, 1),
+                LocalDate.of(2027, 1, 1), 2, new BigDecimal("12.5"),
+                "CALENDAR_DAYS", "LINEAR", "ACT_365", "PERIODIC_INTEREST");
+        lots.saveAndFlush(lot);
+
+        var generated = couponSchedules.generate(portfolio.getId(), lot.getId(), owner);
+        assertThat(generated).hasSize(2);
+        assertThat(generated.get(0).paymentDate()).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(generated.get(1).paymentDate()).isEqualTo(LocalDate.of(2027, 1, 1));
+
+        var updated = couponSchedules.update(portfolio.getId(), lot.getId(), generated.get(0).id(), owner,
+                new UpdateInvestmentLotCouponRequest(
+                        LocalDate.of(2026, 7, 2), new BigDecimal("10.000000"),
+                        "ISSUE_VALUE", true));
+
+        assertThat(updated.amortizationPercent()).isEqualByComparingTo("10");
+        assertThat(updated.amortizationBasis()).isEqualTo("ISSUE_VALUE");
+        assertThat(updated.interestReincorporated()).isTrue();
     }
 
     @Test

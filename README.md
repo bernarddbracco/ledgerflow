@@ -482,6 +482,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Require owner-owned source and/or destination accounts for manual cash movements.
 - [x] Validate linked account ownership and currency against the cash ledger.
 - [x] Display source and destination accounts in cash movement history.
+- [x] Link manual cash movements to an asset held in the selected portfolio, with portfolio-membership and currency validation.
 - [x] Preserve settlement account links in audited corrections and reversals.
 - [x] Contributions and withdrawals.
 - [x] Dividends and interest.
@@ -550,9 +551,10 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Advanced realized and unrealized results.
 - [ ] Dividend and income reporting.
 - [ ] Portfolio reports and exports.
-- [ ] Improved fixed-income tracking, including optional issue/accrual-start dates and configurable annual coupon frequency.
-- [ ] Fixed-income payment schedule generation with editable projected coupon and principal dates.
-- [ ] Index registration UI with daily/monthly frequency and index-specific reference-period settings (including IPCA prior-month reference).
+- [x] Improved fixed-income contract tracking, including optional issue/accrual-start dates and configurable annual coupon frequency.
+- [x] Store pre-fixed rate, yield day basis (business/calendar days), and exponential/linear yield convention.
+- [x] Generate editable coupon dates with per-coupon amortization percentage, amortization base (issue value or value on coupon date), and interest-reincorporation flag.
+- [x] Index registration UI with daily/monthly frequency, rate basis, publication date, and index-specific reference-period settings (including IPCA prior-month reference).
 - [ ] Separate projected fixed-income cash flows from confirmed Cash Ledger entries; post actual cash movements only when confirmed.
 
 ### Phase 10 — Advanced Financial Features

@@ -65,18 +65,28 @@ public class InvestmentLotTermsService {
                 DAY_COUNT_CONVENTIONS, "Day-count convention");
         String amortization = normalizeChoice(request.amortizationType(),
                 AMORTIZATION_TYPES, "Amortization type");
+        String yieldDayBasis = normalizeChoice(request.yieldDayBasis(),
+                Set.of("BUSINESS_DAYS", "CALENDAR_DAYS"), "Yield day basis");
+        String yieldRateConvention = normalizeChoice(request.yieldRateConvention(),
+                Set.of("EXPONENTIAL", "LINEAR"), "Yield rate convention");
+        BigDecimal preFixedRate = normalizeRate(request.preFixedRatePercent());
 
         if ((rate == null) != (rateUnit == null)) {
             throw new IllegalArgumentException(
                     "Contracted rate and contracted rate unit must be provided together");
         }
-        if (request.maturityDate() != null && request.maturityDate().isBefore(lot.getAcquisitionDate())) {
-            throw new IllegalArgumentException("Maturity date cannot precede acquisition date");
-        }
+        FixedIncomeContractTerms validatedTerms = new FixedIncomeContractTerms(
+                indexer, rate, rateUnit == null ? null : ContractedRateUnit.valueOf(rateUnit),
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), preFixedRate, yieldDayBasis, yieldRateConvention,
+                dayCount, amortization);
+        validatedTerms.validate(lot.getAcquisitionDate());
 
         Map<String, Object> before = snapshot(lot);
         lot.updateContractTerms(indexer, rate, rateUnit,
-                request.maturityDate(), dayCount, amortization);
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), preFixedRate, yieldDayBasis, yieldRateConvention,
+                dayCount, amortization);
         lotRepository.saveAndFlush(lot);
         Map<String, Object> after = snapshot(lot);
 
@@ -124,7 +134,13 @@ public class InvestmentLotTermsService {
         values.put("indexer", lot.getIndexer());
         values.put("contractedRate", lot.getContractedRate());
         values.put("contractedRateUnit", lot.getContractedRateUnit());
+        values.put("issueDate", lot.getIssueDate());
+        values.put("accrualStartDate", lot.getAccrualStartDate());
         values.put("maturityDate", lot.getMaturityDate());
+        values.put("couponPaymentsPerYear", lot.getCouponPaymentsPerYear());
+        values.put("preFixedRatePercent", lot.getPreFixedRatePercent());
+        values.put("yieldDayBasis", lot.getYieldDayBasis());
+        values.put("yieldRateConvention", lot.getYieldRateConvention());
         values.put("dayCountConvention", lot.getDayCountConvention());
         values.put("amortizationType", lot.getAmortizationType());
         return values;

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { apiFetch } from '../api'
 import { portfolioRoute } from '../portfolioRoutes'
+import ReferenceIndices from './ReferenceIndices'
+import FixedIncomeCouponSchedule from './FixedIncomeCouponSchedule'
 
 type AssetClass =
   | 'FIXED_INCOME'
@@ -122,6 +124,8 @@ type PortfolioPosition = {
   updatedAt: string
 }
 
+type ReferenceIndex = { id: string; code: string; name: string; periodicity: 'DAILY' | 'MONTHLY'; referencePreviousMonth: boolean; active: boolean; source: string; createdAt: string }
+
 type InvestmentLot = {
   id: string
   portfolioId: string
@@ -139,7 +143,13 @@ type InvestmentLot = {
   indexer: string | null
   contractedRate: number | null
   contractedRateUnit: 'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | null
+  issueDate: string | null
+  accrualStartDate: string | null
   maturityDate: string | null
+  couponPaymentsPerYear: number | null
+  preFixedRatePercent: number | null
+  yieldDayBasis: 'BUSINESS_DAYS' | 'CALENDAR_DAYS' | null
+  yieldRateConvention: 'EXPONENTIAL' | 'LINEAR' | null
   dayCountConvention: string | null
   amortizationType: string | null
   purchaseTransactionId: string | null
@@ -175,7 +185,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -251,6 +261,7 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [referenceIndices, setReferenceIndices] = useState<ReferenceIndex[]>([])
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
@@ -287,6 +298,7 @@ export default function PortfolioWorkspace({
   const [cashReason, setCashReason] = useState('')
   const [cashSourceAccountId, setCashSourceAccountId] = useState('')
   const [cashDestinationAccountId, setCashDestinationAccountId] = useState('')
+  const [cashInstrumentId, setCashInstrumentId] = useState('')
   const [editingCashEntry, setEditingCashEntry] = useState<CashLedgerEntry | null>(null)
   const [reversingCashEntry, setReversingCashEntry] = useState<CashLedgerEntry | null>(null)
   const [cashReversalDate, setCashReversalDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
@@ -349,7 +361,13 @@ export default function PortfolioWorkspace({
   const [fixedIncomeIndexer, setFixedIncomeIndexer] = useState('')
   const [fixedIncomeRate, setFixedIncomeRate] = useState('')
   const [fixedIncomeRateUnit, setFixedIncomeRateUnit] = useState<'PERCENTAGE_POINTS_PER_YEAR' | 'PERCENTAGE_OF_INDEX' | ''>('')
+  const [fixedIncomeIssueDate, setFixedIncomeIssueDate] = useState('')
+  const [fixedIncomeAccrualStartDate, setFixedIncomeAccrualStartDate] = useState('')
   const [fixedIncomeMaturity, setFixedIncomeMaturity] = useState('')
+  const [fixedIncomeCouponFrequency, setFixedIncomeCouponFrequency] = useState('')
+  const [fixedIncomePreFixedRatePercent, setFixedIncomePreFixedRatePercent] = useState('')
+  const [fixedIncomeYieldDayBasis, setFixedIncomeYieldDayBasis] = useState<'BUSINESS_DAYS' | 'CALENDAR_DAYS' | ''>('')
+  const [fixedIncomeYieldRateConvention, setFixedIncomeYieldRateConvention] = useState<'EXPONENTIAL' | 'LINEAR' | ''>('')
   const [fixedIncomeDayCount, setFixedIncomeDayCount] = useState('')
   const [fixedIncomeAmortization, setFixedIncomeAmortization] = useState('')
 
@@ -389,6 +407,10 @@ export default function PortfolioWorkspace({
     setInstruments(data)
     setSelectedInstrumentId(current => current || data[0]?.id || '')
     setTransactionInstrumentId(current => current || data[0]?.id || '')
+  }, [request])
+
+  const loadReferenceIndices = useCallback(async () => {
+    setReferenceIndices(await request<ReferenceIndex[]>('/api/reference-indices'))
   }, [request])
 
   const loadTransactions = useCallback(async () => {
@@ -523,13 +545,13 @@ export default function PortfolioWorkspace({
     setLoading(true)
     setError(null)
     try {
-      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts()])
+      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts(), loadReferenceIndices()])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
     } finally {
       setLoading(false)
     }
-  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts])
+  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts, loadReferenceIndices])
 
   useEffect(() => {
     void refreshMasterData()
@@ -760,7 +782,12 @@ export default function PortfolioWorkspace({
           tradeDate, settlementDate, confirmedShortQuantity,
           fixedIncomeTerms: transactionAssetGroup === 'FIXED_INCOME' && transactionSide === 'BUY'
             ? { indexer: fixedIncomeIndexer || null, contractedRate: fixedIncomeRate || null,
-                contractedRateUnit: fixedIncomeRateUnit || null, maturityDate: fixedIncomeMaturity || null,
+                contractedRateUnit: fixedIncomeRateUnit || null, issueDate: fixedIncomeIssueDate || null,
+                accrualStartDate: fixedIncomeAccrualStartDate || null, maturityDate: fixedIncomeMaturity || null,
+                couponPaymentsPerYear: fixedIncomeCouponFrequency === '' ? null : Number(fixedIncomeCouponFrequency),
+                preFixedRatePercent: fixedIncomePreFixedRatePercent === '' ? null : fixedIncomePreFixedRatePercent,
+                yieldDayBasis: fixedIncomeYieldDayBasis || null,
+                yieldRateConvention: fixedIncomeYieldRateConvention || null,
                 dayCountConvention: fixedIncomeDayCount || null, amortizationType: fixedIncomeAmortization || null }
             : null,
         }),
@@ -774,7 +801,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       setFixedIncomeIndexer(''); setFixedIncomeRate(''); setFixedIncomeRateUnit('')
-      setFixedIncomeMaturity(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
+      setFixedIncomeIssueDate(''); setFixedIncomeAccrualStartDate(''); setFixedIncomeMaturity(''); setFixedIncomeCouponFrequency(''); setFixedIncomePreFixedRatePercent(''); setFixedIncomeYieldDayBasis(''); setFixedIncomeYieldRateConvention(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
@@ -808,7 +835,13 @@ export default function PortfolioWorkspace({
             indexer: editingLot.indexer || null,
             contractedRate: contractedRateDraft === '' ? null : contractedRateDraft,
             contractedRateUnit: editingLot.contractedRateUnit,
+            issueDate: editingLot.issueDate || null,
+            accrualStartDate: editingLot.accrualStartDate || null,
             maturityDate: editingLot.maturityDate || null,
+            couponPaymentsPerYear: editingLot.couponPaymentsPerYear,
+            preFixedRatePercent: editingLot.preFixedRatePercent,
+            yieldDayBasis: editingLot.yieldDayBasis,
+            yieldRateConvention: editingLot.yieldRateConvention,
             dayCountConvention: editingLot.dayCountConvention,
             amortizationType: editingLot.amortizationType,
           }),
@@ -979,7 +1012,7 @@ export default function PortfolioWorkspace({
         amount: cashAmount,
         description: cashDescription,
         reason: cashReason,
-        instrumentId: null,
+        instrumentId: cashInstrumentId || null,
         sourceAccountId: cashSourceAccountId || null,
         destinationAccountId: cashDestinationAccountId || null,
       }
@@ -998,6 +1031,7 @@ export default function PortfolioWorkspace({
       setCashReason('')
       setCashSourceAccountId('')
       setCashDestinationAccountId('')
+      setCashInstrumentId('')
       setEditingCashEntry(null)
       await loadCashData()
       setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
@@ -1116,6 +1150,7 @@ export default function PortfolioWorkspace({
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
+    { id: 'indices', label: 'Reference indices', icon: <ChartNoAxesCombined size={17} /> },
     { id: 'cash', label: 'Cash & income', icon: <Wallet size={17} /> },
     { id: 'lending', label: 'Securities lending', icon: <ArrowLeftRight size={17} /> },
   ]
@@ -1133,7 +1168,7 @@ export default function PortfolioWorkspace({
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full min-w-[220px] sm:w-64">
             <Field label="Selected portfolio">
-              <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
+              <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null); setCashInstrumentId(''); setCashSourceAccountId(''); setCashDestinationAccountId(''); setEditingCashEntry(null) }}>
                 <option value="">Choose a portfolio</option>
                 {portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -1380,10 +1415,16 @@ export default function PortfolioWorkspace({
                       <h4 className="font-semibold text-slate-900">Contractual terms for this purchase</h4>
                       <p className="mt-1 text-xs text-slate-600">These details belong to this specific lot. Leave unknown terms blank; they can be completed later with an audited edit. No yield or valuation is calculated from these fields yet.</p>
                       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        <Field label="Indexer"><input maxLength={30} className={inputClass} value={fixedIncomeIndexer} onChange={event => setFixedIncomeIndexer(event.target.value)} placeholder="CDI, IPCA, PREFIXED..." /></Field>
+                        <Field label="Indexer"><select className={inputClass} value={fixedIncomeIndexer} onChange={event => { setFixedIncomeIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setFixedIncomePreFixedRatePercent('') }}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select></Field>
                         <Field label="Contracted rate"><input type="number" min="0" step="0.0000000001" className={inputClass} value={fixedIncomeRate} onChange={event => setFixedIncomeRate(event.target.value)} placeholder="e.g. 110" /></Field>
                         <Field label="Rate unit"><select className={inputClass} value={fixedIncomeRateUnit} onChange={event => setFixedIncomeRateUnit(event.target.value as typeof fixedIncomeRateUnit)}><option value="">Not informed</option><option value="PERCENTAGE_POINTS_PER_YEAR">% points per year (e.g. 12.5%)</option><option value="PERCENTAGE_OF_INDEX">% of index (e.g. 110% CDI)</option></select></Field>
+                        <Field label="Issue date (optional)"><input type="date" max={tradeDate} className={inputClass} value={fixedIncomeIssueDate} onChange={event => setFixedIncomeIssueDate(event.target.value)} /></Field>
+                        <Field label="Accrual start date (optional)"><input type="date" min={fixedIncomeIssueDate || undefined} max={fixedIncomeMaturity || undefined} className={inputClass} value={fixedIncomeAccrualStartDate} onChange={event => setFixedIncomeAccrualStartDate(event.target.value)} /></Field>
                         <Field label="Maturity date"><input type="date" min={tradeDate} className={inputClass} value={fixedIncomeMaturity} onChange={event => setFixedIncomeMaturity(event.target.value)} /></Field>
+                        <Field label="Coupon payments per year"><select className={inputClass} value={fixedIncomeCouponFrequency} onChange={event => setFixedIncomeCouponFrequency(event.target.value)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select></Field>
+                        {fixedIncomeIndexer === "PREFIXED" && <Field label="Pre-fixed rate (%)"><input type="number" min="0" step="0.0000000001" className={inputClass} value={fixedIncomePreFixedRatePercent} onChange={event => setFixedIncomePreFixedRatePercent(event.target.value)} placeholder="e.g. 12.5" /></Field>}
+                        <Field label="Yield day basis"><select className={inputClass} value={fixedIncomeYieldDayBasis} onChange={event => setFixedIncomeYieldDayBasis(event.target.value as typeof fixedIncomeYieldDayBasis)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select></Field>
+                        <Field label="Yield rate convention"><select className={inputClass} value={fixedIncomeYieldRateConvention} onChange={event => setFixedIncomeYieldRateConvention(event.target.value as typeof fixedIncomeYieldRateConvention)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select></Field>
                         <Field label="Day-count convention"><select className={inputClass} value={fixedIncomeDayCount} onChange={event => setFixedIncomeDayCount(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></Field>
                         <Field label="Amortization"><select className={inputClass} value={fixedIncomeAmortization} onChange={event => setFixedIncomeAmortization(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></Field>
                       </div>
@@ -1525,7 +1566,7 @@ export default function PortfolioWorkspace({
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Field label="Indexer">
-                      <input maxLength={30} className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value } : current)} placeholder="e.g. CDI, IPCA, PREFIXED" />
+                      <select className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value || null, preFixedRatePercent: event.target.value === 'PREFIXED' ? current.preFixedRatePercent : null } : current)}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{editingLot.indexer && editingLot.indexer !== 'PREFIXED' && !referenceIndices.some(item => item.code === editingLot.indexer) && <option value={editingLot.indexer}>{editingLot.indexer} (legacy)</option>}{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select>
                     </Field>
                     <Field label="Contracted rate">
                       <input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRateDraft} onChange={event => setContractedRateDraft(event.target.value)} />
@@ -1537,8 +1578,26 @@ export default function PortfolioWorkspace({
                         <option value="PERCENTAGE_OF_INDEX">% of index (e.g. CDI)</option>
                       </select>
                     </Field>
+                    <Field label="Issue date (optional)">
+                      <input type="date" max={editingLot.acquisitionDate} className={inputClass} value={editingLot.issueDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, issueDate: event.target.value || null } : current)} />
+                    </Field>
+                    <Field label="Accrual start date (optional)">
+                      <input type="date" min={editingLot.issueDate ?? undefined} max={editingLot.maturityDate ?? undefined} className={inputClass} value={editingLot.accrualStartDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, accrualStartDate: event.target.value || null } : current)} />
+                    </Field>
                     <Field label="Maturity date">
                       <input type="date" min={editingLot.acquisitionDate} className={inputClass} value={editingLot.maturityDate ?? ''} onChange={event => setEditingLot(current => current ? { ...current, maturityDate: event.target.value || null } : current)} />
+                    </Field>
+                    <Field label="Coupon payments per year">
+                      <select className={inputClass} value={editingLot.couponPaymentsPerYear == null ? '' : String(editingLot.couponPaymentsPerYear)} onChange={event => setEditingLot(current => current ? { ...current, couponPaymentsPerYear: event.target.value === '' ? null : Number(event.target.value) } : current)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select>
+                    </Field>
+                    {editingLot.indexer === 'PREFIXED' && <Field label="Pre-fixed rate (%)">
+                      <input type="number" min="0" step="0.0000000001" className={inputClass} value={editingLot.preFixedRatePercent ?? ''} onChange={event => setEditingLot(current => current ? { ...current, preFixedRatePercent: event.target.value === '' ? null : Number(event.target.value) } : current)} />
+                    </Field>}
+                    <Field label="Yield day basis">
+                      <select className={inputClass} value={editingLot.yieldDayBasis ?? ''} onChange={event => setEditingLot(current => current ? { ...current, yieldDayBasis: event.target.value === '' ? null : event.target.value as 'BUSINESS_DAYS' | 'CALENDAR_DAYS' } : current)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select>
+                    </Field>
+                    <Field label="Yield rate convention">
+                      <select className={inputClass} value={editingLot.yieldRateConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, yieldRateConvention: event.target.value === '' ? null : event.target.value as 'EXPONENTIAL' | 'LINEAR' } : current)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select>
                     </Field>
                     <Field label="Day-count convention">
                       <select className={inputClass} value={editingLot.dayCountConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, dayCountConvention: event.target.value || null } : current)}>
@@ -1562,6 +1621,7 @@ export default function PortfolioWorkspace({
                   </div>
                   <p className="mt-3 text-xs text-slate-500">Rate values are stored as entered. Choose the unit explicitly; no yield or valuation calculation is performed from these fields yet.</p>
                   <button disabled={submitting} className={buttonClass + ' mt-4'}>Save contract terms</button>
+                  <FixedIncomeCouponSchedule apiBaseUrl={apiBaseUrl} portfolioId={editingLot.portfolioId} lotId={editingLot.id} />
                 </form>
               )}
               <div className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
@@ -1579,7 +1639,8 @@ export default function PortfolioWorkspace({
                       <th className="px-5 py-3">Remaining cost / proceeds</th>
                       <th className="px-5 py-3">Unit price</th>
                       <th className="px-5 py-3">Indexer / rate</th>
-                      <th className="px-5 py-3">Maturity</th>
+                      <th className="px-5 py-3">Issue / accrual / maturity</th>
+                      <th className="px-5 py-3">Coupons / year</th>
                       <th className="px-5 py-3">Status</th>
                     </tr>
                   </thead>
@@ -1604,8 +1665,11 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4">
                             {lot.indexer ?? '—'}
                             {lot.contractedRate !== null ? <p className="text-xs text-slate-500">Rate: {lot.contractedRate} {lot.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR' ? '% p.a.' : lot.contractedRateUnit === 'PERCENTAGE_OF_INDEX' ? '% of index' : '(unit missing)'}</p> : null}
+                            {lot.preFixedRatePercent !== null ? <p className="text-xs text-slate-500">Pre-fixed: {lot.preFixedRatePercent}%</p> : null}
+                            {(lot.yieldDayBasis || lot.yieldRateConvention) ? <p className="text-xs text-slate-500">{lot.yieldDayBasis ?? 'Day basis n/a'} · {lot.yieldRateConvention ?? 'Rate convention n/a'}</p> : null}
                           </td>
-                          <td className="px-5 py-4">{lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</td>
+                          <td className="px-5 py-4"><p>Issue: {lot.issueDate ? dateOnly(lot.issueDate) : '—'}</p><p className="text-xs text-slate-500">Accrual: {lot.accrualStartDate ? dateOnly(lot.accrualStartDate) : '—'}</p><p className="text-xs text-slate-500">Maturity: {lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</p></td>
+                          <td className="px-5 py-4">{lot.couponPaymentsPerYear == null ? '—' : lot.couponPaymentsPerYear === 0 ? 'None' : lot.couponPaymentsPerYear}</td>
                           <td className="px-5 py-4">
                             <span className={closed ? 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500' : 'rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700'}>
                               {closed ? 'CLOSED' : 'OPEN'}
@@ -1627,6 +1691,8 @@ export default function PortfolioWorkspace({
             </section>
             </>
           )}
+
+          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} onIndicesChanged={() => void loadReferenceIndices()} />}
 
           {tab === 'prices' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -1726,10 +1792,10 @@ export default function PortfolioWorkspace({
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                         <SectionHeading title="Cash ledger" subtitle="Original movements, investment settlements and compensating corrections remain visible." />
                         <div className="overflow-x-auto">
-                          <table className="w-full min-w-[850px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Source account</th><th className="px-5 py-3">Destination account</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
+                          <table className="w-full min-w-[950px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Asset</th><th className="px-5 py-3">Source account</th><th className="px-5 py-3">Destination account</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
+                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
                             </tbody>
                           </table>
                           {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
@@ -1752,12 +1818,19 @@ export default function PortfolioWorkspace({
                         </select></Field>
                         <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
+                        <Field label="Related portfolio asset (optional)">
+                          <select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}>
+                            <option value="">No linked asset</option>
+                            {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && !lots.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
+                            {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
+                          </select>
+                        </Field>
                         <Field label="Source account"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">No source account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                         <Field label="Destination account"><select className={inputClass} value={cashDestinationAccountId} onChange={event => setCashDestinationAccountId(event.target.value)}><option value="">No destination account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                         <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
                         <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
                         <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
-                        <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId("") }}>Cancel edit</button>}</div>
+                        <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>Cancel edit</button>}</div>
                       </form>
                       <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
                     </section>
