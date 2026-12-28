@@ -34,4 +34,14 @@ public record UpdateInvestmentLotTermsRequest(
 
         String amortizationType
 ) {
+    public UpdateInvestmentLotTermsRequest(
+            String indexer,
+            BigDecimal contractedRate,
+            String contractedRateUnit,
+            LocalDate maturityDate,
+            String dayCountConvention,
+            String amortizationType) {
+        this(indexer, contractedRate, contractedRateUnit, null, null, maturityDate,
+                null, dayCountConvention, amortizationType);
+    }
 }
