@@ -179,7 +179,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     if (!dates.length || dates[dates.length - 1] !== maturityDate) dates.push(maturityDate)
     let values = dates.map((date, index) => emptyCoupon(index + 1, date,
       index === dates.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE' ? 100
-        : index === dates.length - 1 && amortizationType === 'BULLET' ? null : 0))
+        : index === dates.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? null : 0))
     if (amortizationType === 'SAC' && values.length) {
       const installment = Math.floor((100 / values.length) * 1_000_000) / 1_000_000
       let allocated = 0
@@ -187,8 +187,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       values = values.map((item, index) => {
         let percent: number
         if (amortizationBasis === 'ISSUE_VALUE') {
-          percent = index === values.length - 1 ? Number((100 - allocated).toFixed(6)) : installment
-          allocated += percent
+          percent = index === values.length - 1 ? null as unknown as number : installment
+          if (percent != null) allocated += percent
         } else {
           percent = index === values.length - 1 ? 100 : Number((installment * 100 / outstanding).toFixed(6))
           outstanding -= installment

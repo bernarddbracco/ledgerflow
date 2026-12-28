@@ -40,9 +40,10 @@ class BondPaymentScheduleGeneratorTest {
                 null, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1), 4, "SAC", "ISSUE_VALUE");
 
         assertEquals(4, schedule.size());
-        BigDecimal total = schedule.stream().map(BondCouponInput::amortizationPercent)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        assertEquals(new BigDecimal("100.000000"), total);
+        assertEquals(new BigDecimal("25.000000"), schedule.get(0).amortizationPercent());
+        assertEquals(new BigDecimal("25.000000"), schedule.get(1).amortizationPercent());
+        assertEquals(new BigDecimal("25.000000"), schedule.get(2).amortizationPercent());
+        assertEquals(null, schedule.getLast().amortizationPercent());
     }
 
     @Test

@@ -339,6 +339,9 @@ public class BondService {
         BigDecimal allocated = BigDecimal.ZERO;
         for (int i = 0; i < coupons.size(); i++) {
             BondCouponInput coupon = coupons.get(i);
+            if (coupon == null || coupon.paymentDate() == null) {
+                throw new IllegalArgumentException("Every payment must have a date");
+            }
             boolean finalPayment = i == coupons.size() - 1;
             BigDecimal percent = coupon.amortizationPercent();
             if (finalPayment && "COUPON_DATE_VALUE".equals(basis)) {
