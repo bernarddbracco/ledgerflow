@@ -32,7 +32,9 @@ public class MarketDataIndicatorImportService {
     public ImportOutcome importObservation(String providerCode, String canonicalCode, String name, String unit,
             String periodicity, String externalSeriesCode, LocalDate referenceDate,
             BigDecimal value, String methodology, Instant observedAt) {
-        if (!providers.existsById(providerCode)) throw new IllegalStateException("Unknown market-data provider: " + providerCode);
+        var provider = providers.findById(providerCode)
+                .orElseThrow(() -> new IllegalStateException("Unknown market-data provider: " + providerCode));
+        if (!provider.isEnabled()) throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         if (referenceDate == null || value == null || observedAt == null || unit == null || unit.isBlank()) {
             throw new IllegalArgumentException("Indicator date, value, unit and observation timestamp are required");
         }
