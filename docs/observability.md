@@ -106,6 +106,7 @@ Do not use this local token as a Render production secret. Production export req
 ## What is instrumented
 
 - Spring MVC HTTP server requests through Spring Boot's built-in observations.
+- HTTP request duration histograms are enabled for Prometheus percentile calculations; dashboard panels show request rate, p95 latency, and 5xx responses.
 - JDBC query execution through Datasource Micrometer, with query sanitization enabled.
 - Kafka producer and listener observations through Spring Kafka.
 - Kafka producer/consumer client metrics through Micrometer factory listeners, including the Kafka client's maximum observed fetch lag.
