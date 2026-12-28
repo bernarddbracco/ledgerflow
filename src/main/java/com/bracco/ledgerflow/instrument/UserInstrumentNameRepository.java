@@ -15,7 +15,7 @@ public interface UserInstrumentNameRepository extends JpaRepository<UserInstrume
     List<UserInstrumentName> findAllByUserIdAndInstrumentIdIn(UUID userId, Collection<UUID> instrumentIds);
     List<UserInstrumentName> findAllByUserIdAndPersonalNameContainingIgnoreCase(UUID userId, String name);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             insert into user_instrument_names (id, user_id, instrument_id, personal_name, created_at, updated_at)
             values (:id, :userId, :instrumentId, :name, :now, :now)
