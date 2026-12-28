@@ -117,12 +117,17 @@ public class KafkaConfiguration {
     }
 
     @Bean
-    public DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
+    public DefaultErrorHandler kafkaErrorHandler(
+            KafkaTemplate<String, String> kafkaTemplate,
+            MeterRegistry meterRegistry) {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
                 kafkaTemplate,
                 (record, exception) -> new TopicPartition(record.topic() + ".DLT", record.partition())
         );
-        return new DefaultErrorHandler(recoverer, new FixedBackOff(1_000L, 3L));
+        recoverer.setFailIfSendResultIsError(true);
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(1_000L, 3L));
+        errorHandler.setRetryListeners(new KafkaRetryMetricsListener(meterRegistry));
+        return errorHandler;
     }
 
     @Bean
