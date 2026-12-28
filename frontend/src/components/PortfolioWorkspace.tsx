@@ -1298,54 +1298,13 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'instruments' && (
-            <>
-              <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5">
-                <Field label="Asset type">
-                  <select className={inputClass} value={instrumentClass} onChange={event => {
-                    const next = event.target.value as AssetClass
-                    setInstrumentClass(next)
-                    setSelectedAssetClass(next)
-                    if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
-                    if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
-                  }}>
-                    {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-                  </select>
-                </Field>
-              </section>
-              <div className={instrumentClass === 'FIXED_INCOME' ? 'grid min-w-0 gap-5' : 'grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]'}>
-
-              {instrumentClass === 'FIXED_INCOME' && (
-                <BondCatalogForm
-                  apiBaseUrl={apiBaseUrl}
-                  initialInstrument={editingInstrumentId
-                    ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
-                    : undefined}
-                  initialValues={{
-                    code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
-                    isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
-                  }}
-                  onSaved={async saved => {
-                    await loadInstruments()
-                    setSelectedInstrumentId(saved.id)
-                    setEditingInstrumentId(saved.id)
-                    setLocalSuccess(t("Bond master data and payment schedule saved."))
-                    onSuccess(t("Bond master data saved successfully."))
-                  }}
-                  onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY'); setSelectedAssetClass('ALL') }}
-                />
-              )}
+            <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Instrument catalog")} subtitle={t("Separate views for each asset category.")} />
                 <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
                   {([{ value: 'ALL', label: 'All' }, { value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'INVESTMENT_FUND', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
                     <button key={item.value} type="button" onClick={() => {
                         setSelectedAssetClass(item.value)
-                        if (item.value !== 'ALL') {
-                          const next = item.value as AssetClass
-                          setInstrumentClass(next)
-                          if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
-                          if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
-                        }
                       }}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold ${selectedAssetClass === item.value ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
                       {t(item.label)}
@@ -1379,39 +1338,78 @@ export default function PortfolioWorkspace({
                   {instruments.length === 0 && <EmptyState text="No active instruments in the catalog." />}
                 </div>
               </section>
-              {instrumentClass !== 'FIXED_INCOME' && (
-                <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? t("Personal name") : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
-                  {editingInstrumentId ? (
-                    <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
-                      <Field label={t("Code")}><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
-                      <Field label={t("Personal name")}><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
-                      <p className="text-xs text-slate-500">{t("This name applies to your views of the instrument. The official name and code remain unchanged.")}</p>
-                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>{t("Save personal name")}</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>{t("Clear personal name")}</button></div>
-                    </form>
-                  ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
-                      <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
-                    </div>
-                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={t("Petrobras PN")} /></Field>
-                    <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
-                    <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
-                    <div className="grid grid-cols-2 gap-3">
-                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
-                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
-                    </div>
-                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder={t("Monetary value per point")} /></Field>}
-                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
-                    {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
-                    <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>
-                  </form>}
-                </section>
-
-              )}
-
-              </div>
-            </>
+              <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5">
+                <div>
+                  <h3 className="font-bold">{t("Instrument registration")}</h3>
+                  <p className="mt-1 text-xs text-slate-500">{t("Register an instrument independently of browsing the catalog. Choose the asset type below to display the appropriate registration fields.")}</p>
+                </div>
+                <div className="mt-4">
+                  <Field label="Asset type">
+                    <select className={inputClass} value={instrumentClass} onChange={event => {
+                      const next = event.target.value as AssetClass
+                      setInstrumentClass(next)
+                      if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
+                      if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
+                    }}>
+                      {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                    </select>
+                  </Field>
+                </div>
+                {instrumentClass === 'FIXED_INCOME' && (
+                                {instrumentClass === 'FIXED_INCOME' && (
+                                  <BondCatalogForm
+                                    apiBaseUrl={apiBaseUrl}
+                                    initialInstrument={editingInstrumentId
+                                      ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
+                                      : undefined}
+                                    initialValues={{
+                                      code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
+                                      isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
+                                    }}
+                                    onSaved={async saved => {
+                                      await loadInstruments()
+                                      setSelectedInstrumentId(saved.id)
+                                      setEditingInstrumentId(saved.id)
+                                      setLocalSuccess(t("Bond master data and payment schedule saved."))
+                                      onSuccess(t("Bond master data saved successfully."))
+                                    }}
+                                    onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
+                                  />
+                                )}
+                )}
+                              {instrumentClass !== 'FIXED_INCOME' && (
+                                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? t("Personal name") : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
+                                  {editingInstrumentId ? (
+                                    <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
+                                      <Field label={t("Code")}><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
+                                      <Field label={t("Personal name")}><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
+                                      <p className="text-xs text-slate-500">{t("This name applies to your views of the instrument. The official name and code remain unchanged.")}</p>
+                                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>{t("Save personal name")}</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>{t("Clear personal name")}</button></div>
+                                    </form>
+                                  ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
+                                    <div className="grid grid-cols-2 gap-3">
+                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
+                                      <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
+                                    </div>
+                                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={t("Petrobras PN")} /></Field>
+                                    <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
+                                    <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
+                                    <div className="grid grid-cols-2 gap-3">
+                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
+                                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
+                                    </div>
+                                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder={t("Monetary value per point")} /></Field>}
+                                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
+                                    {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
+                                    <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>
+                                  </form>}
+                                </section>
+                
+                              )}
+                
+              </section>
+            </div>
           )}
 
           {tab === 'transactions' && (
