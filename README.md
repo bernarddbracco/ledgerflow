@@ -436,6 +436,16 @@ Every manual entry requires a reason and records the authenticated actor. Invest
 
 ### 6. Market Data and Portfolio Valuation
 
+Reference-index observations entered manually are personal to the submitting user.
+Imported observations are shared and are read-only through the manual editing API.
+The Core records the origin independently of the source label, so a manually entered
+value can cite a provider without becoming an imported observation. The planned
+Market Data Integration Service can deliver imported observations to the Core.
+
+Observations created before personal ownership was recorded are retained as
+unassigned legacy data. They are excluded from the normal user view until their
+origin and ownership can be reconciled explicitly.
+
 The current application supports:
 - Instrument price history.
 - Price source and currency tracking.

@@ -449,3 +449,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261228-039-reference-index-observation-origin
+      author: ledgerflow
+      comment: Separate personal manual index observations from shared imported observations.
+      changes:
+        - sqlFile:
+            path: sql/20261228-039-reference-index-observation-origin.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
