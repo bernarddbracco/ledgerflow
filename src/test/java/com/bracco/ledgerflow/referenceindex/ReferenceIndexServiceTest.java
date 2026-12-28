@@ -19,9 +19,10 @@ class ReferenceIndexServiceTest {
     }
 
     @Test
-    void shouldPreserveDailyRatesAsDailyVariations() {
-        BigDecimal daily = new BigDecimal("0.00045678").setScale(16);
-        assertEquals(daily, daily);
+    void shouldReturnTheSameRateForAOneBusinessDayPeriod() {
+        BigDecimal daily = ReferenceIndexService.calculateDailyEquivalent(
+                new BigDecimal("0.00045678"), 1);
+        assertEquals(0, daily.compareTo(new BigDecimal("0.00045678")));
     }
 
     @Test
