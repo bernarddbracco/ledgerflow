@@ -39,7 +39,7 @@ class InstrumentServiceTest {
     @Test
     void shouldCreateInstrumentWithBRLAndNormalizedCode() {
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "tesouro.selic.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
+                "TESOURO.SELIC.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -66,9 +66,9 @@ class InstrumentServiceTest {
     @Test
     void shouldAllowTheSameBondCodeWithDifferentMaturityDates() {
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.empty());
+                "NTNB", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.empty());
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "ntnb", java.time.LocalDate.of(2035, 5, 15))).thenReturn(Optional.empty());
+                "NTNB", java.time.LocalDate.of(2035, 5, 15))).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -88,7 +88,7 @@ class InstrumentServiceTest {
     @Test
     void shouldReuseBondOnlyWhenBothCodeAndMaturityMatch() {
         InvestmentInstrument existing = new InvestmentInstrument(
-                "NTNB", "ntnb", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
+                "NTNB", "NTNB", "Tesouro IPCA+ 2030, AssetClass.FIXED_INCOME,
                 "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2030, 5, 15));
         when(repository.findByNormalizedCodeAndMaturityDate(
                 "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.of(existing));

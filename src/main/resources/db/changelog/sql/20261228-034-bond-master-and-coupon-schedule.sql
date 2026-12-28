@@ -49,7 +49,7 @@ CREATE TABLE public.bonds (
 );
 
 INSERT INTO public.bonds (code, maturity_date, instrument_id)
-SELECT code, maturity_date, id
+SELECT normalized_code, maturity_date, id
 FROM public.investment_instruments
 WHERE asset_class = 'FIXED_INCOME' AND maturity_date IS NOT NULL
 ON CONFLICT (code, maturity_date) DO NOTHING;
