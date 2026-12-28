@@ -8,7 +8,8 @@ public record CvmDailyFundQuote(
         String subclassId,
         LocalDate referenceDate,
         BigDecimal nav,
-        BigDecimal netAssets) {
+        BigDecimal netAssets,
+        boolean classLevel) {
     public String externalIdentifier() {
         return cnpj + (subclassId == null || subclassId.isBlank() ? "" : ":" + subclassId);
     }
