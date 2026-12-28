@@ -293,6 +293,43 @@ class PortfolioCashLedgerAccountIntegrationTest {
                 .hasMessageContaining("Source account currency must match the cash ledger currency");
     }
 
+    @Test
+    void shouldRebuildMultiYearCashHistoryWithCorrectOpeningAndClosingBalances() {
+        User owner = users.saveAndFlush(new User("Historical cash owner", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Historical cash portfolio", "snapshot rebuild", null, "BRL", owner));
+        FinancialInstitution institution = createInstitution();
+        Account account = createAccount(owner, institution, "BRL");
+
+        cashLedger.createEntry(portfolio.getId(), owner.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.CONTRIBUTION, LocalDate.of(2023, 1, 2),
+                        "BRL", new BigDecimal("100.00"), "Opening funding", "Historical test",
+                        null, account.getId(), null));
+        cashLedger.createEntry(portfolio.getId(), owner.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.WITHDRAWAL, LocalDate.of(2023, 1, 3),
+                        "BRL", new BigDecimal("25.00"), "Withdrawal", "Historical test",
+                        null, null, account.getId()));
+
+        var history = cashLedger.getCashHistory(portfolio.getId(), owner.getId(), "BRL");
+
+        assertThat(history).hasSize((int) (LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"))
+                .toEpochDay() - LocalDate.of(2023, 1, 2).toEpochDay() + 1));
+        assertThat(history.get(0).referenceDate()).isEqualTo(LocalDate.of(2023, 1, 2));
+        assertThat(history.get(0).openingBalance()).isEqualByComparingTo("0.00000000");
+        assertThat(history.get(0).inflows()).isEqualByComparingTo("100.00000000");
+        assertThat(history.get(0).closingBalance()).isEqualByComparingTo("100.00000000");
+        assertThat(history.get(1).referenceDate()).isEqualTo(LocalDate.of(2023, 1, 3));
+        assertThat(history.get(1).openingBalance()).isEqualByComparingTo("100.00000000");
+        assertThat(history.get(1).outflows()).isEqualByComparingTo("25.00000000");
+        assertThat(history.get(1).closingBalance()).isEqualByComparingTo("75.00000000");
+        assertThat(history.get(2).openingBalance()).isEqualByComparingTo("75.00000000");
+        assertThat(history.get(2).closingBalance()).isEqualByComparingTo("75.00000000");
+        assertThat(history.get(history.size() - 1).referenceDate())
+                .isEqualTo(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")));
+    }
+
     private FinancialInstitution createInstitution() {
         return institutions.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new AssertionError(
