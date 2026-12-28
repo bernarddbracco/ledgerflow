@@ -34,11 +34,13 @@ import {
   ShieldCheck,
   LogOut,
   BriefcaseBusiness,
+  UserRound,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
 import { apiFetch } from './api'
+import { profileInitials } from './profileInitials'
 
 type Account = {
   id: string
@@ -701,6 +703,16 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
 }
 
 function LedgerApp({ onLogout }: { onLogout: () => void }) {
+  const [profile, setProfile] = useState<{ name: string | null; email: string | null } | null>(null)
+  useEffect(() => {
+    let active = true
+    apiFetch(`${API_BASE_URL}/api/auth/profile`)
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active) setProfile(data) })
+      .catch(() => { if (active) setProfile(null) })
+    return () => { active = false }
+  }, [])
+  const initials = profileInitials(profile?.name, profile?.email)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [institutions, setInstitutions] = useState<FinancialInstitution[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
@@ -1745,14 +1757,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               <Bell size={21} />
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 sm:h-10 sm:w-10">
-                BD
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-semibold">Administrator</p>
-                <p className="text-xs text-slate-500">Admin account</p>
-              </div>
+            <div aria-label="Account profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 sm:h-10 sm:w-10">
+              {initials || <UserRound size={18} />}
             </div>
           </div>
         </header>
