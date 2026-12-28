@@ -22,7 +22,7 @@ CREATE TABLE public.reference_index_observations (
     id UUID PRIMARY KEY,
     index_id UUID NOT NULL REFERENCES public.reference_indices(id),
     reference_date DATE NOT NULL,
-    publication_date DATE,
+    publication_date DATE NOT NULL,
     value NUMERIC(24, 16) NOT NULL,
     daily_variation NUMERIC(24, 16) NOT NULL,
     period_business_days SMALLINT,
