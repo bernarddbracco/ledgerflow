@@ -16,11 +16,8 @@ import java.time.ZoneId;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -311,65 +308,81 @@ public class PortfolioCashLedgerService {
     @Transactional
     public void rebuildCashSnapshots(UUID portfolioId, String currency) {
         Integer ledgerRevision = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*)
+                SELECT COUNT(*)::integer
                 FROM public.portfolio_cash_ledger_entries
                 WHERE portfolio_id = ? AND currency = ?
                 """, Integer.class, portfolioId, currency);
-        List<LocalDate> range = jdbcTemplate.query("""
-                SELECT MIN(effective_date), MAX(effective_date)
-                FROM public.portfolio_cash_ledger_entries
-                WHERE portfolio_id = ? AND currency = ?
-                """, (rs, row) -> {
-                    java.sql.Date min = rs.getDate(1);
-                    java.sql.Date max = rs.getDate(2);
-                    return min == null || max == null ? List.<LocalDate>of()
-                            : List.of(min.toLocalDate(), max.toLocalDate());
-                }, portfolioId, currency).stream().findFirst().orElse(List.of());
+
         jdbcTemplate.update("""
                 DELETE FROM public.portfolio_cash_snapshots
                 WHERE portfolio_id = ? AND currency = ?
                 """, portfolioId, currency);
-        if (range.isEmpty()) {
-            return;
-        }
 
-        LocalDate start = range.get(0);
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        if (start.isAfter(today)) {
-            return;
-        }
-        Map<LocalDate, DailyFlow> flows = new TreeMap<>();
-        jdbcTemplate.query("""
-                SELECT effective_date,
-                       COALESCE(SUM(CASE WHEN signed_amount > 0 THEN signed_amount ELSE 0 END), 0) AS inflows,
-                       COALESCE(SUM(CASE WHEN signed_amount < 0 THEN -signed_amount ELSE 0 END), 0) AS outflows
-                FROM public.portfolio_cash_ledger_entries
-                WHERE portfolio_id = ? AND currency = ? AND effective_date <= ?
-                GROUP BY effective_date
-                ORDER BY effective_date
-                """, (RowCallbackHandler) rs -> {
-                    flows.put(rs.getDate("effective_date").toLocalDate(),
-                            new DailyFlow(rs.getBigDecimal("inflows"), rs.getBigDecimal("outflows")));
-                }, portfolioId, currency, today);
-
-        BigDecimal opening = BigDecimal.ZERO.setScale(SCALE);
-        int version = ledgerRevision == null || ledgerRevision == 0 ? 1 : ledgerRevision;
         Instant calculatedAt = Instant.now();
-        for (LocalDate date = start; !date.isAfter(today); date = date.plusDays(1)) {
-            DailyFlow flow = flows.getOrDefault(date, DailyFlow.ZERO);
-            BigDecimal inflows = flow.inflows().setScale(SCALE, RoundingMode.HALF_UP);
-            BigDecimal outflows = flow.outflows().setScale(SCALE, RoundingMode.HALF_UP);
-            BigDecimal closing = opening.add(inflows).subtract(outflows).setScale(SCALE, RoundingMode.HALF_UP);
-            jdbcTemplate.update("""
-                    INSERT INTO public.portfolio_cash_snapshots (
-                        id, portfolio_id, reference_date, currency, opening_balance,
-                        inflows, outflows, closing_balance, calculation_version, calculated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    UUID.randomUUID(), portfolioId, date, currency, opening,
-                    inflows, outflows, closing, version, java.sql.Timestamp.from(calculatedAt));
-            opening = closing;
-        }
+        jdbcTemplate.update("""
+                WITH ledger_bounds AS (
+                    SELECT MIN(effective_date) AS first_date
+                    FROM public.portfolio_cash_ledger_entries
+                    WHERE portfolio_id = ? AND currency = ?
+                ),
+                calendar AS (
+                    SELECT generated_date::date AS reference_date
+                    FROM ledger_bounds
+                    CROSS JOIN LATERAL generate_series(
+                        ledger_bounds.first_date::timestamp,
+                        ?::timestamp,
+                        INTERVAL '1 day'
+                    ) AS generated_date
+                    WHERE ledger_bounds.first_date IS NOT NULL
+                      AND ledger_bounds.first_date <= ?
+                ),
+                daily_flows AS (
+                    SELECT effective_date,
+                           COALESCE(SUM(GREATEST(signed_amount, 0)), 0) AS inflows,
+                           COALESCE(SUM(GREATEST(-signed_amount, 0)), 0) AS outflows
+                    FROM public.portfolio_cash_ledger_entries
+                    WHERE portfolio_id = ?
+                      AND currency = ?
+                      AND effective_date <= ?
+                    GROUP BY effective_date
+                ),
+                daily_balances AS (
+                    SELECT calendar.reference_date,
+                           COALESCE(daily_flows.inflows, 0)::numeric(24, 8) AS inflows,
+                           COALESCE(daily_flows.outflows, 0)::numeric(24, 8) AS outflows,
+                           SUM(
+                               COALESCE(daily_flows.inflows, 0)
+                               - COALESCE(daily_flows.outflows, 0)
+                           ) OVER (ORDER BY calendar.reference_date
+                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                               ::numeric(24, 8) AS closing_balance
+                    FROM calendar
+                    LEFT JOIN daily_flows
+                      ON daily_flows.effective_date = calendar.reference_date
+                )
+                INSERT INTO public.portfolio_cash_snapshots (
+                    id, portfolio_id, reference_date, currency, opening_balance,
+                    inflows, outflows, closing_balance, calculation_version, calculated_at
+                )
+                SELECT gen_random_uuid(),
+                       ?,
+                       reference_date,
+                       ?,
+                       (closing_balance - inflows + outflows)::numeric(24, 8),
+                       inflows,
+                       outflows,
+                       closing_balance,
+                       GREATEST(?, 1),
+                       ?
+                FROM daily_balances
+                ORDER BY reference_date
+                """,
+                portfolioId, currency, today, today,
+                portfolioId, currency, today,
+                portfolioId, currency,
+                ledgerRevision == null ? 1 : ledgerRevision,
+                java.sql.Timestamp.from(calculatedAt));
     }
 
     private Portfolio requirePortfolio(UUID portfolioId, UUID ownerId) {
