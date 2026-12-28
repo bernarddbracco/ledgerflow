@@ -1300,7 +1300,7 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'instruments' && (
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className={instrumentClass === 'FIXED_INCOME' ? 'grid min-w-0 gap-5' : 'grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]'}>
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Instrument catalog" subtitle="Separate views for each asset category." />
                 <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">

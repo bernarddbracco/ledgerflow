@@ -194,6 +194,10 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   }, [apiBaseUrl, bondPath, calendarPortfolioId, coupons.length, businessDayConvention])
 
   function generateSchedule() {
+    if (!issueDate || !accrualStartDate) {
+      setError('Set both the issue date and accrual start date before generating the schedule.')
+      return
+    }
     if (!maturityDate) { setError('Set the maturity date before generating the payment schedule.'); return }
     const frequency = couponFrequency === '' ? null : Number(couponFrequency)
     if (frequency === null) { setError('Select coupon payments per year before generating the schedule.'); return }
@@ -202,9 +206,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       setError(null); setMessage('Bullet redemption generated for maturity.')
       return
     }
-    const anchor = issueDate || accrualStartDate
-    const accrualBoundary = accrualStartDate || anchor
-    if (!anchor || maturityDate <= anchor) {
+    const anchor = issueDate
+    const accrualBoundary = accrualStartDate
+    if (maturityDate <= anchor || maturityDate <= accrualBoundary || accrualBoundary < anchor) {
       setError('An accrual start date or issue date before maturity is needed to project periodic coupons.')
       return
     }
@@ -245,6 +249,14 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!issueDate || !accrualStartDate) {
+      setError('Issue date and accrual start date are required.')
+      return
+    }
+    if (accrualStartDate < issueDate || accrualStartDate >= maturityDate || issueDate >= maturityDate) {
+      setError('Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity.')
+      return
+    }
     if (!amortizationValid) { setError('Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.'); return }
     if (couponFrequency !== '' && coupons.length === 0
       && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
@@ -277,7 +289,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       setMessage('Bond details saved. Its payment schedule is available for review and audit.')
       onSaved(data.instrument)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to save bond.')
+      setError(submitError instanceof TypeError && submitError.message === 'Failed to fetch'
+        ? 'Could not reach the LedgerFlow API. Check your connection and try again. If the problem persists, the API may be unavailable.'
+        : submitError instanceof Error ? submitError.message : 'Unable to save bond.')
     } finally { setSubmitting(false) }
   }
 
@@ -320,21 +334,21 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       {message && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
       {loading ? <p className="py-8 text-sm text-slate-500">Loading bond details…</p> : (
         <form onSubmit={submit} className="mt-4 space-y-5">
-          <div><h4 className="text-sm font-semibold text-slate-900">Bond identification</h4><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div><h4 className="text-sm font-semibold text-slate-900">Bond identification</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
             <label className="text-xs font-medium text-slate-600">Code<input required maxLength={40} readOnly={isEditing} className={inputClass} value={code} onChange={event => setCode(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Name<input required maxLength={150} className={inputClass} value={name} onChange={event => setName(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Currency<select className={inputClass} value={currency} onChange={event => setCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></label>
-            <label className="text-xs font-medium text-slate-600">ISIN<input maxLength={12} className={inputClass} value={isin} onChange={event => setIsin(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">ISIN (optional)<input pattern="[A-Za-z0-9]{12}" title="ISIN must contain exactly 12 letters or numbers when provided." maxLength={12} className={inputClass} value={isin} onChange={event => setIsin(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Issuer<input maxLength={150} className={inputClass} value={issuer} onChange={event => setIssuer(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Exchange<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Maturity date<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>
-          <div><h4 className="text-sm font-semibold text-slate-900">Contractual and yield conventions</h4><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div><h4 className="text-sm font-semibold text-slate-900">Contractual and yield conventions</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
             <label className="text-xs font-medium text-slate-600">Indexer<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">CPI (US)</option></select></label>
             <label className="text-xs font-medium text-slate-600">Contracted rate<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Rate unit<select className={inputClass} value={contractedRateUnit} onChange={event => setContractedRateUnit(event.target.value)}><option value="">Not informed</option><option value="PERCENTAGE_POINTS_PER_YEAR">% points per year</option><option value="PERCENTAGE_OF_INDEX">% of index</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Issue date (optional)<input type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Accrual start date (optional)<input type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">Issue date *<input required type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">Accrual start date *<input required type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Coupon payments per year<select disabled={isEditing && coupons.length > 0} className={inputClass} value={couponFrequency} onChange={event => setCouponFrequency(event.target.value)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select></label>
             {indexer === 'PREFIXED' && <label className="text-xs font-medium text-slate-600">Pre-fixed rate (%)<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
             <label className="text-xs font-medium text-slate-600">Yield day basis<select className={inputClass} value={yieldDayBasis} onChange={event => setYieldDayBasis(event.target.value)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select></label>

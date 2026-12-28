@@ -105,4 +105,37 @@ class FixedIncomeContractTermsTest {
 
         assertThrows(IllegalArgumentException.class, () -> terms.validate(tradeDate));
     }
+
+    @Test
+    void rejectsIssueDateOnMaturityDate() {
+        LocalDate maturity = LocalDate.of(2030, 12, 31);
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                null, null, null, maturity, maturity, maturity,
+                null, null, null, null, null, null);
+
+        assertThrows(IllegalArgumentException.class, () -> terms.validate(maturity));
+    }
+
+    @Test
+    void rejectsAccrualStartDateOnMaturityDate() {
+        LocalDate issue = LocalDate.of(2025, 1, 15);
+        LocalDate maturity = LocalDate.of(2030, 12, 31);
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                null, null, null, issue, maturity, maturity,
+                null, null, null, null, null, null);
+
+        assertThrows(IllegalArgumentException.class, () -> terms.validate(maturity));
+    }
+
+    @Test
+    void acceptsIssueAndAccrualDatesBeforeMaturity() {
+        LocalDate issue = LocalDate.of(2025, 1, 15);
+        LocalDate accrualStart = LocalDate.of(2025, 1, 20);
+        LocalDate maturity = LocalDate.of(2030, 12, 31);
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                null, null, null, issue, accrualStart, maturity,
+                null, null, null, null, null, null);
+
+        assertDoesNotThrow(() -> terms.validate(maturity));
+    }
 }
