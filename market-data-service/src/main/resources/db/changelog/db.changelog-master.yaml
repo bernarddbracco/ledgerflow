@@ -8,3 +8,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261228-002-indicators-and-outbox
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261228-002-indicators-and-outbox.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
