@@ -1140,8 +1140,8 @@ export default function PortfolioWorkspace({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Investment management</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-950">Portfolio workspace</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">{t("Investment management")}</p>
+          <h2 className="mt-1 text-2xl font-bold text-slate-950">{t("Portfolio workspace")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             Manage portfolios, instruments, investment operations and mark-to-market positions.
           </p>
@@ -1150,7 +1150,7 @@ export default function PortfolioWorkspace({
           <div className="w-full min-w-[220px] sm:w-64">
             <Field label="Selected portfolio">
               <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null); setCashInstrumentId(''); setCashSourceAccountId(''); setCashDestinationAccountId(''); setEditingCashEntry(null) }}>
-                <option value="">Choose a portfolio</option>
+                <option value="">{t("Choose a portfolio")}</option>
                 {portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </Field>
@@ -1183,7 +1183,7 @@ export default function PortfolioWorkspace({
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">Loading portfolio workspace...</div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">{t("Loading portfolio workspace...")}</div>
       ) : (
         <>
           {tab === 'overview' && (
@@ -1198,9 +1198,9 @@ export default function PortfolioWorkspace({
               <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><h3 className="font-bold text-slate-900">Selected portfolio</h3><p className="mt-1 text-xs text-slate-500">Choose the portfolio for operations and positions.</p></div>
+                    <div><h3 className="font-bold text-slate-900">{t("Selected portfolio")}</h3><p className="mt-1 text-xs text-slate-500">{t("Choose the portfolio for operations and positions.")}</p></div>
                     <select className={`${inputClass} max-w-[220px]`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
-                      <option value="">Select portfolio</option>
+                      <option value="">{t("Select portfolio")}</option>
                       {portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
                   </div>
@@ -1217,7 +1217,7 @@ export default function PortfolioWorkspace({
                   ) : <EmptyState text="Create a portfolio to start managing investments." />}
                 </section>
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h3 className="font-bold text-slate-900">Portfolio summary</h3>
+                  <h3 className="font-bold text-slate-900">{t("Portfolio summary")}</h3>
                   <div className="mt-4 space-y-3">
                     <SummaryRow label="Long cost basis / short proceeds" value={money(totalCostBasis, selectedPortfolio?.baseCurrency)} />
                     <SummaryRow label="Realized P&L" value={money(totalRealizedPnl, selectedPortfolio?.baseCurrency)} />
@@ -1244,7 +1244,7 @@ export default function PortfolioWorkspace({
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? e.message : "Unable to update portfolio country.") } }}><option value="" disabled>Set country</option><option value="BR">BR · Brazil</option><option value="US">US · United States</option><option value="GB">GB · United Kingdom</option><option value="DE">DE · Germany</option><option value="FR">FR · France</option><option value="CH">CH · Switzerland</option><option value="JP">JP · Japan</option><option value="CA">CA · Canada</option><option value="MX">MX · Mexico</option><option value="AU">AU · Australia</option><option value="NZ">NZ · New Zealand</option></select></td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? e.message : "Unable to update portfolio country.") } }}><option value="" disabled>{t("Set country")}</option><option value="BR">{t("BR · Brazil")}</option><option value="US">{t("US · United States")}</option><option value="GB">{t("GB · United Kingdom")}</option><option value="DE">{t("DE · Germany")}</option><option value="FR">{t("FR · France")}</option><option value="CH">{t("CH · Switzerland")}</option><option value="JP">{t("JP · Japan")}</option><option value="CA">{t("CA · Canada")}</option><option value="MX">{t("MX · Mexico")}</option><option value="AU">{t("AU · Australia")}</option><option value="NZ">{t("NZ · New Zealand")}</option></select></td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1258,8 +1258,8 @@ export default function PortfolioWorkspace({
                   <Field label="Portfolio name"><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder="Long-term investments" /></Field>
                   <Field label="Description"><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder="Investment objective" /></Field>
                   <Field label="Base currency"><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
-                  <Field label="Portfolio country (holiday calendar)"><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="BR">Brazil</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="DE">Germany</option><option value="FR">France</option><option value="CH">Switzerland</option><option value="JP">Japan</option><option value="CA">Canada</option><option value="MX">Mexico</option><option value="AU">Australia</option><option value="NZ">New Zealand</option></select></Field>
-                  <Field label="Investor (optional)"><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">No investor linked</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</option>)}</select></Field>
+                  <Field label="Portfolio country (holiday calendar)"><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="BR">Brazil</option><option value="US">{t("United States")}</option><option value="GB">{t("United Kingdom")}</option><option value="DE">Germany</option><option value="FR">France</option><option value="CH">Switzerland</option><option value="JP">Japan</option><option value="CA">Canada</option><option value="MX">Mexico</option><option value="AU">Australia</option><option value="NZ">{t("New Zealand")}</option></select></Field>
+                  <Field label="Investor (optional)"><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">{t("No investor linked")}</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? 'Individual' : 'Institutional'}</option>)}</select></Field>
                   <button disabled={submitting} className={buttonClass}>{t("Create portfolio")}</button>
                 </form>
               </section>
@@ -1325,14 +1325,14 @@ export default function PortfolioWorkspace({
                 </form>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Asset class")}</th><th className="px-5 py-3">{t("Currency")}</th><th className="px-5 py-3">Issuer / exchange</th><th className="px-5 py-3">Actions</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Asset class")}</th><th className="px-5 py-3">{t("Currency")}</th><th className="px-5 py-3">{t("Issuer / exchange")}</th><th className="px-5 py-3">Actions</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {catalogInstruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.personalName || item.name}</p><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">Maturity: {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
-                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>Personal name</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>Remove</button></div></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>{t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>Remove</button></div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1366,8 +1366,8 @@ export default function PortfolioWorkspace({
                     <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
                       <Field label="Code"><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
                       <Field label="Personal name"><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
-                      <p className="text-xs text-slate-500">This name applies to your views of the instrument. The official name and code remain unchanged.</p>
-                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>Save personal name</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>Clear personal name</button></div>
+                      <p className="text-xs text-slate-500">{t("This name applies to your views of the instrument. The official name and code remain unchanged.")}</p>
+                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>{t("Save personal name")}</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>{t("Clear personal name")}</button></div>
                     </form>
                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                     <div className="grid grid-cols-2 gap-3">
@@ -1383,8 +1383,8 @@ export default function PortfolioWorkspace({
                       <Field label="Exchange"><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
                     </div>
                     {instrumentClass === 'FUTURES' && <Field label="Point value / contract multiplier"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="Monetary value per point" /></Field>}
-                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label="Fund classification"><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">Select classification</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">Multimarket</option><option value="FOREIGN_EXCHANGE">Foreign exchange</option><option value="INDEX">Index</option><option value="REAL_ESTATE">Real estate</option><option value="COMMODITIES">Commodities</option><option value="OTHER">Other</option></select><span className="mt-1 block text-xs text-slate-500">Economic classification for future tax rules; not a tax treatment calculation.</span></Field>}
-                    {editingInstrumentId && <p className="text-xs text-slate-500">Currency cannot be changed after the instrument has price or transaction history.</p>}
+                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label="Fund classification"><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">Multimarket</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">Index</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">Commodities</option><option value="OTHER">Other</option></select><span className="mt-1 block text-xs text-slate-500">Economic classification for future tax rules; not a tax treatment calculation.</span></Field>}
+                    {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
                     <button disabled={submitting} className={buttonClass}>{submitting ? 'Saving...' : editingInstrumentId ? 'Save changes' : 'Add instrument'}</button>
                   </form>}
                 </section>
@@ -1395,7 +1395,7 @@ export default function PortfolioWorkspace({
           {tab === 'transactions' && (
             <div className="space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Record investment operation</h3><p className="mt-1 text-xs text-slate-500">Every BUY and SELL requires an explicitly selected portfolio. Operations are idempotent and validated against available quantity.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">{t("Record investment operation")}</h3><p className="mt-1 text-xs text-slate-500">{t("Every BUY and SELL requires an explicitly selected portfolio. Operations are idempotent and validated against available quantity.")}</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{selectedPortfolio?.name ?? 'No portfolio selected'}</span></div>
                 <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-slate-100 p-2">
                   {([{ value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'FUNDS', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
                     <button key={item.value} type="button" onClick={() => setTransactionAssetGroup(item.value)}
@@ -1410,10 +1410,10 @@ export default function PortfolioWorkspace({
                     : transactionAssetGroup === 'FUTURES' ? 'Dedicated futures operations; each contract uses its registered point value.' : transactionAssetGroup === 'OPTIONS' ? 'Dedicated options operations; futures point value is not applicable.' : transactionAssetGroup === 'EQUITY' ? 'Dedicated stock operations.' : transactionAssetGroup === 'FUNDS' ? 'Dedicated funds, ETFs and real-estate funds operations.' : 'Operations for other asset categories.'}
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
-                  <Field label="Settlement account (required)"><select required className={inputClass} value={transactionAccountId} onChange={event => setTransactionAccountId(event.target.value)}><option value="">Select account for settlement</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === transactionInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountHolder} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
-                  <p className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">Every BUY/SELL operation is linked to this owner account. Only accounts matching the selected instrument currency are available.</p>
+                  <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">{t("Select portfolio")}</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">{t("Select instrument")}</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
+                  <Field label="Settlement account (required)"><select required className={inputClass} value={transactionAccountId} onChange={event => setTransactionAccountId(event.target.value)}><option value="">{t("Select account for settlement")}</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === transactionInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountHolder} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                  <p className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">{t("Every BUY/SELL operation is linked to this owner account. Only accounts matching the selected instrument currency are available.")}</p>
                   <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
                   <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label="Unit price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
@@ -1430,11 +1430,11 @@ export default function PortfolioWorkspace({
                     <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
                       <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.availableQuantity))}</dd></div>
                       <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.requestedQuantity))}</dd></div>
-                      <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.shortQuantity))}</dd></div>
+                      <div><dt className="text-xs text-amber-800">{t("Short quantity")}</dt><dd className="font-semibold text-amber-950">{quantity(Number(shortSaleConfirmation.shortQuantity))}</dd></div>
                     </dl>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button type="button" disabled={submitting} onClick={() => setShortSaleConfirmation(null)} className={secondaryButtonClass}>{t("Cancel")}</button>
-                      <button type="button" disabled={submitting} onClick={() => void confirmShortSale()} className={buttonClass}>Confirm short sale</button>
+                      <button type="button" disabled={submitting} onClick={() => void confirmShortSale()} className={buttonClass}>{t("Confirm short sale")}</button>
                     </div>
                   </div>
                 )}
@@ -1444,7 +1444,7 @@ export default function PortfolioWorkspace({
                 {loadingTransactions ? <EmptyState text="Loading investment operations..." /> : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[1050px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">Settlement account</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Net amount</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">Actions</th></tr></thead>
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Settlement account")}</th><th className="px-5 py-3">Side</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">{t("Unit price")}</th><th className="px-5 py-3">{t("Net amount")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
                         {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? "Legacy / not informed"}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{item.side}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>Correct</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>Audit</button></div></td></tr>)}
                       </tbody>
@@ -1455,7 +1455,7 @@ export default function PortfolioWorkspace({
                 {editingTransaction && (
                   <form onSubmit={submitTransactionCorrection} className="space-y-4 border-t border-slate-100 bg-amber-50/40 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><h3 className="font-bold text-slate-900">Correct investment operation</h3><p className="text-xs text-slate-500">{editingTransaction.instrumentCode} · {dateOnly(editingTransaction.tradeDate)} · Revision {editingTransaction.revision}</p></div>
+                      <div><h3 className="font-bold text-slate-900">{t("Correct investment operation")}</h3><p className="text-xs text-slate-500">{editingTransaction.instrumentCode} · {dateOnly(editingTransaction.tradeDate)} · Revision {editingTransaction.revision}</p></div>
                       <button type="button" className={secondaryButtonClass} onClick={() => { setEditingTransaction(null); setCorrectionShortConfirmation(null) }}>{t("Cancel")}</button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1469,36 +1469,36 @@ export default function PortfolioWorkspace({
                     <Field label="Reason for correction"><textarea required maxLength={500} rows={3} className={inputClass} value={correctionReason} onChange={event => setCorrectionReason(event.target.value)} placeholder="Explain what was recorded incorrectly and the source of the correction." /></Field>
                     {correctionShortConfirmation && (
                       <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-                        <p className="font-semibold text-amber-950">This correction opens or increases a short position.</p>
+                        <p className="font-semibold text-amber-950">{t("This correction opens or increases a short position.")}</p>
                         <p className="mt-1 text-sm text-amber-900">{correctionShortConfirmation.message}</p>
                         <dl className="mt-3 grid grid-cols-3 gap-3">
                           <div><dt className="text-xs text-amber-800">Available</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.availableQuantity))}</dd></div>
                           <div><dt className="text-xs text-amber-800">Requested</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.requestedQuantity))}</dd></div>
-                          <div><dt className="text-xs text-amber-800">Short quantity</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.shortQuantity))}</dd></div>
+                          <div><dt className="text-xs text-amber-800">{t("Short quantity")}</dt><dd className="font-semibold">{quantity(Number(correctionShortConfirmation.shortQuantity))}</dd></div>
                         </dl>
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => setCorrectionShortConfirmation(null)}>{t("Cancel")}</button>
-                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(correctionShortConfirmation.shortQuantity)}>Confirm correction and short position</button>
+                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(correctionShortConfirmation.shortQuantity)}>{t("Confirm correction and short position")}</button>
                         </div>
                       </div>
                     )}
-                    <button disabled={submitting || !correctionReason.trim()} className={buttonClass}>Save correction</button>
+                    <button disabled={submitting || !correctionReason.trim()} className={buttonClass}>{t("Save correction")}</button>
                     <p className="text-xs text-slate-500">The original values, actor, reason and new revision are preserved. FIFO allocations and later positions are rebuilt; the cash ledger receives compensating entries rather than edits.</p>
                   </form>
                 )}
                 {auditTransactionId && (
                   <div className="border-t border-slate-100 bg-slate-50 p-5">
-                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">Immutable transaction audit history</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]) }}>Close</button></div>
+                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("Immutable transaction audit history")}</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]) }}>Close</button></div>
                     <div className="mt-3 space-y-3">
                       {transactionAuditEntries.map(entry => (
                         <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-3">
                           <div className="flex flex-wrap justify-between gap-2"><strong>Revision {entry.revision} · {entry.action}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.occurredAt))}</span></div>
                           <p className="mt-1 text-sm text-slate-700">{entry.reason}</p>
                           <p className="mt-1 text-xs text-slate-500">Actor: {entry.actor}</p>
-                          <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">View before and after values</summary><div className="mt-2 grid gap-2 md:grid-cols-2"><pre className="overflow-x-auto rounded bg-slate-50 p-2">{entry.beforeValues ? JSON.stringify(JSON.parse(entry.beforeValues), null, 2) : 'No previous version'}</pre><pre className="overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.afterValues), null, 2)}</pre></div></details>
+                          <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">{t("View before and after values")}</summary><div className="mt-2 grid gap-2 md:grid-cols-2"><pre className="overflow-x-auto rounded bg-slate-50 p-2">{entry.beforeValues ? JSON.stringify(JSON.parse(entry.beforeValues), null, 2) : 'No previous version'}</pre><pre className="overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.afterValues), null, 2)}</pre></div></details>
                         </article>
                       ))}
-                      {transactionAuditEntries.length === 0 && <p className="text-sm text-slate-500">No audit entries found.</p>}
+                      {transactionAuditEntries.length === 0 && <p className="text-sm text-slate-500">{t("No audit entries found.")}</p>}
                     </div>
                   </div>
                 )}
@@ -1509,31 +1509,31 @@ export default function PortfolioWorkspace({
           {tab === 'positions' && (
             <>
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh positions</button>} />
+              <SectionHeading title="Portfolio positions" subtitle="Event-driven positions, cost basis and market valuation." action={<button type="button" onClick={() => void loadPositions()} className={secondaryButtonClass}><RefreshCw size={15} />{t("Refresh positions")}</button>} />
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
                 <label className="text-xs font-semibold text-slate-500">Portfolio</label>
-                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-                <label className="text-xs font-semibold text-slate-500">Price policy</label>
+                <select className={`${inputClass} max-w-sm`} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">{t("Select portfolio")}</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                <label className="text-xs font-semibold text-slate-500">{t("Price policy")}</label>
                 <select className={`${inputClass} max-w-xs`} value={pricePolicy} onChange={event => setPricePolicy(event.target.value as PricePolicy)}>
-                  <option value="PREFER_PERSONAL">Personal, then official</option>
-                  <option value="OFFICIAL_ONLY">Official only</option>
-                  <option value="PERSONAL_ONLY">Personal only</option>
+                  <option value="PREFER_PERSONAL">{t("Personal, then official")}</option>
+                  <option value="OFFICIAL_ONLY">{t("Official only")}</option>
+                  <option value="PERSONAL_ONLY">{t("Personal only")}</option>
                 </select>
-                {loadingPositions && <span className="text-xs text-slate-400">Refreshing...</span>}
+                {loadingPositions && <span className="text-xs text-slate-400">{t("Refreshing...")}</span>}
               </div>
               {editingAlias && (
                 <form className="flex flex-wrap items-end gap-3 border-b border-blue-100 bg-blue-50/50 px-5 py-4" onSubmit={event => { event.preventDefault(); void saveAlias() }}>
                   <Field label="Personal name"><input required maxLength={150} className={inputClass} value={editingAlias.alias} onChange={event => setEditingAlias({ ...editingAlias, alias: event.target.value })} /></Field>
-                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>Save personal name</button>
-                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>Clear personal name</button>
+                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>{t("Save personal name")}</button>
+                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>{t("Clear personal name")}</button>
                   <button type="button" className={secondaryButtonClass} onClick={() => setEditingAlias(null)}>{t("Cancel")}</button>
                 </form>
               )}
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Average cost / short entry</th><th className="px-5 py-3">Cost basis / short proceeds</th><th className="px-5 py-3">Market price</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">Unrealized P&L</th><th className="px-5 py-3">Realized P&L</th></tr></thead>
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">{t("Average cost / short entry")}</th><th className="px-5 py-3">{t("Cost basis / short proceeds")}</th><th className="px-5 py-3">{t("Market price")}</th><th className="px-5 py-3">Market value</th><th className="px-5 py-3">{t("Unrealized P&L")}</th><th className="px-5 py-3">{t("Realized P&L")}</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
-                    {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentAlias || item.instrumentName}</p><p className="text-xs text-slate-500">{item.instrumentCode}</p><button type="button" className="mt-1 text-xs font-semibold text-blue-600" onClick={() => setEditingAlias({ instrumentId: item.instrumentId, alias: item.instrumentAlias ?? '' })}>Edit personal name</button></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}{item.priceSource && <p className="text-xs text-slate-500">{item.priceSource} ? {item.priceReferenceDate && dateOnly(item.priceReferenceDate)}</p>}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
+                    {positions.map(item => <tr key={item.id}><td className="px-5 py-4"><p className="font-semibold">{item.instrumentAlias || item.instrumentName}</p><p className="text-xs text-slate-500">{item.instrumentCode}</p><button type="button" className="mt-1 text-xs font-semibold text-blue-600" onClick={() => setEditingAlias({ instrumentId: item.instrumentId, alias: item.instrumentAlias ?? '' })}>{t("Edit personal name")}</button></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.averageCost, item.currency)}</td><td className="px-5 py-4">{money(item.costBasis, item.currency)}</td><td className="px-5 py-4">{money(item.marketPrice, item.currency)}{item.priceSource && <p className="text-xs text-slate-500">{item.priceSource} ? {item.priceReferenceDate && dateOnly(item.priceReferenceDate)}</p>}</td><td className="px-5 py-4 font-semibold">{money(item.marketValue, item.currency)}</td><td className={`px-5 py-4 font-semibold ${(item.unrealizedPnl ?? 0) >= 0 ? 'text-green-700' : 'text-red-600'}`}>{money(item.unrealizedPnl, item.currency)}</td><td className="px-5 py-4">{money(item.realizedPnl, item.currency)}</td></tr>)}
                   </tbody>
                 </table>
                 {positions.length === 0 && <EmptyState text="No positions yet. Record an investment operation to build the portfolio position." />}
@@ -1544,7 +1544,7 @@ export default function PortfolioWorkspace({
               <SectionHeading
                 title="Investment lots / cautelas"
                 subtitle="Each purchase remains an independent lot. Legacy opening lots preserve only the known balance and cost basis."
-                action={<button type="button" onClick={() => void loadLots()} className={secondaryButtonClass}><RefreshCw size={15} /> Refresh lots</button>}
+                action={<button type="button" onClick={() => void loadLots()} className={secondaryButtonClass}><RefreshCw size={15} />{t("Refresh lots")}</button>}
               />
               <div className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
                 {loadingLots ? 'Loading lots...' : `${lots.length} lot(s) for the selected portfolio`}
@@ -1553,18 +1553,18 @@ export default function PortfolioWorkspace({
                 <table className="w-full min-w-[1150px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
-                      <th className="px-5 py-3">Instrument / origin</th>
+                      <th className="px-5 py-3">{t("Instrument / origin")}</th>
                       <th className="px-5 py-3">Acquisition</th>
-                      <th className="px-5 py-3">Original quantity</th>
-                      <th className="px-5 py-3">Remaining quantity</th>
-                      <th className="px-5 py-3">Original cost / proceeds</th>
-                      <th className="px-5 py-3">Remaining cost / proceeds</th>
-                      <th className="px-5 py-3">Unit price</th>
-                      <th className="px-5 py-3">Indexer / rate</th>
-                      <th className="px-5 py-3">Issue / accrual / maturity</th>
-                      <th className="px-5 py-3">Coupons / year</th>
+                      <th className="px-5 py-3">{t("Original quantity")}</th>
+                      <th className="px-5 py-3">{t("Remaining quantity")}</th>
+                      <th className="px-5 py-3">{t("Original cost / proceeds")}</th>
+                      <th className="px-5 py-3">{t("Remaining cost / proceeds")}</th>
+                      <th className="px-5 py-3">{t("Unit price")}</th>
+                      <th className="px-5 py-3">{t("Indexer / rate")}</th>
+                      <th className="px-5 py-3">{t("Issue / accrual / maturity")}</th>
+                      <th className="px-5 py-3">{t("Coupons / year")}</th>
                       <th className="px-5 py-3">{t("Status")}</th>
-                      <th className="px-5 py-3">Bond master</th>
+                      <th className="px-5 py-3">{t("Bond master")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1599,7 +1599,7 @@ export default function PortfolioWorkspace({
                             </span>
                           </td>
                           <td className="px-5 py-4">
-                            {instruments.some(instrument => instrument.id === lot.instrumentId && instrument.assetClass === 'FIXED_INCOME') && <span className="text-xs text-slate-400">Bond terms managed in catalog</span>}
+                            {instruments.some(instrument => instrument.id === lot.instrumentId && instrument.assetClass === 'FIXED_INCOME') && <span className="text-xs text-slate-400">{t("Bond terms managed in catalog")}</span>}
                           </td>
                         </tr>
                       )
@@ -1622,7 +1622,7 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Market price history" subtitle="One active price per instrument and market date. Corrections preserve the previous value in audit history." />
                 <div className="border-b border-slate-100 px-5 py-4">
-                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">{t("Select instrument")}</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
                   <>
@@ -1645,7 +1645,7 @@ export default function PortfolioWorkspace({
                   {auditPriceId && (
                     <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <h4 className="font-semibold text-slate-900">Immutable price audit history</h4>
+                        <h4 className="font-semibold text-slate-900">{t("Immutable price audit history")}</h4>
                         <button type="button" className={secondaryButtonClass} onClick={() => { setAuditPriceId(null); setPriceAuditEntries([]) }}>Close</button>
                       </div>
                       <div className="mt-3 space-y-3">
@@ -1658,7 +1658,7 @@ export default function PortfolioWorkspace({
                             {entry.relatedPriceId && <p className="text-xs text-slate-500">Related price: {entry.relatedPriceId}</p>}
                           </div>
                         ))}
-                        {priceAuditEntries.length === 0 && <p className="text-sm text-slate-500">No audit entries found.</p>}
+                        {priceAuditEntries.length === 0 && <p className="text-sm text-slate-500">{t("No audit entries found.")}</p>}
                       </div>
                     </div>
                   )}
@@ -1666,23 +1666,23 @@ export default function PortfolioWorkspace({
                 )}
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">Record personal price</h3>
-                <p className="mt-1 text-xs text-slate-500">Manual prices are saved for your user and can be selected when valuing positions.</p>
+                <h3 className="font-bold">{t("Record personal price")}</h3>
+                <p className="mt-1 text-xs text-slate-500">{t("Manual prices are saved for your user and can be selected when valuing positions.")}</p>
                 <form onSubmit={submitPrice} className="mt-4 space-y-4">
-                  <Field label="Instrument"><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">Select instrument</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
                   <Field label="Price"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
                   <Field label="Currency"><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label="Reason for personal price"><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder="Explain the origin or rationale for this price" /></Field>
                   <Field label="Reference date"><input required type="date" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
-                  <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>Save personal price</button>
+                  <button disabled={submitting || !selectedInstrumentId} className={buttonClass}>{t("Save personal price")}</button>
                 </form>
                 <div className="mt-6 space-y-3 border-t border-slate-200 pt-4">
-                  <h4 className="font-semibold">Personal price history</h4>
+                  <h4 className="font-semibold">{t("Personal price history")}</h4>
                   {personalPrices.map(item => <div key={item.id} className="rounded-lg bg-slate-50 p-3 text-sm">
                     <p className="font-semibold">{money(item.price, item.currency)} ? {dateOnly(item.referenceDate)}</p>
                     <p className="text-xs text-slate-600">{item.reason}{item.supersededAt ? ' ? Superseded' : ''}</p>
                   </div>)}
-                  {personalPrices.length === 0 && <p className="text-xs text-slate-500">No personal prices recorded.</p>}
+                  {personalPrices.length === 0 && <p className="text-xs text-slate-500">{t("No personal prices recorded.")}</p>}
                 </div>
               </section>
             </div>
@@ -1716,7 +1716,7 @@ export default function PortfolioWorkspace({
                         <SectionHeading title="Cash ledger" subtitle="Original movements, investment settlements and compensating corrections remain visible." />
                         <div className="overflow-x-auto">
                           <table className="w-full min-w-[950px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Asset</th><th className="px-5 py-3">Source account</th><th className="px-5 py-3">Destination account</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
+                            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Asset</th><th className="px-5 py-3">{t("Source account")}</th><th className="px-5 py-3">{t("Destination account")}</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Actions</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
                               {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{entry.entryType}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>Edit</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>Reverse</button></>}</div></td></tr>)}
                             </tbody>
@@ -1725,9 +1725,9 @@ export default function PortfolioWorkspace({
                         </div>
                         {reversingCashEntry && (
                           <form onSubmit={submitCashReversal} className="border-t border-slate-100 bg-amber-50/50 p-4">
-                            <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-900">Reverse cash entry</h4><p className="text-xs text-slate-500">{reversingCashEntry.entryType} · {money(reversingCashEntry.signedAmount, reversingCashEntry.currency)}</p></div><button type="button" className={secondaryButtonClass} onClick={() => setReversingCashEntry(null)}>{t("Cancel")}</button></div>
+                            <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold text-slate-900">{t("Reverse cash entry")}</h4><p className="text-xs text-slate-500">{reversingCashEntry.entryType} · {money(reversingCashEntry.signedAmount, reversingCashEntry.currency)}</p></div><button type="button" className={secondaryButtonClass} onClick={() => setReversingCashEntry(null)}>{t("Cancel")}</button></div>
                             <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Reversal effective date"><input required type="date" min={reversingCashEntry.effectiveDate} className={inputClass} value={cashReversalDate} onChange={event => setCashReversalDate(event.target.value)} /></Field><Field label="Reason"><textarea required maxLength={500} rows={2} className={inputClass} value={cashReversalReason} onChange={event => setCashReversalReason(event.target.value)} /></Field></div>
-                            <button disabled={submitting || !cashReversalReason.trim()} className={buttonClass}>Confirm reversal</button>
+                            <button disabled={submitting || !cashReversalReason.trim()} className={buttonClass}>{t("Confirm reversal")}</button>
                           </form>
                         )}
                       </section>
@@ -1737,23 +1737,23 @@ export default function PortfolioWorkspace({
                       <p className="mt-1 text-xs text-slate-500">Link at least one owner account to each cash movement. Use Source for contributions and payments such as fees/taxes; use Destination for withdrawals and income credits such as dividends, interest and amortization. For adjustments, choose the side that matches the documented direction. Account currency must match the ledger currency.</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
-                          <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
+                          <option value="CONTRIBUTION">{t("Contribution / deposit")}</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
                         </select></Field>
                         <Field label="Effective date"><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label="Currency"><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
                         <Field label="Related portfolio asset (optional)">
                           <select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}>
-                            <option value="">No linked asset</option>
+                            <option value="">{t("No linked asset")}</option>
                             {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && !lots.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
                             {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}
                           </select>
                         </Field>
-                        <Field label="Source account"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">No source account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
-                        <Field label="Destination account"><select className={inputClass} value={cashDestinationAccountId} onChange={event => setCashDestinationAccountId(event.target.value)}><option value="">No destination account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                        <Field label="Source account"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">{t("No source account")}</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                        <Field label="Destination account"><select className={inputClass} value={cashDestinationAccountId} onChange={event => setCashDestinationAccountId(event.target.value)}><option value="">{t("No destination account")}</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                         <Field label={cashEntryType === 'ADJUSTMENT' ? 'Signed amount (+/-)' : 'Amount'}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
                         <Field label="Description"><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder="e.g. Initial cash balance" /></Field>
                         <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder="Document the source of this movement." /></Field>
-                        <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>Cancel edit</button>}</div>
+                        <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
                       <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
                     </section>
@@ -1772,7 +1772,7 @@ export default function PortfolioWorkspace({
                     <SectionHeading title="Stock lending and borrowing" subtitle="Track LEND and BORROW contracts by portfolio. Fee rates are stored as annual percentages; no accrual or tax calculation is implied." />
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[1050px] text-left text-sm">
-                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">Direction</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Annual fee</th><th className="px-5 py-3">Period</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">Action</th></tr></thead>
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">Direction</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">{t("Annual fee")}</th><th className="px-5 py-3">Period</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">Action</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">
                           {lendingContracts.map(contract => (
                             <tr key={contract.id}>
@@ -1792,18 +1792,18 @@ export default function PortfolioWorkspace({
                     </div>
                     {closingLendingContractId && (
                       <form onSubmit={submitLendingClose} className="border-t border-slate-100 bg-amber-50/50 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">Close lending contract</h4><button type="button" className={secondaryButtonClass} onClick={() => setClosingLendingContractId(null)}>{t("Cancel")}</button></div>
-                        <div className="mt-3 flex flex-wrap gap-3"><div className="min-w-[240px] flex-1"><Field label="Reason for closing"><textarea required maxLength={500} rows={2} className={inputClass} value={lendingCloseReason} onChange={event => setLendingCloseReason(event.target.value)} /></Field></div><div className="flex items-end"><button disabled={submitting || !lendingCloseReason.trim()} className={buttonClass}>Confirm close</button></div></div>
+                        <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">{t("Close lending contract")}</h4><button type="button" className={secondaryButtonClass} onClick={() => setClosingLendingContractId(null)}>{t("Cancel")}</button></div>
+                        <div className="mt-3 flex flex-wrap gap-3"><div className="min-w-[240px] flex-1"><Field label="Reason for closing"><textarea required maxLength={500} rows={2} className={inputClass} value={lendingCloseReason} onChange={event => setLendingCloseReason(event.target.value)} /></Field></div><div className="flex items-end"><button disabled={submitting || !lendingCloseReason.trim()} className={buttonClass}>{t("Confirm close")}</button></div></div>
                       </form>
                     )}
                   </section>
                   <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <h3 className="font-bold">Record lending contract</h3>
-                    <p className="mt-1 text-xs text-slate-500">For listed stocks and ETFs. Choose the portfolio and settlement account explicitly.</p>
+                    <h3 className="font-bold">{t("Record lending contract")}</h3>
+                    <p className="mt-1 text-xs text-slate-500">{t("For listed stocks and ETFs. Choose the portfolio and settlement account explicitly.")}</p>
                     <form onSubmit={submitLendingContract} className="mt-4 space-y-4">
-                      <Field label="Direction"><select className={inputClass} value={lendingDirection} onChange={event => setLendingDirection(event.target.value as 'LEND' | 'BORROW')}><option value="LEND">Lend my securities</option><option value="BORROW">Borrow securities</option></select></Field>
-                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">Select instrument</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
-                      <Field label="Settlement account"><select required className={inputClass} value={lendingAccountId} onChange={event => setLendingAccountId(event.target.value)}><option value="">Select account</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === lendingInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                      <Field label="Direction"><select className={inputClass} value={lendingDirection} onChange={event => setLendingDirection(event.target.value as 'LEND' | 'BORROW')}><option value="LEND">{t("Lend my securities")}</option><option value="BORROW">{t("Borrow securities")}</option></select></Field>
+                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">{t("Select instrument")}</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
+                      <Field label="Settlement account"><select required className={inputClass} value={lendingAccountId} onChange={event => setLendingAccountId(event.target.value)}><option value="">{t("Select account")}</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === lendingInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                       <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingQuantity} onChange={event => setLendingQuantity(event.target.value)} /></Field>
                       <Field label="Annual fee rate (%)"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingAnnualFeeRate} onChange={event => setLendingAnnualFeeRate(event.target.value)} placeholder="e.g. 2.5" /></Field>
                       <Field label="Collateral (%) (optional)"><input type="number" min="0" step="0.00000001" className={inputClass} value={lendingCollateralPercent} onChange={event => setLendingCollateralPercent(event.target.value)} /></Field>
@@ -1811,7 +1811,7 @@ export default function PortfolioWorkspace({
                       <Field label="Counterparty (optional)"><input maxLength={150} className={inputClass} value={lendingCounterparty} onChange={event => setLendingCounterparty(event.target.value)} /></Field>
                       <Field label="Contract reference (optional)"><input maxLength={100} className={inputClass} value={lendingContractReference} onChange={event => setLendingContractReference(event.target.value)} /></Field>
                       <Field label="Notes (optional)"><textarea maxLength={500} rows={2} className={inputClass} value={lendingNotes} onChange={event => setLendingNotes(event.target.value)} /></Field>
-                      <button disabled={submitting || !selectedPortfolioId || !lendingInstrumentId || !lendingAccountId} className={buttonClass}>Record contract</button>
+                      <button disabled={submitting || !selectedPortfolioId || !lendingInstrumentId || !lendingAccountId} className={buttonClass}>{t("Record contract")}</button>
                     </form>
                     <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">This records the contract only. Record actual rental income, fees and taxes in Cash & income when they occur; projected provisions are not created.</p>
                   </section>

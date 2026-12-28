@@ -393,8 +393,8 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Reset your password</h1>
-        <p className="mt-2 text-sm text-slate-500">Enter your account email. If it is registered and verified, we will send a reset link.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Reset your password")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Enter your account email. If it is registered and verified, we will send a reset link.")}</p>
         <form onSubmit={submit} className="mt-7 space-y-5">
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
           {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
@@ -407,7 +407,7 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
             {submitting ? 'Sending...' : 'Send reset link'}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
@@ -450,18 +450,18 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Create a new password</h1>
-        <p className="mt-2 text-sm text-slate-500">Choose a password with at least 12 characters. This link can only be used once and expires after 30 minutes.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Create a new password")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Choose a password with at least 12 characters. This link can only be used once and expires after 30 minutes.")}</p>
         <form onSubmit={submit} className="mt-7 space-y-5">
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
           {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("New password")}</span>
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Confirm new password")}</span>
             <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
@@ -469,7 +469,7 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
             {submitting ? 'Saving...' : 'Save new password'}
           </button>
         </form>
-        <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
@@ -513,16 +513,16 @@ function PasswordSettings() {
     <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
       <div className="flex items-center gap-3">
         <div className="rounded-xl bg-blue-50 p-3 text-blue-600"><LockKeyhole size={22} /></div>
-        <div><h3 className="text-lg font-bold text-slate-900">Password and security</h3><p className="text-sm text-slate-500">Change the password for your email and password account.</p></div>
+        <div><h3 className="text-lg font-bold text-slate-900">{t("Password and security")}</h3><p className="text-sm text-slate-500">{t("Change the password for your email and password account.")}</p></div>
       </div>
       <form onSubmit={submit} className="mt-7 space-y-5">
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
         {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Current password</span>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("Current password")}</span>
           <input type="password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required maxLength={72} autoComplete="current-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("New password")}</span>
           <input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("Confirm new password")}</span>
           <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
         <button type="submit" disabled={submitting} className="h-12 rounded-xl bg-blue-600 px-6 font-semibold text-white disabled:opacity-60">{submitting ? 'Saving...' : 'Change password'}</button>
       </form>
@@ -576,7 +576,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
           <span className="text-xl font-bold">LedgerFlow</span>
         </div>
         <h1 className="text-3xl font-bold text-slate-950">{t("Create account")}</h1>
-        <p className="mt-2 text-sm text-slate-500">Register and verify your email to sign in.</p>
+        <p className="mt-2 text-sm text-slate-500">{t("Register and verify your email to sign in.")}</p>
 
         <form onSubmit={submit} className="mt-7 space-y-5">
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
@@ -601,7 +601,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
             {submitting ? 'Creating account...' : 'Create account'}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
@@ -618,7 +618,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
         <h1 className="text-3xl font-bold text-slate-950">{t("Resend verification")}</h1>
-        <p className="mt-2 text-sm text-slate-500">Enter your email to receive a new verification link.</p>
+        <p className="mt-2 text-sm text-slate-500">{t("Enter your email to receive a new verification link.")}</p>
         <form
           onSubmit={async event => {
             event.preventDefault()
@@ -653,7 +653,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
             {submitting ? 'Sending...' : 'Resend verification'}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
@@ -699,10 +699,10 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-8 text-center shadow-2xl">
-        <h1 className="text-2xl font-bold text-slate-950">Email verification</h1>
+        <h1 className="text-2xl font-bold text-slate-950">{t("Email verification")}</h1>
         <p className={`mt-5 text-sm ${status === 'error' ? 'text-red-700' : status === 'success' ? 'text-green-700' : 'text-slate-600'}`}>{status === 'loading' ? message : message}</p>
         {status !== 'loading' && (
-          <button type="button" onClick={onGoToLogin} className="mt-7 h-12 w-full rounded-xl bg-blue-600 font-semibold text-white">Go to sign in</button>
+          <button type="button" onClick={onGoToLogin} className="mt-7 h-12 w-full rounded-xl bg-blue-600 font-semibold text-white">{t("Go to sign in")}</button>
         )}
       </div>
     </main>
@@ -1180,7 +1180,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               <th className="px-5 py-4">From</th>
               <th className="px-5 py-4">To</th>
               <th className="px-5 py-4 text-right">Amount</th>
-              <th className="px-5 py-4">Transaction ID</th>
+              <th className="px-5 py-4">{t("Transaction ID")}</th>
             </tr>
           </thead>
 
@@ -1428,7 +1428,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3 sm:gap-6">
           <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 xl:col-span-2">
             <div className="mb-6">
-              <h3 className="text-lg font-bold">Transaction Overview</h3>
+              <h3 className="text-lg font-bold">{t("Transaction Overview")}</h3>
               <p className="mt-1 text-sm text-slate-500">
                 Transfer volume over the last seven days.
               </p>
@@ -1478,7 +1478,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           <div className="min-w-0 rounded-2xl bg-slate-950 p-4 text-white sm:p-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Cash Flow</h3>
+              <h3 className="font-semibold">{t("Cash Flow")}</h3>
               <ArrowLeftRight size={21} className="text-slate-400" />
             </div>
 
@@ -1516,7 +1516,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
             <div>
-              <h3 className="text-lg font-bold">Recent Transactions</h3>
+              <h3 className="text-lg font-bold">{t("Recent Transactions")}</h3>
               <p className="mt-1 text-sm text-slate-500">
                 Latest financial activities
               </p>
@@ -1762,7 +1762,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               </div>
               <div className="hidden sm:block">
                 <p className="text-sm font-semibold">Administrator</p>
-                <p className="text-xs text-slate-500">Admin account</p>
+                <p className="text-xs text-slate-500">{t("Admin account")}</p>
               </div>
             </div>
           </div>
@@ -1867,7 +1867,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label htmlFor="institutionId" className="mb-2 block text-sm font-semibold text-slate-700">Financial institution (BCB / STR / COMPE)</label>
                 <select id="institutionId" required value={selectedInstitutionId} onChange={event => setSelectedInstitutionId(event.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                  <option value="">Select institution</option>
+                  <option value="">{t("Select institution")}</option>
                   {institutions.map(item => <option key={item.id} value={item.id}>{item.shortName}{item.compeCode ? " · " + item.compeCode : ""}{item.ispb ? " · ISPB " + item.ispb : ""}</option>)}
                 </select>
               </div>
@@ -1877,7 +1877,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   <select id="accountCurrency" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option>BRL</option><option>USD</option><option>EUR</option></select>
                 </div>
                 <div>
-                  <label htmlFor="accountType" className="mb-2 block text-sm font-semibold text-slate-700">Account type</label>
+                  <label htmlFor="accountType" className="mb-2 block text-sm font-semibold text-slate-700">{t("Account type")}</label>
                   <select id="accountType" value={accountType} onChange={event => setAccountType(event.target.value as CreateAccountRequest["accountType"])} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option value="CHECKING">Checking</option><option value="SAVINGS">Savings</option><option value="PAYMENT">Payment</option><option value="BROKERAGE">Brokerage</option><option value="OTHER">Other</option></select>
                 </div>
               </div>

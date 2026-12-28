@@ -374,7 +374,7 @@ export default function Transfers({
         </section>
 
         <aside className="h-fit rounded-2xl bg-slate-950 p-6 text-white">
-          <h3 className="font-semibold">Transfer Summary</h3>
+          <h3 className="font-semibold">{t("Transfer Summary")}</h3>
           <p className="mt-1 text-sm text-slate-400">
             Review the operation before submitting.
           </p>
@@ -435,7 +435,7 @@ export default function Transfers({
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="font-semibold text-slate-800">How transfers work</h3>
+        <h3 className="font-semibold text-slate-800">{t("How transfers work")}</h3>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">
           Every transfer is processed by the LedgerFlow API. The source
           account is debited and the destination account is credited within
