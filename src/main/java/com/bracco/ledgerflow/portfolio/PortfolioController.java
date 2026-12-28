@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.portfolio;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioRequest;
 import com.bracco.ledgerflow.portfolio.dto.PortfolioResponse;
 import com.bracco.ledgerflow.portfolio.dto.UpdatePortfolioRequest;
+import com.bracco.ledgerflow.portfolio.dto.UpdatePortfolioCountryRequest;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
 import jakarta.validation.Valid;
@@ -41,7 +42,7 @@ public class PortfolioController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return PortfolioResponse.from(portfolioService.create(
-                request.name(), request.description(), request.baseCurrency(), request.investorId(), owner));
+                request.name(), request.description(), request.baseCurrency(), request.countryCode(), request.investorId(), owner));
     }
 
     @GetMapping
@@ -68,6 +69,13 @@ public class PortfolioController {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return PortfolioResponse.from(portfolioService.update(
                 id, request.name(), request.description(), owner.getId()));
+    }
+
+    @PutMapping("/{id}/country")
+    public PortfolioResponse updateCountry(@PathVariable UUID id, @Valid @RequestBody UpdatePortfolioCountryRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return PortfolioResponse.from(portfolioService.updateCountryCode(id, request.countryCode(), owner.getId()));
     }
 
     @PatchMapping("/{id}/archive")
