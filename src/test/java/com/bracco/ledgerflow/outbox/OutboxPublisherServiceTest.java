@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 
@@ -16,8 +18,10 @@ class OutboxPublisherServiceTest {
     private final OutboxEventRepository repository = mock(OutboxEventRepository.class);
     @SuppressWarnings("unchecked")
     private final KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     private final OutboxPublisherService publisher =
-            new OutboxPublisherService(repository, kafka, "test-topic");
+            new OutboxPublisherService(repository, kafka, "test-topic",
+                    ObservationRegistry.create(), meterRegistry);
 
     @Test
     void marksAcknowledgedEventsAsPublished() {
@@ -29,6 +33,7 @@ class OutboxPublisherServiceTest {
         assertThat(publisher.publishBatch()).isEqualTo(1);
         assertThat(event.getPublishedAt()).isNotNull();
         assertThat(event.getLastError()).isNull();
+        assertThat(meterRegistry.get("ledgerflow.outbox.publish.success").counter().count()).isEqualTo(1.0);
     }
 
     @Test
@@ -48,6 +53,8 @@ class OutboxPublisherServiceTest {
         assertThat(failed.getNextAttemptAt()).isAfter(before);
         assertThat(failed.getLastError()).isNotBlank();
         assertThat(successful.getPublishedAt()).isNotNull();
+        assertThat(meterRegistry.get("ledgerflow.outbox.publish.failure").counter().count()).isEqualTo(1.0);
+        assertThat(meterRegistry.get("ledgerflow.outbox.publish.success").counter().count()).isEqualTo(1.0);
     }
 
     @Test
