@@ -1745,7 +1745,7 @@ export default function PortfolioWorkspace({
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">{editingCashEntry ? "Correct cash movement" : "Record cash movement"}</h3>
-                      <p className="mt-1 text-xs text-slate-500">Link at least one owner account to each cash movement. Source and destination accounts must use the ledger currency. Corrections use compensating entries.</p>
+                      <p className="mt-1 text-xs text-slate-500">Link at least one owner account to each cash movement. Use Source for contributions and payments such as fees/taxes; use Destination for withdrawals and income credits such as dividends, interest and amortization. For adjustments, choose the side that matches the documented direction. Account currency must match the ledger currency.</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label="Movement type"><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
                           <option value="CONTRIBUTION">Contribution / deposit</option><option value="WITHDRAWAL">Withdrawal</option><option value="DIVIDEND">Dividend</option><option value="INTEREST">Interest</option><option value="AMORTIZATION">Amortization</option><option value="FEE">Fee</option><option value="TAX">Tax</option><option value="ADJUSTMENT">Adjustment (+/-)</option>
