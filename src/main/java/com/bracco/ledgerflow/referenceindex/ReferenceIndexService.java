@@ -58,23 +58,113 @@ public class ReferenceIndexService {
         return findIndex(id);
     }
 
+    private static final String OBSERVATION_COLUMNS = """
+            id, index_id, reference_date, publication_date, value, daily_variation,
+            period_business_days, source, created_at, origin, updated_at
+            """;
+
     @Transactional(readOnly = true)
-    public List<ReferenceIndexObservationResponse> observations(UUID indexId) {
+    public List<ReferenceIndexObservationResponse> observations(UUID indexId, UUID userId) {
         requireIndex(indexId);
-        return jdbcTemplate.query("""
-                SELECT id, index_id, reference_date, publication_date, value, daily_variation,
-                       period_business_days, source, created_at
+        return jdbcTemplate.query("SELECT " + OBSERVATION_COLUMNS + """
                 FROM public.reference_index_observations
-                WHERE index_id = ?
-                ORDER BY reference_date DESC
+                WHERE index_id = ? AND (origin = 'IMPORTED' OR (origin = 'MANUAL' AND user_id = ?))
+                ORDER BY reference_date DESC, origin
                 LIMIT 500
-                """, (rs, row) -> mapObservation(rs), indexId);
+                """, (rs, row) -> mapObservation(rs), indexId, userId);
     }
 
     @Transactional
     public ReferenceIndexObservationResponse addObservation(
-            UUID indexId, CreateReferenceIndexObservationRequest request) {
-        ReferenceIndexResponse index = findIndex(indexId);
+            UUID indexId, UUID userId, CreateReferenceIndexObservationRequest request) {
+        var calculation = calculateObservation(findIndex(indexId), request);
+        UUID id = jdbcTemplate.queryForObject("""
+                INSERT INTO public.reference_index_observations
+                    (id, index_id, user_id, origin, reference_date, publication_date, value,
+                     daily_variation, period_business_days, source, created_at, updated_at)
+                VALUES (?, ?, ?, 'MANUAL', ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (index_id, user_id, reference_date) WHERE origin = 'MANUAL'
+                DO UPDATE SET publication_date = EXCLUDED.publication_date, value = EXCLUDED.value,
+                    daily_variation = EXCLUDED.daily_variation, period_business_days = EXCLUDED.period_business_days,
+                    source = EXCLUDED.source, updated_at = CURRENT_TIMESTAMP
+                RETURNING id
+                """, UUID.class, UuidCreator.getTimeOrderedEpoch(), indexId, userId, request.referenceDate(),
+                request.publicationDate(), request.value(), calculation.dailyVariation(),
+                calculation.periodBusinessDays(), normalizeSource(request.source()));
+        return findVisibleObservation(indexId, userId, id);
+    }
+
+    @Transactional
+    public ReferenceIndexObservationResponse updateObservation(UUID indexId, UUID userId, UUID id,
+            CreateReferenceIndexObservationRequest request) {
+        requireManualObservation(indexId, userId, id);
+        var calculation = calculateObservation(findIndex(indexId), request);
+        try {
+            jdbcTemplate.update("""
+                    UPDATE public.reference_index_observations
+                    SET reference_date = ?, publication_date = ?, value = ?, daily_variation = ?,
+                        period_business_days = ?, source = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ? AND index_id = ? AND user_id = ? AND origin = 'MANUAL'
+                    """, request.referenceDate(), request.publicationDate(), request.value(),
+                    calculation.dailyVariation(), calculation.periodBusinessDays(),
+                    normalizeSource(request.source()), id, indexId, userId);
+        } catch (org.springframework.dao.DuplicateKeyException exception) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "A manual observation already exists for this date");
+        }
+        return findVisibleObservation(indexId, userId, id);
+    }
+
+    @Transactional
+    public void deleteObservation(UUID indexId, UUID userId, UUID id) {
+        requireManualObservation(indexId, userId, id);
+        jdbcTemplate.update("""
+                DELETE FROM public.reference_index_observations
+                WHERE id = ? AND index_id = ? AND user_id = ? AND origin = 'MANUAL'
+                """, id, indexId, userId);
+    }
+
+    // Internal ingestion entry point for a future market-data integration.
+    @Transactional
+    public void importObservation(UUID indexId, CreateReferenceIndexObservationRequest request) {
+        if (request.source() == null || request.source().isBlank()) {
+            throw new IllegalArgumentException("An imported observation requires a source");
+        }
+        var calculation = calculateObservation(findIndex(indexId), request);
+        jdbcTemplate.update("""
+                INSERT INTO public.reference_index_observations
+                    (id, index_id, origin, reference_date, publication_date, value, daily_variation,
+                     period_business_days, source, created_at, updated_at)
+                VALUES (?, ?, 'IMPORTED', ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (index_id, reference_date) WHERE origin = 'IMPORTED'
+                DO UPDATE SET publication_date = EXCLUDED.publication_date, value = EXCLUDED.value,
+                    daily_variation = EXCLUDED.daily_variation, period_business_days = EXCLUDED.period_business_days,
+                    source = EXCLUDED.source, updated_at = CURRENT_TIMESTAMP
+                """, UuidCreator.getTimeOrderedEpoch(), indexId, request.referenceDate(), request.publicationDate(),
+                request.value(), calculation.dailyVariation(), calculation.periodBusinessDays(),
+                normalizeSource(request.source()));
+    }
+
+    private ReferenceIndexObservationResponse findVisibleObservation(UUID indexId, UUID userId, UUID id) {
+        return jdbcTemplate.query("SELECT " + OBSERVATION_COLUMNS + """
+                FROM public.reference_index_observations
+                WHERE id = ? AND index_id = ?
+                  AND (origin = 'IMPORTED' OR (origin = 'MANUAL' AND user_id = ?))
+                """, (rs, row) -> mapObservation(rs), id, indexId, userId).stream().findFirst()
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Observation not found"));
+    }
+
+    private void requireManualObservation(UUID indexId, UUID userId, UUID id) {
+        if (!"MANUAL".equals(findVisibleObservation(indexId, userId, id).origin())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Imported observations cannot be edited manually");
+        }
+    }
+
+    private record Calculation(BigDecimal dailyVariation, Integer periodBusinessDays) {}
+
+    private Calculation calculateObservation(ReferenceIndexResponse index, CreateReferenceIndexObservationRequest request) {
         if (request.publicationDate() == null || request.publicationDate().isBefore(request.referenceDate())) {
             throw new IllegalArgumentException("Publication date cannot precede the reference date");
         }
@@ -108,20 +198,7 @@ public class ReferenceIndexService {
             dailyVariation = calculateDailyEquivalent(request.value(), periodBusinessDays);
         }
 
-        UUID id = UuidCreator.getTimeOrderedEpoch();
-        jdbcTemplate.update("""
-                INSERT INTO public.reference_index_observations
-                    (id, index_id, reference_date, publication_date, value, daily_variation,
-                     period_business_days, source, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                """,
-                id, indexId, request.referenceDate(), request.publicationDate(), request.value(),
-                dailyVariation, periodBusinessDays, normalizeSource(request.source()));
-        return jdbcTemplate.queryForObject("""
-                SELECT id, index_id, reference_date, publication_date, value, daily_variation,
-                       period_business_days, source, created_at
-                FROM public.reference_index_observations WHERE id = ?
-                """, (rs, row) -> mapObservation(rs), id);
+        return new Calculation(dailyVariation, periodBusinessDays);
     }
 
     static BigDecimal calculateDailyEquivalent(BigDecimal periodRate, int periodBusinessDays) {
@@ -183,6 +260,7 @@ public class ReferenceIndexService {
                 rs.getBigDecimal("value"), rs.getBigDecimal("daily_variation"),
                 rs.getObject("period_business_days") == null ? null
                         : ((Number) rs.getObject("period_business_days")).intValue(), rs.getString("source"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(), rs.getString("origin"),
+                rs.getTimestamp("updated_at").toInstant());
     }
 }

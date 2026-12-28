@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
 
 type ReferenceIndex = {
@@ -23,6 +23,8 @@ type Observation = {
   periodBusinessDays: number | null
   source: string
   createdAt: string
+  origin: 'MANUAL' | 'IMPORTED' | 'LEGACY'
+  updatedAt: string
 }
 
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
@@ -59,6 +61,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const [indices, setIndices] = useState<ReferenceIndex[]>([])
   const [selectedIndexId, setSelectedIndexId] = useState('')
   const [observations, setObservations] = useState<Observation[]>([])
+  const observationRequest = useRef(0)
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [periodicity, setPeriodicity] = useState<'DAILY' | 'MONTHLY'>('DAILY')
@@ -70,6 +73,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const [valuePercent, setValuePercent] = useState('')
   const [periodBusinessDays, setPeriodBusinessDays] = useState('')
   const [observationSource, setObservationSource] = useState('MANUAL')
+  const [editingObservationId, setEditingObservationId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,6 +82,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
     if (!response.ok) throw new Error(await readError(response, `Request failed: HTTP ${response.status}`))
+    if (response.status === 204) return undefined as T
     return response.json() as Promise<T>
   }, [apiBaseUrl])
 
@@ -96,19 +101,32 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   }, [request])
 
   const loadObservations = useCallback(async (indexId: string) => {
+    const sequence = ++observationRequest.current
     if (!indexId) {
       setObservations([])
       return
     }
     try {
-      setObservations(await request<Observation[]>(`/api/reference-indices/${indexId}/observations`))
+      const data = await request<Observation[]>(`/api/reference-indices/${indexId}/observations`)
+      if (sequence === observationRequest.current) setObservations(data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load index observations.')
+      if (sequence === observationRequest.current) {
+        setError(loadError instanceof Error ? loadError.message : 'Unable to load index observations.')
+      }
     }
   }, [request])
 
   useEffect(() => { void loadIndices() }, [loadIndices])
   useEffect(() => { void loadObservations(selectedIndexId) }, [selectedIndexId, loadObservations])
+  useEffect(() => {
+    setEditingObservationId(null)
+    setObservations([])
+    setReferenceDate('')
+    setPublicationDate('')
+    setValuePercent('')
+    setPeriodBusinessDays('')
+    setObservationSource('MANUAL')
+  }, [selectedIndexId])
 
   const selectedIndex = indices.find(item => item.id === selectedIndexId)
 
@@ -152,8 +170,9 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
     setSuccess(null)
     try {
       const decimalValue = percentToDecimal(valuePercent)
-      await request<Observation>(`/api/reference-indices/${selectedIndex.id}/observations`, {
-        method: 'POST',
+      const path = `/api/reference-indices/${selectedIndex.id}/observations`
+      await request<Observation>(editingObservationId ? `${path}/${editingObservationId}` : path, {
+        method: editingObservationId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           referenceDate,
@@ -165,10 +184,39 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       })
       setValuePercent('')
       setPeriodBusinessDays('')
+      setEditingObservationId(null)
       await loadObservations(selectedIndex.id)
       setSuccess('Index observation saved. The daily variation was stored separately from the official value.')
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save index observation.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function editObservation(item: Observation) {
+    setEditingObservationId(item.id)
+    setReferenceDate(item.referenceDate)
+    setPublicationDate(item.publicationDate ?? '')
+    setValuePercent((item.value * 100).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 12 }))
+    setPeriodBusinessDays(item.periodBusinessDays?.toString() ?? '')
+    setObservationSource(item.source)
+    setError(null)
+    setSuccess(null)
+  }
+
+  async function deleteObservation(item: Observation) {
+    if (!selectedIndexId || !window.confirm('Delete this personal observation?')) return
+    setSubmitting(true)
+    setError(null)
+    setSuccess(null)
+    try {
+      await request<void>(`/api/reference-indices/${selectedIndexId}/observations/${item.id}`, { method: 'DELETE' })
+      if (editingObservationId === item.id) setEditingObservationId(null)
+      await loadObservations(selectedIndexId)
+      setSuccess('Personal observation deleted.')
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete observation.')
     } finally {
       setSubmitting(false)
     }
@@ -274,7 +322,12 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                 <span className="mb-1.5 block text-xs font-semibold text-slate-600">Observation source</span>
                 <input maxLength={80} className={inputClass} value={observationSource} onChange={event => setObservationSource(event.target.value)} />
               </label>
-              <div className="sm:col-span-2"><button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>Save observation</button></div>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>{editingObservationId ? 'Update personal observation' : 'Save personal observation'}</button>
+                {editingObservationId && <button type="button" onClick={() => {
+                  setEditingObservationId(null); setReferenceDate(''); setPublicationDate(''); setValuePercent(''); setPeriodBusinessDays(''); setObservationSource('MANUAL')
+                }} className={secondaryButtonClass}>Cancel edit</button>}
+              </div>
             </form>
           )}
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
@@ -282,7 +335,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
           </p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Reference</th><th className="px-3 py-3">Published</th><th className="px-3 py-3">Official value</th><th className="px-3 py-3">Daily variation</th><th className="px-3 py-3">Business days</th><th className="px-3 py-3">Source</th></tr></thead>
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Reference</th><th className="px-3 py-3">Published</th><th className="px-3 py-3">Value</th><th className="px-3 py-3">Daily variation</th><th className="px-3 py-3">Business days</th><th className="px-3 py-3">Source</th><th className="px-3 py-3">Origin</th><th className="px-3 py-3">Actions</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {observations.map(item => <tr key={item.id}>
                   <td className="px-3 py-3">{item.referenceDate}</td>
@@ -291,6 +344,13 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                   <td className="px-3 py-3">{percent(item.dailyVariation)}</td>
                   <td className="px-3 py-3">{item.periodBusinessDays ?? '—'}</td>
                   <td className="px-3 py-3">{item.source}</td>
+                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? 'Personal' : 'Imported'}</td>
+                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? (
+                    <div className="flex gap-2">
+                      <button type="button" disabled={submitting} onClick={() => editObservation(item)} className={secondaryButtonClass}>Edit</button>
+                      <button type="button" disabled={submitting} onClick={() => void deleteObservation(item)} className={secondaryButtonClass}>Delete</button>
+                    </div>
+                  ) : 'Read only'}</td>
                 </tr>)}
               </tbody>
             </table>

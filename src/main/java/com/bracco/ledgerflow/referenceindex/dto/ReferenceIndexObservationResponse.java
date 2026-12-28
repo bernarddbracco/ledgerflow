@@ -14,6 +14,8 @@ public record ReferenceIndexObservationResponse(
         BigDecimal dailyVariation,
         Integer periodBusinessDays,
         String source,
-        Instant createdAt
+        Instant createdAt,
+        String origin,
+        Instant updatedAt
 ) {
 }
