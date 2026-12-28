@@ -108,7 +108,7 @@ public class BcbSgsODataAdapter {
                             continue;
                         }
                         ImportOutcome outcome = indicators.importObservation(
-                                series.canonicalCode(), series.name(), series.unit(), series.periodicity(),
+                                PROVIDER, series.canonicalCode(), series.name(), series.unit(), series.periodicity(),
                                 series.code(), referenceDate, value,
                                 "BCB SGS OData series " + series.code(), observedAt);
                         switch (outcome) {
