@@ -655,8 +655,8 @@ export default function PortfolioWorkspace({
       setPortfolioDescription('')
       await loadPortfolios()
       setSelectedPortfolioId(created.id)
-      setLocalSuccess('Portfolio created.')
-      onSuccess('Portfolio created successfully.')
+      setLocalSuccess(t("Portfolio created."))
+      onSuccess(t("Portfolio created successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to create portfolio.')
     } finally {
@@ -686,8 +686,8 @@ export default function PortfolioWorkspace({
       setInvestorPhone('')
       await loadInvestors()
       setSelectedInvestorId(created.id)
-      setLocalSuccess('Investor created. The document number is masked in API responses.')
-      onSuccess('Investor created successfully.')
+      setLocalSuccess(t("Investor created. The document number is masked in API responses."))
+      onSuccess(t("Investor created successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to create investor.')
     } finally {
@@ -791,7 +791,7 @@ export default function PortfolioWorkspace({
       if (editingInstrumentId === instrument.id) resetInstrumentForm()
       setSelectedInstrumentId('')
       await loadInstruments()
-      onSuccess('Instrument removed from the active catalog.')
+      onSuccess(t("Instrument removed from the active catalog."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to remove instrument.')
     } finally {
@@ -821,8 +821,8 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
-      setLocalSuccess('Investment transaction recorded successfully.')
-      onSuccess('Investment transaction recorded successfully.')
+      setLocalSuccess(t("Investment transaction recorded successfully."))
+      onSuccess(t("Investment transaction recorded successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
     } finally { setSubmitting(false) }
@@ -830,7 +830,7 @@ export default function PortfolioWorkspace({
 
   async function submitInvestmentTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selectedPortfolioId || !transactionInstrumentId || !transactionAccountId) { setFormError('Select a portfolio, an instrument and a settlement account.'); return }
+    if (!selectedPortfolioId || !transactionInstrumentId || !transactionAccountId) { setFormError(t("Select a portfolio, an instrument and a settlement account.")); return }
     setShortSaleConfirmation(null)
     await saveInvestmentTransaction(null)
   }
@@ -890,7 +890,7 @@ export default function PortfolioWorkspace({
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       const reportMessage = (correctionResult.report ?? []).join(' ')
       setLocalSuccess('Investment transaction corrected. Calculation revision ' + correctionResult.calculationRevision + ': ' + reportMessage)
-      onSuccess('Investment transaction corrected and portfolio projections rebuilt.')
+      onSuccess(t("Investment transaction corrected and portfolio projections rebuilt."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
     } finally {
@@ -901,7 +901,7 @@ export default function PortfolioWorkspace({
   async function submitTransactionCorrection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!correctionReason.trim()) {
-      setFormError('A correction reason is required.')
+      setFormError(t("A correction reason is required."))
       return
     }
     await saveTransactionCorrection(null)
@@ -921,7 +921,7 @@ export default function PortfolioWorkspace({
   async function submitPrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedInstrument) {
-      setFormError('Select an instrument.')
+      setFormError(t("Select an instrument."))
       return
     }
     setSubmitting(true)
@@ -938,8 +938,8 @@ export default function PortfolioWorkspace({
       setPriceValue('')
       setManualPriceReason('')
       await Promise.all([loadPersonalPrices(), loadPositions()])
-      setLocalSuccess('Personal price recorded. Shared prices remain unchanged.')
-      onSuccess('Personal price recorded successfully.')
+      setLocalSuccess(t("Personal price recorded. Shared prices remain unchanged."))
+      onSuccess(t("Personal price recorded successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record personal price.')
     } finally {
@@ -972,15 +972,15 @@ export default function PortfolioWorkspace({
   async function submitCashEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedPortfolioId) {
-      setFormError('Select a portfolio first.')
+      setFormError(t("Select a portfolio first."))
       return
     }
     if (!cashSourceAccountId && !cashDestinationAccountId) {
-      setFormError('Select at least one source or destination account for this cash movement.')
+      setFormError(t("Select at least one source or destination account for this cash movement."))
       return
     }
     if (cashSourceAccountId && cashSourceAccountId === cashDestinationAccountId) {
-      setFormError('Source and destination accounts must be different.')
+      setFormError(t("Source and destination accounts must be different."))
       return
     }
     setSubmitting(true)
@@ -1015,8 +1015,8 @@ export default function PortfolioWorkspace({
       setCashInstrumentId('')
       setEditingCashEntry(null)
       await loadCashData()
-      setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
-      onSuccess('Cash ledger movement recorded successfully.')
+      setLocalSuccess(t("Cash movement recorded. Daily cash balances were recalculated."))
+      onSuccess(t("Cash ledger movement recorded successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record cash movement.')
     } finally {
@@ -1038,8 +1038,8 @@ export default function PortfolioWorkspace({
       setReversingCashEntry(null)
       setCashReversalReason('')
       await loadCashData()
-      setLocalSuccess('Cash entry reversed with a new compensating ledger record. Original history was preserved.')
-      onSuccess('Cash ledger entry reversed successfully.')
+      setLocalSuccess(t("Cash entry reversed with a new compensating ledger record. Original history was preserved."))
+      onSuccess(t("Cash ledger entry reversed successfully."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to reverse cash entry.')
     } finally {
@@ -1050,7 +1050,7 @@ export default function PortfolioWorkspace({
   async function submitLendingContract(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedPortfolioId || !lendingInstrumentId || !lendingAccountId) {
-      setFormError('Select a portfolio, stock/ETF and settlement account.')
+      setFormError(t("Select a portfolio, stock/ETF and settlement account."))
       return
     }
     setSubmitting(true)
@@ -1081,8 +1081,8 @@ export default function PortfolioWorkspace({
       setLendingContractReference('')
       setLendingNotes('')
       await loadLendingContracts()
-      setLocalSuccess('Securities lending contract recorded.')
-      onSuccess('Securities lending contract recorded.')
+      setLocalSuccess(t("Securities lending contract recorded."))
+      onSuccess(t("Securities lending contract recorded."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to record securities lending contract.')
     } finally {
@@ -1104,8 +1104,8 @@ export default function PortfolioWorkspace({
       setClosingLendingContractId(null)
       setLendingCloseReason('')
       await loadLendingContracts()
-      setLocalSuccess('Securities lending contract closed with an audit reason.')
-      onSuccess('Securities lending contract closed.')
+      setLocalSuccess(t("Securities lending contract closed with an audit reason."))
+      onSuccess(t("Securities lending contract closed."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to close securities lending contract.')
     } finally {
@@ -1351,8 +1351,8 @@ export default function PortfolioWorkspace({
                     await loadInstruments()
                     setSelectedInstrumentId(saved.id)
                     setEditingInstrumentId(saved.id)
-                    setLocalSuccess('Bond master data and payment schedule saved.')
-                    onSuccess('Bond master data saved successfully.')
+                    setLocalSuccess(t("Bond master data and payment schedule saved."))
+                    onSuccess(t("Bond master data saved successfully."))
                   }}
                   onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
                 />
