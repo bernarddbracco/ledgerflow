@@ -12,6 +12,7 @@ import com.bracco.ledgerflow.user.UserRepository;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +94,7 @@ class MarketPriceProjectionIntegrationTest {
                 new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user));
         InvestmentInstrument instrument = instruments.create(
                 "TD-IPCA-20350101", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
-                "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", null);
+                "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", LocalDate.of(2035, 1, 1));
         PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
         position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("1000"),
                 UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
