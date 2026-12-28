@@ -41,13 +41,19 @@ class TreasuryDirectLiveIntegrationTest {
     @Test
     void downloadsOfficialCsvAndPersistsLatestQuotesIntoPostgres() {
         var result = adapter.importLatest("github-actions-live-smoke");
+        long persistedAfterFirstImport = jdbc.queryForObject("select count(*) from market_prices", Long.class);
+
+        var second = adapter.importLatest("github-actions-live-idempotency-check");
+        long persistedAfterSecondImport = jdbc.queryForObject("select count(*) from market_prices", Long.class);
 
         assertThat(result.recordsReceived()).isPositive();
         assertThat(result.recordsInserted() + result.recordsUpdated() + result.recordsSkipped())
                 .isPositive();
-        assertThat(jdbc.queryForObject("select count(*) from market_prices", Long.class)).isPositive();
+        assertThat(persistedAfterFirstImport).isPositive();
+        assertThat(second.recordsSkipped()).isPositive();
+        assertThat(persistedAfterSecondImport).isEqualTo(persistedAfterFirstImport);
         assertThat(jdbc.queryForObject("select count(*) from market_data_import_runs", Long.class))
-                .isEqualTo(1L);
+                .isEqualTo(2L);
         assertThat(jdbc.queryForObject(
                 "select status from market_data_import_runs where id = ?",
                 String.class, result.runId()))
