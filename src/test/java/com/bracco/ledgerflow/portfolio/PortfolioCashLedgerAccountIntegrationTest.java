@@ -99,10 +99,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     }
 
     private FinancialInstitution createInstitution() {
-        String key = "TEST-" + UUID.randomUUID();
-        return institutions.saveAndFlush(new FinancialInstitution(
-                key, null, null, "Test Bank", "Test Bank " + key,
-                false, "TEST", LocalDate.of(2026, 12, 27)));
+        return institutions.findByCatalogKey("OTHER").orElseThrow();
     }
 
     private Account createAccount(User owner, FinancialInstitution institution, String currency) {
