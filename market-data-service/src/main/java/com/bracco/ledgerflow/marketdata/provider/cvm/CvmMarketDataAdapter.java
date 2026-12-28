@@ -76,15 +76,15 @@ public class CvmMarketDataAdapter {
                     for (CvmDailyFundQuote quote : quotes) {
                         try {
                             String externalId = quote.externalIdentifier();
-                            String instrumentType = quote.subclassId() == null || quote.subclassId().isBlank()
-                                    ? "FUND" : "FUND_CLASS";
+                            String instrumentType = quote.classLevel()
+                                    || (quote.subclassId() != null && !quote.subclassId().isBlank())
+                                    ? "FUND_CLASS" : "FUND";
                             String canonicalKey = "BR:CVM:" + instrumentType + ":" + externalId;
                             var instrument = catalog.resolveInstrument(
                                     canonicalKey, instrumentType,
                                     "CVM " + instrumentType + " " + externalId,
                                     "BRL", null, PROVIDER,
-                                    quote.subclassId() == null || quote.subclassId().isBlank()
-                                            ? "CNPJ_FUND" : "CNPJ_FUND_CLASS",
+                                    instrumentType.equals("FUND_CLASS") ? "CNPJ_FUND_CLASS" : "CNPJ_FUND",
                                     externalId, null, null);
                             String sourceKey = externalId + "|" + quote.referenceDate() + "|VL_QUOTA";
                             var outcome = prices.importPrice(
