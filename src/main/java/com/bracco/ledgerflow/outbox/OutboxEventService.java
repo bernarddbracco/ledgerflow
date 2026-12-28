@@ -103,6 +103,10 @@ public class OutboxEventService {
             terms.put("accrualStartDate", fixedIncomeTerms.accrualStartDate());
             terms.put("maturityDate", fixedIncomeTerms.maturityDate());
             terms.put("couponPaymentsPerYear", fixedIncomeTerms.couponPaymentsPerYear());
+            terms.put("preFixedRatePercent", fixedIncomeTerms.preFixedRatePercent() == null
+                    ? null : fixedIncomeTerms.preFixedRatePercent().toPlainString());
+            terms.put("yieldDayBasis", fixedIncomeTerms.yieldDayBasis());
+            terms.put("yieldRateConvention", fixedIncomeTerms.yieldRateConvention());
             terms.put("dayCountConvention", fixedIncomeTerms.normalizedDayCountConvention());
             terms.put("amortizationType", fixedIncomeTerms.normalizedAmortizationType());
             data.put("fixedIncomeTerms", terms);
