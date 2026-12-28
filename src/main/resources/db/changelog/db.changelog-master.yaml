@@ -322,3 +322,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-027-default-other-institution
+      author: ledgerflow
+      comment: Ensure OTHER exists and use it as the database fallback for accounts without an institution.
+      changes:
+        - sqlFile:
+            path: sql/20261227-027-default-other-institution.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
