@@ -12,6 +12,7 @@ public record CreateReferenceIndexObservationRequest(
         @NotNull
         LocalDate referenceDate,
 
+        @NotNull
         LocalDate publicationDate,
 
         @NotNull
