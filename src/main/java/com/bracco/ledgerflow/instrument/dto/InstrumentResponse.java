@@ -23,10 +23,15 @@ public record InstrumentResponse(
         FundType fundType,
         InstrumentStatus status,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String personalName
 ) {
 
     public static InstrumentResponse from(InvestmentInstrument instrument) {
+        return from(instrument, null);
+    }
+
+    public static InstrumentResponse from(InvestmentInstrument instrument, String personalName) {
         return new InstrumentResponse(
                 instrument.getId(),
                 instrument.getCode(),
@@ -41,7 +46,8 @@ public record InstrumentResponse(
                 instrument.getFundType(),
                 instrument.getStatus(),
                 instrument.getCreatedAt(),
-                instrument.getUpdatedAt()
+                instrument.getUpdatedAt(),
+                personalName
         );
     }
 }

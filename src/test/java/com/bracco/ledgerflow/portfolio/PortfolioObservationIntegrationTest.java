@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InstrumentObservationService;
+import com.bracco.ledgerflow.instrument.InstrumentHasPositionsException;
+import com.bracco.ledgerflow.instrument.PersonalInstrumentNameService;
+import com.bracco.ledgerflow.instrument.InstrumentStatus;
 import com.bracco.ledgerflow.instrument.InstrumentPriceService;
 import com.bracco.ledgerflow.instrument.InstrumentService;
 import com.bracco.ledgerflow.instrument.PriceOrigin;
@@ -25,6 +28,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -45,6 +49,8 @@ class PortfolioObservationIntegrationTest {
     @Autowired InstrumentService instruments;
     @Autowired InstrumentPriceService sharedPrices;
     @Autowired InstrumentObservationService observations;
+    @Autowired PersonalInstrumentNameService personalNames;
+    @Autowired JdbcTemplate jdbc;
     @Autowired PortfolioPositionViewService views;
     @Autowired JsonMapper json;
     @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
@@ -84,8 +90,8 @@ class PortfolioObservationIntegrationTest {
         var timestamp = Instant.parse("2025-06-10T18:00:00Z");
         sharedPrices.importProviderPrice(instrument.getId(), new BigDecimal("25"), "BRL", "TEST",
                 "test-reference", PriceOrigin.OFFICIAL_PROVIDER, PriceType.CLOSE, null, timestamp, timestamp);
-        observations.nameForPortfolio(firstPortfolio.getId(), instrument.getId(), "First alias");
-        observations.nameForPortfolio(secondPortfolio.getId(), instrument.getId(), "Second alias");
+        personalNames.set(first.getId(), instrument.getId(), "First alias");
+        personalNames.set(second.getId(), instrument.getId(), "Second alias");
         observations.recordManualPrice(first.getId(), instrument.getId(), new BigDecimal("22"), "BRL", date, "Statement");
         observations.recordManualPrice(second.getId(), instrument.getId(), new BigDecimal("23"), "BRL", date, "Estimate");
 
@@ -103,5 +109,30 @@ class PortfolioObservationIntegrationTest {
         assertThat(official.priceAt()).isEqualTo(timestamp);
         assertThat(official.costBasis()).isEqualByComparingTo("100");
         assertThat(official.quantity()).isEqualByComparingTo("5");
+        personalNames.set(first.getId(), instrument.getId(), "Changed alias");
+        assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst().instrumentAlias())
+                .isEqualTo("Changed alias");
+        assertThat(views.getPositions(secondPortfolio.getId(), second.getId(), date, policy).getFirst().instrumentAlias())
+                .isEqualTo("Second alias");
+        assertThat(instruments.getById(instrument.getId()).getName()).isEqualTo("Test instrument");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> instruments.deactivate(instrument.getId()))
+                .isInstanceOf(InstrumentHasPositionsException.class);
+    }
+
+    @Test
+    void removesAnUnusedInstrumentWithoutDeletingItsHistory() {
+        var instrument = instruments.create("EMPTY" + UUID.randomUUID().toString().substring(0, 8),
+                "Unused instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
+        assertThat(instruments.deactivate(instrument.getId()).getStatus()).isEqualTo(InstrumentStatus.INACTIVE);
+        assertThat(instruments.getById(instrument.getId()).getId()).isEqualTo(instrument.getId());
+    }
+
+    @Test
+    void databaseRejectsChangingAnInstrumentCode() {
+        var instrument = instruments.create("LOCK" + UUID.randomUUID().toString().substring(0, 8),
+                "Locked instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "update investment_instruments set code = ? where id = ?", "OTHER", instrument.getId()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }

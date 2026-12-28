@@ -19,6 +19,7 @@ import com.bracco.ledgerflow.investment.InstrumentInactiveException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionNotFoundException;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRevisionConflictException;
 import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
+import com.bracco.ledgerflow.instrument.InstrumentHasPositionsException;
 import com.bracco.ledgerflow.instrument.InstrumentNotFoundException;
 import com.bracco.ledgerflow.investor.InvestorAlreadyExistsException;
 import com.bracco.ledgerflow.investor.InvestorArchivedException;
@@ -113,6 +114,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleDuplicateInstrument(
             InstrumentAlreadyExistsException exception,
             HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InstrumentHasPositionsException.class)
+    public ResponseEntity<ApiError> handleInstrumentHasPositions(
+            InstrumentHasPositionsException exception, HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
     }
 
