@@ -183,7 +183,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   useEffect(() => {
     if (!bondPath || !calendarPortfolioId || coupons.length === 0) { setAdjustedSchedule([]); return }
     let active = true
-    apiFetch(apiBaseUrl + `${bondPath}/schedule?portfolioId=${encodeURIComponent(calendarPortfolioId)}`)
+    apiFetch(apiBaseUrl + `${bondPath}/schedule?portfolioId=${encodeURIComponent(calendarPortfolioId)}${businessDayConvention ? `&businessDayConvention=${encodeURIComponent(businessDayConvention)}` : ""}`)
       .then(async response => {
         const data = await response.json() as AdjustedCoupon[] & { message?: string }
         if (!response.ok) throw new Error((data as unknown as { message?: string }).message || 'Unable to calculate adjusted dates.')
