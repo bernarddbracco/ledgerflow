@@ -30,13 +30,18 @@ public class B3CotahistParser {
 
     private long parseZip(InputStream source, Consumer<B3CotahistQuote> consumer) throws IOException {
         long count = 0;
+        boolean foundTextFile = false;
         try (ZipInputStream zip = new ZipInputStream(source, FILE_CHARSET)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) continue;
+                if (entry.isDirectory() || !entry.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) continue;
+                foundTextFile = true;
                 count = parseReader(new BufferedReader(new InputStreamReader(zip, FILE_CHARSET)), consumer);
                 break;
             }
+        }
+        if (!foundTextFile) {
+            throw new IllegalArgumentException("COTAHIST ZIP does not contain a TXT file");
         }
         return count;
     }
