@@ -73,16 +73,18 @@ class PortfolioObservationIntegrationTest {
     }
 
     @Test
-    void valuesTheSameInstrumentWithIndependentAliasesAndPrices() {
+    void scopesAliasesToPortfoliosAndManualPricesToUsers() {
         var first = users.saveAndFlush(new User("First", null));
         var second = users.saveAndFlush(new User("Second", null));
         var firstPortfolio = portfolios.saveAndFlush(new Portfolio("First", "first", null, "BRL", first));
-        var secondPortfolio = portfolios.saveAndFlush(new Portfolio("Second", "second", null, "BRL", second));
+        var secondPortfolio = portfolios.saveAndFlush(new Portfolio("Second", "second", null, "BRL", first));
+        var thirdPortfolio = portfolios.saveAndFlush(new Portfolio("Third", "third", null, "BRL", second));
         var instrument = instruments.create("TEST" + UUID.randomUUID().toString().substring(0, 8),
                 "Test instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
         var firstPosition = new PortfolioPosition(firstPortfolio, instrument, "BRL");
         var secondPosition = new PortfolioPosition(secondPortfolio, instrument, "BRL");
-        for (var position : new PortfolioPosition[] {firstPosition, secondPosition}) {
+        var thirdPosition = new PortfolioPosition(thirdPortfolio, instrument, "BRL");
+        for (var position : new PortfolioPosition[] {firstPosition, secondPosition, thirdPosition}) {
             position.apply(InvestmentTransactionSide.BUY, new BigDecimal("5"), new BigDecimal("100"),
                     UUID.randomUUID(), Instant.now());
             positions.saveAndFlush(position);
@@ -91,37 +93,51 @@ class PortfolioObservationIntegrationTest {
         var timestamp = Instant.parse("2025-06-10T18:00:00Z");
         sharedPrices.importProviderPrice(instrument.getId(), new BigDecimal("25"), "BRL", "TEST",
                 "test-reference", PriceOrigin.OFFICIAL_PROVIDER, PriceType.CLOSE, null, timestamp, timestamp);
-        personalNames.set(first.getId(), instrument.getId(), "First alias");
-        personalNames.set(second.getId(), instrument.getId(), "Second alias");
+
+        observations.nameForPortfolio(firstPortfolio.getId(), instrument.getId(), "First portfolio alias");
+        observations.nameForPortfolio(secondPortfolio.getId(), instrument.getId(), "Second portfolio alias");
+        observations.nameForPortfolio(thirdPortfolio.getId(), instrument.getId(), "Third portfolio alias");
+        personalNames.set(first.getId(), instrument.getId(), "First user's personal name");
+        personalNames.set(second.getId(), instrument.getId(), "Second user's personal name");
+
         observations.recordManualPrice(first.getId(), instrument.getId(), new BigDecimal("22"), "BRL", date, "Statement");
         observations.recordManualPrice(second.getId(), instrument.getId(), new BigDecimal("23"), "BRL", date, "Estimate");
 
         var policy = ValuationPriceSelection.Policy.PREFER_PERSONAL;
         var firstView = views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst();
-        var secondView = views.getPositions(secondPortfolio.getId(), second.getId(), date, policy).getFirst();
-        assertThat(firstView.instrumentAlias()).isEqualTo("First alias");
-        assertThat(secondView.instrumentAlias()).isEqualTo("Second alias");
+        var secondView = views.getPositions(secondPortfolio.getId(), first.getId(), date, policy).getFirst();
+        var thirdView = views.getPositions(thirdPortfolio.getId(), second.getId(), date, policy).getFirst();
+
+        assertThat(firstView.instrumentAlias()).isEqualTo("First portfolio alias");
+        assertThat(secondView.instrumentAlias()).isEqualTo("Second portfolio alias");
+        assertThat(thirdView.instrumentAlias()).isEqualTo("Third portfolio alias");
         assertThat(firstView.marketValue()).isEqualByComparingTo("110");
-        assertThat(secondView.marketValue()).isEqualByComparingTo("115");
+        assertThat(secondView.marketValue()).isEqualByComparingTo("110");
+        assertThat(thirdView.marketValue()).isEqualByComparingTo("115");
         assertThat(firstView.priceSource()).isEqualTo(ValuationPriceSelection.Source.PERSONAL);
+
         var official = views.getPositions(firstPortfolio.getId(), first.getId(), date,
                 ValuationPriceSelection.Policy.OFFICIAL_ONLY).getFirst();
         assertThat(official.marketValue()).isEqualByComparingTo("125");
         assertThat(official.priceAt()).isEqualTo(timestamp);
         assertThat(official.costBasis()).isEqualByComparingTo("100");
         assertThat(official.quantity()).isEqualByComparingTo("5");
+
         observations.recordManualPrice(first.getId(), instrument.getId(), new BigDecimal("24"), "BRL", date, "Correction");
         assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst().marketValue())
                 .isEqualByComparingTo("120");
-        assertThat(views.getPositions(secondPortfolio.getId(), second.getId(), date, policy).getFirst().marketValue())
+        assertThat(views.getPositions(secondPortfolio.getId(), first.getId(), date, policy).getFirst().marketValue())
+                .isEqualByComparingTo("120");
+        assertThat(views.getPositions(thirdPortfolio.getId(), second.getId(), date, policy).getFirst().marketValue())
                 .isEqualByComparingTo("115");
         assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date,
                 ValuationPriceSelection.Policy.OFFICIAL_ONLY).getFirst().marketValue()).isEqualByComparingTo("125");
-        personalNames.set(first.getId(), instrument.getId(), "Changed alias");
+
+        observations.removeAlias(firstPortfolio.getId(), instrument.getId());
         assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst().instrumentAlias())
-                .isEqualTo("Changed alias");
-        assertThat(views.getPositions(secondPortfolio.getId(), second.getId(), date, policy).getFirst().instrumentAlias())
-                .isEqualTo("Second alias");
+                .isEqualTo("First user's personal name");
+        assertThat(views.getPositions(secondPortfolio.getId(), first.getId(), date, policy).getFirst().instrumentAlias())
+                .isEqualTo("Second portfolio alias");
         assertThat(instruments.getById(instrument.getId()).getName()).isEqualTo("Test instrument");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> instruments.deactivate(instrument.getId()))
                 .isInstanceOf(InstrumentHasPositionsException.class);

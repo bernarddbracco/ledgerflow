@@ -3,8 +3,12 @@ package com.bracco.ledgerflow.instrument;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +31,23 @@ public class InstrumentObservationService {
                 .orElseGet(() -> new PortfolioInstrumentAlias(portfolioId, instrumentId, alias, now));
         entry.rename(alias, now);
         return aliases.saveAndFlush(entry);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<PortfolioInstrumentAlias> aliasForPortfolio(UUID portfolioId, UUID instrumentId) {
+        return aliases.findByPortfolioIdAndInstrumentId(portfolioId, instrumentId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, String> aliasesForPortfolio(UUID portfolioId, Collection<UUID> instrumentIds) {
+        if (instrumentIds.isEmpty()) return Map.of();
+        return aliases.findAllByPortfolioIdAndInstrumentIdIn(portfolioId, List.copyOf(instrumentIds)).stream()
+                .collect(Collectors.toMap(PortfolioInstrumentAlias::getInstrumentId, PortfolioInstrumentAlias::getAlias));
+    }
+
+    @Transactional
+    public void removeAlias(UUID portfolioId, UUID instrumentId) {
+        aliases.findByPortfolioIdAndInstrumentId(portfolioId, instrumentId).ifPresent(aliases::delete);
     }
 
     @Transactional
