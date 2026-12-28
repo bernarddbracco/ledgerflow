@@ -52,7 +52,10 @@ public class InstrumentObservationController {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        return new AliasResponse(portfolioId, instrumentId, personalNames.get(userId, instrumentId).orElse(null), null);
+        var alias = observations.aliasForPortfolio(portfolioId, instrumentId);
+        return new AliasResponse(portfolioId, instrumentId,
+                alias.map(PortfolioInstrumentAlias::getAlias).orElse(null),
+                alias.map(PortfolioInstrumentAlias::getUpdatedAt).orElse(null));
     }
 
     @PutMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
@@ -61,18 +64,18 @@ public class InstrumentObservationController {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        return new AliasResponse(portfolioId, instrumentId, personalNames.set(userId, instrumentId, request.alias()), Instant.now());
+        var saved = observations.nameForPortfolio(portfolioId, instrumentId, request.alias());
+        return new AliasResponse(portfolioId, instrumentId, saved.getAlias(), saved.getUpdatedAt());
     }
 
     @DeleteMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @org.springframework.transaction.annotation.Transactional
     public void removeAlias(@PathVariable UUID portfolioId, @PathVariable UUID instrumentId,
             @AuthenticationPrincipal Object principal) {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        personalNames.remove(userId, instrumentId);
+        observations.removeAlias(portfolioId, instrumentId);
     }
 
     @GetMapping("/api/instruments/{instrumentId}/personal-name")
