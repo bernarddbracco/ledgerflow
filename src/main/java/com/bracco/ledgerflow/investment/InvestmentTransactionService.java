@@ -404,7 +404,9 @@ public class InvestmentTransactionService {
         String allocationSelection = allocationMethodOverride == null ? "" : "|ALLOCATION:" + allocationMethodOverride.name();
         String termsSelection = fixedIncomeTerms == null ? "" : "|FIXED_INCOME:"
                 + fixedIncomeTerms.normalizedIndexer() + "|" + fixedIncomeTerms.contractedRate() + "|"
-                + fixedIncomeTerms.contractedRateUnit() + "|" + fixedIncomeTerms.maturityDate() + "|"
+                + fixedIncomeTerms.contractedRateUnit() + "|" + fixedIncomeTerms.issueDate() + "|"
+                + fixedIncomeTerms.accrualStartDate() + "|" + fixedIncomeTerms.maturityDate() + "|"
+                + fixedIncomeTerms.couponPaymentsPerYear() + "|"
                 + fixedIncomeTerms.normalizedDayCountConvention() + "|" + fixedIncomeTerms.normalizedAmortizationType();
         String canonical = portfolioId + "|" + instrumentId + "|" + accountId + "|" + side + "|"
                 + quantity.toPlainString() + "|" + unitPrice.toPlainString() + "|"
