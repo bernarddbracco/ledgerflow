@@ -35,7 +35,7 @@ public class MarketPrice {
     @Column(nullable = false, precision = 24, scale = 10)
     private BigDecimal price;
 
-    @Column(nullable = false, length = 3)
+    @Column(nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency;
 
     @Column(name = "price_type", nullable = false, length = 40)
