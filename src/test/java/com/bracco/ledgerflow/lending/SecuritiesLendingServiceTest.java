@@ -62,12 +62,12 @@ class SecuritiesLendingServiceTest {
                 "SETTLEMENT-1", "Lending owner", new BigDecimal("1000.00"),
                 owner, null, "BRL", AccountType.CHECKING);
 
-        when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
-        when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
+        lenient().when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
+        lenient().when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolio.getId(), owner.getId()))
                 .thenReturn(Optional.of(portfolio));
         lenient().when(instrumentRepository.findByIdForUpdate(instrument.getId()))
                 .thenReturn(Optional.of(instrument));
-        when(accountRepository.findByIdAndOwnerIdForUpdate(account.getId(), owner.getId()))
+        lenient().when(accountRepository.findByIdAndOwnerIdForUpdate(account.getId(), owner.getId()))
                 .thenReturn(Optional.of(account));
     }
 
