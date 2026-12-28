@@ -1665,6 +1665,8 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4">
                             {lot.indexer ?? '—'}
                             {lot.contractedRate !== null ? <p className="text-xs text-slate-500">Rate: {lot.contractedRate} {lot.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR' ? '% p.a.' : lot.contractedRateUnit === 'PERCENTAGE_OF_INDEX' ? '% of index' : '(unit missing)'}</p> : null}
+                            {lot.preFixedRatePercent !== null ? <p className="text-xs text-slate-500">Pre-fixed: {lot.preFixedRatePercent}%</p> : null}
+                            {(lot.yieldDayBasis || lot.yieldRateConvention) ? <p className="text-xs text-slate-500">{lot.yieldDayBasis ?? 'Day basis n/a'} · {lot.yieldRateConvention ?? 'Rate convention n/a'}</p> : null}
                           </td>
                           <td className="px-5 py-4"><p>Issue: {lot.issueDate ? dateOnly(lot.issueDate) : '—'}</p><p className="text-xs text-slate-500">Accrual: {lot.accrualStartDate ? dateOnly(lot.accrualStartDate) : '—'}</p><p className="text-xs text-slate-500">Maturity: {lot.maturityDate ? dateOnly(lot.maturityDate) : '—'}</p></td>
                           <td className="px-5 py-4">{lot.couponPaymentsPerYear == null ? '—' : lot.couponPaymentsPerYear === 0 ? 'None' : lot.couponPaymentsPerYear}</td>
