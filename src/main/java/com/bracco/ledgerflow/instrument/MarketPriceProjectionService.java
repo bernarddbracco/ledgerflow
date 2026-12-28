@@ -48,7 +48,7 @@ public class MarketPriceProjectionService {
             throw new IllegalStateException("Market price currency does not match the instrument currency");
         }
 
-        var positions = positionRepository.findAllByInstrumentIdForUpdate(instrumentId);
+        var positions = positionRepository.findAllByInstrumentIdForUpdate(instrument.getId());
         for (PortfolioPosition position : positions) {
             position.updateMarketPrice(price, currency, effectiveAt, eventId, eventAt);
         }
