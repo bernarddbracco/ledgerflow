@@ -355,6 +355,7 @@ export default function PortfolioWorkspace({
   const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
   const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
   const [transactionInstrumentId, setTransactionInstrumentId] = useState('')
+  const [transactionInstrumentSearch, setTransactionInstrumentSearch] = useState('')
   const [transactionAccountId, setTransactionAccountId] = useState('')
   const [transactionQuantity, setTransactionQuantity] = useState('')
   const [transactionPrice, setTransactionPrice] = useState('')
@@ -600,6 +601,12 @@ export default function PortfolioWorkspace({
     }
     if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH'].includes(item.assetClass)
     return item.assetClass === transactionAssetGroup
+  })
+  const searchableTransactionInstruments = transactionInstruments.filter(item => {
+    const query = transactionInstrumentSearch.trim().toLocaleLowerCase()
+    if (!query) return true
+    return [item.code, item.name, item.personalName, item.isin, item.issuer]
+      .some(value => value?.toLocaleLowerCase().includes(query))
   })
   useEffect(() => {
     if (!transactionInstruments.some(item => item.id === transactionInstrumentId)) {
@@ -1429,7 +1436,11 @@ export default function PortfolioWorkspace({
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   <Field label={t("Portfolio")}><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">{t("Select portfolio")}</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label={t("Instrument")}><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">{t("Select instrument")}</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
+                  <div className="space-y-2">
+                    <Field label={t("Search instrument")}><input type="search" className={inputClass} value={transactionInstrumentSearch} onChange={event => setTransactionInstrumentSearch(event.target.value)} placeholder={t("Search by code, name, ISIN or issuer")} /></Field>
+                    <Field label={t("Instrument")}><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">{t("Select instrument")}</option>{searchableTransactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
+                    <p className="text-xs text-slate-500">{searchableTransactionInstruments.length} {t("instruments found")}</p>
+                  </div>
                   <Field label={t("Settlement account (required)")}><select required className={inputClass} value={transactionAccountId} onChange={event => setTransactionAccountId(event.target.value)}><option value="">{t("Select account for settlement")}</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === transactionInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountHolder} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                   <p className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">{t("Every BUY/SELL operation is linked to this owner account. Only accounts matching the selected instrument currency are available.")}</p>
                   <Field label={t("Side")}><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">{t("BUY")}</option><option value="SELL">{t("SELL")}</option></select></Field>
