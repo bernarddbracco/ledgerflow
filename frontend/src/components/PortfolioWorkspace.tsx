@@ -124,7 +124,6 @@ type PortfolioPosition = {
   updatedAt: string
 }
 
-type ReferenceIndex = { id: string; code: string; name: string; periodicity: 'DAILY' | 'MONTHLY'; referencePreviousMonth: boolean; active: boolean; source: string; createdAt: string }
 
 type InvestmentLot = {
   id: string
@@ -529,13 +528,13 @@ export default function PortfolioWorkspace({
     setLoading(true)
     setError(null)
     try {
-      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts(), loadReferenceIndices()])
+      await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts()])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
     } finally {
       setLoading(false)
     }
-  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts, loadReferenceIndices])
+  }, [loadPortfolios, loadInvestors, loadInstruments, loadAccounts])
 
   useEffect(() => {
     void refreshMasterData()
