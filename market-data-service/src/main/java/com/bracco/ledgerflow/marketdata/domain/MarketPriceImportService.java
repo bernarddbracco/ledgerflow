@@ -33,7 +33,7 @@ public class MarketPriceImportService {
         if (!providers.existsById(providerCode)) {
             throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
         }
-        validate(price, currency, sourceRecordKey, effectiveAt, observedAt);
+        validate(price, currency, sourceRecordKey, providerReference, priceType, methodology, effectiveAt, observedAt);
 
         var existing = prices.findByProviderCodeAndSourceRecordKey(providerCode, sourceRecordKey);
         if (existing.isPresent()) {
@@ -56,22 +56,24 @@ public class MarketPriceImportService {
     }
 
     private void publishPriceEvent(MarketDataInstrument instrument, MarketPrice price, String changeType) {
-        outbox.record("market.price.updated", "MarketDataInstrument", instrument.getId().toString(), Map.of(
-                "changeType", changeType,
-                "instrumentId", instrument.getId(),
-                "canonicalKey", instrument.getCanonicalKey(),
-                "instrumentType", instrument.getInstrumentType(),
-                "instrumentName", instrument.getName(),
-                "providerCode", price.getProviderCode(),
-                "sourceRecordKey", price.getSourceRecordKey(),
-                "price", price.getPrice(),
-                "currency", price.getCurrency(),
-                "priceType", price.getPriceType(),
-                "effectiveAt", price.getEffectiveAt(),
-                "observedAt", price.getObservedAt()));
+        outbox.record("market.price.updated", "MarketDataInstrument", instrument.getId().toString(),
+                Map.ofEntries(
+                        Map.entry("changeType", changeType),
+                        Map.entry("instrumentId", instrument.getId()),
+                        Map.entry("canonicalKey", instrument.getCanonicalKey()),
+                        Map.entry("instrumentType", instrument.getInstrumentType()),
+                        Map.entry("instrumentName", instrument.getName()),
+                        Map.entry("providerCode", price.getProviderCode()),
+                        Map.entry("sourceRecordKey", price.getSourceRecordKey()),
+                        Map.entry("price", price.getPrice()),
+                        Map.entry("currency", price.getCurrency()),
+                        Map.entry("priceType", price.getPriceType()),
+                        Map.entry("effectiveAt", price.getEffectiveAt()),
+                        Map.entry("observedAt", price.getObservedAt())));
     }
 
     private void validate(BigDecimal price, String currency, String sourceRecordKey,
+            String providerReference, String priceType, String methodology,
             Instant effectiveAt, Instant observedAt) {
         if (price == null || price.signum() <= 0) throw new IllegalArgumentException("Price must be positive");
         if (currency == null || !currency.matches("[A-Z]{3}")) {
