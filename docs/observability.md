@@ -59,19 +59,19 @@ If the backend itself runs inside Docker Compose, use `http://otel-collector:431
 4. Expand spans to see the HTTP request and database query boundaries.
 5. Open Prometheus and query `ledgerflow_outbox_pending`.
 6. In Grafana, open the provisioned **LedgerFlow — Operational Overview** dashboard and use the Prometheus and Jaeger data sources to explore metrics and traces.
-7. In Prometheus, open **Alerts** to inspect the local Outbox backlog, publication failure, Kafka retry volume, DLT publication failure, and Collector availability rules.
+7. In Prometheus, open **Alerts** to inspect the local Outbox backlog, publication failure, Kafka retry volume, DLT publication failure, Kafka client-side consumer lag, and Collector availability rules.
 
 ## What is instrumented
 
 - Spring MVC HTTP server requests through Spring Boot's built-in observations.
 - JDBC query execution through Datasource Micrometer, with query sanitization enabled.
 - Kafka producer and listener observations through Spring Kafka.
-- Kafka producer/consumer client metrics through Micrometer factory listeners.
+- Kafka producer/consumer client metrics through Micrometer factory listeners, including the Kafka client's maximum observed fetch lag.
 - Kafka delivery retry, successful DLT recovery, and failed DLT publication counters.
 - Outbox batch publication spans, with Kafka destination as a bounded attribute.
 - Outbox publication success/failure counters and pending count through `ledgerflow.outbox.publish.success`, `ledgerflow.outbox.publish.failure`, and `ledgerflow.outbox.pending`.
 
-The local Grafana dashboard and Prometheus alert rules use the Outbox and Collector metrics introduced in this change. Metric names exported through the Collector may be normalized by the Prometheus exporter; confirm them in Prometheus after the first local run. These alert rules surface firing conditions in Prometheus but do not send notifications; a production Alertmanager receiver and delivery channel must be configured separately.
+The local Grafana dashboard and Prometheus alert rules use the Outbox, Kafka retry/DLT, consumer-lag, and Collector metrics introduced in this change. Kafka's `records-lag-max` is a client-side fetch-lag signal, not a complete consumer-group lag calculation; validate it against broker/group monitoring before using it as an SLO. Metric names exported through the Collector may be normalized by the Prometheus exporter; confirm them in Prometheus after the first local run. These alert rules surface firing conditions in Prometheus but do not send notifications; a production Alertmanager receiver and delivery channel must be configured separately.
 
 ## Logs
 
