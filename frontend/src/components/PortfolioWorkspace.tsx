@@ -1328,8 +1328,8 @@ export default function PortfolioWorkspace({
                     await loadInstruments()
                     setSelectedInstrumentId(saved.id)
                     setEditingInstrumentId(saved.id)
-                    setLocalSuccess('Bond master data and payment schedule saved.')
-                    onSuccess('Bond master data saved successfully.')
+                    setLocalSuccess(t("Bond master data and payment schedule saved."))
+                    onSuccess(t("Bond master data saved successfully."))
                   }}
                   onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY'); setSelectedAssetClass('ALL') }}
                 />
