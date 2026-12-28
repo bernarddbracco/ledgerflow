@@ -34,7 +34,7 @@ class BcbSgsLiveIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void queriesOfficialSgsODataAndPersistsCdiIpcaAndSelicObservations() {
+    void queriesOfficialSgsODataAndPersistsCdiAndIpcaObservations() {
         var result = adapter.importRecent(90, "github-actions-live-smoke");
 
         assertThat(result.recordsReceived()).isPositive();
