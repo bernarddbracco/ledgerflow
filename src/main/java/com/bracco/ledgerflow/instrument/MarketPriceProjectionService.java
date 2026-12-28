@@ -82,6 +82,15 @@ public class MarketPriceProjectionService {
         if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
             mapped = instrumentRepository.findByNormalizedCode("b3-" + normalizedCode);
         }
+        if (mapped.isPresent() && "B3_COTAHIST".equals(providerCode)) {
+            String providerIsin = data.path("isin").asString("");
+            String coreIsin = mapped.get().getIsin();
+            if (providerIsin.isBlank() || coreIsin == null || !coreIsin.equalsIgnoreCase(providerIsin)) {
+                log.debug("Ignoring B3 market price with missing or mismatched ISIN: ticker={}, providerIsin={}",
+                        providerIdentifier, providerIsin);
+                return Optional.empty();
+            }
+        }
         return mapped;
     }
 
