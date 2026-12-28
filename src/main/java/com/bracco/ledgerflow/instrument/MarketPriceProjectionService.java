@@ -5,6 +5,9 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +15,8 @@ import tools.jackson.databind.JsonNode;
 
 @Service
 public class MarketPriceProjectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
     private final PortfolioPositionRepository positionRepository;
@@ -39,7 +44,14 @@ public class MarketPriceProjectionService {
 
         InvestmentInstrument instrument;
         if (data.has("marketDataInstrumentId")) {
-            instrument = resolveMarketDataInstrument(data);
+            Optional<InvestmentInstrument> mapped = resolveMarketDataInstrument(data);
+            if (mapped.isEmpty()) {
+                log.debug("Ignoring market price event for provider instrument not yet onboarded in Core: {}:{}",
+                        data.path("providerCode").asString("unknown"),
+                        data.path("providerIdentifier").asString("unknown"));
+                return;
+            }
+            instrument = mapped.get();
         } else {
             instrument = instrumentRepository.findById(instrumentId)
                     .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
@@ -57,7 +69,7 @@ public class MarketPriceProjectionService {
         }
     }
 
-    private InvestmentInstrument resolveMarketDataInstrument(JsonNode data) {
+    private Optional<InvestmentInstrument> resolveMarketDataInstrument(JsonNode data) {
         String providerCode = requiredText(data, "providerCode");
         String providerIdentifier = requiredText(data, "providerIdentifier");
         String normalizedCode = switch (providerCode) {
@@ -66,11 +78,7 @@ public class MarketPriceProjectionService {
             case "B3_COTAHIST" -> "b3-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             default -> requiredText(data, "canonicalKey").replace(':', '-').toLowerCase(Locale.ROOT);
         };
-        return instrumentRepository.findByNormalizedCode(normalizedCode)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No Core investment instrument is mapped to Market Data identifier "
-                                + providerCode + ":" + providerIdentifier
-                                + " (expected normalized code " + normalizedCode + ")"));
+        return instrumentRepository.findByNormalizedCode(normalizedCode);
     }
 
     private String requiredText(JsonNode node, String field) {
