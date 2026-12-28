@@ -96,14 +96,14 @@ public record FixedIncomeContractTerms(
         if (maturityDate != null && maturityDate.isBefore(tradeDate)) {
             throw new IllegalArgumentException("Maturity date cannot precede the purchase date");
         }
-        if (issueDate != null && maturityDate != null && issueDate.isAfter(maturityDate)) {
-            throw new IllegalArgumentException("Issue date cannot be after maturity date");
+        if (issueDate != null && maturityDate != null && !issueDate.isBefore(maturityDate)) {
+            throw new IllegalArgumentException("Issue date must be before maturity date");
         }
         if (accrualStartDate != null && issueDate != null && accrualStartDate.isBefore(issueDate)) {
             throw new IllegalArgumentException("Accrual start date cannot precede issue date");
         }
-        if (accrualStartDate != null && maturityDate != null && accrualStartDate.isAfter(maturityDate)) {
-            throw new IllegalArgumentException("Accrual start date cannot be after maturity date");
+        if (accrualStartDate != null && maturityDate != null && !accrualStartDate.isBefore(maturityDate)) {
+            throw new IllegalArgumentException("Accrual start date must be before maturity date");
         }
         if (couponPaymentsPerYear != null && !COUPON_FREQUENCIES.contains(couponPaymentsPerYear)) {
             throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
