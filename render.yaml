@@ -71,7 +71,7 @@ services:
       - key: MARKET_DATA_KAFKA_ENABLED
         value: "true"
       - key: MARKET_DATA_SCHEDULING_ENABLED
-        value: "true"
+        value: "false"
       - key: MARKET_DATA_CVM_ENABLED
         value: "true"
       - key: MARKET_DATA_BCB_ENABLED
@@ -79,6 +79,8 @@ services:
       - key: MARKET_DATA_TREASURY_DIRECT_ENABLED
         value: "true"
       - key: MARKET_DATA_BLS_CPI_ENABLED
+        value: "true"
+      - key: MARKET_DATA_B3_COTAHIST_ENABLED
         value: "true"
       - key: OTEL_SERVICE_NAME
         value: ledgerflow-market-data
