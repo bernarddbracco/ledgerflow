@@ -87,9 +87,12 @@ public class CvmDailyZipParser {
                             List<String> values = split(line);
                             LocalDate referenceDate = parseDate(value(values, columns, "DT_COMPTC"));
                             if (!latest.equals(referenceDate)) continue;
-                            String cnpjColumn = columns.containsKey("CNPJ_FUNDO_CLASSE")
-                                    ? "CNPJ_FUNDO_CLASSE" : "CNPJ_FUNDO";
-                            String cnpj = normalize(value(values, columns, cnpjColumn));
+                            String classCnpj = columns.containsKey("CNPJ_FUNDO_CLASSE")
+                                    ? normalize(value(values, columns, "CNPJ_FUNDO_CLASSE")) : "";
+                            String fundCnpj = columns.containsKey("CNPJ_FUNDO")
+                                    ? normalize(value(values, columns, "CNPJ_FUNDO")) : "";
+                            boolean classLevel = !classCnpj.isBlank();
+                            String cnpj = classLevel ? classCnpj : fundCnpj;
                             if (cnpj.isBlank()) continue;
                             String subclass = columns.containsKey("ID_SUBCLASSE")
                                     ? normalize(value(values, columns, "ID_SUBCLASSE")) : "";
@@ -97,7 +100,7 @@ public class CvmDailyZipParser {
                             BigDecimal netAssets = columns.containsKey("VL_PATRIM_LIQ")
                                     ? decimal(value(values, columns, "VL_PATRIM_LIQ")) : null;
                             if (nav == null || nav.signum() <= 0) continue;
-                            quotes.add(new CvmDailyFundQuote(cnpj, subclass, referenceDate, nav, netAssets));
+                            quotes.add(new CvmDailyFundQuote(cnpj, subclass, referenceDate, nav, netAssets, classLevel));
                         }
                         return List.copyOf(quotes);
                     }
