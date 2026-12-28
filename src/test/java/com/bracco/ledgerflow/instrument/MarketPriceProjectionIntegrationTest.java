@@ -1,0 +1,96 @@
+package com.bracco.ledgerflow.instrument;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.portfolio.PortfolioPosition;
+import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
+
+@Testcontainers
+@SpringBootTest(properties = {
+        "app.kafka.enabled=false",
+        "app.kafka.consumer.enabled=false",
+        "app.outbox.publisher.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=validate"
+})
+@Transactional
+class MarketPriceProjectionIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+
+    @Autowired private UserRepository users;
+    @Autowired private PortfolioRepository portfolios;
+    @Autowired private PortfolioPositionRepository positions;
+    @Autowired private InstrumentService instruments;
+    @Autowired private MarketPriceProjectionService projection;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+
+    @Test
+    void mapsTesouroProviderIdentifierToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
+        User user = users.saveAndFlush(new User("Market Data Projection", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "TD-IPCA-2035", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", null);
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("1000"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:TESOURO_DIRETO:IPCA:20350101",
+                    "instrumentType": "FIXED_INCOME",
+                    "instrumentName": "Tesouro IPCA+ 2035",
+                    "providerCode": "TESOURO_DIRETO",
+                    "providerIdentifier": "IPCA:20350101",
+                    "identifierType": "TITLE_MATURITY",
+                    "price": "101.2500000000",
+                    "currency": "BRL",
+                    "priceType": "MARK_TO_MARKET",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("101.25000000");
+        assertThat(jdbc.queryForObject(
+                "select market_value from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("1012.50000000");
+    }
+}
