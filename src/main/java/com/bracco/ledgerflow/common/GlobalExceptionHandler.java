@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.bracco.ledgerflow.bond.BondNotFoundException;
 import com.bracco.ledgerflow.account.AccountAlreadyExistsException;
 import com.bracco.ledgerflow.account.AccountNotFoundException;
 import com.bracco.ledgerflow.transfer.InsufficientFundsException;
@@ -105,6 +106,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PortfolioNotFoundException.class)
     public ResponseEntity<ApiError> handlePortfolioNotFound(
             PortfolioNotFoundException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(BondNotFoundException.class)
+    public ResponseEntity<ApiError> handleBondNotFound(
+            BondNotFoundException exception,
             HttpServletRequest request) {
         return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }

@@ -8,6 +8,7 @@ import com.bracco.ledgerflow.bond.dto.BondResponse;
 import com.bracco.ledgerflow.bond.dto.CreateBondRequest;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InstrumentService;
+import com.bracco.ledgerflow.instrument.InstrumentAlreadyExistsException;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
 import com.bracco.ledgerflow.investment.ContractedRateUnit;
@@ -23,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,7 +66,7 @@ public class BondService {
                 "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",
                 Integer.class, code, request.maturityDate());
         if (exists != null && exists > 0) {
-            throw new IllegalArgumentException("A bond with this code and maturity date already exists");
+            throw new InstrumentAlreadyExistsException(code + " / " + request.maturityDate());
         }
 
         jdbc.update("""
@@ -139,7 +141,9 @@ public class BondService {
 
     @Transactional(readOnly = true)
     public BondResponse get(String code, LocalDate maturityDate) {
-        BondRow bond = jdbc.queryForObject("""
+        BondRow bond;
+        try {
+            bond = jdbc.queryForObject("""
                 SELECT b.instrument_id, b.indexer, b.contracted_rate, b.contracted_rate_unit,
                        b.issue_date, b.accrual_start_date, b.maturity_date, b.coupon_payments_per_year,
                        b.pre_fixed_rate_percent, b.yield_day_basis, b.yield_rate_convention,
@@ -154,6 +158,9 @@ public class BondService {
                 rs.getBigDecimal("pre_fixed_rate_percent"), rs.getString("yield_day_basis"),
                 rs.getString("yield_rate_convention"), rs.getString("day_count_convention"),
                 rs.getString("amortization_type")), code, maturityDate);
+        } catch (EmptyResultDataAccessException exception) {
+            throw new BondNotFoundException(code, maturityDate);
+        }
         InvestmentInstrument instrument = instrumentService.getById(bond.instrumentId());
         return new BondResponse(InstrumentResponse.from(instrument), bond.indexer(), bond.contractedRate(),
                 bond.contractedRateUnit(), bond.issueDate(), bond.accrualStartDate(), bond.maturityDate(),
@@ -275,6 +282,9 @@ public class BondService {
         }
         if (totalIssueValueAmortization.compareTo(new BigDecimal("100")) > 0) {
             throw new IllegalArgumentException("Total amortization based on issue value cannot exceed 100%");
+        }
+        if (!coupons.isEmpty() && !coupons.get(coupons.size() - 1).paymentDate().equals(maturity)) {
+            throw new IllegalArgumentException("The final payment must occur on the bond maturity date");
         }
     }
 
