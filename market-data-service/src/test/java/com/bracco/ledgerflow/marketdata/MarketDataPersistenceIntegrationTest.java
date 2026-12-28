@@ -67,6 +67,12 @@ class MarketDataPersistenceIntegrationTest {
         assertThat(count("market_data_import_runs")).isZero();
         assertThat(count("market_data_outbox_events")).isZero();
         assertThat(jdbc.queryForObject(
+                "select enabled from market_data_providers where code = 'CVM'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
+                "select enabled from market_data_providers where code = 'TESOURO_DIRETO'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
+                "select enabled from market_data_providers where code = 'BCB_SGS'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
                 "select enabled from market_data_providers where code = 'ANBIMA'", Boolean.class)).isFalse();
     }
 
