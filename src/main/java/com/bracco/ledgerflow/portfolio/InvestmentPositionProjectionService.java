@@ -330,7 +330,7 @@ public class InvestmentPositionProjectionService {
 
     private String optionalText(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        return value == null || value.isNull() ? null : value.asString();
+        return value == null || value.isNull() ? null : value.isString() ? value.asString() : value.toString();
     }
 
     private String requiredText(JsonNode node, String field) {
