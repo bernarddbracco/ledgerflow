@@ -307,6 +307,7 @@ public class BondService {
     private void validateSchedule(List<BondCouponInput> coupons, LocalDate start, LocalDate maturity) {
         Set<LocalDate> dates = new HashSet<>();
         BigDecimal totalIssueValueAmortization = BigDecimal.ZERO;
+        Set<String> basesUsed = new HashSet<>();
         LocalDate previous = start;
         for (BondCouponInput coupon : coupons) {
             if (coupon.paymentDate() == null || coupon.paymentDate().isAfter(maturity)
@@ -319,6 +320,7 @@ public class BondService {
             String basis = coupon.amortizationBasis() == null ? "ISSUE_VALUE"
                     : coupon.amortizationBasis().trim().toUpperCase();
             if (!AMORTIZATION_BASES.contains(basis)) throw new IllegalArgumentException("Unsupported amortization basis");
+            basesUsed.add(basis);
             if (coupon.amortizationPercent() == null || coupon.amortizationPercent().signum() < 0
                     || coupon.amortizationPercent().compareTo(new BigDecimal("100")) > 0) {
                 throw new IllegalArgumentException("Amortization percentage must be between 0 and 100");
@@ -331,6 +333,17 @@ public class BondService {
         }
         if (!coupons.isEmpty() && !coupons.get(coupons.size() - 1).paymentDate().equals(maturity)) {
             throw new IllegalArgumentException("The final payment must occur on the bond maturity date");
+        }
+        if (basesUsed.size() > 1) {
+            throw new IllegalArgumentException("Use one amortization basis consistently across the bond schedule");
+        }
+        if (!coupons.isEmpty() && basesUsed.contains("ISSUE_VALUE")
+                && totalIssueValueAmortization.compareTo(new BigDecimal("100")) != 0) {
+            throw new IllegalArgumentException("Amortization based on issue value must total exactly 100%");
+        }
+        if (!coupons.isEmpty() && basesUsed.contains("COUPON_DATE_VALUE")
+                && coupons.get(coupons.size() - 1).amortizationPercent().compareTo(new BigDecimal("100")) != 0) {
+            throw new IllegalArgumentException("The final payment must amortize 100% of the remaining principal");
         }
     }
 
