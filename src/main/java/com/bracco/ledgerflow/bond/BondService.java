@@ -58,10 +58,21 @@ public class BondService {
                 request.dayCountConvention(), request.amortizationType());
         terms.validate(request.maturityDate());
 
-        InvestmentInstrument instrument = instrumentService.create(
-                request.code(), request.name(), AssetClass.FIXED_INCOME,
-                request.currency(), request.isin(), request.issuer(), request.exchange(),
-                request.maturityDate(), null, null);
+        InvestmentInstrument instrument;
+        if (request.instrumentId() != null) {
+            instrument = instrumentService.getById(request.instrumentId());
+            if (instrument.getAssetClass() != AssetClass.FIXED_INCOME || instrument.getMaturityDate() != null) {
+                throw new IllegalArgumentException("Only a legacy fixed-income instrument without maturity can be converted into a Bond");
+            }
+            instrument = instrumentService.update(request.instrumentId(), request.code(), request.name(),
+                    AssetClass.FIXED_INCOME, request.currency(), request.isin(), request.issuer(),
+                    request.exchange(), request.maturityDate(), null, null);
+        } else {
+            instrument = instrumentService.create(
+                    request.code(), request.name(), AssetClass.FIXED_INCOME,
+                    request.currency(), request.isin(), request.issuer(), request.exchange(),
+                    request.maturityDate(), null, null);
+        }
         String code = instrument.getCode();
         Integer exists = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",

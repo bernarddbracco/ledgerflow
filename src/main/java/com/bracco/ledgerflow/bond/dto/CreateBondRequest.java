@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public record CreateBondRequest(
         @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,39}") String code,
@@ -30,6 +31,7 @@ public record CreateBondRequest(
         String yieldRateConvention,
         String dayCountConvention,
         String amortizationType,
-        @Valid List<BondCouponInput> coupons
+        @Valid List<BondCouponInput> coupons,
+        UUID instrumentId
 ) {
 }

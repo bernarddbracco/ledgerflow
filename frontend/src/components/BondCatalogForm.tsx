@@ -99,6 +99,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       ? Math.abs(amortizationTotal - 100) < 0.000001
       : coupons[coupons.length - 1].amortizationPercent === 100)
   const isEditing = Boolean(initialInstrument?.id)
+  const isLegacyConversion = Boolean(initialInstrument?.id && !initialInstrument.maturityDate)
   const bondPath = useMemo(() => initialInstrument?.maturityDate
     ? `/api/bonds/${encodeURIComponent(initialInstrument.code)}/${initialInstrument.maturityDate}`
     : '', [initialInstrument?.code, initialInstrument?.maturityDate])
@@ -196,13 +197,14 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         preFixedRatePercent: preFixedRatePercent || null, yieldDayBasis: yieldDayBasis || null,
         yieldRateConvention: yieldRateConvention || null, dayCountConvention: dayCountConvention || null,
         amortizationType: amortizationType || null,
+        instrumentId: isLegacyConversion ? initialInstrument?.id : null,
         coupons: coupons.map(coupon => ({
           paymentDate: coupon.paymentDate, amortizationPercent: coupon.amortizationPercent,
           amortizationBasis: coupon.amortizationBasis, interestReincorporated: coupon.interestReincorporated,
         })),
       }
-      const response = await apiFetch(apiBaseUrl + (isEditing ? bondPath : '/api/bonds'), {
-        method: isEditing ? 'PUT' : 'POST',
+      const response = await apiFetch(apiBaseUrl + (isEditing && !isLegacyConversion ? bondPath : '/api/bonds'), {
+        method: isEditing && !isLegacyConversion ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
@@ -247,7 +249,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="font-bold">{isEditing ? 'Bond master data' : 'Register bond'}</h3><p className="mt-1 text-xs text-slate-500">Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.</p></div>
+        <div><h3 className="font-bold">{isLegacyConversion ? 'Complete legacy bond record' : isEditing ? 'Bond master data' : 'Register bond'}</h3><p className="mt-1 text-xs text-slate-500">Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.</p></div>
         <button type="button" onClick={onCancel} className={secondaryButtonClass}>Back</button>
       </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -261,7 +263,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">ISIN<input maxLength={12} className={inputClass} value={isin} onChange={event => setIsin(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Issuer<input maxLength={150} className={inputClass} value={issuer} onChange={event => setIssuer(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">Exchange<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Maturity date<input required type="date" readOnly={isEditing} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">Maturity date<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>
           <div><h4 className="text-sm font-semibold text-slate-900">Contractual and yield conventions</h4><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="text-xs font-medium text-slate-600">Indexer<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">CPI (US)</option></select></label>
@@ -287,7 +289,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Payment date</th><th className="pb-2 pr-3">Amortization %</th><th className="pb-2 pr-3">Base</th><th className="pb-2 pr-3">Interest incorporated</th><th className="pb-2">Audit / save</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" className={inputClass} value={coupon.amortizationPercent} onChange={event => updateCoupon(index, { amortizationPercent: Number(event.target.value) })} /></td><td className="py-2 pr-3"><select className={inputClass} value={coupon.amortizationBasis} onChange={event => updateCoupon(index, { amortizationBasis: event.target.value as Coupon['amortizationBasis'] })}><option value="ISSUE_VALUE">Issue value</option><option value="COUPON_DATE_VALUE">Value on payment date</option></select></td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">Yes</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>History</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? 'Saving…' : 'Save'}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.</p>}
             {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">Payment change history</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>Close</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">Before: {item.previousValues}</p><p>After: {item.newValues}</p><p className="text-slate-500">Changed by: {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No changes recorded for this payment yet.</p>}</div>}
           </div>
-          <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? 'Saving…' : isEditing ? 'Save bond details' : 'Create bond and confirm schedule'}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? 'Saving…' : isLegacyConversion ? 'Convert to Bond and confirm schedule' : isEditing ? 'Save bond details' : 'Create bond and confirm schedule'}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>Cancel</button></div>
         </form>
       )}
     </section>

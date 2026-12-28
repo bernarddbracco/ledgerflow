@@ -147,10 +147,15 @@ public class InstrumentService {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
+        boolean completingLegacyBond = instrument.getAssetClass() == AssetClass.FIXED_INCOME
+                && instrument.getMaturityDate() == null && data.maturityDate() != null
+                && data.assetClass() == AssetClass.FIXED_INCOME
+                && instrument.getNormalizedCode().equals(data.normalizedCode());
         if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && (data.assetClass() != AssetClass.FIXED_INCOME
                 || !instrument.getNormalizedCode().equals(data.normalizedCode())
-                || !java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate()))) {
+                || (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
+                && !completingLegacyBond))) {
             throw new IllegalArgumentException("Bond code and maturity date are its identity and cannot be changed");
         }
         if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
