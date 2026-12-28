@@ -195,11 +195,11 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
           <form onSubmit={createIndex} className="mt-4 space-y-3">
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Code")}</span>
-              <input required maxLength={30} className={inputClass} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="CDI, IPCA, CPI" />
+              <input required maxLength={30} className={inputClass} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder={t("CDI, IPCA, CPI")} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Name")}</span>
-              <input required maxLength={120} className={inputClass} value={name} onChange={event => setName(event.target.value)} placeholder="Index name" />
+              <input required maxLength={120} className={inputClass} value={name} onChange={event => setName(event.target.value)} placeholder={t("Index name")} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Periodicity")}</span>
@@ -223,7 +223,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
             )}
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Default source")}</span>
-              <input maxLength={80} className={inputClass} value={indexSource} onChange={event => setIndexSource(event.target.value)} placeholder="BCB, IBGE, BLS, ANBIMA" />
+              <input maxLength={80} className={inputClass} value={indexSource} onChange={event => setIndexSource(event.target.value)} placeholder={t("BCB, IBGE, BLS, ANBIMA")} />
             </label>
             <button disabled={submitting || !code.trim() || !name.trim()} className={buttonClass}>Register index</button>
           </form>
@@ -269,7 +269,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
               {selectedIndex.periodicity === 'MONTHLY' && (
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Business days in reference period")}</span>
-                  <input required type="number" min="1" max="31" step="1" className={inputClass} value={periodBusinessDays} onChange={event => setPeriodBusinessDays(event.target.value)} placeholder="Calendar-derived count" />
+                  <input required type="number" min="1" max="31" step="1" className={inputClass} value={periodBusinessDays} onChange={event => setPeriodBusinessDays(event.target.value)} placeholder={t("Calendar-derived count")} />
                 </label>
               )}
               <label className="block sm:col-span-2">

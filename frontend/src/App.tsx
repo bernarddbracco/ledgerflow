@@ -274,7 +274,7 @@ function LoginScreen({
                     value={password}
                     onChange={event => setPassword(event.target.value)}
                     className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-12 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                    placeholder="Enter your password"
+                    placeholder={t("Enter your password")}
                   />
                   <button
                     type="button"
@@ -1234,7 +1234,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 type="search"
                 value={transactionSearch}
                 onChange={event => setTransactionSearch(event.target.value)}
-                placeholder="Search accounts or holders..."
+                placeholder={t("Search accounts or holders...")}
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </div>
@@ -1561,7 +1561,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       {mobileMenuOpen && (
         <button
           type="button"
-          aria-label="Close navigation menu"
+          aria-label={t("Close navigation menu")}
           className="fixed inset-0 z-40 bg-slate-950/60 md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
@@ -1589,7 +1589,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
-              aria-label="Close menu"
+              aria-label={t("Close menu")}
             >
               <X size={21} />
             </button>
@@ -1648,7 +1648,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 md:hidden"
-              aria-label="Open navigation menu"
+              aria-label={t("Open navigation menu")}
               aria-expanded={mobileMenuOpen}
               aria-controls="main-navigation"
             >
@@ -1702,7 +1702,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               <button
                 onClick={() => setSuccessMessage(null)}
                 className="shrink-0 rounded-lg p-1 hover:bg-green-100"
-                aria-label="Dismiss message"
+                aria-label={t("Dismiss message")}
               >
                 <X size={17} />
               </button>
@@ -1739,7 +1739,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 onClick={closeCreateAccountModal}
                 disabled={creatingAccount}
                 className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-                aria-label="Close modal"
+                aria-label={t("Close modal")}
               >
                 <X size={20} />
               </button>
@@ -1758,7 +1758,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   maxLength={150}
                   value={accountHolder}
                   onChange={event => setAccountHolder(event.target.value)}
-                  placeholder="Enter account holder name"
+                  placeholder={t("Enter account holder name")}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
@@ -1775,7 +1775,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   maxLength={50}
                   value={accountNumber}
                   onChange={event => setAccountNumber(event.target.value)}
-                  placeholder="Enter a unique account number"
+                  placeholder={t("Enter a unique account number")}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
