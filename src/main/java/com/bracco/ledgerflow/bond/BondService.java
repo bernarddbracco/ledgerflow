@@ -102,6 +102,15 @@ public class BondService {
                 || !maturityDate.equals(request.maturityDate())) {
             throw new IllegalArgumentException("Bond code and maturity date identify the bond and cannot be changed");
         }
+        boolean scheduleConfigurationChanged =
+                !java.util.Objects.equals(current.issueDate(), request.issueDate())
+                || !java.util.Objects.equals(current.accrualStartDate(), request.accrualStartDate())
+                || !java.util.Objects.equals(current.couponPaymentsPerYear(), request.couponPaymentsPerYear())
+                || !java.util.Objects.equals(current.amortizationType(), request.amortizationType());
+        if (!current.coupons().isEmpty() && scheduleConfigurationChanged) {
+            throw new IllegalArgumentException(
+                    "Issue/accrual dates, coupon frequency and amortization type cannot change after the schedule is confirmed. Edit the existing payment rows instead.");
+        }
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
                 request.indexer(), request.contractedRate(),
                 request.contractedRateUnit() == null || request.contractedRateUnit().isBlank()
@@ -126,6 +135,14 @@ public class BondService {
                 request.issueDate(), request.accrualStartDate(), request.couponPaymentsPerYear(),
                 request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
                 terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(), code, maturityDate);
+        if (current.coupons().isEmpty()) {
+            List<BondCouponInput> coupons = request.coupons();
+            if (coupons == null || coupons.isEmpty()) coupons = generateDefaultSchedule(request);
+            validateSchedule(coupons, request.accrualStartDate() != null
+                    ? request.accrualStartDate() : request.issueDate(), maturityDate);
+            int number = 1;
+            for (BondCouponInput coupon : coupons) insertCoupon(code, maturityDate, number++, coupon);
+        }
         return get(code, maturityDate);
     }
 
