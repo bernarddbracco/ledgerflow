@@ -60,7 +60,7 @@ public class BondService {
                 request.code(), request.name(), AssetClass.FIXED_INCOME,
                 request.currency(), request.isin(), request.issuer(), request.exchange(),
                 request.maturityDate(), null, null);
-        String code = instrument.getNormalizedCode();
+        String code = instrument.getCode();
         Integer exists = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",
                 Integer.class, code, request.maturityDate());
