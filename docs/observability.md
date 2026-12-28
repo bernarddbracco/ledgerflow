@@ -66,9 +66,14 @@ If the backend itself runs inside Docker Compose, use `http://otel-collector:431
 - JDBC query execution through Datasource Micrometer, with query sanitization enabled.
 - Kafka producer and listener observations through Spring Kafka.
 - Kafka producer/consumer client metrics through Micrometer factory listeners.
-- Pending Outbox count through `ledgerflow.outbox.pending`.
+- Outbox batch publication spans, with Kafka destination as a bounded attribute.
+- Outbox publication success/failure counters and pending count through `ledgerflow.outbox.publish.success`, `ledgerflow.outbox.publish.failure`, and `ledgerflow.outbox.pending`.
 
 Metric names exported through the Collector may be normalized by the Prometheus exporter. Confirm the exact names in Prometheus before creating alert rules or dashboards.
+
+## Logs
+
+Spring Boot adds trace and span correlation IDs to application log lines when Micrometer Tracing is active. Logs continue to be written to standard output and remain available through the hosting platform's log viewer. They are not forwarded to the Collector in this implementation: exporting raw application logs requires an explicit redaction policy and a separately reviewed Logback appender.
 
 ## Security and production boundaries
 
