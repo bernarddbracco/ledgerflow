@@ -78,6 +78,10 @@ public class ReferenceIndexService {
         if (request.publicationDate() == null || request.publicationDate().isBefore(request.referenceDate())) {
             throw new IllegalArgumentException("Publication date cannot precede the reference date");
         }
+        if (index.referencePreviousMonth()
+                && request.publicationDate().isBefore(request.referenceDate().plusMonths(1))) {
+            throw new IllegalArgumentException("This index must be published in the month after its reference month");
+        }
         BigDecimal dailyVariation;
         Integer periodBusinessDays = request.periodBusinessDays();
         if ("ANNUALIZED_RATE".equals(index.rateBasis())) {
