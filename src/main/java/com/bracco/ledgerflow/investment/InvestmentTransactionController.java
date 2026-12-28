@@ -60,7 +60,7 @@ public class InvestmentTransactionController {
                 owner,
                 idempotencyKey,
                 request.allocationMethod(),
-                request.fixedIncomeTerms(),
+                null,
                 request.confirmedShortQuantity(),
                 request.accountId()
         );
