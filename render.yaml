@@ -80,8 +80,8 @@ services:
         value: "true"
       - key: MARKET_DATA_BLS_CPI_ENABLED
         value: "true"
-      - key: MARKET_DATA_B3_COTAHIST_ENABLED
-        value: "true"
+      - key: MARKET_DATA_B3_COTAHIST_FILE_ENABLED
+        value: "false"
       - key: OTEL_SERVICE_NAME
         value: ledgerflow-market-data
       - key: OTEL_TRACES_EXPORT_ENABLED
