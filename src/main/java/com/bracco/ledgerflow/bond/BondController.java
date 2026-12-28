@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.bond;
 
 import com.bracco.ledgerflow.bond.dto.BondCouponAuditResponse;
+import com.bracco.ledgerflow.bond.dto.AdjustedBondCouponResponse;
 import com.bracco.ledgerflow.bond.dto.BondCouponResponse;
 import com.bracco.ledgerflow.bond.dto.BondCouponUpdateRequest;
 import com.bracco.ledgerflow.bond.dto.BondResponse;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,10 +28,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/bonds")
 public class BondController {
     private final BondService service;
+    private final BondCouponCalendarService calendarService;
     private final CurrentUserService currentUserService;
 
-    public BondController(BondService service, CurrentUserService currentUserService) {
+    public BondController(BondService service, BondCouponCalendarService calendarService, CurrentUserService currentUserService) {
         this.service = service;
+        this.calendarService = calendarService;
         this.currentUserService = currentUserService;
     }
 
@@ -62,6 +66,13 @@ public class BondController {
     @GetMapping("/{code}/{maturityDate}/coupons")
     public List<BondCouponResponse> coupons(@PathVariable String code, @PathVariable LocalDate maturityDate) {
         return service.listCoupons(code.trim().toUpperCase(), maturityDate);
+    }
+
+    @GetMapping("/{code}/{maturityDate}/schedule")
+    public List<AdjustedBondCouponResponse> adjustedSchedule(@PathVariable String code, @PathVariable LocalDate maturityDate,
+            @RequestParam UUID portfolioId, @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return calendarService.adjustedSchedule(code.trim().toUpperCase(), maturityDate, portfolioId, owner.getId());
     }
 
     @PutMapping("/{code}/{maturityDate}/coupons/{couponId}")
