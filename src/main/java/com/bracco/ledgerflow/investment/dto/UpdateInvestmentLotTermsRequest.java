@@ -30,6 +30,14 @@ public record UpdateInvestmentLotTermsRequest(
         @Max(12)
         Integer couponPaymentsPerYear,
 
+        @DecimalMin("0.0")
+        @Digits(integer = 8, fraction = 10)
+        BigDecimal preFixedRatePercent,
+
+        String yieldDayBasis,
+
+        String yieldRateConvention,
+
         String dayCountConvention,
 
         String amortizationType
@@ -42,6 +50,6 @@ public record UpdateInvestmentLotTermsRequest(
             String dayCountConvention,
             String amortizationType) {
         this(indexer, contractedRate, contractedRateUnit, null, null, maturityDate,
-                null, dayCountConvention, amortizationType);
+                null, null, null, null, dayCountConvention, amortizationType);
     }
 }
