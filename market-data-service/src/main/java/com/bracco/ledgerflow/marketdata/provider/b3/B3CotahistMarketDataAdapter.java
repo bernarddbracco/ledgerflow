@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,17 +54,26 @@ public class B3CotahistMarketDataAdapter {
             throw new IllegalArgumentException("B3 COTAHIST year must be between 1986 and the current year");
         }
         String fileName = "COTAHIST_A" + year + ".ZIP";
-        return importArchive(fileName, "YEARLY_COTAHIST", requestedBy, Map.of("year", Integer.toString(year)));
+        return importArchive(fileName, "YEARLY_COTAHIST", requestedBy, Map.of("year", Integer.toString(year)), Set.of());
+    }
+
+    public B3CotahistImportResult importYear(int year, Set<String> tickers, String requestedBy) {
+        if (year < 1986 || year > LocalDate.now().getYear()) {
+            throw new IllegalArgumentException("B3 COTAHIST year must be between 1986 and the current year");
+        }
+        String fileName = "COTAHIST_A" + year + ".ZIP";
+        Set<String> filter = tickers == null ? Set.of() : tickers.stream().map(value -> value.toUpperCase(Locale.ROOT)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return importArchive(fileName, "YEARLY_COTAHIST", requestedBy, Map.of("year", Integer.toString(year), "tickers", String.join(",", filter)), filter);
     }
 
     public B3CotahistImportResult importDaily(LocalDate date, String requestedBy) {
         if (date.isAfter(LocalDate.now())) throw new IllegalArgumentException("B3 COTAHIST date cannot be in the future");
         String fileName = "COTAHIST_D" + date.format(java.time.format.DateTimeFormatter.ofPattern("ddMMyyyy")) + ".ZIP";
-        return importArchive(fileName, "DAILY_COTAHIST", requestedBy, Map.of("date", date.toString()));
+        return importArchive(fileName, "DAILY_COTAHIST", requestedBy, Map.of("date", date.toString()), Set.of());
     }
 
     private B3CotahistImportResult importArchive(String fileName, String importType,
-            String requestedBy, Map<String, String> parameters) {
+            String requestedBy, Map<String, String> parameters, Set<String> tickers) {
         UUID runId = importRuns.start(PROVIDER, importType, parameters, requestedBy);
         long[] counters = new long[4]; // inserted, updated, skipped, failed
         try {
@@ -81,6 +91,7 @@ public class B3CotahistMarketDataAdapter {
             long received = parser.parseZip(archive, quote -> {
                 try {
                     String ticker = quote.ticker().toUpperCase(Locale.ROOT);
+                    if (!tickers.isEmpty() && !tickers.contains(ticker)) return;
                     String instrumentType = "12".equals(quote.bdiCode()) ? "REAL_ESTATE_FUND"
                             : quote.specification().toUpperCase(Locale.ROOT).contains("ETF") ? "ETF" : "EQUITY";
                     String canonicalKey = "BR:B3:" + ticker;
