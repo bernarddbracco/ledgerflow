@@ -78,6 +78,9 @@ public class ReferenceIndexService {
         if (request.publicationDate() == null || request.publicationDate().isBefore(request.referenceDate())) {
             throw new IllegalArgumentException("Publication date cannot precede the reference date");
         }
+        if ("MONTHLY".equals(index.periodicity()) && request.referenceDate().getDayOfMonth() != 1) {
+            throw new IllegalArgumentException("Monthly index reference dates must be the first day of the reference month");
+        }
         if (index.referencePreviousMonth()
                 && request.publicationDate().isBefore(request.referenceDate().plusMonths(1))) {
             throw new IllegalArgumentException("This index must be published in the month after its reference month");
