@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class BondPaymentScheduleGenerator {
+    private static final BigDecimal HUNDRED = new BigDecimal("100.000000");
     private BondPaymentScheduleGenerator() {}
 
     public static List<BondCouponInput> generate(
@@ -15,15 +16,17 @@ public final class BondPaymentScheduleGenerator {
             LocalDate accrualStartDate,
             LocalDate maturityDate,
             Integer frequency,
-            String amortizationType) {
+            String amortizationType,
+            String amortizationBasis) {
         if (frequency == null) return List.of();
         if (!List.of(0, 1, 2, 4, 6, 12).contains(frequency)) {
             throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
         }
         if (maturityDate == null) throw new IllegalArgumentException("Bond maturity date is required");
+        String basis = normalizeBasis(amortizationBasis);
         if (frequency == 0) {
-            return List.of(new BondCouponInput(
-                    maturityDate, new BigDecimal("100.000000"), "ISSUE_VALUE", false));
+            return List.of(new BondCouponInput(maturityDate,
+                    "COUPON_DATE_VALUE".equals(basis) ? HUNDRED : null, false));
         }
         LocalDate anchor = accrualStartDate != null ? accrualStartDate : issueDate;
         if (anchor == null || !maturityDate.isAfter(anchor)) return List.of();
@@ -38,33 +41,37 @@ public final class BondPaymentScheduleGenerator {
             }
             dates.add(date);
         }
-        if (dates.isEmpty() || !dates.get(dates.size() - 1).equals(maturityDate)) {
-            dates.add(maturityDate);
-        }
+        if (dates.isEmpty() || !dates.get(dates.size() - 1).equals(maturityDate)) dates.add(maturityDate);
 
         List<BondCouponInput> result = new ArrayList<>();
         for (int i = 0; i < dates.size(); i++) {
-            BigDecimal amortization = BigDecimal.ZERO.setScale(6);
-            if (i == dates.size() - 1
-                    && ("BULLET".equalsIgnoreCase(amortizationType)
-                    || "PERIODIC_INTEREST".equalsIgnoreCase(amortizationType))) {
-                amortization = new BigDecimal("100.000000");
-            }
-            result.add(new BondCouponInput(dates.get(i), amortization, "ISSUE_VALUE", false));
+            BigDecimal amortization = null;
+            boolean finalPayment = i == dates.size() - 1;
+            if (finalPayment && "COUPON_DATE_VALUE".equals(basis)) amortization = HUNDRED;
+            else if (finalPayment && "BULLET".equalsIgnoreCase(amortizationType)) amortization = HUNDRED;
+            else if (finalPayment && "PERIODIC_INTEREST".equalsIgnoreCase(amortizationType)) amortization = null;
+            result.add(new BondCouponInput(dates.get(i), amortization, false));
         }
-        if ("SAC".equalsIgnoreCase(amortizationType) && !result.isEmpty()) {
-            BigDecimal installment = new BigDecimal("100").divide(
-                    BigDecimal.valueOf(result.size()), 6, RoundingMode.DOWN);
-            BigDecimal allocated = BigDecimal.ZERO;
+        if ("SAC".equalsIgnoreCase(amortizationType) && !result.isEmpty()
+                && "ISSUE_VALUE".equals(basis)) {
+            BigDecimal installment = HUNDRED.divide(BigDecimal.valueOf(result.size()), 6, RoundingMode.DOWN);
+            BigDecimal allocated = BigDecimal.ZERO.setScale(6);
             List<BondCouponInput> sac = new ArrayList<>();
             for (int i = 0; i < result.size(); i++) {
-                BigDecimal percent = i == result.size() - 1
-                        ? new BigDecimal("100").subtract(allocated) : installment;
+                BigDecimal percent = i == result.size() - 1 ? HUNDRED.subtract(allocated) : installment;
                 allocated = allocated.add(percent);
-                sac.add(new BondCouponInput(result.get(i).paymentDate(), percent, "ISSUE_VALUE", false));
+                sac.add(new BondCouponInput(result.get(i).paymentDate(), percent, false));
             }
             return List.copyOf(sac);
         }
         return List.copyOf(result);
+    }
+
+    public static String normalizeBasis(String basis) {
+        String normalized = basis == null || basis.isBlank() ? "ISSUE_VALUE" : basis.trim().toUpperCase();
+        if (!List.of("ISSUE_VALUE", "COUPON_DATE_VALUE").contains(normalized)) {
+            throw new IllegalArgumentException("Unsupported amortization basis");
+        }
+        return normalized;
     }
 }

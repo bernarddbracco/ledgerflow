@@ -45,7 +45,9 @@ CREATE TABLE public.bonds (
     CONSTRAINT ck_bonds_yield_day_basis CHECK (
         yield_day_basis IS NULL OR yield_day_basis IN ('BUSINESS_DAYS', 'CALENDAR_DAYS')),
     CONSTRAINT ck_bonds_yield_rate_convention CHECK (
-        yield_rate_convention IS NULL OR yield_rate_convention IN ('EXPONENTIAL', 'LINEAR'))
+        yield_rate_convention IS NULL OR yield_rate_convention IN ('EXPONENTIAL', 'LINEAR')),
+    CONSTRAINT ck_bonds_amortization_basis CHECK (
+        amortization_basis IN ('ISSUE_VALUE', 'COUPON_DATE_VALUE'))
 );
 
 INSERT INTO public.bonds (code, maturity_date, instrument_id)
@@ -70,9 +72,7 @@ CREATE TABLE public.bond_coupon_schedule (
     CONSTRAINT uk_bond_coupon_number UNIQUE (code, maturity_date, coupon_number),
     CONSTRAINT uk_bond_coupon_date UNIQUE (code, maturity_date, payment_date),
     CONSTRAINT ck_bond_coupon_number CHECK (coupon_number > 0),
-    CONSTRAINT ck_bond_coupon_amortization CHECK (amortization_percent BETWEEN 0 AND 100),
-    CONSTRAINT ck_bond_coupon_amortization_basis CHECK (
-        amortization_basis IN ('ISSUE_VALUE', 'COUPON_DATE_VALUE'))
+    CONSTRAINT ck_bond_coupon_amortization CHECK (amortization_percent BETWEEN 0 AND 100)
 );
 
 CREATE INDEX idx_bond_coupon_schedule_payment_date ON public.bond_coupon_schedule (payment_date);

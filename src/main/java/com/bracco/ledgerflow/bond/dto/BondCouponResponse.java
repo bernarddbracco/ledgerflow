@@ -11,7 +11,6 @@ public record BondCouponResponse(
         int couponNumber,
         LocalDate paymentDate,
         BigDecimal amortizationPercent,
-        String amortizationBasis,
         boolean interestReincorporated
 ) {
 }
