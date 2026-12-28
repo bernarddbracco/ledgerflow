@@ -75,10 +75,14 @@ public class MarketPriceProjectionService {
         String normalizedCode = switch (providerCode) {
             case "CVM" -> "cvm-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             case "TESOURO_DIRETO" -> "td-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
-            case "B3_COTAHIST" -> "b3-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            case "B3_COTAHIST" -> providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             default -> requiredText(data, "canonicalKey").replace(':', '-').toLowerCase(Locale.ROOT);
         };
-        return instrumentRepository.findByNormalizedCode(normalizedCode);
+        Optional<InvestmentInstrument> mapped = instrumentRepository.findByNormalizedCode(normalizedCode);
+        if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
+            mapped = instrumentRepository.findByNormalizedCode("b3-" + normalizedCode);
+        }
+        return mapped;
     }
 
     private String requiredText(JsonNode node, String field) {
