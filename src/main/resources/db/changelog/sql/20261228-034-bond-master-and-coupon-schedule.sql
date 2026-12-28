@@ -93,14 +93,3 @@ CREATE TABLE public.bond_coupon_schedule_audit_logs (
 
 CREATE INDEX idx_bond_coupon_audit_bond_coupon
     ON public.bond_coupon_schedule_audit_logs (code, maturity_date, coupon_id, changed_at);
-
-CREATE OR REPLACE FUNCTION public.prevent_bond_coupon_audit_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    RAISE EXCEPTION 'Bond coupon schedule audit history is append-only';
-END;
-$$;
-
-CREATE TRIGGER trg_bond_coupon_audit_immutable
-BEFORE UPDATE OR DELETE ON public.bond_coupon_schedule_audit_logs
-FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_coupon_audit_mutation();
