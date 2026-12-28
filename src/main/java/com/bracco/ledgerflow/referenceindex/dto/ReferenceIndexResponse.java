@@ -8,6 +8,7 @@ public record ReferenceIndexResponse(
         String code,
         String name,
         String periodicity,
+        String rateBasis,
         boolean referencePreviousMonth,
         boolean active,
         String source,
