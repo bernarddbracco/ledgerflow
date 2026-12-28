@@ -105,6 +105,10 @@ app:
       page-size: ${MARKET_DATA_BCB_PAGE_SIZE:1000}
       enabled: ${MARKET_DATA_BCB_ENABLED:true}
       cron: ${MARKET_DATA_BCB_CRON:0 30 9 * * MON-FRI}
+    bls-cpi:
+      endpoint: ${MARKET_DATA_BLS_CPI_ENDPOINT:https://api.bls.gov/publicAPI/v1/timeseries/data/}
+      enabled: ${MARKET_DATA_BLS_CPI_ENABLED:true}
+      cron: ${MARKET_DATA_BLS_CPI_CRON:0 0 13 * * MON-FRI}
     treasury-direct:
       metadata-url: ${MARKET_DATA_TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
       enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:true}
