@@ -52,9 +52,10 @@ public class InstrumentObservationController {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
+        var alias = observations.aliasForPortfolio(portfolioId, instrumentId);
         return new AliasResponse(portfolioId, instrumentId,
-                observations.aliasForPortfolio(portfolioId, instrumentId).map(PortfolioInstrumentAlias::getAlias).orElse(null),
-                observations.aliasForPortfolio(portfolioId, instrumentId).map(PortfolioInstrumentAlias::getUpdatedAt).orElse(null));
+                alias.map(PortfolioInstrumentAlias::getAlias).orElse(null),
+                alias.map(PortfolioInstrumentAlias::getUpdatedAt).orElse(null));
     }
 
     @PutMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
