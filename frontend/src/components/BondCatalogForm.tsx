@@ -298,12 +298,12 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
             <label className="block max-w-xl text-xs font-medium text-slate-600">Amortization percentage is based on
-              <select className={inputClass} value={amortizationBasis} onChange={event => setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE')}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
+              <select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE')}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
             </label>
             <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? 'Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.' : 'Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.'}</p>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">Expected future payment schedule</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>Generate / regenerate schedule</button></div>
             {coupons.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-              <span className="font-semibold text-slate-700">Total amortization: {amortizationTotal.toFixed(6)}%</span>
+              <span className="font-semibold text-slate-700">{amortizationBasis === "ISSUE_VALUE" ? "Total amortization: " + amortizationTotal.toFixed(6) + "%" : "Amortization is calculated over outstanding principal per payment"}</span>
               <span className={amortizationValid ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>{amortizationValid ? 'Percentages within limits' : 'Review amortization percentages'}</span>
               <span className="text-slate-500">Outstanding principal is calculated after each payment.</span>
             </div>}

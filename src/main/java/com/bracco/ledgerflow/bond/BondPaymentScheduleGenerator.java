@@ -50,14 +50,21 @@ public final class BondPaymentScheduleGenerator {
             if (finalPayment && "COUPON_DATE_VALUE".equals(basis)) amortization = HUNDRED;
             result.add(new BondCouponInput(dates.get(i), amortization, false));
         }
-        if ("SAC".equalsIgnoreCase(amortizationType) && !result.isEmpty()
-                && "ISSUE_VALUE".equals(basis)) {
+        if ("SAC".equalsIgnoreCase(amortizationType) && !result.isEmpty()) {
             BigDecimal installment = HUNDRED.divide(BigDecimal.valueOf(result.size()), 6, RoundingMode.DOWN);
             BigDecimal allocated = BigDecimal.ZERO.setScale(6);
+            BigDecimal outstanding = HUNDRED;
             List<BondCouponInput> sac = new ArrayList<>();
             for (int i = 0; i < result.size(); i++) {
-                BigDecimal percent = i == result.size() - 1 ? HUNDRED.subtract(allocated) : installment;
-                allocated = allocated.add(percent);
+                BigDecimal percent;
+                if ("ISSUE_VALUE".equals(basis)) {
+                    percent = i == result.size() - 1 ? HUNDRED.subtract(allocated) : installment;
+                    allocated = allocated.add(percent);
+                } else {
+                    percent = i == result.size() - 1 ? HUNDRED
+                            : installment.multiply(HUNDRED).divide(outstanding, 6, RoundingMode.HALF_UP);
+                    outstanding = outstanding.subtract(installment);
+                }
                 sac.add(new BondCouponInput(result.get(i).paymentDate(), percent, false));
             }
             return List.copyOf(sac);

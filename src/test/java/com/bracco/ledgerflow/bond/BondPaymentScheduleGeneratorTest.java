@@ -54,6 +54,17 @@ class BondPaymentScheduleGeneratorTest {
     }
 
     @Test
+    void generatesSacPercentagesAgainstDecliningOutstandingPrincipal() {
+        List<BondCouponInput> schedule = BondPaymentScheduleGenerator.generate(
+                null, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1), 4,
+                "SAC", "COUPON_DATE_VALUE");
+        assertEquals(new BigDecimal("25.000000"), schedule.get(0).amortizationPercent());
+        assertEquals(new BigDecimal("33.333333"), schedule.get(1).amortizationPercent());
+        assertEquals(new BigDecimal("50.000000"), schedule.get(2).amortizationPercent());
+        assertEquals(new BigDecimal("100.000000"), schedule.get(3).amortizationPercent());
+    }
+
+    @Test
     void doesNotInventPeriodicDatesWhenBothStartDatesAreUnknown() {
         List<BondCouponInput> schedule = BondPaymentScheduleGenerator.generate(
                 null, null, LocalDate.of(2030, 5, 15), 2, "BULLET", "ISSUE_VALUE");

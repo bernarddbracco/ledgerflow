@@ -121,7 +121,9 @@ public class BondService {
                 !java.util.Objects.equals(current.issueDate(), request.issueDate())
                 || !java.util.Objects.equals(current.accrualStartDate(), request.accrualStartDate())
                 || !java.util.Objects.equals(current.couponPaymentsPerYear(), request.couponPaymentsPerYear())
-                || !java.util.Objects.equals(current.amortizationType(), request.amortizationType());
+                || !java.util.Objects.equals(current.amortizationType(), request.amortizationType())
+                || !java.util.Objects.equals(current.amortizationBasis(),
+                        BondPaymentScheduleGenerator.normalizeBasis(request.amortizationBasis()));
         if (!current.coupons().isEmpty() && scheduleConfigurationChanged) {
             throw new IllegalArgumentException(
                     "Issue/accrual dates, coupon frequency and amortization type cannot change after the schedule is confirmed. Edit the existing payment rows instead.");
