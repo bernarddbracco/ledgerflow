@@ -10,6 +10,49 @@ server:
         secure: ${SESSION_COOKIE_SECURE:true}
         same-site: lax
 
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+    export:
+      otlp:
+        enabled: ${OTEL_TRACES_EXPORT_ENABLED:false}
+  opentelemetry:
+    resource-attributes:
+      service.name: ${OTEL_SERVICE_NAME:ledgerflow}
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+        step: ${OTEL_METRICS_EXPORT_INTERVAL:30s}
+  observations:
+    conventions: open-telemetry
+
+# Capture query execution only. SQL literals are sanitized and bind values are not exported.
+jdbc:
+  include: QUERY
+  opentelemetry:
+    enabled: true
+    spans:
+      enabled: true
+    metrics:
+      enabled: true
+    analysis:
+      enabled: true
+      sanitize:
+        enabled: true
+      summary:
+        enabled: true
+
 spring:
   application:
     name: ledgerflow

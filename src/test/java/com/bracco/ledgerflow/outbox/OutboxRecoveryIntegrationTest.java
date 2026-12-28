@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +33,8 @@ class OutboxRecoveryIntegrationTest {
     @Autowired OutboxEventRepository events;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ObservationRegistry observationRegistry;
+    @Autowired MeterRegistry meterRegistry;
 
     @Test
     void failedPublicationCanBeRetriedAfterItsScheduledTime() {
@@ -42,7 +46,7 @@ class OutboxRecoveryIntegrationTest {
         when(kafka.send("test", id.toString(), "{}"))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
                 .thenReturn(CompletableFuture.completedFuture(null));
-        var publisher = new OutboxPublisherService(events, kafka, "test");
+        var publisher = new OutboxPublisherService(events, kafka, "test", observationRegistry, meterRegistry);
         try {
             int initiallyPublished = transactions.execute(status -> publisher.publishBatch());
             assertThat(initiallyPublished).isZero();
