@@ -107,15 +107,45 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 
 **Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
 
-### Edge Observability — Cloudflare Workers
+### Observability — Implemented
 
-Cloudflare Workers observability is enabled in `frontend/wrangler.jsonc`:
+LedgerFlow has application-level observability instrumentation and both local and hosted telemetry paths.
+
+**Spring Boot backend instrumentation**
+- OpenTelemetry tracing through Spring Boot Actuator, Micrometer Observation/Tracing, and OTLP.
+- HTTP server request observations and duration histograms, including latency percentiles and HTTP 5xx metrics.
+- JDBC query spans and metrics through Datasource Micrometer. Query operations are observed with SQL sanitization enabled; bind parameter values are not exported.
+- Spring Kafka producer and listener observations, with trace-context propagation through Kafka headers.
+- Outbox batch-publication tracing, pending-event gauge, and publication success/failure counters.
+- Kafka delivery-retry, successful Dead Letter Topic recovery, and failed DLT-publication counters.
+- Kafka client metrics, including maximum observed consumer fetch lag.
+- Trace/span correlation IDs in application log output. Raw application logs remain in Render stdout and are not exported to the OpenTelemetry Collector.
+
+**Local observability stack**
+- OpenTelemetry Collector receives OTLP traces and metrics.
+- Jaeger provides local distributed-trace storage and investigation.
+- Prometheus scrapes Collector metrics and its own remote-write health metrics.
+- Grafana is provisioned with Prometheus and Jaeger data sources and a LedgerFlow operational dashboard.
+- Prometheus alert rules cover HTTP error rate/latency, Outbox backlog/publication failures, Kafka retries/DLT failures, client-side fetch lag, Collector availability, and Grafana Cloud remote-write health.
+
+**Hosted backend telemetry**
+- The Render backend is configured to export traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
+- Trace and metric export are enabled through Render environment variables; credentials are not stored in source control.
+- Production trace sampling is configured at 100% for the current learning/validation phase. This increases telemetry volume and should be reviewed against Grafana Cloud usage and retention.
+- Grafana Cloud stores and explores hosted traces through its Tempo-compatible tracing backend. Jaeger remains the local tracing backend; the two are not the same deployment.
+
+**Edge observability — Cloudflare Workers**
 - Worker logs and invocation logs, with persistence enabled.
 - Worker traces, with persistence enabled.
 - Runtime issue reporting.
 - Query-string redaction for observability data.
 
-This covers the Cloudflare edge Worker. It does **not** mean the Spring Boot backend is already instrumented with OpenTelemetry, nor that Jaeger, Prometheus, or Grafana are deployed.
+**Operational boundaries**
+- The local Jaeger stack is for development and investigation; its all-in-one storage is in memory.
+- Prometheus alert rules currently surface alert states in Prometheus; notification delivery through Alertmanager is not configured.
+- Kafka `records-lag-max` is a client-side fetch-lag signal, not a complete consumer-group lag measurement.
+- Production trace ingestion and end-to-end span coverage are still being validated in Grafana Cloud. Instrumentation and export configuration being implemented does not, by itself, prove every trace path or alert has been verified in production.
+- Metrics and traces are exported; raw application logs are not sent to Grafana Cloud.
 
 ### Verified Kafka Event Flows
 
@@ -300,16 +330,17 @@ Before extracting a service, the project must establish clear domain ownership, 
 - GitHub Actions — CI/CD
 - GitHub — source control
 
-### Backend Observability — Planned
-- OpenTelemetry instrumentation through Spring Boot Actuator and Micrometer Observation/Tracing.
-- HTTP and database tracing.
-- Kafka producer/consumer tracing and context propagation.
-- OTLP export through an OpenTelemetry Collector.
-- Jaeger for distributed trace storage and investigation.
-- Prometheus metrics collection.
-- Grafana dashboards and alerting.
+### Observability
+- OpenTelemetry — distributed tracing and OTLP export.
+- Micrometer Observation/Tracing and Spring Boot Actuator.
+- Datasource Micrometer — JDBC query instrumentation.
+- OpenTelemetry Collector — local OTLP receiver and telemetry pipeline.
+- Jaeger — local distributed tracing.
+- Prometheus — metrics scraping, recording, and alert rules.
+- Grafana — dashboards and exploration; Grafana Cloud for hosted traces and metrics.
+- Cloudflare Workers observability — edge logs, invocation logs, traces, and runtime issues.
 
-Backend observability remains planned until instrumentation, export, and end-to-end telemetry have been verified. Cloudflare Worker observability is already enabled separately.
+See [docs/observability.md](docs/observability.md) for local setup, Grafana Cloud configuration, security boundaries, and troubleshooting.
 
 ## Implemented Functional Domains
 
@@ -513,18 +544,22 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 
 ### Phase 6 — Observability and Reliability
 - [x] Enable Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
-- [ ] OpenTelemetry instrumentation in the Spring Boot backend.
-- [ ] HTTP distributed tracing.
-- [ ] PostgreSQL instrumentation.
-- [ ] Kafka producer and consumer tracing.
-- [ ] OTLP export and trace context propagation.
-- [ ] Jaeger trace storage and investigation.
-- [ ] Prometheus metrics collection.
-- [ ] Grafana dashboards.
-- [ ] Business and infrastructure metrics.
-- [ ] Outbox backlog and consumer lag monitoring.
-- [ ] Retry and DLT monitoring.
-- [ ] Operational alerts.
+- [x] OpenTelemetry instrumentation in the Spring Boot backend.
+- [x] HTTP server observations, distributed tracing, latency histograms, and 5xx metrics.
+- [x] JDBC query spans and metrics with SQL sanitization.
+- [x] Kafka producer and consumer tracing with trace-context propagation.
+- [x] OTLP trace and metric export configuration.
+- [x] Local OpenTelemetry Collector and Jaeger trace investigation stack.
+- [x] Prometheus metrics collection and self-monitoring.
+- [x] Grafana operational dashboard and data-source provisioning.
+- [x] Outbox backlog and publication success/failure metrics.
+- [x] Kafka retry, DLT recovery/failure, and client-side fetch-lag metrics.
+- [x] Prometheus operational alert rules for HTTP, Outbox, Kafka, Collector, and remote-write health.
+- [x] Grafana Cloud hosted trace and metrics export configuration for the Render backend.
+- [x] Production trace sampling configured at 100% for the current validation phase.
+- [ ] Verify representative production traces end to end in Grafana Cloud and validate span coverage.
+- [ ] Configure Alertmanager notification routing and delivery channels.
+- [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 
 ### Phase 7 — Market Data Integrations
 - [ ] Provider registry and integration architecture.
