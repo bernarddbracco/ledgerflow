@@ -3,6 +3,10 @@ server:
   forward-headers-strategy: framework
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
   application:
     name: ${OTEL_SERVICE_NAME:ledgerflow-market-data}
   datasource:
@@ -116,6 +120,6 @@ app:
       enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:true}
       cron: ${MARKET_DATA_TREASURY_DIRECT_CRON:0 0 9 * * MON-FRI}
     b3-cotahist:
-      base-url: ${MARKET_DATA_B3_COTAHIST_BASE_URL:https://bvmf.bmfbovespa.com.br/InstDados/SerHist}
-      enabled: ${MARKET_DATA_B3_COTAHIST_ENABLED:true}
+      file-enabled: ${MARKET_DATA_B3_COTAHIST_FILE_ENABLED:false}
+      file-path: ${MARKET_DATA_B3_COTAHIST_FILE_PATH:}
       cron: ${MARKET_DATA_B3_COTAHIST_CRON:0 30 19 * * MON-FRI}
