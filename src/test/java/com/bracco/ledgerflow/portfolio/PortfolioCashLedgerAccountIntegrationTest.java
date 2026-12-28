@@ -33,7 +33,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 @Testcontainers
-@SpringBootTest(properties = {"app.kafka.enabled=false", "app.outbox.publisher.enabled=false"})
+@SpringBootTest(properties = {
+        "app.kafka.enabled=false",
+        "app.outbox.publisher.enabled=false",
+        "spring.liquibase.enabled=true",
+        "spring.jpa.hibernate.ddl-auto=validate"
+})
 @Transactional
 class PortfolioCashLedgerAccountIntegrationTest {
 
