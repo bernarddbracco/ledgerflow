@@ -1820,7 +1820,7 @@ export default function PortfolioWorkspace({
                           <select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}>
                             <option value="">No linked asset</option>
                             {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
-                            {positions.filter(item => item.quantity !== 0).map(position => <option key={position.instrumentId} value={position.instrumentId}>{position.instrumentCode} — {position.instrumentName}</option>)}
+                            {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
                           </select>
                         </Field>
                         <Field label="Source account"><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">No source account</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
