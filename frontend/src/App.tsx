@@ -1711,9 +1711,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {renderContent()}
 
-          <p className="pb-4 text-center text-xs text-slate-400">
-            LedgerFlow · Financial Transaction Management Platform
-          </p>
+          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Financial Transaction Management Platform")}</p>
         </div>
       </main>
 
@@ -1729,9 +1727,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
             <div className="mb-6 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Create Account
-                </h2>
+                <h2 className="text-xl font-bold text-slate-900">{t("Create Account")}</h2>
                 <p className="mt-1 text-sm text-slate-500">{t("Register a new account in LedgerFlow.")}</p>
               </div>
 

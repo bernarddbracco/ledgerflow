@@ -1628,7 +1628,7 @@ export default function PortfolioWorkspace({
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Price</th><th className="px-5 py-3">{t("Currency")}</th><th className="px-5 py-3">Source</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">Actions</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
                         {prices.map(item => <tr key={item.id}>
-                          <td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td>
+                          <td className="px-5 py-4 text-slate-500">{new Intl.DateTimeFormat(getIntlLocale(), { timeZone: 'America/Sao_Paulo' }).format(new Date(item.effectiveAt))}</td>
                           <td className="px-5 py-4 font-semibold">{money(item.price, item.currency)}</td>
                           <td className="px-5 py-4">{item.currency}</td>
                           <td className="px-5 py-4">{item.source}</td>

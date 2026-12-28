@@ -288,7 +288,7 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Atomic database transaction": "Transação atômica no banco de dados",
     "Account locking": "Bloqueio de contas",
     "Idempotency protection against duplicate requests": "Proteção contra solicitações duplicadas por idempotência",
-    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "O backend valida e executa a transferência. O frontend nunca altera saldos diretamente.",
+    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "O backend é responsável por validar e executar a transferência. O frontend nunca altera diretamente os saldos das contas.",
     "How transfers work": "Como funcionam as transferências",
     "Enter your password": "Digite sua senha",
     "Search accounts or holders...": "Buscar contas ou titulares...",
@@ -329,7 +329,10 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "CDI, IPCA, CPI": "CDI, IPCA, CPI",
     "Index name": "Nome do índice",
     "BCB, IBGE, BLS, ANBIMA": "BCB, IBGE, BLS, ANBIMA",
-    "Calendar-derived count": "Contagem calculada pelo calendário"
+    "Calendar-derived count": "Contagem calculada pelo calendário",
+    "LedgerFlow · Financial Transaction Management Platform": "LedgerFlow · Plataforma de Gestão de Transações Financeiras",
+    "Create Account": "Criar conta",
+    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Nenhum cronograma gerado. As datas periódicas de cupom exigem data de emissão e início da rentabilidade. Um título bullet ainda pode ser programado no vencimento."
   },
   "fr-FR": {
     "Language": "Langue",
@@ -615,7 +618,7 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Atomic database transaction": "Transaction atomique en base de données",
     "Account locking": "Verrouillage des comptes",
     "Idempotency protection against duplicate requests": "Protection contre les requêtes en double par idempotence",
-    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "Le backend valide et exécute le virement. Le frontend ne modifie jamais directement les soldes.",
+    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "Le backend est chargé de valider et d’exécuter le virement. Le frontend ne modifie jamais directement les soldes des comptes.",
     "How transfers work": "Fonctionnement des virements",
     "Enter your password": "Saisissez votre mot de passe",
     "Search accounts or holders...": "Rechercher des comptes ou titulaires...",
@@ -656,7 +659,10 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "CDI, IPCA, CPI": "CDI, IPCA, IPC",
     "Index name": "Nom de l’indice",
     "BCB, IBGE, BLS, ANBIMA": "BCB, IBGE, BLS, ANBIMA",
-    "Calendar-derived count": "Nombre calculé à partir du calendrier"
+    "Calendar-derived count": "Nombre calculé à partir du calendrier",
+    "LedgerFlow · Financial Transaction Management Platform": "LedgerFlow · Plateforme de gestion des transactions financières",
+    "Create Account": "Créer un compte",
+    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Aucun échéancier généré. Les dates de coupon périodique exigent une date d’émission et un début de rendement. Une obligation in fine peut toutefois être programmée à l’échéance."
   }
 }
 
@@ -664,12 +670,10 @@ function detectLocale(): Locale {
   if (typeof window === 'undefined') return 'en'
   const saved = window.localStorage.getItem(STORAGE_KEY)
   if (saved === 'en' || saved === 'pt-BR' || saved === 'fr-FR') return saved
-  const browser = window.navigator.language.toLowerCase()
-  if (browser.startsWith('pt')) return 'pt-BR'
-  if (browser.startsWith('fr')) return 'fr-FR'
   return 'en'
 }
 let currentLocale: Locale = detectLocale()
+if (typeof document !== 'undefined') document.documentElement.lang = currentLocale
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
 const getSnapshot = () => currentLocale
 
