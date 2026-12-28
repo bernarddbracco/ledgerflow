@@ -84,6 +84,13 @@ public class InvestmentLotCouponScheduleService {
         if (!AMORTIZATION_BASES.contains(basis)) {
             throw new IllegalArgumentException("Amortization basis must be ISSUE_VALUE or COUPON_DATE_VALUE");
         }
+        Integer duplicatePaymentDate = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM public.investment_lot_coupon_schedule
+                WHERE investment_lot_id = ? AND payment_date = ? AND id <> ?
+                """, Integer.class, lotId, request.paymentDate(), couponId);
+        if (duplicatePaymentDate != null && duplicatePaymentDate > 0) {
+            throw new IllegalArgumentException("Another coupon already uses this payment date");
+        }
         if ("ISSUE_VALUE".equals(basis)) {
             BigDecimal otherIssueBaseAmortization = jdbcTemplate.queryForObject("""
                     SELECT COALESCE(SUM(amortization_percent), 0)
