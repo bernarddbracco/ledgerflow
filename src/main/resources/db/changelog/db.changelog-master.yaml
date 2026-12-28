@@ -355,3 +355,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261227-030-expand-investment-asset-classes
+      author: ledgerflow
+      comment: Allow all supported typed investment asset classes in the instrument table constraint.
+      changes:
+        - sqlFile:
+            path: sql/20261227-030-expand-investment-asset-classes.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
