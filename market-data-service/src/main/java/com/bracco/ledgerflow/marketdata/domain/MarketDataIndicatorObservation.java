@@ -65,14 +65,18 @@ public class MarketDataIndicatorObservation {
         this.observedAt = observedAt;
     }
 
-    public boolean revise(BigDecimal newValue, String newUnit, String newMethodology, Instant newObservedAt) {
+    public boolean revise(BigDecimal newValue, String newUnit, String newMethodology,
+            String newProviderReference, Instant newObservedAt) {
         boolean changed = value.compareTo(newValue) != 0 || !unit.equals(newUnit)
-                || (methodology == null ? newMethodology != null : !methodology.equals(newMethodology));
+                || (methodology == null ? newMethodology != null : !methodology.equals(newMethodology))
+                || (providerReference == null ? newProviderReference != null
+                        : !providerReference.equals(newProviderReference));
         observedAt = newObservedAt;
         if (!changed) return false;
         value = newValue;
         unit = newUnit;
         methodology = newMethodology;
+        providerReference = newProviderReference;
         return true;
     }
 
