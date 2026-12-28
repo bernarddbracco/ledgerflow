@@ -193,10 +193,33 @@ public class BondService {
         String basis = request.amortizationBasis().trim().toUpperCase();
         if (!AMORTIZATION_BASES.contains(basis)) throw new IllegalArgumentException("Unsupported amortization basis");
         var previous = jdbc.queryForMap("""
-                SELECT payment_date, amortization_percent, amortization_basis, interest_reincorporated
+                SELECT coupon_number, payment_date, amortization_percent, amortization_basis, interest_reincorporated
                 FROM public.bond_coupon_schedule
                 WHERE id = ? AND code = ? AND maturity_date = ?
                 """, couponId, code, maturityDate);
+        int couponNumber = ((Number) previous.get("coupon_number")).intValue();
+        Integer lastCouponNumber = jdbc.queryForObject("""
+                SELECT MAX(coupon_number) FROM public.bond_coupon_schedule
+                WHERE code = ? AND maturity_date = ?
+                """, Integer.class, code, maturityDate);
+        if (lastCouponNumber != null && couponNumber == lastCouponNumber
+                && !request.paymentDate().equals(maturityDate)) {
+            throw new IllegalArgumentException("The final payment must remain on the bond maturity date");
+        }
+        if (lastCouponNumber != null && couponNumber < lastCouponNumber
+                && !request.paymentDate().isBefore(maturityDate)) {
+            throw new IllegalArgumentException("Only the final payment can occur on maturity");
+        }
+        Integer outOfOrder = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.bond_coupon_schedule
+                WHERE code = ? AND maturity_date = ?
+                  AND ((coupon_number < ? AND payment_date >= ?)
+                    OR (coupon_number > ? AND payment_date <= ?))
+                """, Integer.class, code, maturityDate, couponNumber, request.paymentDate(),
+                couponNumber, request.paymentDate());
+        if (outOfOrder != null && outOfOrder > 0) {
+            throw new IllegalArgumentException("Payment dates must remain in chronological order");
+        }
         Integer duplicate = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.bond_coupon_schedule
                 WHERE code = ? AND maturity_date = ? AND payment_date = ? AND id <> ?
