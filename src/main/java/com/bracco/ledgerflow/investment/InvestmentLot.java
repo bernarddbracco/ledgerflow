@@ -104,6 +104,15 @@ public class InvestmentLot {
     @Column(name = "coupon_payments_per_year")
     private Integer couponPaymentsPerYear;
 
+    @Column(name = "pre_fixed_rate_percent", precision = 18, scale = 10)
+    private BigDecimal preFixedRatePercent;
+
+    @Column(name = "yield_day_basis", length = 20)
+    private String yieldDayBasis;
+
+    @Column(name = "yield_rate_convention", length = 20)
+    private String yieldRateConvention;
+
     @Column(name = "day_count_convention", length = 30)
     private String dayCountConvention;
 
@@ -196,6 +205,9 @@ public class InvestmentLot {
         copy.accrualStartDate = accrualStartDate;
         copy.maturityDate = maturityDate;
         copy.couponPaymentsPerYear = couponPaymentsPerYear;
+        copy.preFixedRatePercent = preFixedRatePercent;
+        copy.yieldDayBasis = yieldDayBasis;
+        copy.yieldRateConvention = yieldRateConvention;
         copy.dayCountConvention = dayCountConvention;
         copy.amortizationType = amortizationType;
         copy.calculationRevision = revision;
@@ -237,6 +249,9 @@ public class InvestmentLot {
             LocalDate accrualStartDate,
             LocalDate maturityDate,
             Integer couponPaymentsPerYear,
+            BigDecimal preFixedRatePercent,
+            String yieldDayBasis,
+            String yieldRateConvention,
             String dayCountConvention,
             String amortizationType) {
         this.indexer = indexer;
@@ -247,6 +262,9 @@ public class InvestmentLot {
         this.accrualStartDate = accrualStartDate;
         this.maturityDate = maturityDate;
         this.couponPaymentsPerYear = couponPaymentsPerYear;
+        this.preFixedRatePercent = preFixedRatePercent;
+        this.yieldDayBasis = yieldDayBasis;
+        this.yieldRateConvention = yieldRateConvention;
         this.dayCountConvention = dayCountConvention;
         this.amortizationType = amortizationType;
     }
@@ -286,6 +304,9 @@ public class InvestmentLot {
     public LocalDate getAccrualStartDate() { return accrualStartDate; }
     public LocalDate getMaturityDate() { return maturityDate; }
     public Integer getCouponPaymentsPerYear() { return couponPaymentsPerYear; }
+    public BigDecimal getPreFixedRatePercent() { return preFixedRatePercent; }
+    public String getYieldDayBasis() { return yieldDayBasis; }
+    public String getYieldRateConvention() { return yieldRateConvention; }
     public String getDayCountConvention() { return dayCountConvention; }
     public String getAmortizationType() { return amortizationType; }
 }
