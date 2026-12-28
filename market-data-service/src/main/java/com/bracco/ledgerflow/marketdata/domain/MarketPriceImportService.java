@@ -43,8 +43,8 @@ public class MarketPriceImportService {
             }
             boolean changed = stored.revise(price, currency, priceType, methodology,
                     effectiveAt, observedAt, providerReference);
-            if (!changed) return ImportOutcome.UNCHANGED;
             prices.save(stored);
+            if (!changed) return ImportOutcome.UNCHANGED;
             publishPriceEvent(instrument, stored, "UPDATED");
             return ImportOutcome.UPDATED;
         }
@@ -82,6 +82,15 @@ public class MarketPriceImportService {
         }
         if (effectiveAt == null || observedAt == null) {
             throw new IllegalArgumentException("Effective and observed timestamps are required");
+        }
+        if (priceType == null || priceType.isBlank() || priceType.length() > 40) {
+            throw new IllegalArgumentException("Price type is required and must be at most 40 characters");
+        }
+        if (methodology != null && methodology.length() > 500) {
+            throw new IllegalArgumentException("Methodology must be at most 500 characters");
+        }
+        if (providerReference != null && providerReference.length() > 250) {
+            throw new IllegalArgumentException("Provider reference must be at most 250 characters");
         }
     }
 
