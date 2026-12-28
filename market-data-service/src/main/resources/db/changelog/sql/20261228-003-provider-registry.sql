@@ -5,5 +5,5 @@ VALUES
     ('BCB_SGS', 'Banco Central do Brasil - SGS', 'https://www3.bcb.gov.br/sgspub/rest/odata', 'PUBLIC_ODATA', TRUE),
     ('B3_COTAHIST', 'B3 - COTAHIST', 'https://www.b3.com.br', 'LICENSE_OR_AUTHORIZED_FILE', FALSE),
     ('ANBIMA', 'ANBIMA', 'https://developers.anbima.com.br', 'CONTRACT_AND_CREDENTIALS', FALSE),
-    ('BLS_CPI', 'U.S. Bureau of Labor Statistics - CPI', 'https://api.bls.gov/publicAPI/v2', 'PUBLIC_API_KEY_OPTIONAL', FALSE)
+    ('BLS_CPI', 'U.S. Bureau of Labor Statistics - CPI', 'https://api.bls.gov/publicAPI/v1', 'PUBLIC_API_NO_KEY', TRUE)
 ON CONFLICT (code) DO NOTHING;
