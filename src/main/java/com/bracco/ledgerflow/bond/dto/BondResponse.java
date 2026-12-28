@@ -20,6 +20,7 @@ public record BondResponse(
         String dayCountConvention,
         String amortizationType,
         String amortizationBasis,
+        String businessDayConvention,
         List<BondCouponResponse> coupons
 ) {
 }
