@@ -151,6 +151,7 @@ class MarketPriceProjectionIntegrationTest {
                     "instrumentName": "Petrobras PN (PETR4)",
                     "providerCode": "B3_COTAHIST",
                     "providerIdentifier": "PETR4",
+                    "isin": "BRPETRACNPR6",
                     "identifierType": "TICKER",
                     "price": "42.5000000000",
                     "currency": "BRL",
@@ -169,6 +170,53 @@ class MarketPriceProjectionIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select market_value from portfolio_positions where id = ?",
                 BigDecimal.class, position.getId())).isEqualByComparingTo("425.00000000");
+    }
+
+    @Test
+    void ignoresB3PriceWhenTickerMatchesButIsinDoesNot() throws Exception {
+        User user = users.saveAndFlush(new User("B3 ISIN Validation", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("30"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:PETR4",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Different security reusing PETR4",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "PETR4",
+                    "isin": "BR0000000000",
+                    "identifierType": "TICKER",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isNull();
     }
 
     @Test
