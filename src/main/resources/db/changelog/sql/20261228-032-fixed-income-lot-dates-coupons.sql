@@ -1,7 +1,7 @@
 ALTER TABLE public.investment_lots
     ADD COLUMN issue_date DATE,
     ADD COLUMN accrual_start_date DATE,
-    ADD COLUMN coupon_payments_per_year SMALLINT;
+    ADD COLUMN coupon_payments_per_year INTEGER;
 
 ALTER TABLE public.investment_lots
     ADD CONSTRAINT ck_investment_lots_coupon_frequency
