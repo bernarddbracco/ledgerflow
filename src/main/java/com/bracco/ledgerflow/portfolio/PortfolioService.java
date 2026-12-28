@@ -31,6 +31,11 @@ public class PortfolioService {
     }
 
     @Transactional
+    public Portfolio create(String name, String description, String baseCurrency, UUID investorId, User owner) {
+        return create(name, description, baseCurrency, "BR", investorId, owner);
+    }
+
+    @Transactional
     public Portfolio create(
             String name, String description, String baseCurrency, String countryCode, UUID investorId, User owner) {
         requireOwner(owner);
