@@ -1356,26 +1356,24 @@ export default function PortfolioWorkspace({
                   </Field>
                 </div>
                 {instrumentClass === 'FIXED_INCOME' && (
-                                {instrumentClass === 'FIXED_INCOME' && (
-                                  <BondCatalogForm
-                                    apiBaseUrl={apiBaseUrl}
-                                    initialInstrument={editingInstrumentId
-                                      ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
-                                      : undefined}
-                                    initialValues={{
-                                      code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
-                                      isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
-                                    }}
-                                    onSaved={async saved => {
-                                      await loadInstruments()
-                                      setSelectedInstrumentId(saved.id)
-                                      setEditingInstrumentId(saved.id)
-                                      setLocalSuccess(t("Bond master data and payment schedule saved."))
-                                      onSuccess(t("Bond master data saved successfully."))
-                                    }}
-                                    onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
-                                  />
-                                )}
+                  <BondCatalogForm
+                    apiBaseUrl={apiBaseUrl}
+                    initialInstrument={editingInstrumentId
+                      ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
+                      : undefined}
+                    initialValues={{
+                      code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
+                      isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
+                    }}
+                    onSaved={async saved => {
+                      await loadInstruments()
+                      setSelectedInstrumentId(saved.id)
+                      setEditingInstrumentId(saved.id)
+                      setLocalSuccess(t("Bond master data and payment schedule saved."))
+                      onSuccess(t("Bond master data saved successfully."))
+                    }}
+                    onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
+                  />
                 )}
                               {instrumentClass !== 'FIXED_INCOME' && (
                                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
