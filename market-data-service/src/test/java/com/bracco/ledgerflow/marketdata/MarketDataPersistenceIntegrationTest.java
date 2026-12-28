@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bracco.ledgerflow.marketdata.domain.MarketDataCatalogService;
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
+import com.bracco.ledgerflow.marketdata.domain.MarketDataIndicatorImportService;
 import com.bracco.ledgerflow.marketdata.domain.MarketPriceImportService;
 import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxService;
 import java.util.Map;
@@ -48,9 +49,15 @@ class MarketDataPersistenceIntegrationTest {
     @Autowired
     private MarketDataImportRunService importRuns;
 
+    @Autowired
+    private MarketDataIndicatorImportService indicatorImports;
+
     @BeforeEach
     void clearMarketData() {
         jdbc.update("delete from market_data_outbox_events");
+        jdbc.update("delete from market_data_indicator_observations");
+        jdbc.update("delete from market_data_indicator_provider_series");
+        jdbc.update("delete from market_data_indicators");
         jdbc.update("delete from market_prices");
         jdbc.update("delete from market_data_instrument_identifiers");
         jdbc.update("delete from market_data_import_runs");
@@ -152,6 +159,34 @@ class MarketDataPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select event_type from market_data_outbox_events", String.class))
                 .isEqualTo("market.data.import.completed");
+    }
+
+
+    @Test
+    void importsEconomicIndicatorObservationsIdempotentlyAndCorrectsRetroactiveValues() {
+        var first = indicatorImports.importObservation(
+                "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
+                "433", java.time.LocalDate.of(2026, 11, 1), new BigDecimal("0.36"),
+                "BCB SGS OData series 433", Instant.parse("2026-12-28T18:00:00Z"));
+        var unchanged = indicatorImports.importObservation(
+                "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
+                "433", java.time.LocalDate.of(2026, 11, 1), new BigDecimal("0.36"),
+                "BCB SGS OData series 433", Instant.parse("2026-12-28T18:01:00Z"));
+        var corrected = indicatorImports.importObservation(
+                "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
+                "433", java.time.LocalDate.of(2026, 11, 1), new BigDecimal("0.37"),
+                "BCB SGS OData series 433 - corrected", Instant.parse("2026-12-28T18:02:00Z"));
+
+        assertThat(first).isEqualTo(MarketDataIndicatorImportService.ImportOutcome.CREATED);
+        assertThat(unchanged).isEqualTo(MarketDataIndicatorImportService.ImportOutcome.UNCHANGED);
+        assertThat(corrected).isEqualTo(MarketDataIndicatorImportService.ImportOutcome.UPDATED);
+        assertThat(count("market_data_indicators")).isEqualTo(1);
+        assertThat(count("market_data_indicator_provider_series")).isEqualTo(1);
+        assertThat(count("market_data_indicator_observations")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select value from market_data_indicator_observations", BigDecimal.class))
+                .isEqualByComparingTo("0.37");
+        assertThat(count("market_data_outbox_events")).isEqualTo(2);
     }
 
     private long count(String table) {
