@@ -10,8 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MarketDataIndicatorImportService {
-    private static final String PROVIDER = "BCB_SGS";
-
     private final MarketDataProviderRepository providers;
     private final MarketDataIndicatorRepository indicators;
     private final MarketDataIndicatorProviderSeriesRepository series;
@@ -31,21 +29,21 @@ public class MarketDataIndicatorImportService {
     }
 
     @Transactional
-    public ImportOutcome importObservation(String canonicalCode, String name, String unit,
+    public ImportOutcome importObservation(String providerCode, String canonicalCode, String name, String unit,
             String periodicity, String externalSeriesCode, LocalDate referenceDate,
             BigDecimal value, String methodology, Instant observedAt) {
-        if (!providers.existsById(PROVIDER)) throw new IllegalStateException("BCB_SGS provider is not registered");
+        if (!providers.existsById(providerCode)) throw new IllegalStateException("Unknown market-data provider: " + providerCode);
         if (referenceDate == null || value == null || observedAt == null || unit == null || unit.isBlank()) {
             throw new IllegalArgumentException("Indicator date, value, unit and observation timestamp are required");
         }
         MarketDataIndicator indicator = indicators.findByCanonicalCode(canonicalCode)
                 .orElseGet(() -> indicators.save(new MarketDataIndicator(canonicalCode, name, unit, periodicity)));
-        series.findByProviderCodeAndExternalSeriesCode(PROVIDER, externalSeriesCode)
+        series.findByProviderCodeAndExternalSeriesCode(providerCode, externalSeriesCode)
                 .orElseGet(() -> series.save(new MarketDataIndicatorProviderSeries(
-                        indicator, PROVIDER, externalSeriesCode)));
+                        indicator, providerCode, externalSeriesCode)));
 
         String sourceRecordKey = externalSeriesCode + "|" + referenceDate;
-        var existing = observations.findByProviderCodeAndSourceRecordKey(PROVIDER, sourceRecordKey);
+        var existing = observations.findByProviderCodeAndSourceRecordKey(providerCode, sourceRecordKey);
         if (existing.isPresent()) {
             MarketDataIndicatorObservation stored = existing.get();
             if (!stored.getIndicator().getId().equals(indicator.getId())) {
@@ -59,7 +57,7 @@ public class MarketDataIndicatorImportService {
         }
 
         MarketDataIndicatorObservation created = observations.save(new MarketDataIndicatorObservation(
-                indicator, PROVIDER, sourceRecordKey, externalSeriesCode, referenceDate,
+                indicator, providerCode, sourceRecordKey, externalSeriesCode, referenceDate,
                 value, unit, methodology, observedAt));
         publish(indicator, created, "CREATED");
         return ImportOutcome.CREATED;
