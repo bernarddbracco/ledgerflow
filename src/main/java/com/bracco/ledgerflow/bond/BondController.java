@@ -35,15 +35,18 @@ public class BondController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BondResponse create(@Valid @RequestBody CreateBondRequest request) {
-        return service.create(request);
+    public BondResponse create(
+            @Valid @RequestBody CreateBondRequest request, @AuthenticationPrincipal Object principal) {
+        User actor = currentUserService.getAuthenticatedUser(principal);
+        return service.create(request, actor);
     }
 
     @PutMapping("/{code}/{maturityDate}")
     public BondResponse update(
             @PathVariable String code, @PathVariable LocalDate maturityDate,
-            @Valid @RequestBody CreateBondRequest request) {
-        return service.update(code.trim().toUpperCase(), maturityDate, request);
+            @Valid @RequestBody CreateBondRequest request, @AuthenticationPrincipal Object principal) {
+        User actor = currentUserService.getAuthenticatedUser(principal);
+        return service.update(code.trim().toUpperCase(), maturityDate, request, actor);
     }
 
     @GetMapping

@@ -6,6 +6,7 @@ import java.util.UUID;
 public record BondCouponAuditResponse(
         UUID id,
         UUID couponId,
+        String action,
         UUID changedByUserId,
         String previousValues,
         String newValues,

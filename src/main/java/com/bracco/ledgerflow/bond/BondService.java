@@ -41,7 +41,8 @@ public class BondService {
     }
 
     @Transactional
-    public BondResponse create(CreateBondRequest request) {
+    public BondResponse create(CreateBondRequest request, User actor) {
+        requireActor(actor);
         if (request.maturityDate() == null) throw new IllegalArgumentException("Bond maturity date is required");
         if (request.couponPaymentsPerYear() != null
                 && !Set.of(0, 1, 2, 4, 6, 12).contains(request.couponPaymentsPerYear())) {
@@ -90,13 +91,15 @@ public class BondService {
                 ? request.accrualStartDate() : request.issueDate(), request.maturityDate());
         int number = 1;
         for (BondCouponInput coupon : coupons) {
-            insertCoupon(code, request.maturityDate(), number++, coupon);
+            UUID couponId = insertCoupon(code, request.maturityDate(), number++, coupon);
+            recordCouponCreated(code, request.maturityDate(), couponId, actor, coupon);
         }
         return get(code, request.maturityDate());
     }
 
     @Transactional
-    public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request) {
+    public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request, User actor) {
+        requireActor(actor);
         BondResponse current = get(code, maturityDate);
         if (!current.instrument().code().equalsIgnoreCase(request.code())
                 || !maturityDate.equals(request.maturityDate())) {
@@ -141,7 +144,10 @@ public class BondService {
             validateSchedule(coupons, request.accrualStartDate() != null
                     ? request.accrualStartDate() : request.issueDate(), maturityDate);
             int number = 1;
-            for (BondCouponInput coupon : coupons) insertCoupon(code, maturityDate, number++, coupon);
+            for (BondCouponInput coupon : coupons) {
+                UUID couponId = insertCoupon(code, maturityDate, number++, coupon);
+                recordCouponCreated(code, maturityDate, couponId, actor, coupon);
+            }
         }
         return get(code, maturityDate);
     }
@@ -259,8 +265,8 @@ public class BondService {
                 request.interestReincorporated(), couponId, code, maturityDate);
         jdbc.update("""
                 INSERT INTO public.bond_coupon_schedule_audit_logs
-                    (id, code, maturity_date, coupon_id, changed_by_user_id, previous_values, new_values)
-                VALUES (?, ?, ?, ?, ?, jsonb_build_object(
+                    (id, code, maturity_date, coupon_id, action, changed_by_user_id, previous_values, new_values)
+                VALUES (?, ?, ?, ?, 'UPDATED', ?, jsonb_build_object(
                     'paymentDate', ?, 'amortizationPercent', ?, 'amortizationBasis', ?, 'interestReincorporated', ?),
                     jsonb_build_object(
                     'paymentDate', ?, 'amortizationPercent', ?, 'amortizationBasis', ?, 'interestReincorporated', ?))
@@ -281,13 +287,13 @@ public class BondService {
             String code, LocalDate maturityDate, UUID couponId, User owner) {
         if (owner == null || owner.getId() == null) throw new IllegalArgumentException("Authenticated user is required");
         return jdbc.query("""
-                SELECT id, coupon_id, changed_by_user_id, previous_values::text, new_values::text, changed_at
+                SELECT id, coupon_id, action, changed_by_user_id, previous_values::text, new_values::text, changed_at
                 FROM public.bond_coupon_schedule_audit_logs
                 WHERE code = ? AND maturity_date = ? AND coupon_id = ?
                 ORDER BY changed_at, id
                 """, (rs, row) -> new BondCouponAuditResponse(
                 rs.getObject("id", UUID.class), rs.getObject("coupon_id", UUID.class),
-                rs.getObject("changed_by_user_id", UUID.class), rs.getString("previous_values"),
+                rs.getString("action"), rs.getObject("changed_by_user_id", UUID.class), rs.getString("previous_values"),
                 rs.getString("new_values"), rs.getTimestamp("changed_at").toInstant()),
                 code, maturityDate, couponId);
     }
@@ -328,16 +334,37 @@ public class BondService {
         }
     }
 
-    private void insertCoupon(String code, LocalDate maturity, int number, BondCouponInput coupon) {
+    private UUID insertCoupon(String code, LocalDate maturity, int number, BondCouponInput coupon) {
         String basis = coupon.amortizationBasis() == null || coupon.amortizationBasis().isBlank()
                 ? "ISSUE_VALUE" : coupon.amortizationBasis().trim().toUpperCase();
+        UUID id = UuidCreator.getTimeOrderedEpoch();
         jdbc.update("""
                 INSERT INTO public.bond_coupon_schedule
                     (id, code, maturity_date, coupon_number, payment_date, amortization_percent,
                      amortization_basis, interest_reincorporated)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, UuidCreator.getTimeOrderedEpoch(), code, maturity, number, coupon.paymentDate(),
+                """, id, code, maturity, number, coupon.paymentDate(),
                 coupon.amortizationPercent(), basis, coupon.interestReincorporated());
+        return id;
+    }
+
+    private void recordCouponCreated(
+            String code, LocalDate maturity, UUID couponId, User actor, BondCouponInput coupon) {
+        String basis = coupon.amortizationBasis() == null || coupon.amortizationBasis().isBlank()
+                ? "ISSUE_VALUE" : coupon.amortizationBasis().trim().toUpperCase();
+        jdbc.update("""
+                INSERT INTO public.bond_coupon_schedule_audit_logs
+                    (id, code, maturity_date, coupon_id, action, changed_by_user_id, previous_values, new_values)
+                VALUES (?, ?, ?, ?, 'CREATED', ?, '{}'::jsonb, jsonb_build_object(
+                    'paymentDate', ?, 'amortizationPercent', ?, 'amortizationBasis', ?, 'interestReincorporated', ?))
+                """, UuidCreator.getTimeOrderedEpoch(), code, maturity, couponId, actor.getId(),
+                coupon.paymentDate(), coupon.amortizationPercent(), basis, coupon.interestReincorporated());
+    }
+
+    private void requireActor(User actor) {
+        if (actor == null || actor.getId() == null) {
+            throw new IllegalArgumentException("Authenticated user is required");
+        }
     }
 
     private BondCouponResponse mapCoupon(ResultSet rs) throws SQLException {

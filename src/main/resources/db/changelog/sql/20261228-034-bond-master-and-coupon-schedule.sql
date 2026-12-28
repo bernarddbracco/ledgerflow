@@ -82,6 +82,7 @@ CREATE TABLE public.bond_coupon_schedule_audit_logs (
     code varchar(40) NOT NULL,
     maturity_date date NOT NULL,
     coupon_id uuid NOT NULL REFERENCES public.bond_coupon_schedule(id) ON DELETE RESTRICT,
+    action varchar(20) NOT NULL CHECK (action IN ('CREATED', 'UPDATED')),
     changed_by_user_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE RESTRICT,
     previous_values jsonb NOT NULL,
     new_values jsonb NOT NULL,
