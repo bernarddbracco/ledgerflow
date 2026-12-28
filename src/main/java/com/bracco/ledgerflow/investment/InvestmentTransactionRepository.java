@@ -18,6 +18,13 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
 
     boolean existsByInstrumentId(UUID instrumentId);
 
+    @Query("""
+            select distinct t.portfolio.id from InvestmentTransaction t
+            where t.instrument.id = :instrumentId and t.status = :status
+            """)
+    List<UUID> findPortfoliosForInstrument(@Param("instrumentId") UUID instrumentId,
+            @Param("status") InvestmentTransactionStatus status);
+
     @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Optional<InvestmentTransaction> findByOwnerIdAndIdempotencyKey(UUID ownerId, String idempotencyKey);
 

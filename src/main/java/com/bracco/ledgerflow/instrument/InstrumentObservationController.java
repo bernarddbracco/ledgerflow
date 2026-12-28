@@ -32,35 +32,36 @@ public class InstrumentObservationController {
     private final PortfolioService portfolios;
     private final InstrumentService instruments;
     private final InstrumentObservationService observations;
-    private final PortfolioInstrumentAliasRepository aliases;
+    private final PersonalInstrumentNameService personalNames;
     private final UserInstrumentPriceRepository prices;
 
     public InstrumentObservationController(CurrentUserService currentUser, PortfolioService portfolios,
             InstrumentService instruments, InstrumentObservationService observations,
-            PortfolioInstrumentAliasRepository aliases, UserInstrumentPriceRepository prices) {
+            PersonalInstrumentNameService personalNames, UserInstrumentPriceRepository prices) {
         this.currentUser = currentUser;
         this.portfolios = portfolios;
         this.instruments = instruments;
         this.observations = observations;
-        this.aliases = aliases;
+        this.personalNames = personalNames;
         this.prices = prices;
     }
 
     @GetMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
     public AliasResponse getAlias(@PathVariable UUID portfolioId, @PathVariable UUID instrumentId,
             @AuthenticationPrincipal Object principal) {
-        portfolios.getById(portfolioId, currentUser.getAuthenticatedUser(principal).getId());
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        return aliases.findByPortfolioIdAndInstrumentId(portfolioId, instrumentId)
-                .map(AliasResponse::from).orElse(new AliasResponse(portfolioId, instrumentId, null, null));
+        return new AliasResponse(portfolioId, instrumentId, personalNames.get(userId, instrumentId).orElse(null), null);
     }
 
     @PutMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
     public AliasResponse setAlias(@PathVariable UUID portfolioId, @PathVariable UUID instrumentId,
             @Valid @RequestBody AliasRequest request, @AuthenticationPrincipal Object principal) {
-        portfolios.getById(portfolioId, currentUser.getAuthenticatedUser(principal).getId());
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        return AliasResponse.from(observations.nameForPortfolio(portfolioId, instrumentId, request.alias()));
+        return new AliasResponse(portfolioId, instrumentId, personalNames.set(userId, instrumentId, request.alias()), Instant.now());
     }
 
     @DeleteMapping("/api/portfolios/{portfolioId}/instruments/{instrumentId}/alias")
@@ -68,9 +69,33 @@ public class InstrumentObservationController {
     @org.springframework.transaction.annotation.Transactional
     public void removeAlias(@PathVariable UUID portfolioId, @PathVariable UUID instrumentId,
             @AuthenticationPrincipal Object principal) {
-        portfolios.getById(portfolioId, currentUser.getAuthenticatedUser(principal).getId());
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        portfolios.getById(portfolioId, userId);
         instruments.getById(instrumentId);
-        aliases.findByPortfolioIdAndInstrumentId(portfolioId, instrumentId).ifPresent(aliases::delete);
+        personalNames.remove(userId, instrumentId);
+    }
+
+    @GetMapping("/api/instruments/{instrumentId}/personal-name")
+    public PersonalNameResponse getPersonalName(@PathVariable UUID instrumentId, @AuthenticationPrincipal Object principal) {
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        instruments.getById(instrumentId);
+        return new PersonalNameResponse(instrumentId, personalNames.get(userId, instrumentId).orElse(null));
+    }
+
+    @PutMapping("/api/instruments/{instrumentId}/personal-name")
+    public PersonalNameResponse setPersonalName(@PathVariable UUID instrumentId,
+            @Valid @RequestBody PersonalNameRequest request, @AuthenticationPrincipal Object principal) {
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        instruments.getById(instrumentId);
+        return new PersonalNameResponse(instrumentId, personalNames.set(userId, instrumentId, request.personalName()));
+    }
+
+    @DeleteMapping("/api/instruments/{instrumentId}/personal-name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePersonalName(@PathVariable UUID instrumentId, @AuthenticationPrincipal Object principal) {
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        instruments.getById(instrumentId);
+        personalNames.remove(userId, instrumentId);
     }
 
     @GetMapping("/api/instruments/{instrumentId}/personal-prices")
@@ -97,11 +122,9 @@ public class InstrumentObservationController {
     }
 
     public record AliasRequest(@NotBlank @Size(max = 150) String alias) {}
-    public record AliasResponse(UUID portfolioId, UUID instrumentId, String alias, Instant updatedAt) {
-        static AliasResponse from(PortfolioInstrumentAlias entry) {
-            return new AliasResponse(entry.getPortfolioId(), entry.getInstrumentId(), entry.getAlias(), entry.getUpdatedAt());
-        }
-    }
+    public record AliasResponse(UUID portfolioId, UUID instrumentId, String alias, Instant updatedAt) {}
+    public record PersonalNameRequest(@NotBlank @Size(max = 150) String personalName) {}
+    public record PersonalNameResponse(UUID instrumentId, String personalName) {}
     public record PersonalPriceRequest(
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 16, fraction = 8) BigDecimal price,
             @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,

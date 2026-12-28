@@ -1,6 +1,6 @@
 package com.bracco.ledgerflow.portfolio;
 
-import com.bracco.ledgerflow.instrument.PortfolioInstrumentAliasRepository;
+import com.bracco.ledgerflow.instrument.PersonalInstrumentNameService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -11,22 +11,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PortfolioPositionViewService {
     private final InvestmentPositionProjectionService positions;
-    private final PortfolioInstrumentAliasRepository aliases;
+    private final PersonalInstrumentNameService names;
     private final PortfolioValuationService valuations;
 
     public PortfolioPositionViewService(InvestmentPositionProjectionService positions,
-            PortfolioInstrumentAliasRepository aliases, PortfolioValuationService valuations) {
+            PersonalInstrumentNameService names, PortfolioValuationService valuations) {
         this.positions = positions;
-        this.aliases = aliases;
+        this.names = names;
         this.valuations = valuations;
     }
 
     @Transactional(readOnly = true)
     public List<PortfolioPositionResponse> getPositions(UUID portfolioId, UUID ownerId, LocalDate asOf,
             ValuationPriceSelection.Policy policy) {
-        return positions.getPositions(portfolioId, ownerId).stream().map(position -> {
-            String alias = aliases.findByPortfolioIdAndInstrumentId(portfolioId, position.getInstrument().getId())
-                    .map(entry -> entry.getAlias()).orElse(null);
+        var current = positions.getPositions(portfolioId, ownerId);
+        var personalNames = names.forInstruments(ownerId, current.stream()
+                .map(position -> position.getInstrument().getId()).toList());
+        return current.stream().map(position -> {
+            String alias = personalNames.get(position.getInstrument().getId());
             return PortfolioPositionResponse.from(position, alias, valuations.calculate(position, asOf, policy));
         }).toList();
     }
