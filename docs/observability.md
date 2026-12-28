@@ -137,3 +137,60 @@ Spring Boot adds trace and span correlation IDs to application log lines when Mi
 - If DLT failure metrics are missing, confirm `DeadLetterPublishingRecoverer` is configured to fail on unsuccessful send acknowledgements and the retry listener is attached.
 - If the Outbox gauge is missing, confirm the application has started with the JPA repository and the Collector metrics pipeline is healthy.
 - If Grafana does not show the dashboard, check the provisioning files mounted under `observability/grafana/provisioning` and restart Grafana.
+
+
+## Send production backend telemetry to Grafana Cloud
+
+The Render backend can export application traces and metrics directly to the Grafana Cloud OTLP gateway. This is a deliberately small initial deployment: it avoids operating a second collector service on the current Render footprint. Grafana recommends a Collector such as Grafana Alloy for production workloads that need buffering, retries, enrichment, or routing; revisit that architecture if LedgerFlow's traffic or reliability requirements grow.
+
+This production path is separate from the local Prometheus remote-write setup above. Do not reuse the local Prometheus metrics-write token. It also does not export application logs.
+
+### 1. Create a dedicated Grafana Cloud access token
+
+1. Open the LedgerFlow Grafana Cloud stack and navigate to **Connections → Add new connection → OpenTelemetry**, or open the stack's OpenTelemetry configuration.
+2. Copy the OTLP endpoint URL and the **OTLP Instance ID** shown on the OpenTelemetry card. Do not assume that the Instance ID is the same as the Prometheus remote-write username.
+3. Create a dedicated access policy token with only `metrics:write` and `traces:write` scopes. Do not grant log-write scope for this integration.
+4. Build the HTTP Basic authorization value from `<OTLP_INSTANCE_ID>:<ACCESS_POLICY_TOKEN>`, Base64-encoded, prefixed by `Basic `. Treat the resulting value as a secret. Never commit it or paste it into source control, chat, or an issue.
+
+Grafana Cloud documents the OTLP endpoint, instance ID, access-policy scopes, and Basic authentication format in its [OTLP ingestion guide](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/).
+
+### 2. Configure Render environment variables
+
+Add these values to the LedgerFlow backend service in Render. Use the exact OTLP endpoint and instance ID from the OpenTelemetry card for this stack; the regional endpoint must not be guessed from the Prometheus remote-write URL.
+
+| Variable | Value |
+|---|---|
+| `GRAFANA_CLOUD_OTLP_AUTHORIZATION` | Secret value: `Basic <BASE64(instance-id:token)>` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `<OTLP_ENDPOINT>/v1/traces` |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `<OTLP_ENDPOINT>/v1/metrics` |
+| `OTEL_TRACES_EXPORT_ENABLED` | `true` |
+| `OTEL_METRICS_EXPORT_ENABLED` | `true` |
+| `TRACING_SAMPLING_PROBABILITY` | `0.1` initially |
+| `OTEL_METRICS_EXPORT_INTERVAL` | `30s` |
+| `OTEL_SERVICE_NAME` | `ledgerflow` |
+
+The `<OTLP_ENDPOINT>` value is the base URL supplied by the OpenTelemetry card (normally ending in `/otlp`). Because the application uses signal-specific endpoint properties, append the full `/v1/traces` and `/v1/metrics` paths as shown.
+
+The application configuration reads the authorization header from `GRAFANA_CLOUD_OTLP_AUTHORIZATION` for both exporters. Export remains disabled by default in source; do not enable either flag until the endpoint and secret have been verified. Render environment variables are managed separately from Git and must never be added to `application.yaml` as literal credentials.
+
+### 3. Validate ingestion
+
+After a separately authorized deployment:
+
+1. Generate ordinary authenticated HTTP traffic in LedgerFlow, including a read-only dashboard/account request.
+2. Open Grafana Cloud Explore and select the Tempo data source. Search for service name `ledgerflow` and verify a recent HTTP trace.
+3. Inspect the trace for HTTP and JDBC spans. Use a transfer only when explicitly approved and only with test accounts; Kafka and Outbox spans can then be checked in the same trace if context propagation is present.
+4. Select the Prometheus/Mimir data source and query `http_server_requests_seconds_count` or search for the `ledgerflow_outbox_pending` metric. Metric names can be normalized by the OTLP ingestion pipeline, so use Grafana's metric browser if the exact exported name differs.
+5. Check exporter logs for authentication, DNS, TLS, or timeout errors, and review Grafana Cloud usage before increasing sampling.
+
+The initial trace sampling rate is 10% to limit volume. Do not raise it to 100% in production without reviewing the expected trace volume and plan limits. Metrics are exported every 30 seconds. This configuration exports metrics and traces only; raw application logs remain in Render stdout.
+
+### Security and cost guardrails
+
+- Use a dedicated, least-privilege token with only `metrics:write` and `traces:write`.
+- Store the Basic authorization value only as a protected Render secret/environment variable.
+- Never export account IDs, investor IDs, CPF/CNPJ, email addresses, transaction IDs, amounts, or raw event payloads as metric labels or span attributes.
+- Keep SQL literal sanitization enabled and do not enable bind-value capture.
+- Start with 10% trace sampling and monitor Grafana Cloud usage/retention before changing it.
+- If the token is exposed, revoke it in Grafana Cloud and replace the Render secret.
+- Do not configure the local Jaeger endpoint or `localhost:4318` on Render; those addresses are not reachable from the hosted backend.

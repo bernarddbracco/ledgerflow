@@ -28,11 +28,15 @@ management:
       export:
         otlp:
           endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+          headers:
+            Authorization: ${GRAFANA_CLOUD_OTLP_AUTHORIZATION:}
   otlp:
     metrics:
       export:
         enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
         url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+        headers:
+          Authorization: ${GRAFANA_CLOUD_OTLP_AUTHORIZATION:}
         step: ${OTEL_METRICS_EXPORT_INTERVAL:30s}
   observations:
     conventions: open-telemetry
