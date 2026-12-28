@@ -15,6 +15,7 @@ import {
 import { apiFetch } from '../api'
 import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
+import FixedIncomeCouponSchedule from './FixedIncomeCouponSchedule'
 
 type AssetClass =
   | 'FIXED_INCOME'
@@ -146,6 +147,9 @@ type InvestmentLot = {
   accrualStartDate: string | null
   maturityDate: string | null
   couponPaymentsPerYear: number | null
+  preFixedRatePercent: number | null
+  yieldDayBasis: 'BUSINESS_DAYS' | 'CALENDAR_DAYS' | null
+  yieldRateConvention: 'EXPONENTIAL' | 'LINEAR' | null
   dayCountConvention: string | null
   amortizationType: string | null
   purchaseTransactionId: string | null
@@ -361,6 +365,9 @@ export default function PortfolioWorkspace({
   const [fixedIncomeAccrualStartDate, setFixedIncomeAccrualStartDate] = useState('')
   const [fixedIncomeMaturity, setFixedIncomeMaturity] = useState('')
   const [fixedIncomeCouponFrequency, setFixedIncomeCouponFrequency] = useState('')
+  const [fixedIncomePreFixedRatePercent, setFixedIncomePreFixedRatePercent] = useState('')
+  const [fixedIncomeYieldDayBasis, setFixedIncomeYieldDayBasis] = useState<'BUSINESS_DAYS' | 'CALENDAR_DAYS' | ''>('')
+  const [fixedIncomeYieldRateConvention, setFixedIncomeYieldRateConvention] = useState<'EXPONENTIAL' | 'LINEAR' | ''>('')
   const [fixedIncomeDayCount, setFixedIncomeDayCount] = useState('')
   const [fixedIncomeAmortization, setFixedIncomeAmortization] = useState('')
 
@@ -778,6 +785,9 @@ export default function PortfolioWorkspace({
                 contractedRateUnit: fixedIncomeRateUnit || null, issueDate: fixedIncomeIssueDate || null,
                 accrualStartDate: fixedIncomeAccrualStartDate || null, maturityDate: fixedIncomeMaturity || null,
                 couponPaymentsPerYear: fixedIncomeCouponFrequency === '' ? null : Number(fixedIncomeCouponFrequency),
+                preFixedRatePercent: fixedIncomePreFixedRatePercent === '' ? null : fixedIncomePreFixedRatePercent,
+                yieldDayBasis: fixedIncomeYieldDayBasis || null,
+                yieldRateConvention: fixedIncomeYieldRateConvention || null,
                 dayCountConvention: fixedIncomeDayCount || null, amortizationType: fixedIncomeAmortization || null }
             : null,
         }),
@@ -791,7 +801,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       setFixedIncomeIndexer(''); setFixedIncomeRate(''); setFixedIncomeRateUnit('')
-      setFixedIncomeIssueDate(''); setFixedIncomeAccrualStartDate(''); setFixedIncomeMaturity(''); setFixedIncomeCouponFrequency(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
+      setFixedIncomeIssueDate(''); setFixedIncomeAccrualStartDate(''); setFixedIncomeMaturity(''); setFixedIncomeCouponFrequency(''); setFixedIncomePreFixedRatePercent(''); setFixedIncomeYieldDayBasis(''); setFixedIncomeYieldRateConvention(''); setFixedIncomeDayCount(''); setFixedIncomeAmortization('')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess('Investment transaction recorded successfully.')
       onSuccess('Investment transaction recorded successfully.')
@@ -829,6 +839,9 @@ export default function PortfolioWorkspace({
             accrualStartDate: editingLot.accrualStartDate || null,
             maturityDate: editingLot.maturityDate || null,
             couponPaymentsPerYear: editingLot.couponPaymentsPerYear,
+            preFixedRatePercent: editingLot.preFixedRatePercent,
+            yieldDayBasis: editingLot.yieldDayBasis,
+            yieldRateConvention: editingLot.yieldRateConvention,
             dayCountConvention: editingLot.dayCountConvention,
             amortizationType: editingLot.amortizationType,
           }),
@@ -1409,6 +1422,9 @@ export default function PortfolioWorkspace({
                         <Field label="Accrual start date (optional)"><input type="date" min={fixedIncomeIssueDate || undefined} max={fixedIncomeMaturity || undefined} className={inputClass} value={fixedIncomeAccrualStartDate} onChange={event => setFixedIncomeAccrualStartDate(event.target.value)} /></Field>
                         <Field label="Maturity date"><input type="date" min={tradeDate} className={inputClass} value={fixedIncomeMaturity} onChange={event => setFixedIncomeMaturity(event.target.value)} /></Field>
                         <Field label="Coupon payments per year"><select className={inputClass} value={fixedIncomeCouponFrequency} onChange={event => setFixedIncomeCouponFrequency(event.target.value)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select></Field>
+                        <Field label="Pre-fixed rate (%)"><input type="number" min="0" step="0.0000000001" className={inputClass} value={fixedIncomePreFixedRatePercent} onChange={event => setFixedIncomePreFixedRatePercent(event.target.value)} placeholder="e.g. 12.5" /></Field>
+                        <Field label="Yield day basis"><select className={inputClass} value={fixedIncomeYieldDayBasis} onChange={event => setFixedIncomeYieldDayBasis(event.target.value as typeof fixedIncomeYieldDayBasis)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select></Field>
+                        <Field label="Yield rate convention"><select className={inputClass} value={fixedIncomeYieldRateConvention} onChange={event => setFixedIncomeYieldRateConvention(event.target.value as typeof fixedIncomeYieldRateConvention)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select></Field>
                         <Field label="Day-count convention"><select className={inputClass} value={fixedIncomeDayCount} onChange={event => setFixedIncomeDayCount(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></Field>
                         <Field label="Amortization"><select className={inputClass} value={fixedIncomeAmortization} onChange={event => setFixedIncomeAmortization(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></Field>
                       </div>
@@ -1574,6 +1590,15 @@ export default function PortfolioWorkspace({
                     <Field label="Coupon payments per year">
                       <select className={inputClass} value={editingLot.couponPaymentsPerYear == null ? '' : String(editingLot.couponPaymentsPerYear)} onChange={event => setEditingLot(current => current ? { ...current, couponPaymentsPerYear: event.target.value === '' ? null : Number(event.target.value) } : current)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select>
                     </Field>
+                    <Field label="Pre-fixed rate (%)">
+                      <input type="number" min="0" step="0.0000000001" className={inputClass} value={editingLot.preFixedRatePercent ?? ''} onChange={event => setEditingLot(current => current ? { ...current, preFixedRatePercent: event.target.value === '' ? null : Number(event.target.value) } : current)} />
+                    </Field>
+                    <Field label="Yield day basis">
+                      <select className={inputClass} value={editingLot.yieldDayBasis ?? ''} onChange={event => setEditingLot(current => current ? { ...current, yieldDayBasis: event.target.value === '' ? null : event.target.value as 'BUSINESS_DAYS' | 'CALENDAR_DAYS' } : current)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select>
+                    </Field>
+                    <Field label="Yield rate convention">
+                      <select className={inputClass} value={editingLot.yieldRateConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, yieldRateConvention: event.target.value === '' ? null : event.target.value as 'EXPONENTIAL' | 'LINEAR' } : current)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select>
+                    </Field>
                     <Field label="Day-count convention">
                       <select className={inputClass} value={editingLot.dayCountConvention ?? ''} onChange={event => setEditingLot(current => current ? { ...current, dayCountConvention: event.target.value || null } : current)}>
                         <option value="">Not informed</option>
@@ -1596,6 +1621,7 @@ export default function PortfolioWorkspace({
                   </div>
                   <p className="mt-3 text-xs text-slate-500">Rate values are stored as entered. Choose the unit explicitly; no yield or valuation calculation is performed from these fields yet.</p>
                   <button disabled={submitting} className={buttonClass + ' mt-4'}>Save contract terms</button>
+                  <FixedIncomeCouponSchedule apiBaseUrl={apiBaseUrl} portfolioId={editingLot.portfolioId} lotId={editingLot.id} />
                 </form>
               )}
               <div className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
