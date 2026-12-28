@@ -28,6 +28,8 @@ services:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./observability/prometheus-alerts.yml:/etc/prometheus/alert-rules.yml:ro
       - prometheus_data:/prometheus
+    secrets:
+      - grafana_cloud_prometheus_token
     depends_on:
       - otel-collector
     ports:
@@ -51,3 +53,7 @@ services:
 volumes:
   prometheus_data:
   grafana_data:
+
+secrets:
+  grafana_cloud_prometheus_token:
+    file: ./secrets/grafana_cloud_prometheus_token
