@@ -138,7 +138,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       await loadIndices()
       onIndicesChanged()
       setSelectedIndexId(created.id)
-      setSuccess(`Index ${created.code} registered successfully.`)
+      setSuccess(t('Index {{code}} registered successfully.', { code: created.code }))
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to register index.')
     } finally {

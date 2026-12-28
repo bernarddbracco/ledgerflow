@@ -211,7 +211,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     const anchor = issueDate
     const accrualBoundary = accrualStartDate
     if (!anchor || !accrualBoundary || maturityDate <= anchor || maturityDate <= accrualBoundary) {
-      setError('Issue date and accrual start date must both be set before maturity to project periodic coupons.')
+      setError(t('Issue date and accrual start date must both be set before maturity to project periodic coupons.'))
       return
     }
     const interval = 12 / frequency
@@ -242,7 +242,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     }
     setCoupons(values)
     setError(null)
-    setMessage(`${values.length} future payment dates generated. Review the dates and principal amortization before saving.`)
+    setMessage(t('{{count}} future payment dates generated. Review the dates and principal amortization before saving.', { count: values.length }))
   }
 
   function updateCoupon(index: number, patch: Partial<Coupon>) {
@@ -311,7 +311,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       const saved = await response.json() as Coupon & { id: string }
       if (!response.ok) throw new Error((saved as unknown as { message?: string }).message || 'Unable to save payment.')
       setCoupons(current => current.map(item => item.id === saved.id ? { ...item, ...saved } : item))
-      setMessage(`Payment ${coupon.couponNumber} saved.`)
+      setMessage(t('Payment {{number}} saved.', { number: coupon.couponNumber }))
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save payment.') }
     finally { setSavingCouponId(null) }
   }

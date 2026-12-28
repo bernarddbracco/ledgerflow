@@ -889,7 +889,7 @@ export default function PortfolioWorkspace({
       setTransactionAuditEntries([])
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       const reportMessage = (correctionResult.report ?? []).join(' ')
-      setLocalSuccess('Investment transaction corrected. Calculation revision ' + correctionResult.calculationRevision + ': ' + reportMessage)
+      setLocalSuccess(t('Investment transaction corrected. Calculation revision {{revision}}: {{report}}', { revision: correctionResult.calculationRevision, report: reportMessage }))
       onSuccess(t("Investment transaction corrected and portfolio projections rebuilt."))
     } catch (submitError) {
       setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
@@ -1605,9 +1605,7 @@ export default function PortfolioWorkspace({
                 </table>
                 {!loadingLots && lots.length === 0 && <EmptyState text="No investment lots found for this portfolio." />}
               </div>
-              <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
-                Legacy lot-level terms are displayed only when present from historical records. New contractual terms and payment schedules are maintained on the bond master record.
-              </p>
+              <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">{t("Legacy lot-level terms are displayed only when present from historical records. New contractual terms and payment schedules are maintained on the bond master record.")}</p>
             </section>
             </>
           )}
@@ -1752,7 +1750,7 @@ export default function PortfolioWorkspace({
                         <Field label="Reason / source"><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? "Save correction" : "Record movement"}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
-                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.</p>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
                   </div>
                 </>

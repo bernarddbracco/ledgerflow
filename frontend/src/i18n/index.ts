@@ -288,7 +288,7 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Atomic database transaction": "Transação atômica no banco de dados",
     "Account locking": "Bloqueio de contas",
     "Idempotency protection against duplicate requests": "Proteção contra solicitações duplicadas por idempotência",
-    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "O backend é responsável por validar e executar a transferência. O frontend nunca altera diretamente os saldos das contas.",
+    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "O backend valida e executa a transferência. O frontend nunca altera diretamente os saldos das contas.",
     "How transfers work": "Como funcionam as transferências",
     "Enter your password": "Digite sua senha",
     "Search accounts or holders...": "Buscar contas ou titulares...",
@@ -389,7 +389,14 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Securities lending contract closed with an audit reason.": "Contrato de empréstimo de ativos encerrado com justificativa de auditoria.",
     "Securities lending contract closed.": "Contrato de empréstimo de ativos encerrado.",
     "Bond master data and payment schedule saved.": "Dados mestres do título e cronograma de pagamentos salvos.",
-    "Bond master data saved successfully.": "Dados mestres do título salvos com sucesso."
+    "Bond master data saved successfully.": "Dados mestres do título salvos com sucesso.",
+    "Every transfer is processed by the LedgerFlow API. The source account is debited and the destination account is credited within a single database transaction. If an operation fails, the backend rolls back the transaction.": "Toda transferência é processada pela API do LedgerFlow. A conta de origem é debitada e a conta de destino é creditada em uma única transação no banco de dados. Se a operação falhar, o backend desfaz a transação.",
+    "Legacy lot-level terms are displayed only when present from historical records. New contractual terms and payment schedules are maintained on the bond master record.": "Os termos antigos por lote são exibidos somente quando existem em registros históricos. Novos termos contratuais e cronogramas de pagamento são mantidos no cadastro mestre do título.",
+    "The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.": "O histórico de caixa começa na primeira movimentação registrada no livro-caixa. Se a carteira já possuía caixa antes da implantação, registre um aporte inicial ou ajuste com sinal para estabelecer o saldo.",
+    "Investment transaction corrected. Calculation revision {{revision}}: {{report}}": "Transação de investimento corrigida. Revisão de cálculo {{revision}}: {{report}}",
+    "{{count}} future payment dates generated. Review the dates and principal amortization before saving.": "{{count}} datas futuras de pagamento geradas. Revise as datas e a amortização do principal antes de salvar.",
+    "Payment {{number}} saved.": "Pagamento {{number}} salvo.",
+    "Index {{code}} registered successfully.": "Índice {{code}} cadastrado com sucesso."
   },
   "fr-FR": {
     "Language": "Langue",
@@ -675,7 +682,7 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Atomic database transaction": "Transaction atomique en base de données",
     "Account locking": "Verrouillage des comptes",
     "Idempotency protection against duplicate requests": "Protection contre les requêtes en double par idempotence",
-    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "Le backend est chargé de valider et d’exécuter le virement. Le frontend ne modifie jamais directement les soldes des comptes.",
+    "The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.": "Le backend valide et exécute le virement. Le frontend ne modifie jamais directement les soldes des comptes.",
     "How transfers work": "Fonctionnement des virements",
     "Enter your password": "Saisissez votre mot de passe",
     "Search accounts or holders...": "Rechercher des comptes ou titulaires...",
@@ -776,7 +783,14 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Securities lending contract closed with an audit reason.": "Contrat de prêt de titres clôturé avec un motif d’audit.",
     "Securities lending contract closed.": "Contrat de prêt de titres clôturé.",
     "Bond master data and payment schedule saved.": "Données de référence de l’obligation et échéancier enregistrés.",
-    "Bond master data saved successfully.": "Données de référence de l’obligation enregistrées avec succès."
+    "Bond master data saved successfully.": "Données de référence de l’obligation enregistrées avec succès.",
+    "Every transfer is processed by the LedgerFlow API. The source account is debited and the destination account is credited within a single database transaction. If an operation fails, the backend rolls back the transaction.": "Chaque virement est traité par l’API LedgerFlow. Le compte source est débité et le compte destinataire crédité dans une seule transaction de base de données. En cas d’échec, le backend annule la transaction.",
+    "Legacy lot-level terms are displayed only when present from historical records. New contractual terms and payment schedules are maintained on the bond master record.": "Les anciennes conditions au niveau des lots ne sont affichées que lorsqu’elles existent dans les données historiques. Les nouvelles conditions contractuelles et les échéanciers sont gérés dans le référentiel obligataire.",
+    "The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.": "L’historique de trésorerie commence au premier mouvement enregistré dans le grand livre. Si le portefeuille disposait déjà de liquidités auparavant, enregistrez un apport initial ou un ajustement signé pour établir ce solde.",
+    "Investment transaction corrected. Calculation revision {{revision}}: {{report}}": "Transaction d’investissement corrigée. Révision de calcul {{revision}} : {{report}}",
+    "{{count}} future payment dates generated. Review the dates and principal amortization before saving.": "{{count}} dates de paiement futures générées. Vérifiez les dates et l’amortissement du principal avant l’enregistrement.",
+    "Payment {{number}} saved.": "Paiement {{number}} enregistré.",
+    "Index {{code}} registered successfully.": "Indice {{code}} enregistré avec succès."
   }
 }
 

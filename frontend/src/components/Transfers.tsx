@@ -102,7 +102,7 @@ export default function Transfers({
     }
 
     if (sourceAccountId === destinationAccountId) {
-      setError('Source and destination accounts must be different.')
+      setError(t('Source and destination accounts must be different.'))
       return
     }
 
@@ -203,7 +203,7 @@ export default function Transfers({
         await onTransferSuccess()
       } catch {
         setSuccess(
-          'Transfer completed, but account balances could not be refreshed. Reload the page.',
+          t('Transfer completed, but account balances could not be refreshed. Reload the page.'),
         )
       }
     } catch (err) {
