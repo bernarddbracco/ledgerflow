@@ -132,10 +132,11 @@ public class BcbSgsODataAdapter {
 
     private List<JsonNode> fetchSeries(String code, LocalDate from) {
         String filter = seriesCodeField + " eq " + code + " and "
-                + referenceDateField + " ge " + from;
+                + referenceDateField + " ge " + from + " and "
+                + referenceDateField + " le " + LocalDate.now();
         URI next = URI.create(baseUrl + "/Valores?$format=json&$top=" + pageSize
                 + "&$orderby=" + referenceDateField + "%20desc"
-                + "&$filter=" + java.net.URLEncoder.encode(filter, java.nio.charset.StandardCharsets.UTF_8));
+                + "&$filter=" + org.springframework.web.util.UriUtils.encodeQueryParam(filter, java.nio.charset.StandardCharsets.UTF_8));
         java.util.ArrayList<JsonNode> records = new java.util.ArrayList<>();
         int pages = 0;
         boolean reachedOlderObservations = false;
