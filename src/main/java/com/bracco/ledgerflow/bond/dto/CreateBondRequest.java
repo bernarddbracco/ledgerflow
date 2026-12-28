@@ -32,6 +32,7 @@ public record CreateBondRequest(
         String dayCountConvention,
         String amortizationType,
         String amortizationBasis,
+        String businessDayConvention,
         @Valid List<BondCouponInput> coupons,
         UUID instrumentId
 ) {
