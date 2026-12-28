@@ -1,6 +1,6 @@
 UPDATE market_data_providers
 SET enabled = TRUE,
-    access_model = 'PUBLIC_DATASET',
+    access_model = 'LICENSE_OR_AUTHORIZED_FILE',
     updated_at = CURRENT_TIMESTAMP
 WHERE code = 'B3_COTAHIST';
 
