@@ -75,7 +75,8 @@ public class InstrumentService {
             var instrument = matched.get();
             checkIsinCompatible(instrument, data.isin());
             if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
-                    && !java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())) {
+                    && (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
+                    || !instrument.getNormalizedCode().equals(data.normalizedCode()))) {
                 throw new InstrumentAlreadyExistsException(data.code());
             }
             if (hasCode && data.assetClass() != AssetClass.FIXED_INCOME) {
@@ -146,6 +147,15 @@ public class InstrumentService {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
+        if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
+                && (data.assetClass() != AssetClass.FIXED_INCOME
+                || !instrument.getNormalizedCode().equals(data.normalizedCode())
+                || !java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate()))) {
+            throw new IllegalArgumentException("Bond code and maturity date are its identity and cannot be changed");
+        }
+        if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
+            throw new IllegalArgumentException("Fixed-income bonds require a maturity date");
+        }
         if (!instrument.getCurrency().equals(data.currency())
                 && (priceRepository.existsByInstrumentId(id) || transactionRepository.existsByInstrumentId(id))) {
             throw new IllegalArgumentException(
