@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "app.market-data.b3-cotahist.file-enabled", havingValue = "true")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnExpression("\${app.imports.scheduling-enabled:false} && \${app.market-data.b3-cotahist.file-enabled:false}")
 public class B3CotahistScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(B3CotahistScheduler.class);
