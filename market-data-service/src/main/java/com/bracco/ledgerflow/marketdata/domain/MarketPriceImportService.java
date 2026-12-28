@@ -13,14 +13,16 @@ public class MarketPriceImportService {
     private final MarketDataProviderRepository providers;
     private final MarketDataInstrumentRepository instruments;
     private final MarketPriceRepository prices;
+    private final MarketDataInstrumentIdentifierRepository identifiers;
     private final MarketDataOutboxService outbox;
 
     public MarketPriceImportService(MarketDataProviderRepository providers,
             MarketDataInstrumentRepository instruments, MarketPriceRepository prices,
-            MarketDataOutboxService outbox) {
+            MarketDataInstrumentIdentifierRepository identifiers, MarketDataOutboxService outbox) {
         this.providers = providers;
         this.instruments = instruments;
         this.prices = prices;
+        this.identifiers = identifiers;
         this.outbox = outbox;
     }
 
@@ -58,14 +60,19 @@ public class MarketPriceImportService {
     }
 
     private void publishPriceEvent(MarketDataInstrument instrument, MarketPrice price, String changeType) {
+        var providerIdentifier = identifiers.findFirstByInstrument_IdAndProviderCode(
+                instrument.getId(), price.getProviderCode());
         outbox.record("market.price.updated", "MarketDataInstrument", instrument.getId().toString(),
                 Map.ofEntries(
                         Map.entry("changeType", changeType),
                         Map.entry("instrumentId", instrument.getId()),
+                        Map.entry("marketDataInstrumentId", instrument.getId()),
                         Map.entry("canonicalKey", instrument.getCanonicalKey()),
                         Map.entry("instrumentType", instrument.getInstrumentType()),
                         Map.entry("instrumentName", instrument.getName()),
                         Map.entry("providerCode", price.getProviderCode()),
+                        Map.entry("providerIdentifier", providerIdentifier.map(MarketDataInstrumentIdentifier::getExternalIdentifier).orElse("")),
+                        Map.entry("identifierType", providerIdentifier.map(MarketDataInstrumentIdentifier::getIdentifierType).orElse("")),
                         Map.entry("sourceRecordKey", price.getSourceRecordKey()),
                         Map.entry("price", price.getPrice()),
                         Map.entry("currency", price.getCurrency()),
