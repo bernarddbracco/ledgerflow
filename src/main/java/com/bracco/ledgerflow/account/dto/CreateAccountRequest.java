@@ -23,7 +23,7 @@ public record CreateAccountRequest(
         @DecimalMin("0.00")
         BigDecimal initialBalance,
 
-        @NotNull UUID institutionId,
+        UUID institutionId,
 
         @NotBlank @Size(min = 3, max = 3) String currency,
 
