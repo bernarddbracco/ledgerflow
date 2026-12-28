@@ -94,6 +94,40 @@ public class BondService {
         return get(code, request.maturityDate());
     }
 
+    @Transactional
+    public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request) {
+        BondResponse current = get(code, maturityDate);
+        if (!current.instrument().getCode().equalsIgnoreCase(request.code())
+                || !maturityDate.equals(request.maturityDate())) {
+            throw new IllegalArgumentException("Bond code and maturity date identify the bond and cannot be changed");
+        }
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                request.indexer(), request.contractedRate(),
+                request.contractedRateUnit() == null || request.contractedRateUnit().isBlank()
+                        ? null : ContractedRateUnit.valueOf(request.contractedRateUnit()),
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), request.preFixedRatePercent(),
+                request.yieldDayBasis(), request.yieldRateConvention(),
+                request.dayCountConvention(), request.amortizationType());
+        terms.validate(maturityDate);
+        instrumentService.update(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
+                request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null);
+        jdbc.update("""
+                UPDATE public.bonds
+                SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
+                    accrual_start_date = ?, coupon_payments_per_year = ?, pre_fixed_rate_percent = ?,
+                    yield_day_basis = ?, yield_rate_convention = ?, day_count_convention = ?,
+                    amortization_type = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE code = ? AND maturity_date = ?
+                """,
+                terms.normalizedIndexer(), request.contractedRate(),
+                terms.contractedRateUnit() == null ? null : terms.contractedRateUnit().name(),
+                request.issueDate(), request.accrualStartDate(), request.couponPaymentsPerYear(),
+                request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
+                terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(), code, maturityDate);
+        return get(code, maturityDate);
+    }
+
     @Transactional(readOnly = true)
     public List<BondResponse> list() {
         List<Object[]> rows = jdbc.query("""
