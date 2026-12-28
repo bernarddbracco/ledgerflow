@@ -171,8 +171,8 @@ class PortfolioCashLedgerAccountIntegrationTest {
 
     private FinancialInstitution createInstitution() {
         return institutions.findByCatalogKey("OTHER")
-                .orElseGet(() -> institutions.saveAndFlush(new FinancialInstitution(
-                        "OTHER", null, null, "Other", "Other institution", false, "INTERNAL", null)));
+                .orElseThrow(() -> new AssertionError(
+                        "Liquibase must provision the OTHER financial institution"));
     }
 
     private Account createAccount(User owner, FinancialInstitution institution, String currency) {
