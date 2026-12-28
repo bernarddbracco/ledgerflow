@@ -70,9 +70,10 @@ public class BondController {
 
     @GetMapping("/{code}/{maturityDate}/schedule")
     public List<AdjustedBondCouponResponse> adjustedSchedule(@PathVariable String code, @PathVariable LocalDate maturityDate,
-            @RequestParam UUID portfolioId, @AuthenticationPrincipal Object principal) {
+            @RequestParam UUID portfolioId, @RequestParam(required = false) String businessDayConvention,
+            @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return calendarService.adjustedSchedule(code.trim().toUpperCase(), maturityDate, portfolioId, owner.getId());
+        return calendarService.adjustedSchedule(code.trim().toUpperCase(), maturityDate, portfolioId, owner.getId(), businessDayConvention);
     }
 
     @PutMapping("/{code}/{maturityDate}/coupons/{couponId}")
