@@ -194,6 +194,10 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   }, [apiBaseUrl, bondPath, calendarPortfolioId, coupons.length, businessDayConvention])
 
   function generateSchedule() {
+    if (!issueDate || !accrualStartDate) {
+      setError('Set both the issue date and accrual start date before generating the payment schedule.')
+      return
+    }
     if (!maturityDate) { setError('Set the maturity date before generating the payment schedule.'); return }
     const frequency = couponFrequency === '' ? null : Number(couponFrequency)
     if (frequency === null) { setError('Select coupon payments per year before generating the schedule.'); return }
