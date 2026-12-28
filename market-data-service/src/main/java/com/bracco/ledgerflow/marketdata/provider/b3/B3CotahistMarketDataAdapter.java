@@ -73,7 +73,7 @@ public class B3CotahistMarketDataAdapter {
     }
 
     private B3CotahistImportResult importArchive(String fileName, String importType,
-            String requestedBy, Map<String, String> parameters, Set<String> tickers) {
+            String requestedBy, Map<String, Object> parameters, Set<String> tickers) {
         UUID runId = importRuns.start(PROVIDER, importType, parameters, requestedBy);
         long[] counters = new long[4]; // inserted, updated, skipped, failed
         try {
