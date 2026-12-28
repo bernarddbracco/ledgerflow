@@ -181,6 +181,11 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (couponFrequency !== '' && coupons.length === 0
+      && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
+      setError('Generate and review the expected payment schedule before saving this Bond.')
+      return
+    }
     setSubmitting(true); setError(null); setMessage(null)
     try {
       const payload = {
