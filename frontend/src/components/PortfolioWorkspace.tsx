@@ -772,9 +772,9 @@ export default function PortfolioWorkspace({
       })
       resetInstrumentForm()
       await Promise.all([loadInstruments(), loadPositions()])
-      onSuccess(remove ? 'Portfolio alias removed.' : 'Portfolio alias saved.')
+      onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save portfolio alias.')
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
     } finally {
       setSubmitting(false)
     }
@@ -959,9 +959,9 @@ export default function PortfolioWorkspace({
       })
       setEditingAlias(null)
       await Promise.all([loadPositions(), loadInstruments()])
-      onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
+      onSuccess(remove ? 'Portfolio alias removed.' : 'Portfolio alias saved.')
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save portfolio alias.')
     } finally {
       setSubmitting(false)
     }
@@ -1363,9 +1363,9 @@ export default function PortfolioWorkspace({
                   {editingInstrumentId ? (
                     <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
                       <Field label="Code"><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
-                      <Field label="Portfolio alias"><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
+                      <Field label="Personal name"><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                       <p className="text-xs text-slate-500">This name applies to your views of the instrument. The official name and code remain unchanged.</p>
-                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>Save portfolio alias</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>Clear portfolio alias</button></div>
+                      <div className="flex flex-wrap gap-2"><button disabled={submitting || !personalNameDraft.trim()} className={buttonClass}>Save personal name</button><button type="button" disabled={submitting} onClick={() => void savePersonalName(true)} className={secondaryButtonClass}>Clear personal name</button></div>
                     </form>
                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                     <div className="grid grid-cols-2 gap-3">
@@ -1521,9 +1521,9 @@ export default function PortfolioWorkspace({
               </div>
               {editingAlias && (
                 <form className="flex flex-wrap items-end gap-3 border-b border-blue-100 bg-blue-50/50 px-5 py-4" onSubmit={event => { event.preventDefault(); void saveAlias() }}>
-                  <Field label="Personal name"><input required maxLength={150} className={inputClass} value={editingAlias.alias} onChange={event => setEditingAlias({ ...editingAlias, alias: event.target.value })} /></Field>
-                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>Save personal name</button>
-                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>Clear personal name</button>
+                  <Field label="Portfolio alias"><input required maxLength={150} className={inputClass} value={editingAlias.alias} onChange={event => setEditingAlias({ ...editingAlias, alias: event.target.value })} /></Field>
+                  <button disabled={submitting || !editingAlias.alias.trim()} className={buttonClass}>Save portfolio alias</button>
+                  <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => void saveAlias(true)}>Clear portfolio alias</button>
                   <button type="button" className={secondaryButtonClass} onClick={() => setEditingAlias(null)}>Cancel</button>
                 </form>
               )}
