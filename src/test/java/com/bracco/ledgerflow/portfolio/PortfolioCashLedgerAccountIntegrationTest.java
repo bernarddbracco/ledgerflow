@@ -60,10 +60,17 @@ class PortfolioCashLedgerAccountIntegrationTest {
                         "BRL", new BigDecimal("25.00"), "Portfolio withdrawal", "Transfer out",
                         null, null, destination.getId()));
 
-        assertThat(contribution.sourceAccountId()).isEqualTo(source.getId());
-        assertThat(contribution.destinationAccountId()).isNull();
-        assertThat(withdrawal.sourceAccountId()).isNull();
-        assertThat(withdrawal.destinationAccountId()).isEqualTo(destination.getId());
+        var storedEntries = cashLedger.getEntries(portfolio.getId(), owner.getId(), "BRL");
+        assertThat(storedEntries).filteredOn(entry -> entry.id().equals(contribution.id()))
+                .singleElement().satisfies(entry -> {
+                    assertThat(entry.sourceAccountId()).isEqualTo(source.getId());
+                    assertThat(entry.destinationAccountId()).isNull();
+                });
+        assertThat(storedEntries).filteredOn(entry -> entry.id().equals(withdrawal.id()))
+                .singleElement().satisfies(entry -> {
+                    assertThat(entry.sourceAccountId()).isNull();
+                    assertThat(entry.destinationAccountId()).isEqualTo(destination.getId());
+                });
     }
 
     @Test
