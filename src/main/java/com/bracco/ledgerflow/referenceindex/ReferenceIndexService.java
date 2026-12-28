@@ -159,7 +159,8 @@ public class ReferenceIndexService {
                 rs.getObject("reference_date", java.time.LocalDate.class),
                 rs.getObject("publication_date", java.time.LocalDate.class),
                 rs.getBigDecimal("value"), rs.getBigDecimal("daily_variation"),
-                (Integer) rs.getObject("period_business_days"), rs.getString("source"),
+                rs.getObject("period_business_days") == null ? null
+                        : ((Number) rs.getObject("period_business_days")).intValue(), rs.getString("source"),
                 rs.getTimestamp("created_at").toInstant());
     }
 }
