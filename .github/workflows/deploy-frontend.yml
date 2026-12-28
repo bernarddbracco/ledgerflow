@@ -18,10 +18,10 @@ concurrency:
 
 jobs:
   deploy-frontend:
-    name: Wait for backend and deploy frontend
+    name: Deploy backend, then frontend
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
@@ -31,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Wait for the matching Render backend deployment
+      - name: Deploy backend to Render and wait until live
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: srv-dclsq0uq1p3s73ca5jr0
@@ -39,44 +39,64 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ -z "${RENDER_API_KEY:-}" ]]; then
-            echo "::error::Missing GitHub Actions secret RENDER_API_KEY. Add a Render API key with Deploys: Read permission before enabling production frontend deployments."
+          if [[ -z "$RENDER_API_KEY" ]]; then
+            echo "::error::Missing GitHub Actions secret RENDER_API_KEY. Add a Render API key with Deploys: Read and Deploys: Run permissions."
             exit 1
           fi
 
-          echo "Waiting for Render to deploy commit ${EXPECTED_COMMIT}..."
+          api="https://api.render.com/v1/services/$RENDER_SERVICE_ID"
+          auth_header="Authorization: Bearer $RENDER_API_KEY"
+
+          service="$(curl --fail-with-body --silent --show-error \
+            --header "$auth_header" \
+            --header "Accept: application/json" \
+            "$api")"
+
+          auto_deploy="$(jq -r '.autoDeployTrigger // (if .autoDeploy == "no" then "off" else "commit" end)' <<< "$service")"
+          if [[ "$auto_deploy" != "off" ]]; then
+            echo "::error::Render Auto-Deploy must be Off before this workflow can take control. Current setting: $auto_deploy. Disable Auto-Deploy for the LedgerFlow service in Render."
+            exit 1
+          fi
+
+          echo "Triggering Render deployment for validated commit $EXPECTED_COMMIT..."
+          deploy="$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "$auth_header" \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --data "{\"commitId\":\"$EXPECTED_COMMIT\"}" \
+            "$api/deploys")"
+
+          deploy_id="$(jq -r '.id // empty' <<< "$deploy")"
+          if [[ -z "$deploy_id" ]]; then
+            echo "::error::Render did not return a deployment ID."
+            exit 1
+          fi
+
+          echo "Waiting for Render deploy $deploy_id..."
           for attempt in $(seq 1 60); do
-            deploys="$(curl --fail-with-body --silent --show-error \
+            current="$(curl --fail-with-body --silent --show-error \
               --retry 2 --retry-all-errors --retry-delay 5 \
-              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "$auth_header" \
               --header "Accept: application/json" \
-              "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys?limit=20")"
+              "$api/deploys/$deploy_id")"
 
-            matching_deploy="$(jq -c --arg sha "${EXPECTED_COMMIT}" \
-              '[.[] | .deploy | select(.commit.id == $sha)] | first // empty' \
-              <<< "${deploys}")"
+            status="$(jq -r '.status' <<< "$current")"
+            echo "Render deploy status: $status"
 
-            if [[ -n "${matching_deploy}" ]]; then
-              status="$(jq -r '.status' <<< "${matching_deploy}")"
-              deploy_id="$(jq -r '.id' <<< "${matching_deploy}")"
-              echo "Render deploy ${deploy_id} status: ${status}"
+            case "$status" in
+              live)
+                echo "Backend commit $EXPECTED_COMMIT is live."
+                break
+                ;;
+              build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
+                echo "::error::Render deployment $deploy_id ended with status $status. Frontend deployment will not run."
+                exit 1
+                ;;
+            esac
 
-              case "${status}" in
-                live)
-                  echo "The backend deployment for the expected commit is live."
-                  break
-                  ;;
-                build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
-                  echo "::error::Render deployment ${deploy_id} ended with status ${status}. Frontend deployment will not run."
-                  exit 1
-                  ;;
-              esac
-            else
-              echo "No Render deployment for the expected commit yet (attempt ${attempt}/60)."
-            fi
-
-            if [[ "${attempt}" -eq 60 ]]; then
-              echo "::error::Timed out waiting for Render to deploy commit ${EXPECTED_COMMIT}. Frontend deployment will not run."
+            if [[ "$attempt" -eq 60 ]]; then
+              echo "::error::Timed out waiting for Render deployment $deploy_id. Frontend deployment will not run."
               exit 1
             fi
             sleep 30
