@@ -2,7 +2,9 @@ package com.bracco.ledgerflow.marketdata.api;
 
 import com.bracco.ledgerflow.marketdata.provider.bcb.BcbSgsODataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.b3.B3CotahistMarketDataAdapter;
-import java.time.LocalDate;
+import java.io.IOException;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import com.bracco.ledgerflow.marketdata.provider.bls.BlsCpiMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.cvm.CvmMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.tesouro.TreasuryDirectMarketDataAdapter;
@@ -77,22 +79,17 @@ public class MarketDataImportController {
         return ResponseEntity.ok(blsCpi.importLatestTenYears("manual-api"));
     }
 
-    @PostMapping("/b3-cotahist")
+    @PostMapping(value = "/b3-cotahist", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> importB3Cotahist(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
-            @RequestParam(required = false) Integer year) {
+            @RequestParam("file") MultipartFile file) throws IOException {
         authorize(providedToken);
-        return ResponseEntity.ok(b3Cotahist.importYear(
-                year == null ? LocalDate.now().getYear() : year, "manual-api"));
-    }
-
-    @PostMapping("/b3-cotahist/daily")
-    public ResponseEntity<?> importB3CotahistDaily(
-            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
-            @RequestParam(required = false) LocalDate date) {
-        authorize(providedToken);
-        return ResponseEntity.ok(b3Cotahist.importDaily(
-                date == null ? LocalDate.now() : date, "manual-api"));
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("An authorized COTAHIST TXT or ZIP file is required");
+        }
+        try (var input = file.getInputStream()) {
+            return ResponseEntity.ok(b3Cotahist.importFile(input, file.getOriginalFilename(), "manual-api"));
+        }
     }
 
     private void authorize(String providedToken) {
