@@ -209,8 +209,7 @@ export default function Transfers({
     } catch (err) {
       setIsRecoveredRequest(true)
       setError(
-        err instanceof Error
-          ? err.message
+        err instanceof Error ? t(err.message)
           : 'An unexpected error occurred.',
       )
     } finally {

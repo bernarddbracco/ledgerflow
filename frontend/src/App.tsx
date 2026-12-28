@@ -186,8 +186,7 @@ function LoginScreen({
       onAuthenticated()
     } catch (loginError) {
       setError(
-        loginError instanceof Error
-          ? loginError.message
+        loginError instanceof Error ? t(loginError.message)
           : 'Unable to sign in. Please try again.',
       )
     } finally {
@@ -363,7 +362,7 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
       const data = await response.json() as { message?: string }
       setSuccess(data.message || 'If a verified account exists, a reset link has been sent.')
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to request password reset.')
+      setError(requestError instanceof Error ? t(requestError.message) : 'Unable to request password reset.')
     } finally {
       setSubmitting(false)
     }
@@ -420,7 +419,7 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
       setPassword('')
       setConfirmPassword('')
     } catch (resetError) {
-      setError(resetError instanceof Error ? resetError.message : 'Unable to reset password.')
+      setError(resetError instanceof Error ? t(resetError.message) : 'Unable to reset password.')
     } finally {
       setSubmitting(false)
     }
@@ -482,7 +481,7 @@ function PasswordSettings() {
       setNewPassword('')
       setConfirmPassword('')
     } catch (changeError) {
-      setError(changeError instanceof Error ? changeError.message : 'Unable to change password.')
+      setError(changeError instanceof Error ? t(changeError.message) : 'Unable to change password.')
     } finally {
       setSubmitting(false)
     }
@@ -539,7 +538,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
       setSuccess(data.message || 'Registration received. Check your email.')
       setPassword('')
     } catch (registerError) {
-      setError(registerError instanceof Error ? registerError.message : 'Unable to create account.')
+      setError(registerError instanceof Error ? t(registerError.message) : 'Unable to create account.')
     } finally {
       setSubmitting(false)
     }
@@ -614,7 +613,7 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
               const data = await response.json() as { message?: string }
               setSuccess(data.message || 'If an unverified account exists, a verification email has been sent.')
             } catch (resendError) {
-              setError(resendError instanceof Error ? resendError.message : 'Unable to resend verification email.')
+              setError(resendError instanceof Error ? t(resendError.message) : 'Unable to resend verification email.')
             } finally {
               setSubmitting(false)
             }
@@ -743,8 +742,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       const data: Account[] = await response.json()
       setAccounts(data)
     } catch (error) {
-      const message = error instanceof Error
-        ? error.message
+      const message = error instanceof Error ? t(error.message)
         : 'An unexpected error occurred.'
 
       setAccountsError(message)
@@ -781,8 +779,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setCurrentPage(data.number ?? page)
     } catch (error) {
       setTransactionsError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     } finally {
@@ -812,8 +809,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setDashboardTransfers(data.content ?? [])
     } catch (error) {
       setDashboardTransactionsError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     }
@@ -828,7 +824,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     refreshAccounts().catch(() => undefined)
-    refreshInstitutions().catch(error => setCreateAccountError(error instanceof Error ? error.message : 'Unable to load institutions.'))
+    refreshInstitutions().catch(error => setCreateAccountError(error instanceof Error ? t(error.message) : 'Unable to load institutions.'))
     refreshTransactionData()
   }, [refreshAccounts, refreshInstitutions, refreshTransactionData])
 
@@ -957,8 +953,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setSuccessMessage('Account created successfully.')
     } catch (error) {
       setCreateAccountError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     } finally {

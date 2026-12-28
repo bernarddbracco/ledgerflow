@@ -163,7 +163,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           amortizationPercent: Number(item.amortizationPercent), interestReincorporated: item.interestReincorporated,
         })))
       })
-      .catch(loadError => { if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load bond.') })
+      .catch(loadError => { if (active) setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load bond.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [apiBaseUrl, bondPath, initialInstrument])
@@ -191,7 +191,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         if (!response.ok) throw new Error((data as unknown as { message?: string }).message || 'Unable to calculate adjusted dates.')
         return data
       }).then(data => { if (active) { setAdjustedSchedule(data); setCalendarError(null) } })
-      .catch(loadError => { if (active) { setAdjustedSchedule([]); setCalendarError(loadError instanceof Error ? loadError.message : 'Unable to calculate adjusted dates.') } })
+      .catch(loadError => { if (active) { setAdjustedSchedule([]); setCalendarError(loadError instanceof Error ? t(loadError.message) : 'Unable to calculate adjusted dates.') } })
     return () => { active = false }
   }, [apiBaseUrl, bondPath, calendarPortfolioId, coupons.length, businessDayConvention])
 
@@ -293,7 +293,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     } catch (submitError) {
       setError(submitError instanceof TypeError && submitError.message === 'Failed to fetch'
         ? 'Could not reach the LedgerFlow API. Check your connection and try again. If the problem persists, the API or application proxy may be unavailable.'
-        : submitError instanceof Error ? submitError.message : 'Unable to save bond.')
+        : submitError instanceof Error ? t(submitError.message) : 'Unable to save bond.')
     } finally { setSubmitting(false) }
   }
 
@@ -312,7 +312,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       if (!response.ok) throw new Error((saved as unknown as { message?: string }).message || 'Unable to save payment.')
       setCoupons(current => current.map(item => item.id === saved.id ? { ...item, ...saved } : item))
       setMessage(t('Payment {{number}} saved.', { number: coupon.couponNumber }))
-    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save payment.') }
+    } catch (saveError) { setError(saveError instanceof Error ? t(saveError.message) : 'Unable to save payment.') }
     finally { setSavingCouponId(null) }
   }
 
@@ -323,7 +323,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       const response = await apiFetch(apiBaseUrl + `${bondPath}/coupons/${coupon.id}/audit`)
       if (!response.ok) throw new Error(`Unable to load audit history (HTTP ${response.status})`)
       setAudit(await response.json() as AuditEntry[])
-    } catch (auditError) { setError(auditError instanceof Error ? auditError.message : 'Unable to load audit history.') }
+    } catch (auditError) { setError(auditError instanceof Error ? t(auditError.message) : 'Unable to load audit history.') }
   }
 
   return (

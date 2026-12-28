@@ -91,7 +91,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       setIndices(data)
       setSelectedIndexId(current => data.some(item => item.id === current) ? current : data[0]?.id ?? '')
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load reference indices.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load reference indices.')
     } finally {
       setLoading(false)
     }
@@ -105,7 +105,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
     try {
       setObservations(await request<Observation[]>(`/api/reference-indices/${indexId}/observations`))
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load index observations.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load index observations.')
     }
   }, [request])
 
@@ -140,7 +140,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       setSelectedIndexId(created.id)
       setSuccess(t('Index {{code}} registered successfully.', { code: created.code }))
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to register index.')
+      setError(submitError instanceof Error ? t(submitError.message) : 'Unable to register index.')
     } finally {
       setSubmitting(false)
     }
@@ -170,7 +170,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       await loadObservations(selectedIndex.id)
       setSuccess(t("Index observation saved. The daily variation was stored separately from the official value."))
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to save index observation.')
+      setError(submitError instanceof Error ? t(submitError.message) : 'Unable to save index observation.')
     } finally {
       setSubmitting(false)
     }

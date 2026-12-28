@@ -420,7 +420,7 @@ export default function PortfolioWorkspace({
       )
       setTransactions(page.content ?? [])
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load investment transactions.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load investment transactions.')
     } finally {
       setLoadingTransactions(false)
     }
@@ -438,7 +438,7 @@ export default function PortfolioWorkspace({
       )
       setPositions(data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio positions.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load portfolio positions.')
     } finally {
       setLoadingPositions(false)
     }
@@ -456,7 +456,7 @@ export default function PortfolioWorkspace({
       )
       setLots(data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load investment lots.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load investment lots.')
     } finally {
       setLoadingLots(false)
     }
@@ -479,7 +479,7 @@ export default function PortfolioWorkspace({
       )
       setPrices(page.content ?? [])
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load instrument prices.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load instrument prices.')
     } finally {
       setLoadingPrices(false)
     }
@@ -493,7 +493,7 @@ export default function PortfolioWorkspace({
     try {
       setPersonalPrices(await request<PersonalPrice[]>(portfolioRoute('personalPrices', { instrumentId: selectedInstrumentId })))
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load personal prices.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load personal prices.')
     }
   }, [request, selectedInstrumentId])
 
@@ -511,7 +511,7 @@ export default function PortfolioWorkspace({
       setCashEntries(entries)
       setCashSnapshots(snapshots)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load cash history.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load cash history.')
     }
   }, [request, selectedPortfolioId, cashCurrency])
 
@@ -526,7 +526,7 @@ export default function PortfolioWorkspace({
       )
       setLendingContracts(contracts)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load securities lending contracts.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load securities lending contracts.')
     }
   }, [request, selectedPortfolioId])
 
@@ -536,7 +536,7 @@ export default function PortfolioWorkspace({
     try {
       await Promise.all([loadPortfolios(), loadInvestors(), loadInstruments(), loadAccounts()])
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load portfolio workspace.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load portfolio workspace.')
     } finally {
       setLoading(false)
     }
@@ -658,7 +658,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Portfolio created."))
       onSuccess(t("Portfolio created successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create portfolio.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create portfolio.')
     } finally {
       setSubmitting(false)
     }
@@ -689,7 +689,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Investor created. The document number is masked in API responses."))
       onSuccess(t("Investor created successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to create investor.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create investor.')
     } finally {
       setSubmitting(false)
     }
@@ -754,7 +754,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(message)
       onSuccess(message)
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save instrument.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to save instrument.')
     } finally {
       setSubmitting(false)
     }
@@ -776,7 +776,7 @@ export default function PortfolioWorkspace({
       await Promise.all([loadInstruments(), loadPositions()])
       onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to save personal name.')
     } finally {
       setSubmitting(false)
     }
@@ -793,7 +793,7 @@ export default function PortfolioWorkspace({
       await loadInstruments()
       onSuccess(t("Instrument removed from the active catalog."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to remove instrument.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to remove instrument.')
     } finally {
       setSubmitting(false)
     }
@@ -824,7 +824,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Investment transaction recorded successfully."))
       onSuccess(t("Investment transaction recorded successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record investment transaction.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to record investment transaction.')
     } finally { setSubmitting(false) }
   }
 
@@ -892,7 +892,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t('Investment transaction corrected. Calculation revision {{revision}}: {{report}}', { revision: correctionResult.calculationRevision, report: reportMessage }))
       onSuccess(t("Investment transaction corrected and portfolio projections rebuilt."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to correct investment transaction.')
     } finally {
       setSubmitting(false)
     }
@@ -914,7 +914,7 @@ export default function PortfolioWorkspace({
       const entries = await request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`)
       setTransactionAuditEntries(entries)
     } catch (auditError) {
-      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load transaction audit history.')
+      setFormError(auditError instanceof Error ? t(auditError.message) : 'Unable to load transaction audit history.')
     }
   }
 
@@ -941,7 +941,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Personal price recorded. Shared prices remain unchanged."))
       onSuccess(t("Personal price recorded successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record personal price.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to record personal price.')
     } finally {
       setSubmitting(false)
     }
@@ -963,7 +963,7 @@ export default function PortfolioWorkspace({
       await Promise.all([loadPositions(), loadInstruments()])
       onSuccess(remove ? 'Personal name removed.' : 'Personal name saved.')
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save personal name.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to save personal name.')
     } finally {
       setSubmitting(false)
     }
@@ -1018,7 +1018,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Cash movement recorded. Daily cash balances were recalculated."))
       onSuccess(t("Cash ledger movement recorded successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record cash movement.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to record cash movement.')
     } finally {
       setSubmitting(false)
     }
@@ -1041,7 +1041,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Cash entry reversed with a new compensating ledger record. Original history was preserved."))
       onSuccess(t("Cash ledger entry reversed successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to reverse cash entry.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to reverse cash entry.')
     } finally {
       setSubmitting(false)
     }
@@ -1084,7 +1084,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Securities lending contract recorded."))
       onSuccess(t("Securities lending contract recorded."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record securities lending contract.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to record securities lending contract.')
     } finally {
       setSubmitting(false)
     }
@@ -1107,7 +1107,7 @@ export default function PortfolioWorkspace({
       setLocalSuccess(t("Securities lending contract closed with an audit reason."))
       onSuccess(t("Securities lending contract closed."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Unable to close securities lending contract.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to close securities lending contract.')
     } finally {
       setSubmitting(false)
     }
@@ -1119,7 +1119,7 @@ export default function PortfolioWorkspace({
       const entries = await request<PriceAuditEntry[]>('/api/instruments/' + item.instrumentId + '/prices/' + item.id + '/audit')
       setPriceAuditEntries(entries)
     } catch (auditError) {
-      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load price audit history.')
+      setFormError(auditError instanceof Error ? t(auditError.message) : 'Unable to load price audit history.')
     }
   }
 
@@ -1241,7 +1241,7 @@ export default function PortfolioWorkspace({
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? e.message : "Unable to update portfolio country.") } }}><option value="" disabled>{t("Set country")}</option><option value="BR">{t("BR · Brazil")}</option><option value="US">{t("US · United States")}</option><option value="GB">{t("GB · United Kingdom")}</option><option value="DE">{t("DE · Germany")}</option><option value="FR">{t("FR · France")}</option><option value="CH">{t("CH · Switzerland")}</option><option value="JP">{t("JP · Japan")}</option><option value="CA">{t("CA · Canada")}</option><option value="MX">{t("MX · Mexico")}</option><option value="AU">{t("AU · Australia")}</option><option value="NZ">{t("NZ · New Zealand")}</option></select></td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? t(e.message) : "Unable to update portfolio country.") } }}><option value="" disabled>{t("Set country")}</option><option value="BR">{t("BR · Brazil")}</option><option value="US">{t("US · United States")}</option><option value="GB">{t("GB · United Kingdom")}</option><option value="DE">{t("DE · Germany")}</option><option value="FR">{t("FR · France")}</option><option value="CH">{t("CH · Switzerland")}</option><option value="JP">{t("JP · Japan")}</option><option value="CA">{t("CA · Canada")}</option><option value="MX">{t("MX · Mexico")}</option><option value="AU">{t("AU · Australia")}</option><option value="NZ">{t("NZ · New Zealand")}</option></select></td><td className="px-5 py-4">{item.status}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
