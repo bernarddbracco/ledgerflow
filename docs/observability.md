@@ -58,7 +58,8 @@ If the backend itself runs inside Docker Compose, use `http://otel-collector:431
 3. Open Jaeger, select service `ledgerflow`, and inspect a trace.
 4. Expand spans to see the HTTP request and database query boundaries.
 5. Open Prometheus and query `ledgerflow_outbox_pending`.
-6. In Grafana, use the provisioned Prometheus and Jaeger data sources to explore metrics and traces.
+6. In Grafana, open the provisioned **LedgerFlow — Operational Overview** dashboard and use the Prometheus and Jaeger data sources to explore metrics and traces.
+7. In Prometheus, open **Alerts** to inspect the local Outbox backlog, publication failure, and Collector availability rules.
 
 ## What is instrumented
 
@@ -69,7 +70,7 @@ If the backend itself runs inside Docker Compose, use `http://otel-collector:431
 - Outbox batch publication spans, with Kafka destination as a bounded attribute.
 - Outbox publication success/failure counters and pending count through `ledgerflow.outbox.publish.success`, `ledgerflow.outbox.publish.failure`, and `ledgerflow.outbox.pending`.
 
-Metric names exported through the Collector may be normalized by the Prometheus exporter. Confirm the exact names in Prometheus before creating alert rules or dashboards.
+The local Grafana dashboard and Prometheus alert rules use the Outbox and Collector metrics introduced in this change. Metric names exported through the Collector may be normalized by the Prometheus exporter; confirm them in Prometheus after the first local run. These alert rules surface firing conditions in Prometheus but do not send notifications; a production Alertmanager receiver and delivery channel must be configured separately.
 
 ## Logs
 
@@ -90,3 +91,4 @@ Spring Boot adds trace and span correlation IDs to application log lines when Mi
 - If Prometheus has no metrics, check the Collector's Prometheus exporter at `http://localhost:9464/metrics` from the Docker network, then check Prometheus targets.
 - If Kafka spans are missing, confirm Kafka is enabled and the producer/listener observation settings are active.
 - If the Outbox gauge is missing, confirm the application has started with the JPA repository and the Collector metrics pipeline is healthy.
+- If Grafana does not show the dashboard, check the provisioning files mounted under `observability/grafana/provisioning` and restart Grafana.
