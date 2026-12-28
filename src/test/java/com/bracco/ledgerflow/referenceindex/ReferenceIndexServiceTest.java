@@ -19,6 +19,16 @@ class ReferenceIndexServiceTest {
     }
 
     @Test
+    void shouldConvertAnAnnualizedRateUsing252BusinessDays() {
+        BigDecimal daily = ReferenceIndexService.calculateDailyEquivalent(
+                new BigDecimal("0.1315"), 252);
+
+        BigDecimal recomposed = BigDecimal.ONE.add(daily).pow(252);
+        assertEquals(0, recomposed.subtract(new BigDecimal("1.1315"))
+                .abs().compareTo(new BigDecimal("0.00000000000001")));
+    }
+
+    @Test
     void shouldReturnTheSameRateForAOneBusinessDayPeriod() {
         BigDecimal daily = ReferenceIndexService.calculateDailyEquivalent(
                 new BigDecimal("0.00045678"), 1);
