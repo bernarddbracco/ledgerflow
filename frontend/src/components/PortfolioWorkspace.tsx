@@ -1162,7 +1162,7 @@ export default function PortfolioWorkspace({
         {tabs.map(item => (
           <button key={item.id} type="button" onClick={() => setTab(item.id)}
             className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${tab === item.id ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}>
-            {item.icon}{item.label}
+            {item.icon}{t(item.label)}
           </button>
         ))}
       </div>
@@ -1306,7 +1306,7 @@ export default function PortfolioWorkspace({
                   {([{ value: 'ALL', label: 'All' }, { value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'INVESTMENT_FUND', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
                     <button key={item.value} type="button" onClick={() => setSelectedAssetClass(item.value)}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold ${selectedAssetClass === item.value ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                      {item.label}
+                      {t(item.label)}
                     </button>
                   ))}
                 </div>
@@ -1397,7 +1397,7 @@ export default function PortfolioWorkspace({
                   {([{ value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'FUNDS', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
                     <button key={item.value} type="button" onClick={() => setTransactionAssetGroup(item.value)}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${transactionAssetGroup === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                      {item.label}
+                      {t(item.label)}
                     </button>
                   ))}
                 </div>

@@ -437,7 +437,24 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "End date (optional)": "Data de término (opcional)",
     "Counterparty (optional)": "Contraparte (opcional)",
     "Contract reference (optional)": "Referência do contrato (opcional)",
-    "Notes (optional)": "Observações (opcional)"
+    "Notes (optional)": "Observações (opcional)",
+    "Overview": "Visão geral",
+    "Operations": "Operações",
+    "Positions": "Posições",
+    "Market prices": "Preços de mercado",
+    "Cash & income": "Caixa e rendimentos",
+    "Securities lending": "Empréstimo de ativos",
+    "All": "Todos",
+    "Stocks": "Ações",
+    "Funds / ETFs / FII": "Fundos / ETFs / FII",
+    "Others": "Outros",
+    "Stocks / equity": "Ações",
+    "Futures": "Futuros",
+    "Options": "Opções",
+    "Investment fund": "Fundo de investimento",
+    "ETF": "ETF",
+    "Real estate fund (FII)": "Fundo imobiliário (FII)",
+    "Other": "Outro"
   },
   "fr-FR": {
     "Language": "Langue",
@@ -872,7 +889,24 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "End date (optional)": "Date de fin (facultatif)",
     "Counterparty (optional)": "Contrepartie (facultatif)",
     "Contract reference (optional)": "Référence du contrat (facultatif)",
-    "Notes (optional)": "Notes (facultatif)"
+    "Notes (optional)": "Notes (facultatif)",
+    "Overview": "Vue d’ensemble",
+    "Operations": "Opérations",
+    "Positions": "Positions",
+    "Market prices": "Prix de marché",
+    "Cash & income": "Trésorerie et revenus",
+    "Securities lending": "Prêt de titres",
+    "All": "Tous",
+    "Stocks": "Actions",
+    "Funds / ETFs / FII": "Fonds / ETF / FII",
+    "Others": "Autres",
+    "Stocks / equity": "Actions",
+    "Futures": "Contrats à terme",
+    "Options": "Options",
+    "Investment fund": "Fonds d’investissement",
+    "ETF": "ETF",
+    "Real estate fund (FII)": "Fonds immobilier (FII)",
+    "Other": "Autre"
   }
 }
 
