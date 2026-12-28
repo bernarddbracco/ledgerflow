@@ -31,6 +31,9 @@ public class InstrumentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InstrumentResponse create(@Valid @RequestBody CreateInstrumentRequest request) {
+        if (request.assetClass() == AssetClass.FIXED_INCOME) {
+            throw new IllegalArgumentException("Register fixed-income securities through the bond catalog endpoint");
+        }
         return InstrumentResponse.from(instrumentService.create(
                 request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
@@ -56,6 +59,9 @@ public class InstrumentController {
     public InstrumentResponse update(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateInstrumentRequest request) {
+        if (request.assetClass() == AssetClass.FIXED_INCOME) {
+            throw new IllegalArgumentException("Manage fixed-income securities through the bond catalog endpoint");
+        }
         return InstrumentResponse.from(instrumentService.update(
                 id, request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
