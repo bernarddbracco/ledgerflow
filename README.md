@@ -519,7 +519,10 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] B3 integration, subject to licensing and data availability.
 - [ ] Banco Central do Brasil integration.
 - [ ] Tesouro Direto integration.
-- [ ] ANBIMA integration.
+- [ ] ANBIMA integration, including authorized access to reference data, fixed-income instruments, rates, and market datasets.
+- [ ] Reference-index catalog and maintenance (e.g. CDI, IPCA, and future CPI support), including daily/monthly periodicity and index-specific publication conventions.
+- [ ] Automated, monitored imports of CDI and IPCA from authoritative/authorized providers, with CPI added when a reliable provider and methodology are defined.
+- [ ] Country and market business calendars for Brazil, the United States, and other supported portfolio countries; holiday ingestion, business-day calculations, and date-adjustment conventions.
 - [ ] External instrument identifier mapping.
 - [ ] Source prioritization and price validation.
 - [ ] Historical market data imports.
@@ -547,7 +550,10 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Advanced realized and unrealized results.
 - [ ] Dividend and income reporting.
 - [ ] Portfolio reports and exports.
-- [ ] Improved fixed-income tracking.
+- [ ] Improved fixed-income tracking, including optional issue/accrual-start dates and configurable annual coupon frequency.
+- [ ] Fixed-income payment schedule generation with editable projected coupon and principal dates.
+- [ ] Index registration UI with daily/monthly frequency and index-specific reference-period settings (including IPCA prior-month reference).
+- [ ] Separate projected fixed-income cash flows from confirmed Cash Ledger entries; post actual cash movements only when confirmed.
 
 ### Phase 10 — Advanced Financial Features
 - [ ] Fixed-income yield curves.
