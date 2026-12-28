@@ -39,6 +39,7 @@ class LiquibaseBootstrapIntegrationTest {
         runLiquibase();
         assertTrue(applicationTableCount() >= 29);
         assertTrue(tableExists("portfolio_instrument_aliases"));
+        assertTrue(tableExists("user_instrument_names"));
         assertTrue(tableExists("user_instrument_prices"));
         assertTrue(tableExists("instrument_identifiers"));
         assertTrue(tableExists("instrument_price_audit_logs"));
