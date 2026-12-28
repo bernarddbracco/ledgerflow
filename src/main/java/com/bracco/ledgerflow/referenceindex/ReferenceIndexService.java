@@ -71,6 +71,9 @@ public class ReferenceIndexService {
     public ReferenceIndexObservationResponse addObservation(
             UUID indexId, CreateReferenceIndexObservationRequest request) {
         ReferenceIndexResponse index = findIndex(indexId);
+        if (request.publicationDate() == null || request.publicationDate().isBefore(request.referenceDate())) {
+            throw new IllegalArgumentException("Publication date cannot precede the reference date");
+        }
         BigDecimal dailyVariation;
         Integer periodBusinessDays = request.periodBusinessDays();
         if ("DAILY".equals(index.periodicity())) {
@@ -79,6 +82,9 @@ public class ReferenceIndexService {
             }
             dailyVariation = request.value().setScale(16, RoundingMode.HALF_UP);
         } else {
+            if (request.referenceDate().getDayOfMonth() != 1) {
+                throw new IllegalArgumentException("Monthly index reference dates must be the first day of the reference month");
+            }
             if (periodBusinessDays == null || periodBusinessDays < 1 || periodBusinessDays > 31) {
                 throw new IllegalArgumentException(
                         "Monthly observations require the number of business days in the reference period");
