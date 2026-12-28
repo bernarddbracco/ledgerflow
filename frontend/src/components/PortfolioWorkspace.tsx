@@ -1168,7 +1168,7 @@ export default function PortfolioWorkspace({
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full min-w-[220px] sm:w-64">
             <Field label="Selected portfolio">
-              <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}>
+              <select className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null); setCashInstrumentId(''); setCashSourceAccountId(''); setCashDestinationAccountId(''); setEditingCashEntry(null) }}>
                 <option value="">Choose a portfolio</option>
                 {portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -1821,7 +1821,7 @@ export default function PortfolioWorkspace({
                         <Field label="Related portfolio asset (optional)">
                           <select className={inputClass} value={cashInstrumentId} onChange={event => setCashInstrumentId(event.target.value)}>
                             <option value="">No linked asset</option>
-                            {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
+                            {cashInstrumentId && !positions.some(item => item.instrumentId === cashInstrumentId) && !lots.some(item => item.instrumentId === cashInstrumentId) && <option value={cashInstrumentId}>{instruments.find(item => item.id === cashInstrumentId)?.code ?? 'Legacy asset'}</option>}
                             {instruments.filter(item => positions.some(position => position.instrumentId === item.id) || lots.some(lot => lot.instrumentId === item.id)).map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
                           </select>
                         </Field>
