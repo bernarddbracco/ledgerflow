@@ -478,6 +478,11 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 ### Phase 4 — Cash Management and Accounting
 - [x] Cash ledger.
 - [x] Investment settlements.
+- [x] Link BUY/SELL cash settlements to the selected owner settlement account.
+- [x] Require owner-owned source and/or destination accounts for manual cash movements.
+- [x] Validate linked account ownership and currency against the cash ledger.
+- [x] Display source and destination accounts in cash movement history.
+- [x] Preserve settlement account links in audited corrections and reversals.
 - [x] Contributions and withdrawals.
 - [x] Dividends and interest.
 - [x] Fees, taxes, and amortization.
