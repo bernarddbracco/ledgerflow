@@ -2,6 +2,8 @@ package com.bracco.ledgerflow.investment.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -18,7 +20,15 @@ public record UpdateInvestmentLotTermsRequest(
 
         String contractedRateUnit,
 
+        LocalDate issueDate,
+
+        LocalDate accrualStartDate,
+
         LocalDate maturityDate,
+
+        @Min(0)
+        @Max(12)
+        Integer couponPaymentsPerYear,
 
         String dayCountConvention,
 
