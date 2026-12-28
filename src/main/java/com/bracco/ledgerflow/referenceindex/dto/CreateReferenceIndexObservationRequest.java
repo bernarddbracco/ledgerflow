@@ -20,7 +20,7 @@ public record CreateReferenceIndexObservationRequest(
         BigDecimal value,
 
         @Min(1)
-        @Max(366)
+        @Max(31)
         Integer periodBusinessDays,
 
         @Size(max = 80)
