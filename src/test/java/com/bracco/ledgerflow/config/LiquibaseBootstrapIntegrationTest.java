@@ -74,6 +74,37 @@ class LiquibaseBootstrapIntegrationTest {
     }
 
     @Test
+    void shouldAllowOptionsAndFuturesAssetClassesAndEquityReclassification() throws Exception {
+        runLiquibase();
+
+        java.util.UUID equityId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_instruments "
+                        + "(id, asset_class, code, created_at, currency, name, normalized_code, status, updated_at) "
+                        + "VALUES (?, 'EQUITY', 'TEST-OPTIONS', CURRENT_TIMESTAMP, 'BRL', 'Test equity', "
+                        + "'test-options', 'ACTIVE', CURRENT_TIMESTAMP)",
+                equityId);
+
+        // This is the production operation that previously failed when changing a stock into an option.
+        jdbc.update("UPDATE investment_instruments SET asset_class = 'OPTIONS' WHERE id = ?", equityId);
+        assertEquals("OPTIONS", jdbc.queryForObject(
+                "SELECT asset_class FROM investment_instruments WHERE id = ?",
+                String.class, equityId));
+
+        java.util.UUID futuresId = java.util.UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO investment_instruments "
+                        + "(id, asset_class, code, created_at, currency, name, normalized_code, status, "
+                        + "updated_at, futures_point_value) "
+                        + "VALUES (?, 'FUTURES', 'TEST-FUTURES', CURRENT_TIMESTAMP, 'BRL', 'Test future', "
+                        + "'test-futures', 'ACTIVE', CURRENT_TIMESTAMP, 1.00000000)",
+                futuresId);
+        assertEquals("FUTURES", jdbc.queryForObject(
+                "SELECT asset_class FROM investment_instruments WHERE id = ?",
+                String.class, futuresId));
+    }
+
+    @Test
     void shouldAdoptExistingSchemaAndApplyOnlyNewMigrations() throws Exception {
         new ResourceDatabasePopulator(
                 new ClassPathResource("db/changelog/sql/0001-baseline-schema.sql"))
