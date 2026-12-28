@@ -107,9 +107,9 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 
 **Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
 
-### Observability — Implemented
+### Observability and Reliability — Implemented
 
-LedgerFlow has application-level observability instrumentation and both local and hosted telemetry paths.
+**OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alerting are implemented.** LedgerFlow has application-level observability across the Spring Boot backend and Cloudflare edge, with local investigation and hosted telemetry in Grafana Cloud. The setup covers HTTP, JDBC, Kafka, Outbox processing, operational metrics, dashboards, and alert rules.
 
 **Spring Boot backend instrumentation**
 - OpenTelemetry tracing through Spring Boot Actuator, Micrometer Observation/Tracing, and OTLP.
@@ -119,7 +119,7 @@ LedgerFlow has application-level observability instrumentation and both local an
 - Outbox batch-publication tracing, pending-event gauge, and publication success/failure counters.
 - Kafka delivery-retry, successful Dead Letter Topic recovery, and failed DLT-publication counters.
 - Kafka client metrics, including maximum observed consumer fetch lag.
-- Trace/span correlation IDs in application log output. Raw application logs remain in Render stdout and are not exported to the OpenTelemetry Collector.
+- Trace/span correlation IDs in application log output. Application logs are also forwarded to Grafana Cloud, where they can be queried alongside the platform's telemetry.
 
 **Local observability stack**
 - OpenTelemetry Collector receives OTLP traces and metrics.
@@ -129,8 +129,9 @@ LedgerFlow has application-level observability instrumentation and both local an
 - Prometheus alert rules cover HTTP error rate/latency, Outbox backlog/publication failures, Kafka retries/DLT failures, client-side fetch lag, Collector availability, and Grafana Cloud remote-write health.
 
 **Hosted backend telemetry**
-- The Render backend is configured to export traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
-- Trace and metric export are enabled through Render environment variables; credentials are not stored in source control.
+- The Render backend exports traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
+- Application logs are forwarded to Grafana Cloud through the configured log-ingestion path, making logs available for centralized investigation alongside traces and metrics.
+- Telemetry export is configured through Render environment variables and service integration settings; credentials are not stored in source control.
 - Production trace sampling is configured at 100% for the current learning/validation phase. This increases telemetry volume and should be reviewed against Grafana Cloud usage and retention.
 - Grafana Cloud stores and explores hosted traces through its Tempo-compatible tracing backend. Jaeger remains the local tracing backend; the two are not the same deployment.
 
@@ -144,8 +145,7 @@ LedgerFlow has application-level observability instrumentation and both local an
 - The local Jaeger stack is for development and investigation; its all-in-one storage is in memory.
 - Prometheus alert rules currently surface alert states in Prometheus; notification delivery through Alertmanager is not configured.
 - Kafka `records-lag-max` is a client-side fetch-lag signal, not a complete consumer-group lag measurement.
-- Production trace ingestion and end-to-end span coverage are still being validated in Grafana Cloud. Instrumentation and export configuration being implemented does not, by itself, prove every trace path or alert has been verified in production.
-- Metrics and traces are exported; raw application logs are not sent to Grafana Cloud.
+- Representative production traces have been verified end to end in Grafana Cloud. Continued monitoring is still needed as new application paths and integrations are added.
 
 ### Verified Kafka Event Flows
 
@@ -160,9 +160,9 @@ Retry and Dead Letter Topic configuration are implemented. This does not mean ev
 
 ### Planned — Next Development Phases
 
-1. **Observability and reliability:** OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alerting.
-2. **Market data integrations:** CVM, B3 (subject to licensing and data availability), Banco Central do Brasil, Tesouro Direto, and ANBIMA.
-3. **Microservices evolution:** extract bounded contexts incrementally when operationally justified.
+1. **Market Data Integration Service:** isolate external provider integrations, ingestion workflows, normalization, import execution tracking, retries, and incremental synchronization.
+2. **Microservices evolution:** extract bounded contexts incrementally when operationally justified, beginning with Market Data Integration.
+3. **Portfolio Analytics / Valuation Service:** eventually isolate historical position snapshots, daily/monthly/annual/ITD returns, performance calculations, and analytical workloads from the Core transactional database.
 4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
 5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
 
@@ -261,21 +261,23 @@ Microservices are a long-term architectural direction, not the current deploymen
 
 The project will first strengthen its modular monolith and extract services only when there is a clear technical or operational justification.
 
-**Market Data is the first candidate for extraction**, due to its distinct responsibilities:
+**Market Data Integration Service is the first planned extraction.** Its responsibility is limited to external-provider integration and ingestion, including:
 
-- External provider integrations.
-- Manual and scheduled imports.
-- Instrument identifier normalization.
-- Price validation and source prioritization.
-- Historical market-price management.
-- Import job monitoring and error tracking.
-- Domain event publication.
+- Integrations with CVM, B3 (subject to licensing and data availability), Tesouro Direto, ANBIMA, Banco Central do Brasil, and authorized economic-indicator providers.
+- Manual and scheduled imports, with a shared execution workflow.
+- Retrieval of external fund and instrument reference data; the service supplies normalized data to the Core but does not create canonical instruments there.
+- Basic input normalization and integrity validation.
+- Import execution tracking, including status, timestamps, counts, errors, retries, and recovery.
+- Independent, incremental, versioned synchronization so one provider's failure does not block successful data from other providers.
+- APIs and incremental batches for delivering imported data to the Core; bulk price data is not published as one Kafka event per price.
 
-Potential future services include:
+The Core retains ownership of canonical `InvestmentInstrument` records and identifiers, official prices and price history (`instrument_prices`), economic-indicator observations, instrument matching, price validation and persistence through `InstrumentPriceService`, and portfolio valuation through the current `PortfolioValuationService`. Valuation does not depend on real-time calls to the integration service.
 
-- **Market Data Service:** ingestion, normalization, validation, and official price history.
+**Portfolio Analytics / Valuation Service is a later, separate candidate for extraction.** It may own derived analytical workloads such as historical position and quantity snapshots, daily/monthly/annual/ITD returns, performance by portfolio and instrument, and historical recalculation. Its projections must be rebuildable from authoritative Core records and controlled incremental feeds. It will not own canonical instruments, original transactions, Cash Ledger entries, or official prices.
+
+Other potential future services include:
+
 - **Notification Service:** email and other user notifications.
-- **Portfolio Valuation / Projection Service:** independent valuation and projection workloads, if scaling or domain boundaries justify extraction.
 
 Before extracting a service, the project must establish clear domain ownership, versioned event contracts, independent data ownership, service-level Outbox/Inbox patterns, idempotency, contract testing, failure recovery, and distributed observability.
 
@@ -444,11 +446,11 @@ The current application supports:
 - Market value and unrealized P&L.
 - Stale event protection.
 
-Potential future data sources include CVM, Tesouro Direto, Banco Central do Brasil, B3 (subject to licensing and data availability), and other approved providers.
+The planned Market Data Integration Service will retrieve and normalize external data from CVM, B3 (subject to licensing and data availability), Tesouro Direto, ANBIMA, Banco Central do Brasil, and authorized providers of economic indicators such as CDI, IPCA, and CPI.
 
-Planned capabilities include manual imports initiated by the user, scheduled imports, identifier mapping, source prioritization, validation, historical price maintenance, and import monitoring.
+The service will track each provider's import execution independently and deliver completed or partially completed datasets to the Core through APIs and incremental, versioned batches. A failed provider must not block data successfully imported from other sources. Manual and scheduled synchronization will use the same workflow, with retries, idempotency, deduplication, and support for historical corrections.
 
-Official market prices are shared reference data. Portfolio valuations are calculated independently from each investor's positions and quantities.
+The Core remains the canonical owner of instruments, official instrument prices and history, economic-indicator observations, instrument matching, and valuation. Asset prices and economic-indicator observations remain separate concepts in the Core data model. Official market prices are shared reference data; portfolio valuations are calculated from each investor's positions and quantities.
 
 ## API Domains
 
@@ -543,6 +545,8 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Expanded failure-injection and recovery testing.
 
 ### Phase 6 — Observability and Reliability
+- [x] OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alert rules.
+- [x] Centralized application log forwarding to Grafana Cloud, alongside traces and metrics.
 - [x] Enable Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
 - [x] OpenTelemetry instrumentation in the Spring Boot backend.
 - [x] HTTP server observations, distributed tracing, latency histograms, and 5xx metrics.
@@ -562,7 +566,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 
 ### Phase 7 — Market Data Integrations
-- [ ] Provider registry and integration architecture.
+- [ ] Design and implement the Market Data Integration Service boundary and provider registry.
 - [ ] CVM integration.
 - [ ] B3 integration, subject to licensing and data availability.
 - [ ] Banco Central do Brasil integration.
@@ -575,16 +579,19 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Source prioritization and price validation.
 - [ ] Historical market data imports.
 - [ ] Scheduled and manual imports.
-- [ ] Import monitoring and error tracking.
+- [ ] Import execution monitoring, retries, recovery, and error tracking.
+- [ ] Incremental and versioned synchronization, including historical corrections.
+- [ ] Core-side fund onboarding/upsert workflow using normalized CVM reference data.
+- [ ] API and batch contracts between Market Data Integration and the Core.
 
 ### Phase 8 — Microservices Evolution
 - [ ] Define bounded contexts and service boundaries.
 - [ ] Document domain event contracts and schema versioning.
-- [ ] Evaluate Market Data Service extraction.
+- [ ] Extract the Market Data Integration Service for external-provider ingestion only.
 - [ ] Establish independent data ownership.
 - [ ] Implement service-level Outbox and Inbox patterns.
 - [ ] Establish asynchronous communication through Kafka.
-- [ ] Evaluate Portfolio Valuation / Projection extraction.
+- [ ] Design and later evaluate Portfolio Analytics / Valuation Service extraction for historical snapshots, returns, performance, and analytical workloads.
 - [ ] Evaluate Notification Service extraction.
 - [ ] Implement cross-service observability.
 - [ ] Establish independent CI/CD pipelines.
@@ -595,6 +602,8 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Complete portfolio dashboard.
 - [ ] Asset allocation visualization.
 - [ ] Historical portfolio performance.
+- [ ] Daily, monthly, annual, and ITD returns.
+- [ ] Performance by portfolio and instrument.
 - [ ] Advanced realized and unrealized results.
 - [ ] Dividend and income reporting.
 - [ ] Portfolio reports and exports.
