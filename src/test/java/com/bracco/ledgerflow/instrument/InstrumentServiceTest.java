@@ -110,7 +110,7 @@ class InstrumentServiceTest {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", null, "Petrobras", "B3", null);
-        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr4", AssetClass.FIXED_INCOME)).thenReturn(Optional.of(existing));
 
         assertSame(existing, instrumentService.create(
                 "petr4", "Petrobras PN", AssetClass.EQUITY,
@@ -121,7 +121,7 @@ class InstrumentServiceTest {
     void shouldRejectConflictingIsinForTheSameCode() {
         var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
                 AssetClass.EQUITY, "BRL", "BRPETRACNPR6", null, "B3", null);
-        when(repository.findByNormalizedCode("petr4")).thenReturn(Optional.of(existing));
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr4", AssetClass.FIXED_INCOME)).thenReturn(Optional.of(existing));
         assertThrows(InstrumentAlreadyExistsException.class, () -> instrumentService.create(
                 "PETR4", "Other", AssetClass.EQUITY, "BRL", "BROTHERACN12", null, "B3", null));
     }
