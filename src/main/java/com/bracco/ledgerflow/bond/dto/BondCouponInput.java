@@ -2,13 +2,14 @@ package com.bracco.ledgerflow.bond.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record BondCouponInput(
         @NotNull LocalDate paymentDate,
-        @NotNull @DecimalMin("0.000000") @DecimalMax("100.000000") BigDecimal amortizationPercent,
+        @NotNull @DecimalMin("0.000000") @DecimalMax("100.000000") @Digits(integer = 3, fraction = 6) BigDecimal amortizationPercent,
         String amortizationBasis,
         boolean interestReincorporated
 ) {
