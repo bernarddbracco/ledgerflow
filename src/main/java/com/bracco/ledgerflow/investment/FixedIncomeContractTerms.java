@@ -33,6 +33,20 @@ public record FixedIncomeContractTerms(
             String indexer,
             BigDecimal contractedRate,
             ContractedRateUnit contractedRateUnit,
+            LocalDate issueDate,
+            LocalDate accrualStartDate,
+            LocalDate maturityDate,
+            Integer couponPaymentsPerYear,
+            String dayCountConvention,
+            String amortizationType) {
+        this(indexer, contractedRate, contractedRateUnit, issueDate, accrualStartDate, maturityDate,
+                couponPaymentsPerYear, null, null, null, dayCountConvention, amortizationType);
+    }
+
+    public FixedIncomeContractTerms(
+            String indexer,
+            BigDecimal contractedRate,
+            ContractedRateUnit contractedRateUnit,
             LocalDate maturityDate,
             String dayCountConvention,
             String amortizationType) {
