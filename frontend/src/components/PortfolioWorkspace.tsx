@@ -1662,7 +1662,7 @@ export default function PortfolioWorkspace({
             </>
           )}
 
-          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} />}
+          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} onIndicesChanged={() => void loadReferenceIndices()} />}
 
           {tab === 'prices' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
