@@ -1,0 +1,87 @@
+# LedgerFlow Observability
+
+This guide describes the local observability stack. It is deliberately separate from the production deployment: starting these containers does not change Render, Neon, or Cloudflare.
+
+## Components and responsibilities
+
+- **Spring Boot Actuator + Micrometer:** collect application metrics and create observations.
+- **OpenTelemetry:** exports distributed traces using OTLP.
+- **Datasource Micrometer:** instruments JDBC query execution. Only query operations are observed; SQL literals are sanitized and bind parameter values are not enabled.
+- **Spring Kafka observations:** create producer and listener observations and propagate trace context through Kafka headers.
+- **OpenTelemetry Collector:** receives OTLP, batches telemetry, forwards traces to Jaeger, and exposes metrics for Prometheus.
+- **Jaeger:** stores local traces in its all-in-one in-memory storage and provides trace search.
+- **Prometheus:** scrapes metrics exposed by the Collector.
+- **Grafana:** provides Prometheus and Jaeger data sources.
+
+## 1. Start the local infrastructure
+
+From the repository root:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+The normal Compose file starts PostgreSQL. The observability override adds the Collector, Jaeger, Prometheus, and Grafana.
+
+Local interfaces:
+
+| Tool | Address | Local credentials |
+|---|---|---|
+| Jaeger | http://localhost:16686 | None |
+| Prometheus | http://localhost:9090 | None |
+| Grafana | http://localhost:3000 | admin / ledgerflow_local_only |
+
+These ports are bound to loopback. The Grafana password is for local development only. Jaeger's all-in-one storage is in memory; traces are lost when its container is recreated.
+
+## 2. Run the backend with telemetry export enabled
+
+The application exports traces and metrics only when explicitly enabled. This prevents an application deployed without a reachable Collector from trying to export telemetry.
+
+For a backend started directly on the host:
+
+```bash
+OTEL_TRACES_EXPORT_ENABLED=true \
+OTEL_METRICS_EXPORT_ENABLED=true \
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces \
+OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:4318/v1/metrics \
+OTEL_SERVICE_NAME=ledgerflow \
+TRACING_SAMPLING_PROBABILITY=1.0 \
+./mvnw spring-boot:run
+```
+
+If the backend itself runs inside Docker Compose, use `http://otel-collector:4318/v1/traces` and `http://otel-collector:4318/v1/metrics` instead of `localhost`.
+
+## 3. Generate and inspect telemetry
+
+1. Sign in and perform ordinary read operations in the application.
+2. Create an account or perform a transfer to generate database and HTTP activity.
+3. Open Jaeger, select service `ledgerflow`, and inspect a trace.
+4. Expand spans to see the HTTP request and database query boundaries.
+5. Open Prometheus and query `ledgerflow_outbox_pending`.
+6. In Grafana, use the provisioned Prometheus and Jaeger data sources to explore metrics and traces.
+
+## What is instrumented
+
+- Spring MVC HTTP server requests through Spring Boot's built-in observations.
+- JDBC query execution through Datasource Micrometer, with query sanitization enabled.
+- Kafka producer and listener observations through Spring Kafka.
+- Kafka producer/consumer client metrics through Micrometer factory listeners.
+- Pending Outbox count through `ledgerflow.outbox.pending`.
+
+Metric names exported through the Collector may be normalized by the Prometheus exporter. Confirm the exact names in Prometheus before creating alert rules or dashboards.
+
+## Security and production boundaries
+
+- Do not add account IDs, investor IDs, CPF/CNPJ, email addresses, transaction IDs, amounts, or raw event payloads as metric labels or span attributes.
+- SQL bind parameter values are not enabled; query literal sanitization is enabled.
+- Do not expose Jaeger, Prometheus, or Grafana publicly without authentication, TLS, and network restrictions.
+- The local Jaeger memory store is for development and validation, not durable production storage.
+- Do not enable OTLP export on Render until a reachable, secured Collector endpoint and its authentication settings have been configured.
+- Production telemetry requires an explicit sampling rate and retention/cost policy.
+
+## Troubleshooting
+
+- If Jaeger has no traces, verify both OTLP export flags, the endpoint URLs, and the Collector logs.
+- If Prometheus has no metrics, check the Collector's Prometheus exporter at `http://localhost:9464/metrics` from the Docker network, then check Prometheus targets.
+- If Kafka spans are missing, confirm Kafka is enabled and the producer/listener observation settings are active.
+- If the Outbox gauge is missing, confirm the application has started with the JPA repository and the Collector metrics pipeline is healthy.
