@@ -52,7 +52,7 @@ public class ReferenceIndexService {
         jdbcTemplate.update("""
                 INSERT INTO public.reference_indices
                     (id, code, name, periodicity, rate_basis, reference_previous_month, active, source, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, TRUE, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                VALUES (?, ?, ?, ?, ?, ?, TRUE, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """,
                 id, code, request.name().trim(), periodicity, rateBasis, previousMonth, normalizeSource(request.source()));
         return findIndex(id);
