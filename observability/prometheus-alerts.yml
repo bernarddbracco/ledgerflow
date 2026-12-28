@@ -1,0 +1,29 @@
+groups:
+  - name: ledgerflow-operational
+    rules:
+      - alert: LedgerFlowOutboxBacklogHigh
+        expr: ledgerflow_outbox_pending > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LedgerFlow Outbox backlog is high"
+          description: "More than 100 Outbox events have remained unpublished for at least five minutes."
+
+      - alert: LedgerFlowOutboxPublishFailures
+        expr: increase(ledgerflow_outbox_publish_failure_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LedgerFlow Outbox publishing failures detected"
+          description: "At least one Outbox publication failed during the last five minutes."
+
+      - alert: LedgerFlowCollectorUnavailable
+        expr: up{job="otel-collector"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LedgerFlow OpenTelemetry Collector is unavailable"
+          description: "Prometheus cannot scrape the OpenTelemetry Collector."
