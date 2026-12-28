@@ -61,6 +61,37 @@ If the backend itself runs inside Docker Compose, use `http://otel-collector:431
 6. In Grafana, open the provisioned **LedgerFlow — Operational Overview** dashboard and use the Prometheus and Jaeger data sources to explore metrics and traces.
 7. In Prometheus, open **Alerts** to inspect the local Outbox backlog, publication failure, Kafka retry volume, DLT publication failure, Kafka client-side consumer lag, and Collector availability rules.
 
+## Send local Prometheus metrics to Grafana Cloud
+
+The local Prometheus instance can optionally forward the metrics it scrapes to the Grafana Cloud Prometheus endpoint. This is intended for local development and validation; it does not monitor the Render production backend by itself.
+
+Before starting the observability Compose stack, create the local secret file (never commit it):
+
+**Windows PowerShell**
+```powershell
+New-Item -ItemType Directory -Force .\secrets | Out-Null
+Set-Content -Path .\secrets\grafana_cloud_prometheus_token -Value "YOUR_METRICS_WRITE_TOKEN" -NoNewline
+```
+
+**Linux/macOS**
+```bash
+mkdir -p secrets
+printf '%s' 'YOUR_METRICS_WRITE_TOKEN' > secrets/grafana_cloud_prometheus_token
+chmod 600 secrets/grafana_cloud_prometheus_token
+```
+
+Use the Grafana Cloud Prometheus metrics-write token as the file content. The instance username and regional remote-write URL are configured in `observability/prometheus.yml`; the token is mounted into the Prometheus container as a Docker Compose secret at `/run/secrets/grafana_cloud_prometheus_token`. The `secrets/` directory is ignored by Git.
+
+Start or recreate the stack after creating the file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+Check Prometheus at `http://localhost:9090` under **Status → Runtime & Build Information** and **Status → Configuration**, then inspect its logs for remote-write authentication or connectivity errors. In Grafana Cloud, query a metric such as `up` after the first successful scrape and remote-write cycle.
+
+Do not use this local token as a Render production secret. Production export requires a separately reviewed, reachable OTLP/metrics ingestion design and dedicated credentials. Rotate the token in Grafana Cloud immediately if it is exposed.
+
 ## What is instrumented
 
 - Spring MVC HTTP server requests through Spring Boot's built-in observations.
