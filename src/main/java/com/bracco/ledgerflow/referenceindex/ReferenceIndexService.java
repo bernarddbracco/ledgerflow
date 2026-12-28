@@ -128,8 +128,8 @@ public class ReferenceIndexService {
         if (periodRate == null || periodRate.compareTo(BigDecimal.ONE.negate()) <= 0) {
             throw new IllegalArgumentException("Index variation must be greater than -100%");
         }
-        if (periodBusinessDays < 1 || periodBusinessDays > 31) {
-            throw new IllegalArgumentException("Period length must be between 1 and 31 days");
+        if (periodBusinessDays < 1 || periodBusinessDays > 252) {
+            throw new IllegalArgumentException("Rate conversion period must be between 1 and 252 business days");
         }
         BigDecimal grossFactor = BigDecimal.ONE.add(periodRate, ROOT_CONTEXT);
         BigDecimal guess = BigDecimal.valueOf(
