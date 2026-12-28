@@ -220,7 +220,7 @@ function money(value: number | null | undefined, currency = 'BRL') {
 }
 
 function quantity(value: number) {
-  return new Intl.NumberFormat('pt-BR', {
+  return new Intl.NumberFormat(getIntlLocale(), {
     maximumFractionDigits: 8,
   }).format(value)
 }
@@ -1492,7 +1492,7 @@ export default function PortfolioWorkspace({
                     <div className="mt-3 space-y-3">
                       {transactionAuditEntries.map(entry => (
                         <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-3">
-                          <div className="flex flex-wrap justify-between gap-2"><strong>Revision {entry.revision} · {entry.action}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.occurredAt))}</span></div>
+                          <div className="flex flex-wrap justify-between gap-2"><strong>Revision {entry.revision} · {entry.action}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.occurredAt))}</span></div>
                           <p className="mt-1 text-sm text-slate-700">{entry.reason}</p>
                           <p className="mt-1 text-xs text-slate-500">Actor: {entry.actor}</p>
                           <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">{t("View before and after values")}</summary><div className="mt-2 grid gap-2 md:grid-cols-2"><pre className="overflow-x-auto rounded bg-slate-50 p-2">{entry.beforeValues ? JSON.stringify(JSON.parse(entry.beforeValues), null, 2) : 'No previous version'}</pre><pre className="overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.afterValues), null, 2)}</pre></div></details>
@@ -1779,7 +1779,7 @@ export default function PortfolioWorkspace({
                               <td className="px-5 py-3"><p className="font-semibold">{contract.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(contract.instrumentId, contract.instrumentName)}</p></td>
                               <td className="px-5 py-3">{contract.direction === 'LEND' ? 'Lending' : 'Borrowing'}</td>
                               <td className="px-5 py-3">{quantity(contract.quantity)}</td>
-                              <td className="px-5 py-3">{contract.annualFeeRate.toLocaleString('pt-BR')}% p.a.</td>
+                              <td className="px-5 py-3">{contract.annualFeeRate .toLocaleString(getIntlLocale())}% p.a.</td>
                               <td className="px-5 py-3">{dateOnly(contract.startDate)} – {contract.endDate ? dateOnly(contract.endDate) : 'Open-ended'}</td>
                               <td className="px-5 py-3"><p>{contract.institutionName}</p><p className="text-xs text-slate-500">{contract.accountNumber}</p></td>
                               <td className="px-5 py-3">{contract.status}</td>

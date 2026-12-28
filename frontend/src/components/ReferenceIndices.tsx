@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
-import { useI18n } from '../i18n'
+import { getIntlLocale, useI18n } from '../i18n'
 
 type ReferenceIndex = {
   id: string
@@ -44,7 +44,7 @@ function percentToDecimal(value: string) {
 }
 
 function percent(value: number) {
-  return `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 10 })}%`
+  return `${(value * 100) .toLocaleString(getIntlLocale(), { maximumFractionDigits: 10 })}%`
 }
 
 async function readError(response: Response, fallback: string) {

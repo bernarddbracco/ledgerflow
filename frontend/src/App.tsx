@@ -235,6 +235,7 @@ function LoginScreen({
 
         <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
           <div className="w-full max-w-md">
+            <div className="mb-5 flex justify-end"><LanguageSwitcher /></div>
             <div className="mb-9 flex items-center gap-3 lg:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
                 <Wallet size={21} />
@@ -895,7 +896,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         .reduce((sum, transfer) => sum + transfer.amount, 0)
 
       days.push({
-        label: date.toLocaleDateString('en-US', { weekday: 'short' }),
+        label: date.toLocaleDateString(getIntlLocale(), { weekday: 'short' }),
         date: date.toISOString(),
         total,
       })
@@ -1107,7 +1108,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                     {formatCurrency(account.balance)}
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-500">
-                    {new Date(account.createdAt).toLocaleDateString('en-US')}
+                    {new Date(account.createdAt).toLocaleDateString(getIntlLocale())}
                   </td>
                 </tr>
               ))}
@@ -1954,7 +1955,7 @@ function ApiStatus({
       }`}
     >
       <Activity size={17} />
-      {loading ? 'Connecting...' : error ? 'API Unavailable' : 'API Connected'}
+      {loading ? t('Connecting...') : error ? t('API Unavailable') : t('API Connected')}
     </div>
   )
 }
@@ -1974,7 +1975,7 @@ function MetricCard({
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">{title}</p>
+        <p className="text-sm text-slate-500">{t(title)}</p>
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
           {icon}
         </div>
@@ -1985,7 +1986,7 @@ function MetricCard({
       </h3>
 
       <p className="mt-2 text-xs text-slate-500">
-        {description}
+        {t(description)}
       </p>
     </div>
   )
