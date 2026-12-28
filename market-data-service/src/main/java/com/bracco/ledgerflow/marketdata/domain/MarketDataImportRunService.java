@@ -20,7 +20,7 @@ public class MarketDataImportRunService {
     }
 
     @Transactional
-    public UUID start(String providerCode, String importType, String parameters, String requestedBy) {
+    public UUID start(String providerCode, String importType, Map<String, Object> parameters, String requestedBy) {
         if (!providers.existsById(providerCode)) {
             throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
         }
