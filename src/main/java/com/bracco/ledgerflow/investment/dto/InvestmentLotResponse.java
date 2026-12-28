@@ -22,7 +22,10 @@ public record InvestmentLotResponse(
         String indexer,
         BigDecimal contractedRate,
         String contractedRateUnit,
+        LocalDate issueDate,
+        LocalDate accrualStartDate,
         LocalDate maturityDate,
+        Integer couponPaymentsPerYear,
         String dayCountConvention,
         String amortizationType,
         UUID purchaseTransactionId
@@ -45,7 +48,10 @@ public record InvestmentLotResponse(
                 lot.getIndexer(),
                 lot.getContractedRate(),
                 lot.getContractedRateUnit() == null ? null : lot.getContractedRateUnit().name(),
+                lot.getIssueDate(),
+                lot.getAccrualStartDate(),
                 lot.getMaturityDate(),
+                lot.getCouponPaymentsPerYear(),
                 lot.getDayCountConvention(),
                 lot.getAmortizationType(),
                 lot.getPurchaseTransaction() == null ? null : lot.getPurchaseTransaction().getId()
