@@ -222,9 +222,7 @@ export default function Transfers({
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-slate-900">{t("Transfers")}</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Move funds securely between LedgerFlow accounts.
-        </p>
+        <p className="mt-1 text-sm text-slate-500">{t("Move funds securely between LedgerFlow accounts.")}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -235,9 +233,7 @@ export default function Transfers({
             </div>
             <div>
               <h3 className="text-lg font-bold">{t("New Transfer")}</h3>
-              <p className="text-sm text-slate-500">
-                Select the accounts and enter the amount.
-              </p>
+              <p className="text-sm text-slate-500">{t("Select the accounts and enter the amount.")}</p>
             </div>
           </div>
 
@@ -246,9 +242,7 @@ export default function Transfers({
               <label
                 htmlFor="sourceAccount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                From account
-              </label>
+              >{t("From account")}</label>
               <select
                 id="sourceAccount"
                 value={sourceAccountId}
@@ -282,9 +276,7 @@ export default function Transfers({
               <label
                 htmlFor="destinationAccount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                To account
-              </label>
+              >{t("To account")}</label>
               <select
                 id="destinationAccount"
                 value={destinationAccountId}
@@ -310,9 +302,7 @@ export default function Transfers({
               <label
                 htmlFor="transferAmount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Transfer amount
-              </label>
+              >{t("Transfer amount")}</label>
               <input
                 id="transferAmount"
                 type="number"
@@ -366,18 +356,14 @@ export default function Transfers({
             </button>
 
             {accounts.length < 2 && (
-              <p className="text-center text-sm text-amber-700">
-                At least two accounts are required to make a transfer.
-              </p>
+              <p className="text-center text-sm text-amber-700">{t("At least two accounts are required to make a transfer.")}</p>
             )}
           </form>
         </section>
 
         <aside className="h-fit rounded-2xl bg-slate-950 p-6 text-white">
           <h3 className="font-semibold">{t("Transfer Summary")}</h3>
-          <p className="mt-1 text-sm text-slate-400">
-            Review the operation before submitting.
-          </p>
+          <p className="mt-1 text-sm text-slate-400">{t("Review the operation before submitting.")}</p>
 
           <div className="my-6 space-y-5">
             <div>
@@ -410,21 +396,13 @@ export default function Transfers({
 
           <div className="rounded-xl bg-slate-900 p-4">
             <div className="flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Server-side balance validation
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Server-side balance validation")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Atomic database transaction
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Atomic database transaction")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Account locking
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Account locking")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Idempotency protection against duplicate requests
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Idempotency protection against duplicate requests")}</div>
           </div>
 
           <p className="mt-5 text-xs leading-relaxed text-slate-500">

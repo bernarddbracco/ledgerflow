@@ -1142,9 +1142,7 @@ export default function PortfolioWorkspace({
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">{t("Investment management")}</p>
           <h2 className="mt-1 text-2xl font-bold text-slate-950">{t("Portfolio workspace")}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Manage portfolios, instruments, investment operations and mark-to-market positions.
-          </p>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">{t("Manage portfolios, instruments, investment operations and mark-to-market positions.")}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full min-w-[220px] sm:w-64">
@@ -1156,8 +1154,7 @@ export default function PortfolioWorkspace({
             </Field>
           </div>
           <button type="button" onClick={() => { void refreshMasterData(); void loadTransactions(); void loadPositions(); void loadLots(); void loadPrices() }} className={secondaryButtonClass}>
-            <RefreshCw size={16} /> Refresh workspace
-          </button>
+            <RefreshCw size={16} />{t("Refresh workspace")}</button>
         </div>
       </div>
 

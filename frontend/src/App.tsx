@@ -216,21 +216,13 @@ function LoginScreen({
           </div>
 
           <div className="max-w-xl">
-            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">
-              Financial platform
-            </p>
-            <h1 className="text-5xl font-bold leading-tight">
-              Accounts and transfers, clear and under control.
-            </h1>
-            <p className="mt-6 text-lg leading-8 text-slate-300">
-              Sign in to monitor balances and keep your financial workspace moving.
-            </p>
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Financial platform")}</p>
+            <h1 className="text-5xl font-bold leading-tight">{t("Accounts and transfers, clear and under control.")}</h1>
+            <p className="mt-6 text-lg leading-8 text-slate-300">{t("Sign in to monitor balances and keep your financial workspace moving.")}</p>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-slate-400">
-            <ShieldCheck size={17} />
-            Secure session authentication
-          </div>
+            <ShieldCheck size={17} />{t("Secure session authentication")}</div>
         </section>
 
         <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
@@ -244,12 +236,8 @@ function LoginScreen({
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold tracking-tight text-slate-950">
-                Welcome back
-              </h2>
-              <p className="mt-2 text-sm text-slate-500">
-                Sign in to continue to your workspace.
-              </p>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-950">{t("Welcome back")}</h2>
+              <p className="mt-2 text-sm text-slate-500">{t("Sign in to continue to your workspace.")}</p>
             </div>
 
             <form onSubmit={submit} className="mt-8 space-y-5">
@@ -305,9 +293,7 @@ function LoginScreen({
                   checked={rememberMe}
                   onChange={event => setRememberMe(event.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 accent-blue-600"
-                />
-                Remember email
-              </label>
+                />{t("Remember email")}</label>
 
               <button
                 type="submit"
@@ -323,24 +309,18 @@ function LoginScreen({
                 type="button"
                 onClick={() => onScreenChange('forgot')}
                 className="text-slate-500 hover:text-slate-700"
-              >
-                Forgot password?
-              </button>
+              >{t("Forgot password?")}</button>
 
               <button
                 type="button"
                 onClick={() => onScreenChange('register')}
                 className="font-semibold text-blue-600 hover:text-blue-700"
-              >
-                Create account
-              </button>
+              >{t("Create account")}</button>
               <button
                 type="button"
                 onClick={() => onScreenChange('resend')}
                 className="text-slate-500 hover:text-slate-700"
-              >
-                Resend verification
-              </button>
+              >{t("Resend verification")}</button>
             </div>
 
             <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-slate-400">
@@ -353,9 +333,7 @@ function LoginScreen({
               type="button"
               onClick={googleLogin}
               className="h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Continue with Google
-            </button>
+            >{t("Continue with Google")}</button>
           </div>
         </section>
       </div>
@@ -1033,23 +1011,17 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
           <div>
             <h3 className="text-lg font-bold">{t("Accounts")}</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Accounts retrieved from the LedgerFlow API
-            </p>
+            <p className="mt-1 text-sm text-slate-500">{t("Accounts retrieved from the LedgerFlow API")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-              Live API data
-            </span>
+            <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">{t("Live API data")}</span>
 
             <button
               onClick={openCreateAccountModal}
               className="flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
-              <Plus size={17} />
-              New Account
-            </button>
+              <Plus size={17} />{t("New Account")}</button>
           </div>
         </div>
 
@@ -1069,9 +1041,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <tbody>
               {loadingAccounts && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
-                    Loading accounts...
-                  </td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">{t("Loading accounts...")}</td>
                 </tr>
               )}
 
@@ -1085,9 +1055,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
               {!loadingAccounts && !accountsError && accounts.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
-                    No accounts registered yet.
-                  </td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">{t("No accounts registered yet.")}</td>
                 </tr>
               )}
 
@@ -1234,9 +1202,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-xl font-bold">{t("Transaction History")}</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              All transfers recorded by LedgerFlow.
-            </p>
+            <p className="mt-1 text-sm text-slate-500">{t("All transfers recorded by LedgerFlow.")}</p>
           </div>
 
           <button
@@ -1247,9 +1213,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             disabled={loadingTransactions}
             className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loadingTransactions ? 'animate-spin' : ''} />
-            Refresh
-          </button>
+            <RefreshCw size={16} className={loadingTransactions ? 'animate-spin' : ''} />{t("Refresh")}</button>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -1278,25 +1242,19 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {loadingTransactions && (
             <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-slate-500">
-              <RefreshCw size={18} className="animate-spin" />
-              Loading transactions...
-            </div>
+              <RefreshCw size={18} className="animate-spin" />{t("Loading transactions...")}</div>
           )}
 
           {!loadingTransactions && transactionsError && (
             <div className="p-8 text-center">
-              <p className="font-semibold text-red-600">
-                Unable to load transactions
-              </p>
+              <p className="font-semibold text-red-600">{t("Unable to load transactions")}</p>
               <p className="mt-2 break-words text-sm text-slate-500">
                 {transactionsError}
               </p>
               <button
                 onClick={() => loadTransactions(currentPage)}
                 className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                Try again
-              </button>
+              >{t("Try again")}</button>
             </div>
           )}
 
@@ -1337,17 +1295,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   disabled={currentPage <= 0 || loadingTransactions}
                   className="flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft size={16} />
-                  Previous
-                </button>
+                  <ChevronLeft size={16} />{t("Previous")}</button>
 
                 <button
                   onClick={() => loadTransactions(currentPage + 1)}
                   disabled={currentPage + 1 >= totalPages || loadingTransactions}
                   className="flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight size={16} />
+                >{t("Next")}<ChevronRight size={16} />
                 </button>
               </div>
             </div>
@@ -1363,9 +1317,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-xl font-bold">{t("Financial Overview")}</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Monitor your platform's performance.
-            </p>
+            <p className="mt-1 text-sm text-slate-500">{t("Monitor your platform's performance.")}</p>
           </div>
 
           <ApiStatus
@@ -1430,9 +1382,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 xl:col-span-2">
             <div className="mb-6">
               <h3 className="text-lg font-bold">{t("Transaction Overview")}</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Transfer volume over the last seven days.
-              </p>
+              <p className="mt-1 text-sm text-slate-500">{t("Transfer volume over the last seven days.")}</p>
             </div>
 
             {dashboardTransactionsError ? (
@@ -1442,12 +1392,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             ) : dashboardTransfers.length === 0 ? (
               <div className="flex min-h-48 flex-col items-center justify-center rounded-xl bg-slate-50">
                 <Activity size={32} className="text-slate-300" />
-                <p className="mt-3 text-sm font-medium text-slate-500">
-                  No transaction data available
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Create a transfer to see your activity.
-                </p>
+                <p className="mt-3 text-sm font-medium text-slate-500">{t("No transaction data available")}</p>
+                <p className="mt-1 text-xs text-slate-400">{t("Create a transfer to see your activity.")}</p>
               </div>
             ) : (
               <div className="flex h-52 items-end justify-around gap-2 border-b border-slate-100 px-1 pt-4">
@@ -1486,9 +1432,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <div className="mt-7 space-y-5">
               <div>
                 <div className="flex items-center gap-2 text-sm text-slate-300">
-                  <ArrowUpRight size={17} className="text-red-400" />
-                  Outgoing transfers
-                </div>
+                  <ArrowUpRight size={17} className="text-red-400" />{t("Outgoing transfers")}</div>
                 <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
                   {formatCurrency(outgoingVolume)}
                 </p>
@@ -1496,9 +1440,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
               <div className="border-t border-slate-800 pt-5">
                 <div className="flex items-center gap-2 text-sm text-slate-300">
-                  <ArrowDownLeft size={17} className="text-green-400" />
-                  Incoming transfers
-                </div>
+                  <ArrowDownLeft size={17} className="text-green-400" />{t("Incoming transfers")}</div>
                 <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
                   {formatCurrency(incomingVolume)}
                 </p>
@@ -1518,17 +1460,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
             <div>
               <h3 className="text-lg font-bold">{t("Recent Transactions")}</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Latest financial activities
-              </p>
+              <p className="mt-1 text-sm text-slate-500">{t("Latest financial activities")}</p>
             </div>
 
             <button
               onClick={() => navigateTo('Transactions')}
               className="text-sm font-semibold text-blue-600 hover:text-blue-700"
-            >
-              View all
-            </button>
+            >{t("View all")}</button>
           </div>
 
           {transactionsError ? (
@@ -1538,12 +1476,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           ) : transactions.length === 0 && !loadingTransactions ? (
             <div className="flex flex-col items-center justify-center border-t border-slate-100 py-10">
               <History size={30} className="text-slate-300" />
-              <p className="mt-3 text-sm font-medium text-slate-500">
-                No transactions available
-              </p>
-              <p className="mt-1 text-xs text-slate-400">
-                New transfers will appear here.
-              </p>
+              <p className="mt-3 text-sm font-medium text-slate-500">{t("No transactions available")}</p>
+              <p className="mt-1 text-xs text-slate-400">{t("New transfers will appear here.")}</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -1590,9 +1524,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="space-y-6">
             <div>
               <h3 className="text-xl font-bold">{t("Accounts")}</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                View and create LedgerFlow accounts.
-              </p>
+              <p className="mt-1 text-sm text-slate-500">{t("View and create LedgerFlow accounts.")}</p>
             </div>
             <ApiStatus loading={loadingAccounts} error={accountsError} />
             {renderAccountsTable()}
@@ -1665,9 +1597,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-4">
-          <p className="mb-3 px-3 text-xs uppercase tracking-wider text-slate-500">
-            Workspace
-          </p>
+          <p className="mb-3 px-3 text-xs uppercase tracking-wider text-slate-500">{t("Workspace")}</p>
 
           <div className="space-y-2">
             {navigationItems.map(item => (
@@ -1686,9 +1616,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             ))}
           </div>
 
-          <p className="mb-3 mt-10 px-3 text-xs uppercase tracking-wider text-slate-500">
-            System
-          </p>
+          <p className="mb-3 mt-10 px-3 text-xs uppercase tracking-wider text-slate-500">{t("System")}</p>
 
           <button
             onClick={() => navigateTo('Settings')}
@@ -1698,24 +1626,18 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 : 'text-slate-400 hover:bg-slate-800 hover:text-white'
             }`}
           >
-            <Settings size={19} />
-            Settings
-          </button>
+            <Settings size={19} />{t("Settings")}</button>
         </nav>
 
         <div className="border-t border-slate-800 p-5">
           <p className="text-sm font-medium">{t("LedgerFlow Demo")}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Development environment
-          </p>
+          <p className="mt-1 text-xs text-slate-500">{t("Development environment")}</p>
           <button
             type="button"
             onClick={onLogout}
             className="mt-4 flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400 transition hover:bg-slate-800 hover:text-white"
           >
-            <LogOut size={19} />
-            Log out
-          </button>
+            <LogOut size={19} />{t("Log out")}</button>
         </div>
       </aside>
 
@@ -1810,9 +1732,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <h2 className="text-xl font-bold text-slate-900">
                   Create Account
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Register a new account in LedgerFlow.
-                </p>
+                <p className="mt-1 text-sm text-slate-500">{t("Register a new account in LedgerFlow.")}</p>
               </div>
 
               <button
@@ -1830,9 +1750,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label
                   htmlFor="accountHolder"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Account holder
-                </label>
+                >{t("Account holder")}</label>
                 <input
                   id="accountHolder"
                   type="text"
@@ -1849,9 +1767,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label
                   htmlFor="accountNumber"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Account number
-                </label>
+                >{t("Account number")}</label>
                 <input
                   id="accountNumber"
                   type="text"
@@ -1886,9 +1802,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label
                   htmlFor="initialBalance"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Initial balance
-                </label>
+                >{t("Initial balance")}</label>
                 <input
                   id="initialBalance"
                   type="number"
@@ -1899,9 +1813,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   onChange={event => setInitialBalance(event.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
-                <p className="mt-2 text-xs text-slate-400">
-                  Use a non-negative amount with up to two decimal places.
-                </p>
+                <p className="mt-2 text-xs text-slate-400">{t("Use a non-negative amount with up to two decimal places.")}</p>
               </div>
 
               {createAccountError && (
@@ -1916,9 +1828,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   onClick={closeCreateAccountModal}
                   disabled={creatingAccount}
                   className="min-h-11 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
+                >{t("Cancel")}</button>
 
                 <button
                   type="submit"
