@@ -17,6 +17,9 @@ public record FixedIncomeContractTerms(
         LocalDate accrualStartDate,
         LocalDate maturityDate,
         Integer couponPaymentsPerYear,
+        BigDecimal preFixedRatePercent,
+        String yieldDayBasis,
+        String yieldRateConvention,
         String dayCountConvention,
         String amortizationType
 ) {
@@ -34,7 +37,7 @@ public record FixedIncomeContractTerms(
             String dayCountConvention,
             String amortizationType) {
         this(indexer, contractedRate, contractedRateUnit, null, null, maturityDate,
-                null, dayCountConvention, amortizationType);
+                null, null, null, null, dayCountConvention, amortizationType);
     }
 
     public boolean isEmpty() {
@@ -45,6 +48,9 @@ public record FixedIncomeContractTerms(
                 && accrualStartDate == null
                 && maturityDate == null
                 && couponPaymentsPerYear == null
+                && preFixedRatePercent == null
+                && (yieldDayBasis == null || yieldDayBasis.isBlank())
+                && (yieldRateConvention == null || yieldRateConvention.isBlank())
                 && (dayCountConvention == null || dayCountConvention.isBlank())
                 && (amortizationType == null || amortizationType.isBlank());
     }
@@ -86,6 +92,22 @@ public record FixedIncomeContractTerms(
         }
         if (couponPaymentsPerYear != null && !COUPON_FREQUENCIES.contains(couponPaymentsPerYear)) {
             throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
+        }
+        if (preFixedRatePercent != null && preFixedRatePercent.signum() < 0) {
+            throw new IllegalArgumentException("Pre-fixed rate cannot be negative");
+        }
+        if (preFixedRatePercent != null) {
+            try {
+                preFixedRatePercent.setScale(10, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException exception) {
+                throw new IllegalArgumentException("Pre-fixed rate cannot have more than 10 decimal places");
+            }
+        }
+        if (yieldDayBasis != null && !Set.of("BUSINESS_DAYS", "CALENDAR_DAYS").contains(yieldDayBasis)) {
+            throw new IllegalArgumentException("Yield day basis must be BUSINESS_DAYS or CALENDAR_DAYS");
+        }
+        if (yieldRateConvention != null && !Set.of("EXPONENTIAL", "LINEAR").contains(yieldRateConvention)) {
+            throw new IllegalArgumentException("Yield rate convention must be EXPONENTIAL or LINEAR");
         }
         if (dayCountConvention != null && !dayCountConvention.isBlank()
                 && !DAY_COUNTS.contains(dayCountConvention)) {
