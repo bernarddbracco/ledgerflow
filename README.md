@@ -107,9 +107,9 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 
 **Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
 
-### Observability — Implemented
+### Observability and Reliability — Implemented
 
-LedgerFlow has application-level observability instrumentation and both local and hosted telemetry paths.
+**OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alerting are implemented.** LedgerFlow has application-level observability across the Spring Boot backend and Cloudflare edge, with local investigation and hosted telemetry in Grafana Cloud. The setup covers HTTP, JDBC, Kafka, Outbox processing, operational metrics, dashboards, and alert rules.
 
 **Spring Boot backend instrumentation**
 - OpenTelemetry tracing through Spring Boot Actuator, Micrometer Observation/Tracing, and OTLP.
@@ -119,7 +119,7 @@ LedgerFlow has application-level observability instrumentation and both local an
 - Outbox batch-publication tracing, pending-event gauge, and publication success/failure counters.
 - Kafka delivery-retry, successful Dead Letter Topic recovery, and failed DLT-publication counters.
 - Kafka client metrics, including maximum observed consumer fetch lag.
-- Trace/span correlation IDs in application log output. Raw application logs remain in Render stdout and are not exported to the OpenTelemetry Collector.
+- Trace/span correlation IDs in application log output. Application logs are also forwarded to Grafana Cloud, where they can be queried alongside the platform's telemetry.
 
 **Local observability stack**
 - OpenTelemetry Collector receives OTLP traces and metrics.
@@ -129,8 +129,9 @@ LedgerFlow has application-level observability instrumentation and both local an
 - Prometheus alert rules cover HTTP error rate/latency, Outbox backlog/publication failures, Kafka retries/DLT failures, client-side fetch lag, Collector availability, and Grafana Cloud remote-write health.
 
 **Hosted backend telemetry**
-- The Render backend is configured to export traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
-- Trace and metric export are enabled through Render environment variables; credentials are not stored in source control.
+- The Render backend exports traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
+- Application logs are forwarded to Grafana Cloud through the configured log-ingestion path, making logs available for centralized investigation alongside traces and metrics.
+- Telemetry export is configured through Render environment variables and service integration settings; credentials are not stored in source control.
 - Production trace sampling is configured at 100% for the current learning/validation phase. This increases telemetry volume and should be reviewed against Grafana Cloud usage and retention.
 - Grafana Cloud stores and explores hosted traces through its Tempo-compatible tracing backend. Jaeger remains the local tracing backend; the two are not the same deployment.
 
@@ -145,7 +146,6 @@ LedgerFlow has application-level observability instrumentation and both local an
 - Prometheus alert rules currently surface alert states in Prometheus; notification delivery through Alertmanager is not configured.
 - Kafka `records-lag-max` is a client-side fetch-lag signal, not a complete consumer-group lag measurement.
 - Representative production traces have been verified end to end in Grafana Cloud. Continued monitoring is still needed as new application paths and integrations are added.
-- Metrics and traces are exported; raw application logs are not sent to Grafana Cloud.
 
 ### Verified Kafka Event Flows
 
@@ -545,6 +545,8 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Expanded failure-injection and recovery testing.
 
 ### Phase 6 — Observability and Reliability
+- [x] OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alert rules.
+- [x] Centralized application log forwarding to Grafana Cloud, alongside traces and metrics.
 - [x] Enable Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
 - [x] OpenTelemetry instrumentation in the Spring Boot backend.
 - [x] HTTP server observations, distributed tracing, latency histograms, and 5xx metrics.
