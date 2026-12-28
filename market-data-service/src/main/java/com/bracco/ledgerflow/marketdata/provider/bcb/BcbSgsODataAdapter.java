@@ -34,10 +34,8 @@ public class BcbSgsODataAdapter {
     private static final DateTimeFormatter BRAZILIAN_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
 
     private static final List<SeriesDefinition> SERIES = List.of(
-            new SeriesDefinition("12", "BR:BCB:CDI_DAILY", "Taxa de juros - CDI",
-                    "% a.d.", "DAILY", LocalDate.of(1986, 3, 6)),
-            new SeriesDefinition("432", "BR:BCB:SELIC_TARGET", "Taxa de juros - Meta Selic definida pelo Copom",
-                    "% a.a.", "DAILY", LocalDate.of(1999, 3, 5)),
+            new SeriesDefinition("4389", "BR:BCB:CDI_ANNUALIZED", "Taxa de juros - CDI anualizada base 252",
+                    "% a.a.", "DAILY", LocalDate.of(1986, 3, 6)),
             new SeriesDefinition("433", "BR:BCB:IPCA_MONTHLY", "Índice nacional de preços ao consumidor-amplo (IPCA)",
                     "% a.m.", "MONTHLY", LocalDate.of(1980, 1, 1)));
 
@@ -86,7 +84,7 @@ public class BcbSgsODataAdapter {
 
     private BcbSgsImportResult importSeries(LocalDate from, String requestedBy, String importType) {
         UUID runId = importRuns.start(PROVIDER, importType,
-                Map.of("from", from.toString(), "seriesCodes", "12,432,433", "api", "SGS OData"),
+                Map.of("from", from.toString(), "seriesCodes", "4389,433", "api", "SGS OData"),
                 requestedBy);
         long received = 0, inserted = 0, updated = 0, skipped = 0, failed = 0;
         for (SeriesDefinition series : SERIES) {
