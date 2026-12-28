@@ -7,9 +7,9 @@ public record TreasuryDirectQuote(
         String title,
         LocalDate maturityDate,
         LocalDate referenceDate,
-        BigDecimal purchaseYield,
-        BigDecimal saleYield,
+        BigDecimal purchaseRate,
+        BigDecimal redemptionRate,
         BigDecimal purchasePrice,
-        BigDecimal salePrice,
+        BigDecimal redemptionPrice,
         BigDecimal markToMarketPrice) {
 }
