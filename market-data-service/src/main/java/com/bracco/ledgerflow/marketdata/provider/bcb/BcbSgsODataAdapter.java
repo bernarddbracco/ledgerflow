@@ -134,18 +134,28 @@ public class BcbSgsODataAdapter {
         String filter = seriesCodeField + " eq " + code + " and "
                 + referenceDateField + " ge " + from;
         URI next = URI.create(baseUrl + "/Valores?$format=json&$top=" + pageSize
+                + "&$orderby=" + referenceDateField + "%20desc"
                 + "&$filter=" + java.net.URLEncoder.encode(filter, java.nio.charset.StandardCharsets.UTF_8));
         java.util.ArrayList<JsonNode> records = new java.util.ArrayList<>();
         int pages = 0;
-        while (next != null) {
-            if (++pages > 1000) throw new IllegalStateException("BCB SGS OData pagination exceeded 1000 pages");
+        boolean reachedOlderObservations = false;
+        while (next != null && !reachedOlderObservations) {
+            if (++pages > 25) throw new IllegalStateException(
+                    "BCB SGS OData pagination exceeded 25 pages for a 90-day incremental import");
             JsonNode response = client.get().uri(next).retrieve().body(JsonNode.class);
             if (response == null || !response.path("value").isArray()) {
                 throw new IllegalStateException("BCB SGS OData returned an unexpected Values payload");
             }
-            response.path("value").forEach(records::add);
+            for (JsonNode record : response.path("value")) {
+                LocalDate referenceDate = parseDate(record.path(referenceDateField).asString(""));
+                if (referenceDate.isBefore(from)) {
+                    reachedOlderObservations = true;
+                    break;
+                }
+                records.add(record);
+            }
             String nextLink = response.path("@odata.nextLink").asString("");
-            if (nextLink.isBlank()) {
+            if (nextLink.isBlank() || reachedOlderObservations) {
                 next = null;
             } else {
                 URI candidate = URI.create(nextLink);
