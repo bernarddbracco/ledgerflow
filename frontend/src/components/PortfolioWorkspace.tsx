@@ -1548,7 +1548,7 @@ export default function PortfolioWorkspace({
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Field label="Indexer">
-                      <select className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value || null } : current)}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select>
+                      <select className={inputClass} value={editingLot.indexer ?? ''} onChange={event => setEditingLot(current => current ? { ...current, indexer: event.target.value || null } : current)}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option>{editingLot.indexer && editingLot.indexer !== 'PREFIXED' && !referenceIndices.some(item => item.code === editingLot.indexer) && <option value={editingLot.indexer}>{editingLot.indexer} (legacy)</option>}{referenceIndices.filter(item => item.active).map(item => <option key={item.id} value={item.code}>{item.code} — {item.name}</option>)}</select>
                     </Field>
                     <Field label="Contracted rate">
                       <input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRateDraft} onChange={event => setContractedRateDraft(event.target.value)} />
