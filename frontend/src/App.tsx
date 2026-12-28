@@ -40,6 +40,8 @@ import {
 import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
 import { apiFetch } from './api'
+import { getIntlLocale, useI18n } from './i18n'
+import LanguageSwitcher from './components/LanguageSwitcher'
 import { profileInitials } from './profileInitials'
 
 type Account = {
@@ -112,21 +114,21 @@ const TRANSACTIONS_PAGE_SIZE = 10
 const DASHBOARD_PAGE_SIZE = 100
 
 function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(getIntlLocale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value)
 }
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString('en-US', {
+  return new Date(value).toLocaleString(getIntlLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
 }
 
 function formatShortDate(value: string): string {
-  return new Date(value).toLocaleDateString('en-US', {
+  return new Date(value).toLocaleDateString(getIntlLocale(), {
     month: 'short',
     day: 'numeric',
   })
@@ -151,6 +153,7 @@ function LoginScreen({
   onAuthenticated: () => void
   onScreenChange: (screen: AuthScreen) => void
 }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -185,8 +188,7 @@ function LoginScreen({
       onAuthenticated()
     } catch (loginError) {
       setError(
-        loginError instanceof Error
-          ? loginError.message
+        loginError instanceof Error ? t(loginError.message)
           : 'Unable to sign in. Please try again.',
       )
     } finally {
@@ -215,25 +217,18 @@ function LoginScreen({
           </div>
 
           <div className="max-w-xl">
-            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">
-              Financial platform
-            </p>
-            <h1 className="text-5xl font-bold leading-tight">
-              Accounts and transfers, clear and under control.
-            </h1>
-            <p className="mt-6 text-lg leading-8 text-slate-300">
-              Sign in to monitor balances and keep your financial workspace moving.
-            </p>
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Financial platform")}</p>
+            <h1 className="text-5xl font-bold leading-tight">{t("Accounts and transfers, clear and under control.")}</h1>
+            <p className="mt-6 text-lg leading-8 text-slate-300">{t("Sign in to monitor balances and keep your financial workspace moving.")}</p>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-slate-400">
-            <ShieldCheck size={17} />
-            Secure session authentication
-          </div>
+            <ShieldCheck size={17} />{t("Secure session authentication")}</div>
         </section>
 
         <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
           <div className="w-full max-w-md">
+            <div className="mb-5 flex justify-end"><LanguageSwitcher /></div>
             <div className="mb-9 flex items-center gap-3 lg:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
                 <Wallet size={21} />
@@ -242,23 +237,19 @@ function LoginScreen({
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold tracking-tight text-slate-950">
-                Welcome back
-              </h2>
-              <p className="mt-2 text-sm text-slate-500">
-                Sign in to continue to your workspace.
-              </p>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-950">{t("Welcome back")}</h2>
+              <p className="mt-2 text-sm text-slate-500">{t("Sign in to continue to your workspace.")}</p>
             </div>
 
             <form onSubmit={submit} className="mt-8 space-y-5">
               {error && (
                 <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {error}
+                  {t(error)}
                 </div>
               )}
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+                <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
                   <input
@@ -274,7 +265,7 @@ function LoginScreen({
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+                <span className="mb-2 block text-sm font-medium text-slate-700">{t("Password")}</span>
                 <div className="relative">
                   <LockKeyhole className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
                   <input
@@ -284,13 +275,13 @@ function LoginScreen({
                     value={password}
                     onChange={event => setPassword(event.target.value)}
                     className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-12 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                    placeholder="Enter your password"
+                    placeholder={t("Enter your password")}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(value => !value)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('Hide password') : t('Show password')}
                   >
                     {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                   </button>
@@ -303,16 +294,14 @@ function LoginScreen({
                   checked={rememberMe}
                   onChange={event => setRememberMe(event.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 accent-blue-600"
-                />
-                Remember email
-              </label>
+                />{t("Remember email")}</label>
 
               <button
                 type="submit"
                 disabled={submitting}
                 className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting ? 'Signing in...' : 'Sign in'}
+                {submitting ? t("Signing in...") : t("Sign in")}
               </button>
             </form>
 
@@ -321,39 +310,29 @@ function LoginScreen({
                 type="button"
                 onClick={() => onScreenChange('forgot')}
                 className="text-slate-500 hover:text-slate-700"
-              >
-                Forgot password?
-              </button>
+              >{t("Forgot password?")}</button>
 
               <button
                 type="button"
                 onClick={() => onScreenChange('register')}
                 className="font-semibold text-blue-600 hover:text-blue-700"
-              >
-                Create account
-              </button>
+              >{t("Create account")}</button>
               <button
                 type="button"
                 onClick={() => onScreenChange('resend')}
                 className="text-slate-500 hover:text-slate-700"
-              >
-                Resend verification
-              </button>
+              >{t("Resend verification")}</button>
             </div>
 
             <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-slate-400">
-              <div className="h-px flex-1 bg-slate-200" />
-              or
-              <div className="h-px flex-1 bg-slate-200" />
+              <div className="h-px flex-1 bg-slate-200" />{t("or")}<div className="h-px flex-1 bg-slate-200" />
             </div>
 
             <button
               type="button"
               onClick={googleLogin}
               className="h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Continue with Google
-            </button>
+            >{t("Continue with Google")}</button>
           </div>
         </section>
       </div>
@@ -362,6 +341,7 @@ function LoginScreen({
 }
 
 function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -382,7 +362,7 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
       const data = await response.json() as { message?: string }
       setSuccess(data.message || 'If a verified account exists, a reset link has been sent.')
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to request password reset.')
+      setError(requestError instanceof Error ? t(requestError.message) : 'Unable to request password reset.')
     } finally {
       setSubmitting(false)
     }
@@ -391,27 +371,28 @@ function ForgotPasswordScreen({ onScreenChange }: { onScreenChange: (screen: Aut
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Reset your password</h1>
-        <p className="mt-2 text-sm text-slate-500">Enter your account email. If it is registered and verified, we will send a reset link.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Reset your password")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Enter your account email. If it is registered and verified, we will send a reset link.")}</p>
         <form onSubmit={submit} className="mt-7 space-y-5">
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
-            {submitting ? 'Sending...' : 'Send reset link'}
+            {submitting ? t("Sending...") : t("Send reset link")}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
 }
 
 function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const { t } = useI18n()
   const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -423,8 +404,8 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
     event.preventDefault()
     setError(null)
     setSuccess(null)
-    if (!token) { setError('This password reset link is missing its token.'); return }
-    if (password !== confirmPassword) { setError('The passwords do not match.'); return }
+    if (!token) { setError(t("This password reset link is missing its token.")); return }
+    if (password !== confirmPassword) { setError(t("The passwords do not match.")); return }
     setSubmitting(true)
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/auth/password/reset`, {
@@ -438,7 +419,7 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
       setPassword('')
       setConfirmPassword('')
     } catch (resetError) {
-      setError(resetError instanceof Error ? resetError.message : 'Unable to reset password.')
+      setError(resetError instanceof Error ? t(resetError.message) : 'Unable to reset password.')
     } finally {
       setSubmitting(false)
     }
@@ -447,32 +428,33 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Create a new password</h1>
-        <p className="mt-2 text-sm text-slate-500">Choose a password with at least 12 characters. This link can only be used once and expires after 30 minutes.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Create a new password")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Choose a password with at least 12 characters. This link can only be used once and expires after 30 minutes.")}</p>
         <form onSubmit={submit} className="mt-7 space-y-5">
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("New password")}</span>
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Confirm new password")}</span>
             <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <button type="submit" disabled={submitting || Boolean(success)} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
-            {submitting ? 'Saving...' : 'Save new password'}
+            {submitting ? t("Saving...") : t("Save new password")}
           </button>
         </form>
-        <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
 }
 
 function PasswordSettings() {
+  const { t } = useI18n()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -484,7 +466,7 @@ function PasswordSettings() {
     event.preventDefault()
     setError(null)
     setSuccess(null)
-    if (newPassword !== confirmPassword) { setError('The new passwords do not match.'); return }
+    if (newPassword !== confirmPassword) { setError(t("The new passwords do not match.")); return }
     setSubmitting(true)
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/auth/password/change`, {
@@ -499,7 +481,7 @@ function PasswordSettings() {
       setNewPassword('')
       setConfirmPassword('')
     } catch (changeError) {
-      setError(changeError instanceof Error ? changeError.message : 'Unable to change password.')
+      setError(changeError instanceof Error ? t(changeError.message) : 'Unable to change password.')
     } finally {
       setSubmitting(false)
     }
@@ -509,24 +491,25 @@ function PasswordSettings() {
     <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
       <div className="flex items-center gap-3">
         <div className="rounded-xl bg-blue-50 p-3 text-blue-600"><LockKeyhole size={22} /></div>
-        <div><h3 className="text-lg font-bold text-slate-900">Password and security</h3><p className="text-sm text-slate-500">Change the password for your email and password account.</p></div>
+        <div><h3 className="text-lg font-bold text-slate-900">{t("Password and security")}</h3><p className="text-sm text-slate-500">{t("Change the password for your email and password account.")}</p></div>
       </div>
       <form onSubmit={submit} className="mt-7 space-y-5">
-        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Current password</span>
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+        {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("Current password")}</span>
           <input type="password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required maxLength={72} autoComplete="current-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">New password</span>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("New password")}</span>
           <input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">Confirm new password</span>
+        <label className="block"><span className="mb-2 block text-sm font-medium text-slate-700">{t("Confirm new password")}</span>
           <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label>
-        <button type="submit" disabled={submitting} className="h-12 rounded-xl bg-blue-600 px-6 font-semibold text-white disabled:opacity-60">{submitting ? 'Saving...' : 'Change password'}</button>
+        <button type="submit" disabled={submitting} className="h-12 rounded-xl bg-blue-600 px-6 font-semibold text-white disabled:opacity-60">{submitting ? t("Saving...") : t("Change password")}</button>
       </form>
     </section>
   )
 }
 
 function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -555,7 +538,7 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
       setSuccess(data.message || 'Registration received. Check your email.')
       setPassword('')
     } catch (registerError) {
-      setError(registerError instanceof Error ? registerError.message : 'Unable to create account.')
+      setError(registerError instanceof Error ? t(registerError.message) : 'Unable to create account.')
     } finally {
       setSubmitting(false)
     }
@@ -570,39 +553,40 @@ function RegisterScreen({ onScreenChange }: { onScreenChange: (screen: AuthScree
           </div>
           <span className="text-xl font-bold">LedgerFlow</span>
         </div>
-        <h1 className="text-3xl font-bold text-slate-950">Create account</h1>
-        <p className="mt-2 text-sm text-slate-500">Register and verify your email to sign in.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Create account")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Register and verify your email to sign in.")}</p>
 
         <form onSubmit={submit} className="mt-7 space-y-5">
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
 
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Name</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Name")}</span>
             <input value={name} onChange={event => setName(event.target.value)} required maxLength={150} autoComplete="name"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Password</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Password")}</span>
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={12} maxLength={72} autoComplete="new-password"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
-            {submitting ? 'Creating account...' : 'Create account'}
+            {submitting ? t("Creating account...") : t("Create account")}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
 }
 
 function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen: AuthScreen) => void }) {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -611,8 +595,8 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-6 shadow-2xl sm:p-9">
-        <h1 className="text-3xl font-bold text-slate-950">Resend verification</h1>
-        <p className="mt-2 text-sm text-slate-500">Enter your email to receive a new verification link.</p>
+        <h1 className="text-3xl font-bold text-slate-950">{t("Resend verification")}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t("Enter your email to receive a new verification link.")}</p>
         <form
           onSubmit={async event => {
             event.preventDefault()
@@ -629,31 +613,32 @@ function ResendVerificationScreen({ onScreenChange }: { onScreenChange: (screen:
               const data = await response.json() as { message?: string }
               setSuccess(data.message || 'If an unverified account exists, a verification email has been sent.')
             } catch (resendError) {
-              setError(resendError instanceof Error ? resendError.message : 'Unable to resend verification email.')
+              setError(resendError instanceof Error ? t(resendError.message) : 'Unable to resend verification email.')
             } finally {
               setSubmitting(false)
             }
           }}
           className="mt-7 space-y-5"
         >
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+          {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">Email</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">{t("Email")}</span>
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={320} autoComplete="email"
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
           </label>
           <button type="submit" disabled={submitting} className="h-12 w-full rounded-xl bg-blue-600 font-semibold text-white disabled:opacity-60">
-            {submitting ? 'Sending...' : 'Resend verification'}
+            {submitting ? t("Sending...") : t("Resend verification")}
           </button>
         </form>
-        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">Back to sign in</button>
+        <button type="button" onClick={() => onScreenChange('login')} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
   )
 }
 
 function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
+  const { t } = useI18n()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [message, setMessage] = useState('Verifying your email...')
   const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
@@ -661,7 +646,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   useEffect(() => {
     if (!token) {
       setStatus('error')
-      setMessage('The verification link is missing its token.')
+      setMessage(t("The verification link is missing its token."))
       return
     }
 
@@ -682,7 +667,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
     }).catch(() => {
       if (active) {
         setStatus('error')
-        setMessage('Unable to verify email. Please try again.')
+        setMessage(t("Unable to verify email. Please try again."))
       }
     })
 
@@ -692,10 +677,10 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5">
       <div className="w-full max-w-md rounded-3xl bg-slate-50 p-8 text-center shadow-2xl">
-        <h1 className="text-2xl font-bold text-slate-950">Email verification</h1>
+        <h1 className="text-2xl font-bold text-slate-950">{t("Email verification")}</h1>
         <p className={`mt-5 text-sm ${status === 'error' ? 'text-red-700' : status === 'success' ? 'text-green-700' : 'text-slate-600'}`}>{status === 'loading' ? message : message}</p>
         {status !== 'loading' && (
-          <button type="button" onClick={onGoToLogin} className="mt-7 h-12 w-full rounded-xl bg-blue-600 font-semibold text-white">Go to sign in</button>
+          <button type="button" onClick={onGoToLogin} className="mt-7 h-12 w-full rounded-xl bg-blue-600 font-semibold text-white">{t("Go to sign in")}</button>
         )}
       </div>
     </main>
@@ -703,6 +688,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
 }
 
 function LedgerApp({ onLogout }: { onLogout: () => void }) {
+  const { t } = useI18n()
   const [profile, setProfile] = useState<{ name: string | null; email: string | null } | null>(null)
   useEffect(() => {
     let active = true
@@ -766,8 +752,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       const data: Account[] = await response.json()
       setAccounts(data)
     } catch (error) {
-      const message = error instanceof Error
-        ? error.message
+      const message = error instanceof Error ? t(error.message)
         : 'An unexpected error occurred.'
 
       setAccountsError(message)
@@ -804,8 +789,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setCurrentPage(data.number ?? page)
     } catch (error) {
       setTransactionsError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     } finally {
@@ -835,8 +819,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setDashboardTransfers(data.content ?? [])
     } catch (error) {
       setDashboardTransactionsError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     }
@@ -851,7 +834,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     refreshAccounts().catch(() => undefined)
-    refreshInstitutions().catch(error => setCreateAccountError(error instanceof Error ? error.message : 'Unable to load institutions.'))
+    refreshInstitutions().catch(error => setCreateAccountError(error instanceof Error ? t(error.message) : 'Unable to load institutions.'))
     refreshTransactionData()
   }, [refreshAccounts, refreshInstitutions, refreshTransactionData])
 
@@ -897,7 +880,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         .reduce((sum, transfer) => sum + transfer.amount, 0)
 
       days.push({
-        label: date.toLocaleDateString('en-US', { weekday: 'short' }),
+        label: date.toLocaleDateString(getIntlLocale(), { weekday: 'short' }),
         date: date.toISOString(),
         total,
       })
@@ -980,8 +963,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       setSuccessMessage('Account created successfully.')
     } catch (error) {
       setCreateAccountError(
-        error instanceof Error
-          ? error.message
+        error instanceof Error ? t(error.message)
           : 'An unexpected error occurred.',
       )
     } finally {
@@ -1033,24 +1015,18 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
           <div>
-            <h3 className="text-lg font-bold">Accounts</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Accounts retrieved from the LedgerFlow API
-            </p>
+            <h3 className="text-lg font-bold">{t("Accounts")}</h3>
+            <p className="mt-1 text-sm text-slate-500">{t("Accounts retrieved from the LedgerFlow API")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-              Live API data
-            </span>
+            <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">{t("Live API data")}</span>
 
             <button
               onClick={openCreateAccountModal}
               className="flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
-              <Plus size={17} />
-              New Account
-            </button>
+              <Plus size={17} />{t("New Account")}</button>
           </div>
         </div>
 
@@ -1058,37 +1034,33 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <table className="w-full min-w-[620px] text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-6 py-4">Account holder</th>
-                <th className="px-6 py-4">Account number</th>
-                <th className="px-6 py-4">Institution</th>
-                <th className="px-6 py-4">Currency</th>
-                <th className="px-6 py-4">Balance</th>
-                <th className="px-6 py-4">Created at</th>
+                <th className="px-6 py-4">{t("Account holder")}</th>
+                <th className="px-6 py-4">{t("Account number")}</th>
+                <th className="px-6 py-4">{t("Institution")}</th>
+                <th className="px-6 py-4">{t("Currency")}</th>
+                <th className="px-6 py-4">{t("Balance")}</th>
+                <th className="px-6 py-4">{t("Created at")}</th>
               </tr>
             </thead>
 
             <tbody>
               {loadingAccounts && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
-                    Loading accounts...
-                  </td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">{t("Loading accounts...")}</td>
                 </tr>
               )}
 
               {accountsError && (
                 <tr>
                   <td colSpan={6} className="px-6 py-8 text-center text-sm text-red-600">
-                    {accountsError}
+                    {t(accountsError)}
                   </td>
                 </tr>
               )}
 
               {!loadingAccounts && !accountsError && accounts.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">
-                    No accounts registered yet.
-                  </td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-slate-500">{t("No accounts registered yet.")}</td>
                 </tr>
               )}
 
@@ -1104,12 +1076,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                     {account.accountNumber}
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-600">{account.institutionName}{account.compeCode ? " · " + account.compeCode : ""}</td>
-                  <td className="px-6 py-4 text-sm text-slate-600">{account.currency} · {account.accountType}</td>
+                  <td className="px-6 py-4 text-sm text-slate-600">{account.currency} · {t(account.accountType)}</td>
                   <td className="px-6 py-4 text-sm font-semibold">
                     {formatCurrency(account.balance)}
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-500">
-                    {new Date(account.createdAt).toLocaleDateString('en-US')}
+                    {new Date(account.createdAt).toLocaleDateString(getIntlLocale())}
                   </td>
                 </tr>
               ))}
@@ -1136,8 +1108,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <p className="mt-1 break-all text-sm font-semibold text-slate-900">
                   {transfer.sourceAccountHolder}
                 </p>
-                <p className="text-xs text-slate-500">
-                  Account {transfer.sourceAccountNumber}
+                <p className="text-xs text-slate-500">{t("Account")} {transfer.sourceAccountNumber}
                 </p>
               </div>
 
@@ -1145,9 +1116,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <p className="text-sm font-bold text-slate-900">
                   {formatCurrency(transfer.amount)}
                 </p>
-                <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                  Transfer
-                </span>
+                <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">{t("Transfer")}</span>
               </div>
             </div>
 
@@ -1157,14 +1126,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <p className="break-words text-sm font-semibold text-slate-800">
                   {transfer.destinationAccountHolder}
                 </p>
-                <p className="text-xs text-slate-500">
-                  Account {transfer.destinationAccountNumber}
+                <p className="text-xs text-slate-500">{t("Account")} {transfer.destinationAccountNumber}
                 </p>
               </div>
             </div>
 
-            <p className="break-all text-[11px] text-slate-400">
-              ID: {transfer.id}
+            <p className="break-all text-[11px] text-slate-400">{t("ID:")} {transfer.id}
             </p>
           </article>
         ))}
@@ -1178,11 +1145,11 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <table className="w-full min-w-[850px] text-left">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-5 py-4">Date</th>
-              <th className="px-5 py-4">From</th>
-              <th className="px-5 py-4">To</th>
-              <th className="px-5 py-4 text-right">Amount</th>
-              <th className="px-5 py-4">Transaction ID</th>
+              <th className="px-5 py-4">{t("Date")}</th>
+              <th className="px-5 py-4">{t("From")}</th>
+              <th className="px-5 py-4">{t("To")}</th>
+              <th className="px-5 py-4 text-right">{t("Amount")}</th>
+              <th className="px-5 py-4">{t("Transaction ID")}</th>
             </tr>
           </thead>
 
@@ -1234,10 +1201,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-xl font-bold">Transaction History</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              All transfers recorded by LedgerFlow.
-            </p>
+            <h3 className="text-xl font-bold">{t("Transaction History")}</h3>
+            <p className="mt-1 text-sm text-slate-500">{t("All transfers recorded by LedgerFlow.")}</p>
           </div>
 
           <button
@@ -1248,18 +1213,15 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             disabled={loadingTransactions}
             className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loadingTransactions ? 'animate-spin' : ''} />
-            Refresh
-          </button>
+            <RefreshCw size={16} className={loadingTransactions ? 'animate-spin' : ''} />{t("Refresh")}</button>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div>
-              <h4 className="font-bold">Transfers</h4>
+              <h4 className="font-bold">{t("Transfers")}</h4>
               <p className="mt-1 text-xs text-slate-500">
-                {totalTransactions} transaction(s) recorded
-              </p>
+                {totalTransactions} {t("transaction(s) recorded")}</p>
             </div>
 
             <div className="relative w-full sm:max-w-xs">
@@ -1271,7 +1233,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 type="search"
                 value={transactionSearch}
                 onChange={event => setTransactionSearch(event.target.value)}
-                placeholder="Search accounts or holders..."
+                placeholder={t("Search accounts or holders...")}
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </div>
@@ -1279,25 +1241,19 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {loadingTransactions && (
             <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-slate-500">
-              <RefreshCw size={18} className="animate-spin" />
-              Loading transactions...
-            </div>
+              <RefreshCw size={18} className="animate-spin" />{t("Loading transactions...")}</div>
           )}
 
           {!loadingTransactions && transactionsError && (
             <div className="p-8 text-center">
-              <p className="font-semibold text-red-600">
-                Unable to load transactions
-              </p>
+              <p className="font-semibold text-red-600">{t("Unable to load transactions")}</p>
               <p className="mt-2 break-words text-sm text-slate-500">
-                {transactionsError}
+                {t(transactionsError)}
               </p>
               <button
                 onClick={() => loadTransactions(currentPage)}
                 className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                Try again
-              </button>
+              >{t("Try again")}</button>
             </div>
           )}
 
@@ -1306,13 +1262,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               <History size={32} className="text-slate-300" />
               <p className="mt-3 font-semibold text-slate-700">
                 {transactions.length === 0
-                  ? 'No transactions yet'
-                  : 'No matching transactions'}
+                  ? t("No transactions yet")
+                  : t("No matching transactions")}
               </p>
               <p className="mt-1 text-sm text-slate-500">
                 {transactions.length === 0
-                  ? 'Transfers will appear here after they are created.'
-                  : 'Try another account number or holder name.'}
+                  ? t("Transfers will appear here after they are created.")
+                  : t("Try another account number or holder name.")}
               </p>
             </div>
           )}
@@ -1326,11 +1282,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {!loadingTransactions && !transactionsError && totalTransactions > 0 && (
             <div className="flex flex-col gap-3 border-t border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <p className="text-center text-xs text-slate-500 sm:text-left">
-                Page {currentPage + 1} of {Math.max(totalPages, 1)}
+              <p className="text-center text-xs text-slate-500 sm:text-left">{t("Page")} {currentPage + 1} {t("of")} {Math.max(totalPages, 1)}
                 {' · '}
-                {totalTransactions} total transactions
-              </p>
+                {totalTransactions} {t("total transactions")}</p>
 
               <div className="flex items-center justify-center gap-2">
                 <button
@@ -1338,17 +1292,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   disabled={currentPage <= 0 || loadingTransactions}
                   className="flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft size={16} />
-                  Previous
-                </button>
+                  <ChevronLeft size={16} />{t("Previous")}</button>
 
                 <button
                   onClick={() => loadTransactions(currentPage + 1)}
                   disabled={currentPage + 1 >= totalPages || loadingTransactions}
                   className="flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight size={16} />
+                >{t("Next")}<ChevronRight size={16} />
                 </button>
               </div>
             </div>
@@ -1363,10 +1313,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       <div className="min-w-0 space-y-6 sm:space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-xl font-bold">Financial Overview</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Monitor your platform's performance.
-            </p>
+            <h3 className="text-xl font-bold">{t("Financial Overview")}</h3>
+            <p className="mt-1 text-sm text-slate-500">{t("Monitor your platform's performance.")}</p>
           </div>
 
           <ApiStatus
@@ -1377,52 +1325,53 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
         <section className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
-            title="Total Balance"
+            title={t("Total Balance")}
             value={
               loadingAccounts
-                ? 'Loading...'
+                ? t('Loading...')
                 : accountsError
-                  ? 'Unavailable'
+                  ? t('Unavailable')
                   : formatCurrency(totalBalance)
             }
-            description="BRL accounts only"
+            description={t("BRL accounts only")}
             icon={<Wallet size={21} />}
           />
 
           <MetricCard
-            title="Total Accounts"
+            title={t("Total Accounts")}
             value={
               loadingAccounts
-                ? 'Loading...'
+                  ? t('Loading...')
                 : accountsError
-                  ? 'Unavailable'
+                    ? t('Unavailable')
                   : String(accounts.length)
             }
-            description="Registered accounts"
+            description={t("Registered accounts")}
             icon={<Users size={21} />}
           />
 
           <MetricCard
-            title="Transactions"
+            title={t("Transactions")}
             value={
               loadingTransactions
-                ? 'Loading...'
+                ? t('Loading...')
                 : transactionsError
-                  ? 'Unavailable'
+                  ? t('Unavailable')
                   : String(totalTransactions)
             }
-            description="Total recorded transfers"
+            description={t("Total recorded transfers")}
             icon={<ArrowLeftRight size={21} />}
           />
 
           <MetricCard
-            title="Processed Volume"
+            title={t("Processed Volume")}
             value={
               dashboardTransactionsError
-                ? 'Unavailable'
+                ? t('Unavailable')
                 : formatCurrency(dashboardVolume)
             }
-            description={`Latest ${DASHBOARD_PAGE_SIZE} transfers loaded`}
+            description={t("Latest {{count}} transfers loaded")}
+            descriptionValues={{ count: DASHBOARD_PAGE_SIZE }}
             icon={<Activity size={21} />}
           />
         </section>
@@ -1430,25 +1379,19 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3 sm:gap-6">
           <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 xl:col-span-2">
             <div className="mb-6">
-              <h3 className="text-lg font-bold">Transaction Overview</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Transfer volume over the last seven days.
-              </p>
+              <h3 className="text-lg font-bold">{t("Transaction Overview")}</h3>
+              <p className="mt-1 text-sm text-slate-500">{t("Transfer volume over the last seven days.")}</p>
             </div>
 
             {dashboardTransactionsError ? (
               <div className="flex min-h-48 items-center justify-center text-center text-sm text-red-600">
-                {dashboardTransactionsError}
+                {t(dashboardTransactionsError)}
               </div>
             ) : dashboardTransfers.length === 0 ? (
               <div className="flex min-h-48 flex-col items-center justify-center rounded-xl bg-slate-50">
                 <Activity size={32} className="text-slate-300" />
-                <p className="mt-3 text-sm font-medium text-slate-500">
-                  No transaction data available
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Create a transfer to see your activity.
-                </p>
+                <p className="mt-3 text-sm font-medium text-slate-500">{t("No transaction data available")}</p>
+                <p className="mt-1 text-xs text-slate-400">{t("Create a transfer to see your activity.")}</p>
               </div>
             ) : (
               <div className="flex h-52 items-end justify-around gap-2 border-b border-slate-100 px-1 pt-4">
@@ -1480,16 +1423,14 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           <div className="min-w-0 rounded-2xl bg-slate-950 p-4 text-white sm:p-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Cash Flow</h3>
+              <h3 className="font-semibold">{t("Cash Flow")}</h3>
               <ArrowLeftRight size={21} className="text-slate-400" />
             </div>
 
             <div className="mt-7 space-y-5">
               <div>
                 <div className="flex items-center gap-2 text-sm text-slate-300">
-                  <ArrowUpRight size={17} className="text-red-400" />
-                  Outgoing transfers
-                </div>
+                  <ArrowUpRight size={17} className="text-red-400" />{t("Outgoing transfers")}</div>
                 <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
                   {formatCurrency(outgoingVolume)}
                 </p>
@@ -1497,18 +1438,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
               <div className="border-t border-slate-800 pt-5">
                 <div className="flex items-center gap-2 text-sm text-slate-300">
-                  <ArrowDownLeft size={17} className="text-green-400" />
-                  Incoming transfers
-                </div>
+                  <ArrowDownLeft size={17} className="text-green-400" />{t("Incoming transfers")}</div>
                 <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
                   {formatCurrency(incomingVolume)}
                 </p>
               </div>
 
-              <p className="border-t border-slate-800 pt-4 text-xs leading-relaxed text-slate-400">
-                Based on the latest {DASHBOARD_PAGE_SIZE} transfers loaded.
-                Each transfer is counted once in each direction.
-              </p>
+              <p className="border-t border-slate-800 pt-4 text-xs leading-relaxed text-slate-400">{t("Based on the latest")} {DASHBOARD_PAGE_SIZE} {t("transfers loaded. Each transfer is counted once in each direction.")}</p>
             </div>
           </div>
         </section>
@@ -1518,33 +1454,25 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
             <div>
-              <h3 className="text-lg font-bold">Recent Transactions</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Latest financial activities
-              </p>
+              <h3 className="text-lg font-bold">{t("Recent Transactions")}</h3>
+              <p className="mt-1 text-sm text-slate-500">{t("Latest financial activities")}</p>
             </div>
 
             <button
               onClick={() => navigateTo('Transactions')}
               className="text-sm font-semibold text-blue-600 hover:text-blue-700"
-            >
-              View all
-            </button>
+            >{t("View all")}</button>
           </div>
 
           {transactionsError ? (
             <p className="border-t border-slate-100 p-6 text-center text-sm text-red-600">
-              {transactionsError}
+              {t(transactionsError)}
             </p>
           ) : transactions.length === 0 && !loadingTransactions ? (
             <div className="flex flex-col items-center justify-center border-t border-slate-100 py-10">
               <History size={30} className="text-slate-300" />
-              <p className="mt-3 text-sm font-medium text-slate-500">
-                No transactions available
-              </p>
-              <p className="mt-1 text-xs text-slate-400">
-                New transfers will appear here.
-              </p>
+              <p className="mt-3 text-sm font-medium text-slate-500">{t("No transactions available")}</p>
+              <p className="mt-1 text-xs text-slate-400">{t("New transfers will appear here.")}</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -1590,10 +1518,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-xl font-bold">Accounts</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                View and create LedgerFlow accounts.
-              </p>
+              <h3 className="text-xl font-bold">{t("Accounts")}</h3>
+              <p className="mt-1 text-sm text-slate-500">{t("View and create LedgerFlow accounts.")}</p>
             </div>
             <ApiStatus loading={loadingAccounts} error={accountsError} />
             {renderAccountsTable()}
@@ -1630,7 +1556,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       {mobileMenuOpen && (
         <button
           type="button"
-          aria-label="Close navigation menu"
+          aria-label={t("Close navigation menu")}
           className="fixed inset-0 z-40 bg-slate-950/60 md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
@@ -1650,7 +1576,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               </div>
               <div className="min-w-0">
                 <h1 className="text-xl font-bold">LedgerFlow</h1>
-                <p className="text-xs text-slate-400">Financial Platform</p>
+                <p className="text-xs text-slate-400">{t("Financial Platform")}</p>
               </div>
             </div>
 
@@ -1658,7 +1584,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
-              aria-label="Close menu"
+              aria-label={t("Close menu")}
             >
               <X size={21} />
             </button>
@@ -1666,9 +1592,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-4">
-          <p className="mb-3 px-3 text-xs uppercase tracking-wider text-slate-500">
-            Workspace
-          </p>
+          <p className="mb-3 px-3 text-xs uppercase tracking-wider text-slate-500">{t("Workspace")}</p>
 
           <div className="space-y-2">
             {navigationItems.map(item => (
@@ -1682,14 +1606,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 }`}
               >
                 {item.icon}
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
 
-          <p className="mb-3 mt-10 px-3 text-xs uppercase tracking-wider text-slate-500">
-            System
-          </p>
+          <p className="mb-3 mt-10 px-3 text-xs uppercase tracking-wider text-slate-500">{t("System")}</p>
 
           <button
             onClick={() => navigateTo('Settings')}
@@ -1699,24 +1621,18 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 : 'text-slate-400 hover:bg-slate-800 hover:text-white'
             }`}
           >
-            <Settings size={19} />
-            Settings
-          </button>
+            <Settings size={19} />{t("Settings")}</button>
         </nav>
 
         <div className="border-t border-slate-800 p-5">
-          <p className="text-sm font-medium">LedgerFlow Demo</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Development environment
-          </p>
+          <p className="text-sm font-medium">{t("LedgerFlow Demo")}</p>
+          <p className="mt-1 text-xs text-slate-500">{t("Development environment")}</p>
           <button
             type="button"
             onClick={onLogout}
             className="mt-4 flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400 transition hover:bg-slate-800 hover:text-white"
           >
-            <LogOut size={19} />
-            Log out
-          </button>
+            <LogOut size={19} />{t("Log out")}</button>
         </div>
       </aside>
 
@@ -1727,7 +1643,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 md:hidden"
-              aria-label="Open navigation menu"
+              aria-label={t("Open navigation menu")}
               aria-expanded={mobileMenuOpen}
               aria-controls="main-navigation"
             >
@@ -1736,10 +1652,10 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
             <div className="min-w-0">
               <h2 className="truncate text-xl font-bold sm:text-2xl">
-                {activeSection}
+                {t(activeSection)}
               </h2>
               <p className="mt-1 hidden text-sm text-slate-500 sm:block">
-                {pageDescriptions[activeSection]}
+                {t(pageDescriptions[activeSection])}
               </p>
             </div>
           </div>
@@ -1748,18 +1664,19 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <div className="hidden items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 lg:flex">
               <Search size={18} className="text-slate-400" />
               <input
-                placeholder="Search..."
+                placeholder={t("Search...")}
                 className="w-36 bg-transparent text-sm outline-none"
               />
             </div>
 
+            <LanguageSwitcher />
             <div className="relative hidden rounded-lg p-2 text-slate-500 sm:block">
               <Bell size={21} />
             </div>
 
-            <div aria-label="Account profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 sm:h-10 sm:w-10">
+            <div aria-label={t("Account profile")} className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 sm:h-10 sm:w-10">
               {initials || <UserRound size={18} />}
-            </div>
+          </div>
           </div>
         </header>
 
@@ -1768,13 +1685,13 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 sm:px-5">
               <span className="flex min-w-0 items-center gap-2">
                 <CheckCircle2 size={18} className="shrink-0" />
-                {successMessage}
+                {t(successMessage)}
               </span>
 
               <button
                 onClick={() => setSuccessMessage(null)}
                 className="shrink-0 rounded-lg p-1 hover:bg-green-100"
-                aria-label="Dismiss message"
+                aria-label={t("Dismiss message")}
               >
                 <X size={17} />
               </button>
@@ -1783,9 +1700,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {renderContent()}
 
-          <p className="pb-4 text-center text-xs text-slate-400">
-            LedgerFlow · Financial Transaction Management Platform
-          </p>
+          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Financial Transaction Management Platform")}</p>
         </div>
       </main>
 
@@ -1801,19 +1716,15 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
             <div className="mb-6 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Create Account
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Register a new account in LedgerFlow.
-                </p>
+                <h2 className="text-xl font-bold text-slate-900">{t("Create Account")}</h2>
+                <p className="mt-1 text-sm text-slate-500">{t("Register a new account in LedgerFlow.")}</p>
               </div>
 
               <button
                 onClick={closeCreateAccountModal}
                 disabled={creatingAccount}
                 className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-                aria-label="Close modal"
+                aria-label={t("Close modal")}
               >
                 <X size={20} />
               </button>
@@ -1824,9 +1735,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label
                   htmlFor="accountHolder"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Account holder
-                </label>
+                >{t("Account holder")}</label>
                 <input
                   id="accountHolder"
                   type="text"
@@ -1834,7 +1743,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   maxLength={150}
                   value={accountHolder}
                   onChange={event => setAccountHolder(event.target.value)}
-                  placeholder="Enter account holder name"
+                  placeholder={t("Enter account holder name")}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
@@ -1843,9 +1752,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                 <label
                   htmlFor="accountNumber"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Account number
-                </label>
+                >{t("Account number")}</label>
                 <input
                   id="accountNumber"
                   type="text"
@@ -1853,36 +1760,34 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   maxLength={50}
                   value={accountNumber}
                   onChange={event => setAccountNumber(event.target.value)}
-                  placeholder="Enter a unique account number"
+                  placeholder={t("Enter a unique account number")}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label htmlFor="institutionId" className="mb-2 block text-sm font-semibold text-slate-700">Financial institution (BCB / STR / COMPE)</label>
+                <label htmlFor="institutionId" className="mb-2 block text-sm font-semibold text-slate-700">{t("Financial institution (BCB / STR / COMPE)")}</label>
                 <select id="institutionId" required value={selectedInstitutionId} onChange={event => setSelectedInstitutionId(event.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                  <option value="">Select institution</option>
+                  <option value="">{t("Select institution")}</option>
                   {institutions.map(item => <option key={item.id} value={item.id}>{item.shortName}{item.compeCode ? " · " + item.compeCode : ""}{item.ispb ? " · ISPB " + item.ispb : ""}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="accountCurrency" className="mb-2 block text-sm font-semibold text-slate-700">Currency</label>
+                  <label htmlFor="accountCurrency" className="mb-2 block text-sm font-semibold text-slate-700">{t("Currency")}</label>
                   <select id="accountCurrency" value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option>BRL</option><option>USD</option><option>EUR</option></select>
                 </div>
                 <div>
-                  <label htmlFor="accountType" className="mb-2 block text-sm font-semibold text-slate-700">Account type</label>
-                  <select id="accountType" value={accountType} onChange={event => setAccountType(event.target.value as CreateAccountRequest["accountType"])} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option value="CHECKING">Checking</option><option value="SAVINGS">Savings</option><option value="PAYMENT">Payment</option><option value="BROKERAGE">Brokerage</option><option value="OTHER">Other</option></select>
+                  <label htmlFor="accountType" className="mb-2 block text-sm font-semibold text-slate-700">{t("Account type")}</label>
+                  <select id="accountType" value={accountType} onChange={event => setAccountType(event.target.value as CreateAccountRequest["accountType"])} className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"><option value="CHECKING">{t("Checking")}</option><option value="SAVINGS">{t("Savings")}</option><option value="PAYMENT">{t("Payment")}</option><option value="BROKERAGE">{t("Brokerage")}</option><option value="OTHER">{t("Other")}</option></select>
                 </div>
               </div>
               <div>
                 <label
                   htmlFor="initialBalance"
                   className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Initial balance
-                </label>
+                >{t("Initial balance")}</label>
                 <input
                   id="initialBalance"
                   type="number"
@@ -1893,14 +1798,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   onChange={event => setInitialBalance(event.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
-                <p className="mt-2 text-xs text-slate-400">
-                  Use a non-negative amount with up to two decimal places.
-                </p>
+                <p className="mt-2 text-xs text-slate-400">{t("Use a non-negative amount with up to two decimal places.")}</p>
               </div>
 
               {createAccountError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {createAccountError}
+                  {t(createAccountError)}
                 </div>
               )}
 
@@ -1910,16 +1813,14 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   onClick={closeCreateAccountModal}
                   disabled={creatingAccount}
                   className="min-h-11 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
+                >{t("Cancel")}</button>
 
                 <button
                   type="submit"
                   disabled={creatingAccount}
                   className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {creatingAccount ? 'Creating...' : 'Create Account'}
+                  {creatingAccount ? t("Creating...") : t("Create Account")}
                 </button>
               </div>
             </form>
@@ -1937,6 +1838,7 @@ function ApiStatus({
   loading: boolean
   error: string | null
 }) {
+  const { t } = useI18n()
   return (
     <div
       className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${
@@ -1948,7 +1850,7 @@ function ApiStatus({
       }`}
     >
       <Activity size={17} />
-      {loading ? 'Connecting...' : error ? 'API Unavailable' : 'API Connected'}
+      {loading ? t('Connecting...') : error ? t('API Unavailable') : t('API Connected')}
     </div>
   )
 }
@@ -1957,17 +1859,20 @@ function MetricCard({
   title,
   value,
   description,
+  descriptionValues,
   icon,
 }: {
   title: string
   value: string
   description: string
+  descriptionValues?: Record<string, string | number>
   icon: ReactNode
 }) {
+  const { t } = useI18n()
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">{title}</p>
+        <p className="text-sm text-slate-500">{t(title)}</p>
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
           {icon}
         </div>
@@ -1978,7 +1883,7 @@ function MetricCard({
       </h3>
 
       <p className="mt-2 text-xs text-slate-500">
-        {description}
+        {t(description, descriptionValues)}
       </p>
     </div>
   )

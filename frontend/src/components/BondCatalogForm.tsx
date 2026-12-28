@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
+import { useI18n } from '../i18n'
 
 type Instrument = {
   id: string
@@ -70,6 +71,7 @@ function addMonths(date: string, months: number): string {
   return [first.getUTCFullYear(), String(first.getUTCMonth() + 1).padStart(2, '0'), String(targetDay).padStart(2, '0')].join('-')
 }
 export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initialValues, onSaved, onCancel }: Props) {
+  const { t } = useI18n()
   const [code, setCode] = useState(initialInstrument?.code ?? initialValues?.code ?? '')
   const [name, setName] = useState(initialInstrument?.name ?? initialValues?.name ?? '')
   const [currency, setCurrency] = useState(initialInstrument?.currency ?? initialValues?.currency ?? 'BRL')
@@ -161,7 +163,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           amortizationPercent: Number(item.amortizationPercent), interestReincorporated: item.interestReincorporated,
         })))
       })
-      .catch(loadError => { if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load bond.') })
+      .catch(loadError => { if (active) setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load bond.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [apiBaseUrl, bondPath, initialInstrument])
@@ -189,27 +191,27 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         if (!response.ok) throw new Error((data as unknown as { message?: string }).message || 'Unable to calculate adjusted dates.')
         return data
       }).then(data => { if (active) { setAdjustedSchedule(data); setCalendarError(null) } })
-      .catch(loadError => { if (active) { setAdjustedSchedule([]); setCalendarError(loadError instanceof Error ? loadError.message : 'Unable to calculate adjusted dates.') } })
+      .catch(loadError => { if (active) { setAdjustedSchedule([]); setCalendarError(loadError instanceof Error ? t(loadError.message) : 'Unable to calculate adjusted dates.') } })
     return () => { active = false }
   }, [apiBaseUrl, bondPath, calendarPortfolioId, coupons.length, businessDayConvention])
 
   function generateSchedule() {
     if (!issueDate || !accrualStartDate) {
-      setError('Set both the issue date and accrual start date before generating the schedule.')
+      setError(t("Set both the issue date and accrual start date before generating the payment schedule."))
       return
     }
-    if (!maturityDate) { setError('Set the maturity date before generating the payment schedule.'); return }
+    if (!maturityDate) { setError(t("Set the maturity date before generating the payment schedule.")); return }
     const frequency = couponFrequency === '' ? null : Number(couponFrequency)
-    if (frequency === null) { setError('Select coupon payments per year before generating the schedule.'); return }
+    if (frequency === null) { setError(t("Select coupon payments per year before generating the schedule.")); return }
     if (frequency === 0) {
       setCoupons([emptyCoupon(1, maturityDate, 100)])
-      setError(null); setMessage('Bullet redemption generated for maturity.')
+      setError(null); setMessage(t("Bullet redemption generated for maturity."))
       return
     }
     const anchor = issueDate
     const accrualBoundary = accrualStartDate
-    if (maturityDate <= anchor || maturityDate <= accrualBoundary || accrualBoundary < anchor) {
-      setError('An accrual start date or issue date before maturity is needed to project periodic coupons.')
+    if (!anchor || !accrualBoundary || maturityDate <= anchor || maturityDate <= accrualBoundary || accrualBoundary < anchor) {
+      setError(t('Issue date and accrual start date must both be set before maturity to project periodic coupons.'))
       return
     }
     const interval = 12 / frequency
@@ -240,7 +242,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     }
     setCoupons(values)
     setError(null)
-    setMessage(`${values.length} future payment dates generated. Review the dates and principal amortization before saving.`)
+    setMessage(t('{{count}} future payment dates generated. Review the dates and principal amortization before saving.', { count: values.length }))
   }
 
   function updateCoupon(index: number, patch: Partial<Coupon>) {
@@ -250,17 +252,17 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!issueDate || !accrualStartDate) {
-      setError('Issue date and accrual start date are required.')
+      setError(t("Issue date and accrual start date are required."))
       return
     }
     if (accrualStartDate < issueDate || accrualStartDate >= maturityDate || issueDate >= maturityDate) {
-      setError('Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity.')
+      setError(t("Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity."))
       return
     }
-    if (!amortizationValid) { setError('Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.'); return }
+    if (!amortizationValid) { setError(t("Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.")); return }
     if (couponFrequency !== '' && coupons.length === 0
       && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
-      setError('Generate and review the expected payment schedule before saving this Bond.')
+      setError(t("Generate and review the expected payment schedule before saving this Bond."))
       return
     }
     setSubmitting(true); setError(null); setMessage(null)
@@ -286,12 +288,12 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       })
       const data = await response.json() as Bond & { message?: string }
       if (!response.ok) throw new Error(data.message || `Unable to save bond (HTTP ${response.status})`)
-      setMessage('Bond details saved. Its payment schedule is available for review and audit.')
+      setMessage(t("Bond details saved. Its payment schedule is available for review and audit."))
       onSaved(data.instrument)
     } catch (submitError) {
       setError(submitError instanceof TypeError && submitError.message === 'Failed to fetch'
-        ? 'Could not reach the LedgerFlow API. Check your connection and try again. If the problem persists, the API may be unavailable.'
-        : submitError instanceof Error ? submitError.message : 'Unable to save bond.')
+        ? 'Could not reach the LedgerFlow API. Check your connection and try again. If the problem persists, the API or application proxy may be unavailable.'
+        : submitError instanceof Error ? t(submitError.message) : 'Unable to save bond.')
     } finally { setSubmitting(false) }
   }
 
@@ -309,8 +311,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       const saved = await response.json() as Coupon & { id: string }
       if (!response.ok) throw new Error((saved as unknown as { message?: string }).message || 'Unable to save payment.')
       setCoupons(current => current.map(item => item.id === saved.id ? { ...item, ...saved } : item))
-      setMessage(`Payment ${coupon.couponNumber} saved.`)
-    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Unable to save payment.') }
+      setMessage(t('Payment {{number}} saved.', { number: coupon.couponNumber }))
+    } catch (saveError) { setError(saveError instanceof Error ? t(saveError.message) : 'Unable to save payment.') }
     finally { setSavingCouponId(null) }
   }
 
@@ -321,64 +323,63 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       const response = await apiFetch(apiBaseUrl + `${bondPath}/coupons/${coupon.id}/audit`)
       if (!response.ok) throw new Error(`Unable to load audit history (HTTP ${response.status})`)
       setAudit(await response.json() as AuditEntry[])
-    } catch (auditError) { setError(auditError instanceof Error ? auditError.message : 'Unable to load audit history.') }
+    } catch (auditError) { setError(auditError instanceof Error ? t(auditError.message) : 'Unable to load audit history.') }
   }
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="font-bold">{isLegacyConversion ? 'Complete legacy bond record' : isEditing ? 'Bond master data' : 'Register bond'}</h3><p className="mt-1 text-xs text-slate-500">Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.</p></div>
-        <button type="button" onClick={onCancel} className={secondaryButtonClass}>Back</button>
+        <div><h3 className="font-bold">{isLegacyConversion ? t("Complete legacy bond record") : isEditing ? t("Bond master data") : t("Register bond")}</h3><p className="mt-1 text-xs text-slate-500">{t("Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.")}</p></div>
+        <button type="button" onClick={onCancel} className={secondaryButtonClass}>{t("Back")}</button>
       </div>
-      {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-      {message && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
-      {loading ? <p className="py-8 text-sm text-slate-500">Loading bond details…</p> : (
+      {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{t(error)}</p>}
+      {message && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{t(message)}</p>}
+      {loading ? <p className="py-8 text-sm text-slate-500">{t("Loading bond details…")}</p> : (
         <form onSubmit={submit} className="mt-4 space-y-5">
-          <div><h4 className="text-sm font-semibold text-slate-900">Bond identification</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-600">Code<input required maxLength={40} readOnly={isEditing} className={inputClass} value={code} onChange={event => setCode(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Name<input required maxLength={150} className={inputClass} value={name} onChange={event => setName(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Currency<select className={inputClass} value={currency} onChange={event => setCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></label>
-            <label className="text-xs font-medium text-slate-600">ISIN (optional)<input pattern="[A-Za-z0-9]{12}" title="ISIN must contain exactly 12 letters or numbers when provided." maxLength={12} className={inputClass} value={isin} onChange={event => setIsin(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Issuer<input maxLength={150} className={inputClass} value={issuer} onChange={event => setIssuer(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Exchange<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Maturity date<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
+          <div><h4 className="text-sm font-semibold text-slate-900">{t("Bond identification")}</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="text-xs font-medium text-slate-600">{t("Code")}<input required maxLength={40} readOnly={isEditing} className={inputClass} value={code} onChange={event => setCode(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Name")}<input required maxLength={150} className={inputClass} value={name} onChange={event => setName(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Currency")}<select className={inputClass} value={currency} onChange={event => setCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></label>
+            <label className="block min-w-0 text-xs font-medium text-slate-600">{t("ISIN")}<span className="font-normal text-slate-400">{t("(optional)")}</span><input maxLength={12} pattern="[A-Za-z0-9]{12}" title={t("ISIN must contain exactly 12 letters or numbers when provided.")} className={inputClass} value={isin} onChange={event => setIsin(event.target.value.toUpperCase())} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Leave blank if the security has no ISIN. If provided, enter all 12 characters.")}</span></label>
+            <label className="text-xs font-medium text-slate-600">{t("Issuer")}<input maxLength={150} className={inputClass} value={issuer} onChange={event => setIssuer(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Exchange")}<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Maturity date")}<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>
-          <div><h4 className="text-sm font-semibold text-slate-900">Contractual and yield conventions</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-600">Indexer<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">Not informed</option><option value="PREFIXED">PREFIXED</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">CPI (US)</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Contracted rate<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Rate unit<select className={inputClass} value={contractedRateUnit} onChange={event => setContractedRateUnit(event.target.value)}><option value="">Not informed</option><option value="PERCENTAGE_POINTS_PER_YEAR">% points per year</option><option value="PERCENTAGE_OF_INDEX">% of index</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Issue date *<input required type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Accrual start date *<input required type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">Coupon payments per year<select disabled={isEditing && coupons.length > 0} className={inputClass} value={couponFrequency} onChange={event => setCouponFrequency(event.target.value)}><option value="">Not informed</option><option value="0">No coupons (bullet)</option><option value="1">1 — Annual</option><option value="2">2 — Semiannual</option><option value="4">4 — Quarterly</option><option value="6">6 — Every two months</option><option value="12">12 — Monthly</option></select></label>
-            {indexer === 'PREFIXED' && <label className="text-xs font-medium text-slate-600">Pre-fixed rate (%)<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
-            <label className="text-xs font-medium text-slate-600">Yield day basis<select className={inputClass} value={yieldDayBasis} onChange={event => setYieldDayBasis(event.target.value)}><option value="">Not informed</option><option value="BUSINESS_DAYS">Business days</option><option value="CALENDAR_DAYS">Calendar days</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Yield rate convention<select className={inputClass} value={yieldRateConvention} onChange={event => setYieldRateConvention(event.target.value)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Day-count convention<select className={inputClass} value={dayCountConvention} onChange={event => setDayCountConvention(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Amortization<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationType} onChange={event => setAmortizationType(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></label>
-            <label className="text-xs font-medium text-slate-600">Business day convention<select className={inputClass} value={businessDayConvention} onChange={event => setBusinessDayConvention(event.target.value)}><option value="">Not configured</option><option value="FOLLOWING">Following</option><option value="MODIFIED_FOLLOWING">Modified Following</option><option value="PRECEDING">Preceding</option></select></label>
+          <div><h4 className="text-sm font-semibold text-slate-900">{t("Contractual and yield conventions")}</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="text-xs font-medium text-slate-600">{t("Indexer")}<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Contracted rate")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Rate unit")}<select className={inputClass} value={contractedRateUnit} onChange={event => setContractedRateUnit(event.target.value)}><option value="">{t("Not informed")}</option><option value="PERCENTAGE_POINTS_PER_YEAR">{t("% points per year")}</option><option value="PERCENTAGE_OF_INDEX">{t("% of index")}</option></select></label>
+            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Issue date")}<span className="text-rose-600" aria-hidden="true">*</span><input required type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Required · contractual bond issuance date.")}</span></label>
+            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Accrual start date")}<span className="text-rose-600" aria-hidden="true">*</span><input required type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Required · first date from which yield accrual is calculated.")}</span></label>
+            <label className="text-xs font-medium text-slate-600">{t("Coupon payments per year")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={couponFrequency} onChange={event => setCouponFrequency(event.target.value)}><option value="">{t("Not informed")}</option><option value="0">{t("No coupons (bullet)")}</option><option value="1">{t("1 — Annual")}</option><option value="2">{t("2 — Semiannual")}</option><option value="4">{t("4 — Quarterly")}</option><option value="6">{t("6 — Every two months")}</option><option value="12">{t("12 — Monthly")}</option></select></label>
+            {indexer === 'PREFIXED' && <label className="text-xs font-medium text-slate-600">{t("Pre-fixed rate (%)")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
+            <label className="text-xs font-medium text-slate-600">{t("Yield day basis")}<select className={inputClass} value={yieldDayBasis} onChange={event => setYieldDayBasis(event.target.value)}><option value="">{t("Not informed")}</option><option value="BUSINESS_DAYS">{t("Business days")}</option><option value="CALENDAR_DAYS">{t("Calendar days")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Yield rate convention")}<select className={inputClass} value={yieldRateConvention} onChange={event => setYieldRateConvention(event.target.value)}><option value="">{t("Not informed")}</option><option value="EXPONENTIAL">{t("Exponential")}</option><option value="LINEAR">{t("Linear")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Day-count convention")}<select className={inputClass} value={dayCountConvention} onChange={event => setDayCountConvention(event.target.value)}><option value="">{t("Not informed")}</option><option value="ACT_365">{t("Actual / 365")}</option><option value="ACT_360">{t("Actual / 360")}</option><option value="BUSINESS_252">{t("Business days / 252")}</option><option value="THIRTY_360">30 / 360</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Amortization")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationType} onChange={event => setAmortizationType(event.target.value)}><option value="">{t("Not informed")}</option><option value="BULLET">{t("Bullet")}</option><option value="PERIODIC_INTEREST">{t("Periodic interest")}</option><option value="PRICE">{t("Price")}</option><option value="SAC">SAC</option><option value="CUSTOM">{t("Custom")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Business day convention")}<select className={inputClass} value={businessDayConvention} onChange={event => setBusinessDayConvention(event.target.value)}><option value="">{t("Not configured")}</option><option value="FOLLOWING">{t("Following")}</option><option value="MODIFIED_FOLLOWING">{t("Modified Following")}</option><option value="PRECEDING">{t("Preceding")}</option></select></label>
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
-            <label className="block max-w-xl text-xs font-medium text-slate-600">Amortization percentage is based on
-              <select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => { setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'); setCoupons([]); setMessage('Amortization basis changed. Generate the payment schedule again to apply the new basis.') }}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
+            <label className="block max-w-xl text-xs font-medium text-slate-600">{t("Amortization percentage is based on")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => { setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'); setCoupons([]); setMessage(t("Amortization basis changed. Generate the payment schedule again to apply the new basis.")) }}><option value="ISSUE_VALUE">{t("Face value at issue")}</option><option value="COUPON_DATE_VALUE">{t("Outstanding value on each coupon date")}</option></select>
             </label>
-            <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? 'Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.' : 'Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.'}</p>
-            <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">Expected future payment schedule</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>Generate / regenerate schedule</button></div>
+            <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? t("Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.") : t("Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.")}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">{t("Expected future payment schedule")}</h4><p className="mt-1 text-xs text-slate-500">{t("Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.")}</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>{t("Generate / regenerate schedule")}</button></div>
             {coupons.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-              <span className="font-semibold text-slate-700">{amortizationBasis === "ISSUE_VALUE" ? "Total amortization: " + amortizationTotal.toFixed(6) + "%" : "Amortization is calculated over outstanding principal per payment"}</span>
-              <span className={amortizationValid ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>{amortizationValid ? 'Percentages within limits' : 'Review amortization percentages'}</span>
-              <span className="text-slate-500">Outstanding principal is calculated after each payment.</span>
+              <span className="font-semibold text-slate-700">{amortizationBasis === "ISSUE_VALUE" ? "Total amortization: " + amortizationTotal.toFixed(6) + "%" : t("Amortization is calculated over outstanding principal per payment")}</span>
+              <span className={amortizationValid ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>{amortizationValid ? t("Percentages within limits") : t("Review amortization percentages")}</span>
+              <span className="text-slate-500">{t("Outstanding principal is calculated after each payment.")}</span>
             </div>}
-            {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Payment date</th><th className="pb-2 pr-3">Amortization %</th><th className="pb-2 pr-3">Principal after payment</th><th className="pb-2 pr-3">Interest incorporated</th><th className="pb-2">Audit / save</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{index === coupons.length - 1 ? 'Maturity' : coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" disabled={index === coupons.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE'} className={inputClass} value={coupon.amortizationPercent == null && index === coupons.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? effectiveAmortization(index) : coupon.amortizationPercent ?? ''} onChange={event => updateCoupon(index, { amortizationPercent: event.target.value === '' ? null : Number(event.target.value) })} /></td><td className="py-2 pr-3 font-mono">{remainingPrincipal(index).toFixed(6)}%</td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">Yes</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>History</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? 'Saving…' : 'Save'}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.</p>}
+            {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">{t("Payment date")}</th><th className="pb-2 pr-3">{t("Amortization %")}</th><th className="pb-2 pr-3">{t("Principal after payment")}</th><th className="pb-2 pr-3">{t("Interest incorporated")}</th><th className="pb-2">{t("Audit / save")}</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{index === coupons.length - 1 ? t("Maturity") : coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" disabled={index === coupons.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE'} className={inputClass} value={coupon.amortizationPercent == null && index === coupons.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? effectiveAmortization(index) : coupon.amortizationPercent ?? ''} onChange={event => updateCoupon(index, { amortizationPercent: event.target.value === '' ? null : Number(event.target.value) })} /></td><td className="py-2 pr-3 font-mono">{remainingPrincipal(index).toFixed(6)}%</td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">{t("Yes")}</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>{t("History")}</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? t("Saving…") : t("Save")}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">{t("No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.")}</p>}
             {bondPath && coupons.length > 0 && <div className="mt-4 rounded-lg border border-slate-200 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h5 className="text-sm font-semibold">Portfolio-adjusted payment dates</h5><p className="text-xs text-slate-500">Contractual dates remain unchanged; the portfolio country selects the holiday calendar. Preview uses the last saved schedule.</p></div>
-                <select className={`${inputClass} max-w-xs`} value={calendarPortfolioId} onChange={event => setCalendarPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.countryCode ?? "country not set"}</option>)}</select>
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h5 className="text-sm font-semibold">{t("Portfolio-adjusted payment dates")}</h5><p className="text-xs text-slate-500">{t("Contractual dates remain unchanged; the portfolio country selects the holiday calendar. Preview uses the last saved schedule.")}</p></div>
+                <select className={`${inputClass} max-w-xs`} value={calendarPortfolioId} onChange={event => setCalendarPortfolioId(event.target.value)}><option value="">{t("Select portfolio")}</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.countryCode ?? t("country not set")}</option>)}</select>
               </div>
-              {calendarError && <p className="mt-2 text-xs text-rose-600">{calendarError}</p>}
-              {adjustedSchedule.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-slate-500"><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Contractual date</th><th className="pb-2">Adjusted date</th></tr></thead><tbody>{adjustedSchedule.map(item => <tr key={item.id} className="border-t border-slate-100"><td className="py-2 pr-3">{item.couponNumber}</td><td className="py-2 pr-3">{item.contractualPaymentDate}</td><td className="py-2 font-semibold">{item.adjustedPaymentDate}</td></tr>)}</tbody></table><p className="mt-2 text-[11px] text-slate-500">Calendar {adjustedSchedule[0].calendarId} · {adjustedSchedule[0].businessDayConvention}</p></div>}
+              {calendarError && <p className="mt-2 text-xs text-rose-600">{t(calendarError)}</p>}
+              {adjustedSchedule.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-slate-500"><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">{t("Contractual date")}</th><th className="pb-2">{t("Adjusted date")}</th></tr></thead><tbody>{adjustedSchedule.map(item => <tr key={item.id} className="border-t border-slate-100"><td className="py-2 pr-3">{item.couponNumber}</td><td className="py-2 pr-3">{item.contractualPaymentDate}</td><td className="py-2 font-semibold">{item.adjustedPaymentDate}</td></tr>)}</tbody></table><p className="mt-2 text-[11px] text-slate-500">{t("Calendar")} {adjustedSchedule[0].calendarId} · {adjustedSchedule[0].businessDayConvention}</p></div>}
             </div>}
-            {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">Payment change history</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>Close</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">Before: {item.previousValues}</p><p>After: {item.newValues}</p><p className="text-slate-500">Changed by: {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No changes recorded for this payment yet.</p>}</div>}
+            {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">{t("Payment change history")}</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>{t("Close")}</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">{t("Before:")} {item.previousValues}</p><p>{t("After:")} {item.newValues}</p><p className="text-slate-500">{t("Changed by:")} {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">{t("No changes recorded for this payment yet.")}</p>}</div>}
           </div>
-          <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? 'Saving…' : isLegacyConversion ? 'Convert to Bond and confirm schedule' : isEditing ? 'Save bond details' : 'Create bond and confirm schedule'}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? t("Saving…") : isLegacyConversion ? t("Convert to Bond and confirm schedule") : isEditing ? t("Save bond details") : t("Create bond and confirm schedule")}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>{t("Cancel")}</button></div>
         </form>
       )}
     </section>
