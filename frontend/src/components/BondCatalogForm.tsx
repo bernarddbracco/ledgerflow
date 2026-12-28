@@ -34,8 +34,11 @@ type Bond = {
   dayCountConvention: string | null
   amortizationType: string | null
   amortizationBasis: 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'
+  businessDayConvention: string | null
   coupons: Array<Coupon & { id: string; code: string; maturityDate: string }>
 }
+type PortfolioOption = { id: string; name: string; countryCode: string | null }
+type AdjustedCoupon = { id: string; couponNumber: number; contractualPaymentDate: string; adjustedPaymentDate: string; countryCode: string; calendarId: string; businessDayConvention: string }
 type AuditEntry = {
   id: string
   couponId: string
@@ -62,7 +65,9 @@ function addMonths(date: string, months: number): string {
   const [year, month, day] = date.split('-').map(Number)
   const first = new Date(Date.UTC(year, month - 1 + months, 1))
   const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
-  return [first.getUTCFullYear(), String(first.getUTCMonth() + 1).padStart(2, '0'), String(Math.min(day, lastDay)).padStart(2, '0')].join('-')
+  const anchorLastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const targetDay = day === anchorLastDay ? lastDay : Math.min(day, lastDay)
+  return [first.getUTCFullYear(), String(first.getUTCMonth() + 1).padStart(2, '0'), String(targetDay).padStart(2, '0')].join('-')
 }
 export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initialValues, onSaved, onCancel }: Props) {
   const [code, setCode] = useState(initialInstrument?.code ?? initialValues?.code ?? '')
@@ -84,6 +89,11 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [dayCountConvention, setDayCountConvention] = useState('')
   const [amortizationType, setAmortizationType] = useState('')
   const [amortizationBasis, setAmortizationBasis] = useState<'ISSUE_VALUE' | 'COUPON_DATE_VALUE'>('ISSUE_VALUE')
+  const [businessDayConvention, setBusinessDayConvention] = useState('')
+  const [portfolios, setPortfolios] = useState<PortfolioOption[]>([])
+  const [calendarPortfolioId, setCalendarPortfolioId] = useState('')
+  const [adjustedSchedule, setAdjustedSchedule] = useState<AdjustedCoupon[]>([])
+  const [calendarError, setCalendarError] = useState<string | null>(null)
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [auditCouponId, setAuditCouponId] = useState<string | null>(null)
@@ -145,6 +155,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         setDayCountConvention(bond.dayCountConvention ?? '')
         setAmortizationType(bond.amortizationType ?? '')
         setAmortizationBasis(bond.amortizationBasis ?? 'ISSUE_VALUE')
+        setBusinessDayConvention(bond.businessDayConvention ?? '')
         setCoupons(bond.coupons.map(item => ({
           id: item.id, couponNumber: item.couponNumber, paymentDate: item.paymentDate,
           amortizationPercent: Number(item.amortizationPercent), interestReincorporated: item.interestReincorporated,
@@ -155,6 +166,33 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     return () => { active = false }
   }, [apiBaseUrl, bondPath, initialInstrument])
 
+  useEffect(() => {
+    let active = true
+    apiFetch(apiBaseUrl + '/api/portfolios').then(async response => {
+      if (!response.ok) throw new Error('Unable to load portfolios')
+      return await response.json() as PortfolioOption[]
+    }).then(data => {
+      if (active) {
+        setPortfolios(data)
+        setCalendarPortfolioId(current => current || data.find(item => item.countryCode)?.id || '')
+      }
+    }).catch(() => { if (active) setCalendarError('Unable to load portfolios for calendar preview.') })
+    return () => { active = false }
+  }, [apiBaseUrl])
+
+  useEffect(() => {
+    if (!bondPath || !calendarPortfolioId || coupons.length === 0) { setAdjustedSchedule([]); return }
+    let active = true
+    apiFetch(apiBaseUrl + `${bondPath}/schedule?portfolioId=${encodeURIComponent(calendarPortfolioId)}`)
+      .then(async response => {
+        const data = await response.json() as AdjustedCoupon[] & { message?: string }
+        if (!response.ok) throw new Error((data as unknown as { message?: string }).message || 'Unable to calculate adjusted dates.')
+        return data
+      }).then(data => { if (active) { setAdjustedSchedule(data); setCalendarError(null) } })
+      .catch(loadError => { if (active) { setAdjustedSchedule([]); setCalendarError(loadError instanceof Error ? loadError.message : 'Unable to calculate adjusted dates.') } })
+    return () => { active = false }
+  }, [apiBaseUrl, bondPath, calendarPortfolioId, coupons, businessDayConvention])
+
   function generateSchedule() {
     if (!maturityDate) { setError('Set the maturity date before generating the payment schedule.'); return }
     const frequency = couponFrequency === '' ? null : Number(couponFrequency)
@@ -164,7 +202,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       setError(null); setMessage('Bullet redemption generated for maturity.')
       return
     }
-    const anchor = accrualStartDate || issueDate
+    const anchor = issueDate || accrualStartDate
+    const accrualBoundary = accrualStartDate || anchor
     if (!anchor || maturityDate <= anchor) {
       setError('An accrual start date or issue date before maturity is needed to project periodic coupons.')
       return
@@ -173,6 +212,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     const dates: string[] = []
     for (let period = 1; period <= 600; period++) {
       const next = addMonths(anchor, interval * period)
+      if (next <= accrualBoundary) continue
       if (next >= maturityDate) { dates.push(maturityDate); break }
       dates.push(next)
     }
@@ -220,7 +260,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         couponPaymentsPerYear: couponFrequency === '' ? null : Number(couponFrequency),
         preFixedRatePercent: preFixedRatePercent || null, yieldDayBasis: yieldDayBasis || null,
         yieldRateConvention: yieldRateConvention || null, dayCountConvention: dayCountConvention || null,
-        amortizationType: amortizationType || null, amortizationBasis,
+        amortizationType: amortizationType || null, amortizationBasis, businessDayConvention: businessDayConvention || null,
         instrumentId: isLegacyConversion ? initialInstrument?.id : null,
         coupons: coupons.map(coupon => ({
           paymentDate: coupon.paymentDate, amortizationPercent: coupon.amortizationPercent,
@@ -301,6 +341,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">Yield rate convention<select className={inputClass} value={yieldRateConvention} onChange={event => setYieldRateConvention(event.target.value)}><option value="">Not informed</option><option value="EXPONENTIAL">Exponential</option><option value="LINEAR">Linear</option></select></label>
             <label className="text-xs font-medium text-slate-600">Day-count convention<select className={inputClass} value={dayCountConvention} onChange={event => setDayCountConvention(event.target.value)}><option value="">Not informed</option><option value="ACT_365">Actual / 365</option><option value="ACT_360">Actual / 360</option><option value="BUSINESS_252">Business days / 252</option><option value="THIRTY_360">30 / 360</option></select></label>
             <label className="text-xs font-medium text-slate-600">Amortization<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationType} onChange={event => setAmortizationType(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></label>
+            <label className="text-xs font-medium text-slate-600">Business day convention<select className={inputClass} value={businessDayConvention} onChange={event => setBusinessDayConvention(event.target.value)}><option value="">Not configured</option><option value="FOLLOWING">Following</option><option value="MODIFIED_FOLLOWING">Modified Following</option><option value="PRECEDING">Preceding</option></select></label>
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
             <label className="block max-w-xl text-xs font-medium text-slate-600">Amortization percentage is based on
@@ -314,6 +355,13 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
               <span className="text-slate-500">Outstanding principal is calculated after each payment.</span>
             </div>}
             {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Payment date</th><th className="pb-2 pr-3">Amortization %</th><th className="pb-2 pr-3">Principal after payment</th><th className="pb-2 pr-3">Interest incorporated</th><th className="pb-2">Audit / save</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{index === coupons.length - 1 ? 'Maturity' : coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" disabled={index === coupons.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE'} className={inputClass} value={coupon.amortizationPercent == null && index === coupons.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? effectiveAmortization(index) : coupon.amortizationPercent ?? ''} onChange={event => updateCoupon(index, { amortizationPercent: event.target.value === '' ? null : Number(event.target.value) })} /></td><td className="py-2 pr-3 font-mono">{remainingPrincipal(index).toFixed(6)}%</td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">Yes</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>History</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? 'Saving…' : 'Save'}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.</p>}
+            {bondPath && coupons.length > 0 && <div className="mt-4 rounded-lg border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h5 className="text-sm font-semibold">Portfolio-adjusted payment dates</h5><p className="text-xs text-slate-500">Contractual dates remain unchanged; the portfolio country selects the holiday calendar.</p></div>
+                <select className={`${inputClass} max-w-xs`} value={calendarPortfolioId} onChange={event => setCalendarPortfolioId(event.target.value)}><option value="">Select portfolio</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.countryCode ?? "country not set"}</option>)}</select>
+              </div>
+              {calendarError && <p className="mt-2 text-xs text-rose-600">{calendarError}</p>}
+              {adjustedSchedule.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-slate-500"><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Contractual date</th><th className="pb-2">Adjusted date</th></tr></thead><tbody>{adjustedSchedule.map(item => <tr key={item.id} className="border-t border-slate-100"><td className="py-2 pr-3">{item.couponNumber}</td><td className="py-2 pr-3">{item.contractualPaymentDate}</td><td className="py-2 font-semibold">{item.adjustedPaymentDate}</td></tr>)}</tbody></table><p className="mt-2 text-[11px] text-slate-500">Calendar {adjustedSchedule[0].calendarId} · {adjustedSchedule[0].businessDayConvention}</p></div>}
+            </div>}
             {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">Payment change history</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>Close</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">Before: {item.previousValues}</p><p>After: {item.newValues}</p><p className="text-slate-500">Changed by: {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No changes recorded for this payment yet.</p>}</div>}
           </div>
           <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? 'Saving…' : isLegacyConversion ? 'Convert to Bond and confirm schedule' : isEditing ? 'Save bond details' : 'Create bond and confirm schedule'}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>Cancel</button></div>
