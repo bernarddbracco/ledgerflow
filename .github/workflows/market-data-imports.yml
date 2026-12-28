@@ -1,0 +1,45 @@
+name: Market Data scheduled imports
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 19:30 America/Sao_Paulo (UTC-3), Monday through Friday.
+    - cron: "30 22 * * 1-5"
+
+jobs:
+  import-official-market-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required secrets
+        env:
+          MARKET_DATA_BASE_URL: ${{ secrets.MARKET_DATA_BASE_URL }}
+          MARKET_DATA_IMPORT_TOKEN: ${{ secrets.MARKET_DATA_IMPORT_TOKEN }}
+        run: |
+          test -n "$MARKET_DATA_BASE_URL" || (echo "Missing MARKET_DATA_BASE_URL secret" && exit 1)
+          test -n "$MARKET_DATA_IMPORT_TOKEN" || (echo "Missing MARKET_DATA_IMPORT_TOKEN secret" && exit 1)
+
+      - name: Wait for the free Render service to wake up
+        env:
+          MARKET_DATA_BASE_URL: ${{ secrets.MARKET_DATA_BASE_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 20 \
+            "$MARKET_DATA_BASE_URL/actuator/health/readiness"
+
+      - name: Import official sources
+        env:
+          MARKET_DATA_BASE_URL: ${{ secrets.MARKET_DATA_BASE_URL }}
+          MARKET_DATA_IMPORT_TOKEN: ${{ secrets.MARKET_DATA_IMPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          headers=(-H "X-Market-Data-Import-Token: $MARKET_DATA_IMPORT_TOKEN")
+          post_import() {
+            local path="$1"
+            echo "Importing $path"
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 15 \
+              -X POST "${headers[@]}" "$MARKET_DATA_BASE_URL/api/imports/$path"
+          }
+          post_import "tesouro-direto"
+          post_import "cvm"
+          post_import "bcb-sgs?lookbackDays=90"
+          post_import "bls-cpi"
+          post_import "b3-cotahist/daily"
