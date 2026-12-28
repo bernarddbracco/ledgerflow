@@ -1,0 +1,89 @@
+package com.bracco.ledgerflow.marketdata.domain;
+
+import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxService;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class MarketPriceImportService {
+    private final MarketDataProviderRepository providers;
+    private final MarketDataInstrumentRepository instruments;
+    private final MarketPriceRepository prices;
+    private final MarketDataOutboxService outbox;
+
+    public MarketPriceImportService(MarketDataProviderRepository providers,
+            MarketDataInstrumentRepository instruments, MarketPriceRepository prices,
+            MarketDataOutboxService outbox) {
+        this.providers = providers;
+        this.instruments = instruments;
+        this.prices = prices;
+        this.outbox = outbox;
+    }
+
+    @Transactional
+    public ImportOutcome importPrice(UUID instrumentId, String providerCode, String sourceRecordKey,
+            String providerReference, BigDecimal price, String currency, String priceType,
+            String methodology, Instant effectiveAt, Instant observedAt) {
+        MarketDataInstrument instrument = instruments.findById(instrumentId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown market-data instrument: " + instrumentId));
+        if (!providers.existsById(providerCode)) {
+            throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
+        }
+        validate(price, currency, sourceRecordKey, effectiveAt, observedAt);
+
+        var existing = prices.findByProviderCodeAndSourceRecordKey(providerCode, sourceRecordKey);
+        if (existing.isPresent()) {
+            MarketPrice stored = existing.get();
+            if (!stored.getInstrument().getId().equals(instrumentId)) {
+                throw new IllegalStateException("Provider source record key is already assigned to another instrument");
+            }
+            boolean changed = stored.revise(price, currency, priceType, methodology,
+                    effectiveAt, observedAt, providerReference);
+            if (!changed) return ImportOutcome.UNCHANGED;
+            prices.save(stored);
+            publishPriceEvent(instrument, stored, "UPDATED");
+            return ImportOutcome.UPDATED;
+        }
+
+        MarketPrice created = prices.save(new MarketPrice(instrument, providerCode, sourceRecordKey,
+                providerReference, price, currency, priceType, methodology, effectiveAt, observedAt));
+        publishPriceEvent(instrument, created, "CREATED");
+        return ImportOutcome.CREATED;
+    }
+
+    private void publishPriceEvent(MarketDataInstrument instrument, MarketPrice price, String changeType) {
+        outbox.record("market.price.updated", "MarketDataInstrument", instrument.getId().toString(), Map.of(
+                "changeType", changeType,
+                "instrumentId", instrument.getId(),
+                "canonicalKey", instrument.getCanonicalKey(),
+                "instrumentType", instrument.getInstrumentType(),
+                "instrumentName", instrument.getName(),
+                "providerCode", price.getProviderCode(),
+                "sourceRecordKey", price.getSourceRecordKey(),
+                "price", price.getPrice(),
+                "currency", price.getCurrency(),
+                "priceType", price.getPriceType(),
+                "effectiveAt", price.getEffectiveAt(),
+                "observedAt", price.getObservedAt()));
+    }
+
+    private void validate(BigDecimal price, String currency, String sourceRecordKey,
+            Instant effectiveAt, Instant observedAt) {
+        if (price == null || price.signum() <= 0) throw new IllegalArgumentException("Price must be positive");
+        if (currency == null || !currency.matches("[A-Z]{3}")) {
+            throw new IllegalArgumentException("Currency must be a three-letter uppercase code");
+        }
+        if (sourceRecordKey == null || sourceRecordKey.isBlank() || sourceRecordKey.length() > 250) {
+            throw new IllegalArgumentException("Source record key is required and must be at most 250 characters");
+        }
+        if (effectiveAt == null || observedAt == null) {
+            throw new IllegalArgumentException("Effective and observed timestamps are required");
+        }
+    }
+
+    public enum ImportOutcome { CREATED, UPDATED, UNCHANGED }
+}
