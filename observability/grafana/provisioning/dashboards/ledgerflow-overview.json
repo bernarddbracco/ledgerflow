@@ -1,7 +1,10 @@
 {
   "uid": "ledgerflow-overview",
   "title": "LedgerFlow — Operational Overview",
-  "tags": ["ledgerflow", "operations"],
+  "tags": [
+    "ledgerflow",
+    "operations"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
@@ -97,6 +100,50 @@
         "w": 6,
         "x": 0,
         "y": 8
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Kafka record delivery retries (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(ledgerflow_kafka_delivery_retry_total[5m])) * 60",
+          "legendFormat": "retries/min"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 0,
+        "y": 14
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Dead Letter Topic publication failures (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(ledgerflow_kafka_dlt_publish_failure_total[5m])) * 60",
+          "legendFormat": "DLT failures/min"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 9,
+        "y": 14
       }
     }
   ]
