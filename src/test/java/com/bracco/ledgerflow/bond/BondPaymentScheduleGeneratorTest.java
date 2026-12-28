@@ -65,6 +65,37 @@ class BondPaymentScheduleGeneratorTest {
     }
 
     @Test
+    void fillsMaturityAmortizationWithRemainingIssueFaceValue() {
+        List<BondCouponInput> draft = List.of(
+                new BondCouponInput(LocalDate.of(2024, 6, 30), new BigDecimal("20"), false),
+                new BondCouponInput(LocalDate.of(2024, 12, 31), new BigDecimal("30"), false),
+                new BondCouponInput(LocalDate.of(2025, 6, 30), null, false));
+        List<BondCouponInput> normalized = BondService.normalizeSchedule(
+                draft, LocalDate.of(2025, 6, 30), "ISSUE_VALUE");
+        assertEquals(new BigDecimal("50.000000"), normalized.getLast().amortizationPercent());
+    }
+
+    @Test
+    void forcesMaturityToOneHundredPercentOfOutstandingPrincipal() {
+        List<BondCouponInput> draft = List.of(
+                new BondCouponInput(LocalDate.of(2024, 6, 30), new BigDecimal("25"), false),
+                new BondCouponInput(LocalDate.of(2024, 12, 31), null, false));
+        List<BondCouponInput> normalized = BondService.normalizeSchedule(
+                draft, LocalDate.of(2024, 12, 31), "COUPON_DATE_VALUE");
+        assertEquals(new BigDecimal("100.000000"), normalized.getLast().amortizationPercent());
+        assertEquals(BigDecimal.ZERO.setScale(6), normalized.getLast().amortizationPercent().subtract(new BigDecimal("100.000000")));
+    }
+
+    @Test
+    void rejectsIssueValueAmortizationAboveOneHundredPercent() {
+        List<BondCouponInput> draft = List.of(
+                new BondCouponInput(LocalDate.of(2024, 6, 30), new BigDecimal("80"), false),
+                new BondCouponInput(LocalDate.of(2024, 12, 31), new BigDecimal("30"), false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> BondService.normalizeSchedule(draft, LocalDate.of(2024, 12, 31), "ISSUE_VALUE"));
+    }
+
+    @Test
     void doesNotInventPeriodicDatesWhenBothStartDatesAreUnknown() {
         List<BondCouponInput> schedule = BondPaymentScheduleGenerator.generate(
                 null, null, LocalDate.of(2030, 5, 15), 2, "BULLET", "ISSUE_VALUE");

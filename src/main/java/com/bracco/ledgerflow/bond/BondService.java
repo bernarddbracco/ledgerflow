@@ -331,7 +331,7 @@ public class BondService {
                 request.couponPaymentsPerYear(), request.amortizationType(), request.amortizationBasis());
     }
 
-    private List<BondCouponInput> normalizeSchedule(
+    static List<BondCouponInput> normalizeSchedule(
             List<BondCouponInput> coupons, LocalDate maturity, String amortizationBasis) {
         if (coupons == null || coupons.isEmpty()) return List.of();
         String basis = BondPaymentScheduleGenerator.normalizeBasis(amortizationBasis);
