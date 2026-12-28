@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
+import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.time.Instant;
@@ -58,6 +59,7 @@ class KafkaOutboxRecoveryIntegrationTest {
     @Autowired ProcessedDomainEventService processed;
     @Autowired InvestmentPositionProjectionService positions;
     @Autowired MarketPriceProjectionService prices;
+    @Autowired EconomicIndicatorProjectionService indicatorProjection;
     @Autowired JsonMapper json;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
@@ -84,7 +86,7 @@ class KafkaOutboxRecoveryIntegrationTest {
         producerConfig.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 1_000);
         producerConfig.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 5_000);
 
-        var handler = new DomainEventKafkaConsumer(json, processed, positions, prices);
+        var handler = new DomainEventKafkaConsumer(json, processed, positions, prices, indicatorProjection);
         var delivered = new CountDownLatch(2);
         Map<String, Object> consumerConfig = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
