@@ -13,6 +13,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -48,8 +50,8 @@ public class ReferenceIndexController {
     public List<ReferenceIndexObservationResponse> observations(
             @PathVariable UUID indexId,
             @AuthenticationPrincipal Object principal) {
-        currentUserService.getAuthenticatedUser(principal);
-        return service.observations(indexId);
+        var user = currentUserService.getAuthenticatedUser(principal);
+        return service.observations(indexId, user.getId());
     }
 
     @PostMapping("/{indexId}/observations")
@@ -58,7 +60,24 @@ public class ReferenceIndexController {
             @PathVariable UUID indexId,
             @Valid @RequestBody CreateReferenceIndexObservationRequest request,
             @AuthenticationPrincipal Object principal) {
-        currentUserService.getAuthenticatedUser(principal);
-        return service.addObservation(indexId, request);
+        var user = currentUserService.getAuthenticatedUser(principal);
+        return service.addObservation(indexId, user.getId(), request);
+    }
+
+    @PutMapping("/{indexId}/observations/{observationId}")
+    public ReferenceIndexObservationResponse updateObservation(
+            @PathVariable UUID indexId, @PathVariable UUID observationId,
+            @Valid @RequestBody CreateReferenceIndexObservationRequest request,
+            @AuthenticationPrincipal Object principal) {
+        var user = currentUserService.getAuthenticatedUser(principal);
+        return service.updateObservation(indexId, user.getId(), observationId, request);
+    }
+
+    @DeleteMapping("/{indexId}/observations/{observationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteObservation(@PathVariable UUID indexId, @PathVariable UUID observationId,
+            @AuthenticationPrincipal Object principal) {
+        var user = currentUserService.getAuthenticatedUser(principal);
+        service.deleteObservation(indexId, user.getId(), observationId);
     }
 }

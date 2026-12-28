@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -24,6 +24,8 @@ type Observation = {
   periodBusinessDays: number | null
   source: string
   createdAt: string
+  origin: 'MANUAL' | 'IMPORTED' | 'LEGACY'
+  updatedAt: string
 }
 
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
@@ -61,6 +63,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const [indices, setIndices] = useState<ReferenceIndex[]>([])
   const [selectedIndexId, setSelectedIndexId] = useState('')
   const [observations, setObservations] = useState<Observation[]>([])
+  const observationRequest = useRef(0)
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [periodicity, setPeriodicity] = useState<'DAILY' | 'MONTHLY'>('DAILY')
@@ -72,6 +75,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const [valuePercent, setValuePercent] = useState('')
   const [periodBusinessDays, setPeriodBusinessDays] = useState('')
   const [observationSource, setObservationSource] = useState('MANUAL')
+  const [editingObservationId, setEditingObservationId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -80,6 +84,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   const request = useCallback(async <T,>(path: string, options?: RequestInit): Promise<T> => {
     const response = await apiFetch(`${apiBaseUrl}${path}`, options)
     if (!response.ok) throw new Error(await readError(response, `Request failed: HTTP ${response.status}`))
+    if (response.status === 204) return undefined as T
     return response.json() as Promise<T>
   }, [apiBaseUrl])
 
@@ -98,19 +103,32 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   }, [request])
 
   const loadObservations = useCallback(async (indexId: string) => {
+    const sequence = ++observationRequest.current
     if (!indexId) {
       setObservations([])
       return
     }
     try {
-      setObservations(await request<Observation[]>(`/api/reference-indices/${indexId}/observations`))
+      const data = await request<Observation[]>(`/api/reference-indices/${indexId}/observations`)
+      if (sequence === observationRequest.current) setObservations(data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load index observations.')
+      if (sequence === observationRequest.current) {
+        setError(loadError instanceof Error ? t(loadError.message) : t('Unable to load index observations.'))
+      }
     }
   }, [request])
 
   useEffect(() => { void loadIndices() }, [loadIndices])
   useEffect(() => { void loadObservations(selectedIndexId) }, [selectedIndexId, loadObservations])
+  useEffect(() => {
+    setEditingObservationId(null)
+    setObservations([])
+    setReferenceDate('')
+    setPublicationDate('')
+    setValuePercent('')
+    setPeriodBusinessDays('')
+    setObservationSource('MANUAL')
+  }, [selectedIndexId])
 
   const selectedIndex = indices.find(item => item.id === selectedIndexId)
 
@@ -154,8 +172,9 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
     setSuccess(null)
     try {
       const decimalValue = percentToDecimal(valuePercent)
-      await request<Observation>(`/api/reference-indices/${selectedIndex.id}/observations`, {
-        method: 'POST',
+      const path = `/api/reference-indices/${selectedIndex.id}/observations`
+      await request<Observation>(editingObservationId ? `${path}/${editingObservationId}` : path, {
+        method: editingObservationId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           referenceDate,
@@ -167,10 +186,39 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       })
       setValuePercent('')
       setPeriodBusinessDays('')
+      setEditingObservationId(null)
       await loadObservations(selectedIndex.id)
       setSuccess(t("Index observation saved. The daily variation was stored separately from the official value."))
     } catch (submitError) {
       setError(submitError instanceof Error ? t(submitError.message) : 'Unable to save index observation.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function editObservation(item: Observation) {
+    setEditingObservationId(item.id)
+    setReferenceDate(item.referenceDate)
+    setPublicationDate(item.publicationDate ?? '')
+    setValuePercent((item.value * 100).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 12 }))
+    setPeriodBusinessDays(item.periodBusinessDays?.toString() ?? '')
+    setObservationSource(item.source)
+    setError(null)
+    setSuccess(null)
+  }
+
+  async function deleteObservation(item: Observation) {
+    if (!selectedIndexId || !window.confirm('Delete this personal observation?')) return
+    setSubmitting(true)
+    setError(null)
+    setSuccess(null)
+    try {
+      await request<void>(`/api/reference-indices/${selectedIndexId}/observations/${item.id}`, { method: 'DELETE' })
+      if (editingObservationId === item.id) setEditingObservationId(null)
+      await loadObservations(selectedIndexId)
+      setSuccess('Personal observation deleted.')
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete observation.')
     } finally {
       setSubmitting(false)
     }
@@ -181,13 +229,11 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">{t("Market reference data")}</p>
         <h3 className="mt-1 text-xl font-bold text-slate-950">{t("Reference indices")}</h3>
-        <p className="mt-1 max-w-3xl text-sm text-slate-500">
-          Maintain index definitions and dated observations. Official values are stored separately from the derived daily rate used by future accrual and yield-curve calculations.
-        </p>
+        <p className="mt-1 max-w-3xl text-sm text-slate-500">{t("Maintain index definitions and dated observations. Official values are stored separately from the derived daily rate used by future accrual and yield-curve calculations.")}</p>
       </div>
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+      {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -212,20 +258,20 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Rate basis")}</span>
               <select className={inputClass} value={rateBasis} onChange={event => setRateBasis(event.target.value as 'PERIOD_RATE' | 'ANNUALIZED_RATE')}>
                 <option value="PERIOD_RATE">{t("Rate for the observation period")}</option>
-                {periodicity === 'DAILY' && <option value="ANNUALIZED_RATE">Annualized rate (252 business days)</option>}
+                {periodicity === 'DAILY' && <option value="ANNUALIZED_RATE">{t("Annualized rate (252 business days)")}</option>}
               </select>
             </label>
             {periodicity === 'MONTHLY' && (
               <label className="flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={referencePreviousMonth} onChange={event => setReferencePreviousMonth(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-blue-600" />
-                <span>Observation refers to the previous month (published in the following month)</span>
+                <span>{t("Observation refers to the previous month (published in the following month)")}</span>
               </label>
             )}
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Default source")}</span>
               <input maxLength={80} className={inputClass} value={indexSource} onChange={event => setIndexSource(event.target.value)} placeholder={t("BCB, IBGE, BLS, ANBIMA")} />
             </label>
-            <button disabled={submitting || !code.trim() || !name.trim()} className={buttonClass}>Register index</button>
+            <button disabled={submitting || !code.trim() || !name.trim()} className={buttonClass}>{t("Register index")}</button>
           </form>
           <div className="mt-5 border-t border-slate-100 pt-4">
             <h4 className="font-bold text-slate-900">{t("Registered indices")}</h4>
@@ -234,8 +280,8 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                 {indices.map(item => (
                   <button key={item.id} type="button" onClick={() => setSelectedIndexId(item.id)}
                     className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left ${selectedIndexId === item.id ? 'border-blue-300 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.periodicity} · {item.rateBasis === 'ANNUALIZED_RATE' ? 'annualized' : 'period rate'} · {item.source}{item.referencePreviousMonth ? ' · previous-month reference' : ''}</span></span>
-                    <span className="text-xs font-semibold text-slate-500">{item.active ? 'ACTIVE' : 'INACTIVE'}</span>
+                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{t(item.periodicity)} · {item.rateBasis === 'ANNUALIZED_RATE' ? t("annualized") : t("period rate")} · {item.source}{item.referencePreviousMonth ? t("· previous-month reference") : ''}</span></span>
+                    <span className="text-xs font-semibold text-slate-500">{item.active ? t("ACTIVE") : t("INACTIVE")}</span>
                   </button>
                 ))}
                 {indices.length === 0 && <p className="text-sm text-slate-500">{t("No indices registered.")}</p>}
@@ -248,14 +294,14 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h4 className="font-bold text-slate-900">{t("Index observations")}</h4>
-              <p className="mt-1 text-xs text-slate-500">{selectedIndex ? `${selectedIndex.code} · ${selectedIndex.periodicity}` : 'Select or register an index.'}</p>
+              <p className="mt-1 text-xs text-slate-500">{selectedIndex ? `${selectedIndex.code} · ${t(selectedIndex.periodicity)}` : t("Select or register an index.")}</p>
             </div>
             <button type="button" onClick={() => void loadObservations(selectedIndexId)} disabled={!selectedIndexId} className={secondaryButtonClass}>{t("Refresh")}</button>
           </div>
           {selectedIndex && (
             <form onSubmit={addObservation} className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">Reference date {selectedIndex.periodicity === 'MONTHLY' ? '(first day of reference month)' : ''}</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Reference date")} {selectedIndex.periodicity === 'MONTHLY' ? t("(first day of reference month)") : ''}</span>
                 <input required type="date" className={inputClass} value={referenceDate} onChange={event => setReferenceDate(event.target.value)} />
               </label>
               <label className="block">
@@ -263,7 +309,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                 <input required type="date" className={inputClass} value={publicationDate} onChange={event => setPublicationDate(event.target.value)} />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'Annualized rate (% p.a.)' : 'Official variation (%)'}</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? t("Annualized rate (% p.a.)") : t("Official variation (%)")}</span>
                 <input required type="number" step="0.0000000001" min="-99.9999999999" className={inputClass} value={valuePercent} onChange={event => setValuePercent(event.target.value)} placeholder={selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'e.g. 13.15' : selectedIndex.periodicity === 'DAILY' ? 'e.g. 0.0456' : 'e.g. 0.30'} />
               </label>
               {selectedIndex.periodicity === 'MONTHLY' && (
@@ -276,15 +322,18 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                 <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Observation source")}</span>
                 <input maxLength={80} className={inputClass} value={observationSource} onChange={event => setObservationSource(event.target.value)} />
               </label>
-              <div className="sm:col-span-2"><button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>{t("Save observation")}</button></div>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>{editingObservationId ? t('Update personal observation') : t('Save personal observation')}</button>
+                {editingObservationId && <button type="button" onClick={() => {
+                  setEditingObservationId(null); setReferenceDate(''); setPublicationDate(''); setValuePercent(''); setPeriodBusinessDays(''); setObservationSource('MANUAL')
+                }} className={secondaryButtonClass}>{t('Cancel edit')}</button>}
+              </div>
             </form>
           )}
-          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
-            Values are entered as percentages and stored as decimal rates (3% = 0.03). Monthly period rates are converted using the informed business-day count: (1 + period rate)^(1 / business days) − 1. Annualized daily rates use a 252-business-day conversion. Direct daily rates are stored unchanged as the daily variation.
-          </p>
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">{t("Values are entered as percentages and stored as decimal rates (3% = 0.03). Monthly period rates are converted using the informed business-day count: (1 + period rate)^(1 / business days) − 1. Annualized daily rates use a 252-business-day conversion. Direct daily rates are stored unchanged as the daily variation.")}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Reference</th><th className="px-3 py-3">Published</th><th className="px-3 py-3">Official value</th><th className="px-3 py-3">{t("Daily variation")}</th><th className="px-3 py-3">{t("Business days")}</th><th className="px-3 py-3">Source</th></tr></thead>
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">{t('Reference')}</th><th className="px-3 py-3">{t('Published')}</th><th className="px-3 py-3">{t('Value')}</th><th className="px-3 py-3">{t('Daily variation')}</th><th className="px-3 py-3">{t('Business days')}</th><th className="px-3 py-3">{t('Source')}</th><th className="px-3 py-3">{t('Origin')}</th><th className="px-3 py-3">{t('Actions')}</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {observations.map(item => <tr key={item.id}>
                   <td className="px-3 py-3">{item.referenceDate}</td>
@@ -293,10 +342,17 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                   <td className="px-3 py-3">{percent(item.dailyVariation)}</td>
                   <td className="px-3 py-3">{item.periodBusinessDays ?? '—'}</td>
                   <td className="px-3 py-3">{item.source}</td>
+                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? t("Personal") : t("Imported")}</td>
+                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? (
+                    <div className="flex gap-2">
+                      <button type="button" disabled={submitting} onClick={() => editObservation(item)} className={secondaryButtonClass}>{t("Edit")}</button>
+                      <button type="button" disabled={submitting} onClick={() => void deleteObservation(item)} className={secondaryButtonClass}>{t("Delete")}</button>
+                    </div>
+                  ) : t("Read only")}</td>
                 </tr>)}
               </tbody>
             </table>
-            {selectedIndex && observations.length === 0 && <p className="py-6 text-center text-sm text-slate-500">No observations recorded for this index.</p>}
+            {selectedIndex && observations.length === 0 && <p className="py-6 text-center text-sm text-slate-500">{t("No observations recorded for this index.")}</p>}
           </div>
         </section>
       </div>

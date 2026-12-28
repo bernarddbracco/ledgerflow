@@ -12,7 +12,7 @@ The selected language is a presentation preference. It must not change a portfol
 
 ## Source-of-truth inventory
 
-The current frontend is not yet internationalized. User-facing copy is embedded in React components and some formatting calls use a hard-coded English locale. The following inventory defines the migration scope.
+The following inventory records the localization scope and the areas covered by the current implementation.
 
 | Area | Current source | Strings and content to externalize |
 |---|---|---|
@@ -79,27 +79,16 @@ Organize keys by feature namespace rather than by component line number, for exa
 - Test auth flows and all create/edit/delete/confirm flows in each locale.
 - Verify that switching language does not alter portfolio country, base currency, account currency, instrument currency, API payloads or financial calculations.
 
-## Implementation status (PR #72)
+## Implementation status
 
-Implemented in this PR:
-- A lightweight locale store with `en`, `pt-BR`, and `fr-FR` support.
-- English is the initial default. The user's selection is persisted in browser storage.
-- A language selector is available on the sign-in screen and in the authenticated application header.
-- The document `lang` attribute follows the active locale.
-- Portuguese and French dictionaries currently contain 450 keys each, with matching key coverage.
-- Static copy has been externalized across the application shell, authentication screens, dashboard, accounts, transfers, portfolio workspace, investors, instruments, bond master/coupon schedule, cash ledger, securities lending, and reference indices.
-- Selected validation, success, and workflow feedback messages are localized, including bond date validation and transfer feedback.
-- Dashboard and investment workspace number/date formatting follows the selected locale where formatting is user-facing.
-- Locale changes do not modify API payloads, enums, portfolio country, account/instrument currency, or financial calculations.
+- English is the default. The language selector on the sign-in screen and in the application header supports English, Brazilian Portuguese and French.
+- The preference is stored in the browser and updates the document language. Locale-aware number, currency and date formatting uses the selected locale.
+- The internal React locale store uses English phrases as keys and matching Portuguese and French dictionaries. Identifiers, user content, currencies and financial calculations remain unchanged.
+- Navigation, authentication, dashboard, accounts, transfers, portfolio forms, bond schedules, cash movements and index observations have localized labels and local feedback.
+- Run `npm test` and `npm run build` from `frontend`. CI checks catalog parity, interpolation, literal translation keys, locale persistence and representative component rendering.
 
-Implementation note:
-- This first pass uses a small internal React locale store and dictionary rather than adding runtime dependencies. This keeps the change dependency-free while the key catalog and translation coverage are established.
-- English source phrases act as the English catalog and fallback keys. Portuguese and French are explicit dictionaries in `frontend/src/i18n/index.ts`.
+## Remaining work
 
-Remaining work before calling internationalization complete:
-- Audit all string literals passed as component props, dynamic labels, chart/tooltip content, and remaining validation/error branches that are not static JSX text.
-- Replace free-form backend error messages with stable machine-readable error codes and localized frontend messages. Raw server messages may still appear in some error paths.
-- Add locale coverage checks and component tests for language switching, persistence, and representative create/edit flows in all three locales.
-- Verify every module visually in English, Brazilian Portuguese, and French, especially long French labels and responsive forms.
-
-The implementation is therefore a functional first localization pass, not yet a claim that every possible runtime message has been translated.
+- API responses can still contain free-form server messages. Introduce stable error codes and parameters before translating all server-side errors.
+- Perform an interactive walkthrough of each module in all three languages, including long labels, keyboard navigation and responsive layouts.
+- Expand browser-level tests to cover complete create, edit and confirmation flows and locale changes during active forms.

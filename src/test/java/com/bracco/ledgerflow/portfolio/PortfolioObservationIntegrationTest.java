@@ -110,6 +110,13 @@ class PortfolioObservationIntegrationTest {
         assertThat(official.priceAt()).isEqualTo(timestamp);
         assertThat(official.costBasis()).isEqualByComparingTo("100");
         assertThat(official.quantity()).isEqualByComparingTo("5");
+        observations.recordManualPrice(first.getId(), instrument.getId(), new BigDecimal("24"), "BRL", date, "Correction");
+        assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst().marketValue())
+                .isEqualByComparingTo("120");
+        assertThat(views.getPositions(secondPortfolio.getId(), second.getId(), date, policy).getFirst().marketValue())
+                .isEqualByComparingTo("115");
+        assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date,
+                ValuationPriceSelection.Policy.OFFICIAL_ONLY).getFirst().marketValue()).isEqualByComparingTo("125");
         personalNames.set(first.getId(), instrument.getId(), "Changed alias");
         assertThat(views.getPositions(firstPortfolio.getId(), first.getId(), date, policy).getFirst().instrumentAlias())
                 .isEqualTo("Changed alias");

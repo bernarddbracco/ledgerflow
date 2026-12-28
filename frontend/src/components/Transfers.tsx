@@ -259,8 +259,7 @@ export default function Transfers({
               </select>
 
               {sourceAccount && (
-                <p className="mt-2 text-xs text-slate-500">
-                  Available balance: {sourceAccount.balance.toFixed(2)} {sourceAccount.currency}
+                <p className="mt-2 text-xs text-slate-500">{t("Available balance:")} {sourceAccount.balance.toFixed(2)} {sourceAccount.currency}
                 </p>
               )}
             </div>
@@ -319,25 +318,21 @@ export default function Transfers({
             {error && (
               <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                <span>{error}</span>
+                <span>{t(error)}</span>
               </div>
             )}
 
             {pendingRequest && isRecoveredRequest && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                <span>
-                  A previous transfer has an uncertain result. Its original details and
-                  idempotency key have been restored. Retry this same transfer to safely
-                  confirm the result; the form is locked to prevent a different transfer.
-                </span>
+                <span>{t("A previous transfer has an uncertain result. Its original details and idempotency key have been restored. Retry this same transfer to safely confirm the result; the form is locked to prevent a different transfer.")}</span>
               </div>
             )}
 
             {success && (
               <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
                 <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
-                <span>{success}</span>
+                <span>{t(success)}</span>
               </div>
             )}
 
@@ -348,10 +343,10 @@ export default function Transfers({
             >
               <ArrowDownUp size={18} />
               {loading
-                ? 'Processing transfer...'
+                ? t("Processing transfer...")
                 : pendingRequest
-                  ? 'Retry Pending Transfer'
-                  : 'Submit Transfer'}
+                  ? t("Retry Pending Transfer")
+                  : t("Submit Transfer")}
             </button>
 
             {accounts.length < 2 && (
@@ -366,27 +361,21 @@ export default function Transfers({
 
           <div className="my-6 space-y-5">
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Source
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Source")}</p>
               <p className="mt-1 font-medium">
-                {sourceAccount?.accountHolder ?? 'Not selected'}
+                {sourceAccount?.accountHolder ?? t("Not selected")}
               </p>
             </div>
 
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Destination
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Destination")}</p>
               <p className="mt-1 font-medium">
-                {destinationAccount?.accountHolder ?? 'Not selected'}
+                {destinationAccount?.accountHolder ?? t("Not selected")}
               </p>
             </div>
 
             <div className="border-t border-slate-800 pt-5">
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Amount
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Amount")}</p>
               <p className="mt-1 text-2xl font-bold">
                 {amount ? Number(amount).toFixed(2) : '0.00'}
               </p>
