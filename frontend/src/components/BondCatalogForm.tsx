@@ -197,15 +197,15 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
 
   function generateSchedule() {
     if (!issueDate || !accrualStartDate) {
-      setError('Set both the issue date and accrual start date before generating the payment schedule.')
+      setError(t("Set both the issue date and accrual start date before generating the payment schedule."))
       return
     }
-    if (!maturityDate) { setError('Set the maturity date before generating the payment schedule.'); return }
+    if (!maturityDate) { setError(t("Set the maturity date before generating the payment schedule.")); return }
     const frequency = couponFrequency === '' ? null : Number(couponFrequency)
-    if (frequency === null) { setError('Select coupon payments per year before generating the schedule.'); return }
+    if (frequency === null) { setError(t("Select coupon payments per year before generating the schedule.")); return }
     if (frequency === 0) {
       setCoupons([emptyCoupon(1, maturityDate, 100)])
-      setError(null); setMessage('Bullet redemption generated for maturity.')
+      setError(null); setMessage(t("Bullet redemption generated for maturity."))
       return
     }
     const anchor = issueDate
@@ -252,17 +252,17 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!issueDate || !accrualStartDate) {
-      setError('Issue date and accrual start date are required.')
+      setError(t("Issue date and accrual start date are required."))
       return
     }
     if (accrualStartDate < issueDate || accrualStartDate >= maturityDate || issueDate >= maturityDate) {
-      setError('Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity.')
+      setError(t("Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity."))
       return
     }
-    if (!amortizationValid) { setError('Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.'); return }
+    if (!amortizationValid) { setError(t("Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.")); return }
     if (couponFrequency !== '' && coupons.length === 0
       && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
-      setError('Generate and review the expected payment schedule before saving this Bond.')
+      setError(t("Generate and review the expected payment schedule before saving this Bond."))
       return
     }
     setSubmitting(true); setError(null); setMessage(null)
@@ -288,7 +288,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       })
       const data = await response.json() as Bond & { message?: string }
       if (!response.ok) throw new Error(data.message || `Unable to save bond (HTTP ${response.status})`)
-      setMessage('Bond details saved. Its payment schedule is available for review and audit.')
+      setMessage(t("Bond details saved. Its payment schedule is available for review and audit."))
       onSaved(data.instrument)
     } catch (submitError) {
       setError(submitError instanceof TypeError && submitError.message === 'Failed to fetch'
@@ -360,7 +360,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">{t("Business day convention")}<select className={inputClass} value={businessDayConvention} onChange={event => setBusinessDayConvention(event.target.value)}><option value="">{t("Not configured")}</option><option value="FOLLOWING">Following</option><option value="MODIFIED_FOLLOWING">{t("Modified Following")}</option><option value="PRECEDING">Preceding</option></select></label>
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
-            <label className="block max-w-xl text-xs font-medium text-slate-600">{t("Amortization percentage is based on")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => { setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'); setCoupons([]); setMessage('Amortization basis changed. Generate the payment schedule again to apply the new basis.') }}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
+            <label className="block max-w-xl text-xs font-medium text-slate-600">{t("Amortization percentage is based on")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => { setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'); setCoupons([]); setMessage(t("Amortization basis changed. Generate the payment schedule again to apply the new basis.")) }}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
             </label>
             <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? 'Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.' : 'Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.'}</p>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">{t("Expected future payment schedule")}</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>{t("Generate / regenerate schedule")}</button></div>

@@ -405,8 +405,8 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
     event.preventDefault()
     setError(null)
     setSuccess(null)
-    if (!token) { setError('This password reset link is missing its token.'); return }
-    if (password !== confirmPassword) { setError('The passwords do not match.'); return }
+    if (!token) { setError(t("This password reset link is missing its token.")); return }
+    if (password !== confirmPassword) { setError(t("The passwords do not match.")); return }
     setSubmitting(true)
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/auth/password/reset`, {
@@ -467,7 +467,7 @@ function PasswordSettings() {
     event.preventDefault()
     setError(null)
     setSuccess(null)
-    if (newPassword !== confirmPassword) { setError('The new passwords do not match.'); return }
+    if (newPassword !== confirmPassword) { setError(t("The new passwords do not match.")); return }
     setSubmitting(true)
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/auth/password/change`, {
@@ -647,7 +647,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
   useEffect(() => {
     if (!token) {
       setStatus('error')
-      setMessage('The verification link is missing its token.')
+      setMessage(t("The verification link is missing its token."))
       return
     }
 
@@ -668,7 +668,7 @@ function VerificationScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
     }).catch(() => {
       if (active) {
         setStatus('error')
-        setMessage('Unable to verify email. Please try again.')
+        setMessage(t("Unable to verify email. Please try again."))
       }
     })
 

@@ -168,7 +168,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       setValuePercent('')
       setPeriodBusinessDays('')
       await loadObservations(selectedIndex.id)
-      setSuccess('Index observation saved. The daily variation was stored separately from the official value.')
+      setSuccess(t("Index observation saved. The daily variation was stored separately from the official value."))
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save index observation.')
     } finally {

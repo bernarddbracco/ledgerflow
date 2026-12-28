@@ -92,12 +92,12 @@ export default function Transfers({
     setSuccess('')
 
     if (!sourceAccountId || !destinationAccountId) {
-      setError('Please select both accounts.')
+      setError(t("Please select both accounts."))
       return
     }
 
     if (sourceAccount && destinationAccount && sourceAccount.currency !== destinationAccount.currency) {
-      setError('Transfers between different currencies are not supported.')
+      setError(t("Transfers between different currencies are not supported."))
       return
     }
 
@@ -107,19 +107,19 @@ export default function Transfers({
     }
 
     if (!/^\d+(\.\d{1,2})?$/.test(amount)) {
-      setError('Enter a valid amount with up to two decimal places.')
+      setError(t("Enter a valid amount with up to two decimal places."))
       return
     }
 
     const transferAmount = Number(amount)
 
     if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
-      setError('Transfer amount must be greater than zero.')
+      setError(t("Transfer amount must be greater than zero."))
       return
     }
 
     if (!sourceAccount || (!pendingRequest && transferAmount > sourceAccount.balance)) {
-      setError('Insufficient funds.')
+      setError(t("Insufficient funds."))
       return
     }
 
@@ -128,7 +128,7 @@ export default function Transfers({
 
     // An uncertain operation must be retried with its original payload and key.
     if (pendingRequest && pendingRequest.payload !== serializedPayload) {
-      setError('A previous transfer may still be processing. Retry the restored transfer before starting another one.')
+      setError(t("A previous transfer may still be processing. Retry the restored transfer before starting another one."))
       return
     }
 
