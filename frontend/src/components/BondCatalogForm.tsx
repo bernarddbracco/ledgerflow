@@ -182,13 +182,11 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         : index === dates.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? null : 0))
     if (amortizationType === 'SAC' && values.length) {
       const installment = Math.floor((100 / values.length) * 1_000_000) / 1_000_000
-      let allocated = 0
       let outstanding = 100
       values = values.map((item, index) => {
-        let percent: number
+        let percent: number | null
         if (amortizationBasis === 'ISSUE_VALUE') {
-          percent = index === values.length - 1 ? null as unknown as number : installment
-          if (percent != null) allocated += percent
+          percent = index === values.length - 1 ? null : installment
         } else {
           percent = index === values.length - 1 ? 100 : Number((installment * 100 / outstanding).toFixed(6))
           outstanding -= installment
