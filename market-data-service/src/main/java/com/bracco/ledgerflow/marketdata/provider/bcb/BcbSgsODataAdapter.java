@@ -100,7 +100,7 @@ public class BcbSgsODataAdapter {
                             skipped++;
                             continue;
                         }
-                        BigDecimal value = parseDecimal(record.path(valueField).asString(""));
+                        BigDecimal value = parseDecimal(record.path(valueField));
                         if (value == null) {
                             skipped++;
                             continue;
@@ -180,9 +180,12 @@ public class BcbSgsODataAdapter {
         }
     }
 
-    private BigDecimal parseDecimal(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        return new BigDecimal(raw.trim().replace(",", "."));
+    private BigDecimal parseDecimal(JsonNode raw) {
+        if (raw == null || raw.isNull()) return null;
+        if (raw.isNumber()) return new BigDecimal(raw.toString());
+        String text = raw.asString("");
+        if (text.isBlank()) return null;
+        return new BigDecimal(text.trim().replace(",", "."));
     }
 
     private record SeriesDefinition(String code, String canonicalCode, String name,
