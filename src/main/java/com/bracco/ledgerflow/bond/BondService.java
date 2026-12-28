@@ -15,7 +15,6 @@ import com.bracco.ledgerflow.investment.FixedIncomeContractTerms;
 import com.bracco.ledgerflow.user.User;
 import com.github.f4b6a3.uuid.UuidCreator;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -247,49 +246,9 @@ public class BondService {
     }
 
     private List<BondCouponInput> generateDefaultSchedule(CreateBondRequest request) {
-        Integer frequency = request.couponPaymentsPerYear();
-        if (frequency == null) return List.of();
-        if (frequency == 0) return List.of(new BondCouponInput(
-                request.maturityDate(), new BigDecimal("100.000000"), "ISSUE_VALUE", false));
-        LocalDate anchor = request.accrualStartDate() != null ? request.accrualStartDate() : request.issueDate();
-        if (anchor == null || !request.maturityDate().isAfter(anchor)) return List.of();
-        int intervalMonths = 12 / frequency;
-        List<BondCouponInput> result = new ArrayList<>();
-        int number = 1;
-        while (true) {
-            LocalDate date = anchor.plusMonths((long) intervalMonths * number);
-            if (!date.isBefore(request.maturityDate())) {
-                result.add(new BondCouponInput(request.maturityDate(),
-                        defaultFinalAmortization(request.amortizationType(), result.size() + 1),
-                        "ISSUE_VALUE", false));
-                break;
-            }
-            result.add(new BondCouponInput(date, BigDecimal.ZERO.setScale(6), "ISSUE_VALUE", false));
-            number++;
-        }
-        if ("SAC".equalsIgnoreCase(request.amortizationType()) && !result.isEmpty()) {
-            BigDecimal installment = new BigDecimal("100").divide(
-                    BigDecimal.valueOf(result.size()), 6, RoundingMode.DOWN);
-            BigDecimal allocated = BigDecimal.ZERO;
-            List<BondCouponInput> sac = new ArrayList<>();
-            for (int i = 0; i < result.size(); i++) {
-                BigDecimal percent = i == result.size() - 1
-                        ? new BigDecimal("100").subtract(allocated) : installment;
-                allocated = allocated.add(percent);
-                BondCouponInput item = result.get(i);
-                sac.add(new BondCouponInput(item.paymentDate(), percent, item.amortizationBasis(),
-                        item.interestReincorporated()));
-            }
-            return sac;
-        }
-        return result;
-    }
-
-    private BigDecimal defaultFinalAmortization(String type, int numberOfPayments) {
-        if ("BULLET".equalsIgnoreCase(type) || "PERIODIC_INTEREST".equalsIgnoreCase(type)) {
-            return new BigDecimal("100.000000");
-        }
-        return BigDecimal.ZERO.setScale(6);
+        return BondPaymentScheduleGenerator.generate(
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), request.amortizationType());
     }
 
     private void validateSchedule(List<BondCouponInput> coupons, LocalDate start, LocalDate maturity) {
