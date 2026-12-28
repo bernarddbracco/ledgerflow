@@ -30,7 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
         "app.kafka.enabled=false",
         "app.kafka.consumer.enabled=false",
         "app.outbox.publisher.enabled=false",
-        "spring.jpa.hibernate.ddl-auto=validate"
+        "spring.liquibase.enabled=true",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "management.otlp.metrics.export.enabled=false"
 })
 @Transactional
 class MarketPriceProjectionIntegrationTest {
