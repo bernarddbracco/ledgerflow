@@ -70,13 +70,16 @@ public class InvestmentLotTermsService {
             throw new IllegalArgumentException(
                     "Contracted rate and contracted rate unit must be provided together");
         }
-        if (request.maturityDate() != null && request.maturityDate().isBefore(lot.getAcquisitionDate())) {
-            throw new IllegalArgumentException("Maturity date cannot precede acquisition date");
-        }
+        FixedIncomeContractTerms validatedTerms = new FixedIncomeContractTerms(
+                indexer, rate, rateUnit == null ? null : ContractedRateUnit.valueOf(rateUnit),
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), dayCount, amortization);
+        validatedTerms.validate(lot.getAcquisitionDate());
 
         Map<String, Object> before = snapshot(lot);
         lot.updateContractTerms(indexer, rate, rateUnit,
-                request.maturityDate(), dayCount, amortization);
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), dayCount, amortization);
         lotRepository.saveAndFlush(lot);
         Map<String, Object> after = snapshot(lot);
 
@@ -124,7 +127,10 @@ public class InvestmentLotTermsService {
         values.put("indexer", lot.getIndexer());
         values.put("contractedRate", lot.getContractedRate());
         values.put("contractedRateUnit", lot.getContractedRateUnit());
+        values.put("issueDate", lot.getIssueDate());
+        values.put("accrualStartDate", lot.getAccrualStartDate());
         values.put("maturityDate", lot.getMaturityDate());
+        values.put("couponPaymentsPerYear", lot.getCouponPaymentsPerYear());
         values.put("dayCountConvention", lot.getDayCountConvention());
         values.put("amortizationType", lot.getAmortizationType());
         return values;
