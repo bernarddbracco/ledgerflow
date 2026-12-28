@@ -5,7 +5,7 @@ type Instrument = {
   id: string
   code: string
   name: string
-  assetClass: 'FIXED_INCOME'
+  assetClass: string
   currency: string
   isin: string | null
   issuer: string | null

@@ -767,7 +767,6 @@ export default function PortfolioWorkspace({
           portfolioId: selectedPortfolioId, instrumentId: transactionInstrumentId, accountId: transactionAccountId, side: transactionSide,
           quantity: transactionQuantity, unitPrice: transactionPrice, fees: transactionFees || '0',
           tradeDate, settlementDate, confirmedShortQuantity,
-
         }),
       })
       const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & { message?: string }
@@ -1002,7 +1001,7 @@ export default function PortfolioWorkspace({
                     <tbody className="divide-y divide-slate-100">
                       {catalogInstruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
-                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p></td>
+                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.code}</p><p className="mt-1 text-xs text-slate-500">{item.name}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">Maturity: {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
                           <td className="px-5 py-4"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>Edit</button></td>
@@ -1076,7 +1075,7 @@ export default function PortfolioWorkspace({
                 </p>
                 <form onSubmit={submitInvestmentTransaction} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   <Field label="Portfolio"><select required className={inputClass} value={selectedPortfolioId} onChange={event => { setSelectedPortfolioId(event.target.value); setShortSaleConfirmation(null) }}><option value="">Select portfolio</option>{portfolios.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                  <Field label="Instrument"><select required className={inputClass} value={transactionInstrumentId} onChange={event => { setTransactionInstrumentId(event.target.value); setTransactionAccountId(''); setShortSaleConfirmation(null) }}><option value="">Select instrument</option>{transactionInstruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
                   <Field label="Settlement account (required)"><select required className={inputClass} value={transactionAccountId} onChange={event => setTransactionAccountId(event.target.value)}><option value="">Select account for settlement</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === transactionInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountHolder} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                   <p className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">Every BUY/SELL operation is linked to this owner account. Only accounts matching the selected instrument currency are available.</p>
                   <Field label="Side"><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">BUY</option><option value="SELL">SELL</option></select></Field>
@@ -1086,7 +1085,7 @@ export default function PortfolioWorkspace({
                   <Field label="Trade date"><input required type="date" className={inputClass} value={tradeDate} onChange={event => { setTradeDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label="Settlement date"><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => { setSettlementDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
 
-                  <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId || !transactionAccountId || false} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
+                  <div className="sm:col-span-2 xl:col-span-4"><button disabled={submitting || !selectedPortfolioId || !transactionInstrumentId || !transactionAccountId} className={buttonClass}>Record {transactionSide.toLowerCase()}</button></div>
                 </form>
                 {shortSaleConfirmation && (
                   <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
@@ -1229,6 +1228,7 @@ export default function PortfolioWorkspace({
                       <th className="px-5 py-3">Issue / accrual / maturity</th>
                       <th className="px-5 py-3">Coupons / year</th>
                       <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">Bond master</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
