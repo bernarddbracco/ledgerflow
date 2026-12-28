@@ -1,5 +1,7 @@
 package com.bracco.ledgerflow.marketdata.api;
 
+import com.bracco.ledgerflow.marketdata.provider.bcb.BcbSgsODataAdapter;
+import com.bracco.ledgerflow.marketdata.provider.cvm.CvmMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.tesouro.TreasuryDirectMarketDataAdapter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -9,38 +11,66 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/imports")
 public class MarketDataImportController {
 
     private final TreasuryDirectMarketDataAdapter treasuryDirect;
+    private final CvmMarketDataAdapter cvm;
+    private final BcbSgsODataAdapter bcbSgs;
     private final String importToken;
 
-    public MarketDataImportController(
-            TreasuryDirectMarketDataAdapter treasuryDirect,
+    public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
+            CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.treasuryDirect = treasuryDirect;
+        this.cvm = cvm;
+        this.bcbSgs = bcbSgs;
         this.importToken = importToken == null ? "" : importToken.trim();
     }
 
     @PostMapping("/tesouro-direto")
     public ResponseEntity<?> importTreasuryDirect(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(treasuryDirect.importLatest("manual-api"));
+    }
+
+    @PostMapping("/cvm")
+    public ResponseEntity<?> importCvm(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvm.importLatest("manual-api"));
+    }
+
+    @PostMapping("/bcb-sgs")
+    public ResponseEntity<?> importBcbRecent(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @RequestParam(defaultValue = "90") int lookbackDays) {
+        authorize(providedToken);
+        return ResponseEntity.ok(bcbSgs.importRecent(lookbackDays, "manual-api"));
+    }
+
+    @PostMapping("/bcb-sgs/history")
+    public ResponseEntity<?> importBcbHistory(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(bcbSgs.importHistory("manual-api"));
+    }
+
+    private void authorize(String providedToken) {
         if (importToken.isBlank()) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(new ApiMessage("Manual imports are disabled until MARKET_DATA_IMPORT_TOKEN is configured."));
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Manual imports require MARKET_DATA_IMPORT_TOKEN to be configured");
         }
         if (providedToken == null || !MessageDigest.isEqual(
                 importToken.getBytes(StandardCharsets.UTF_8),
                 providedToken.getBytes(StandardCharsets.UTF_8))) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new ApiMessage("Invalid import token."));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid import token");
         }
-        return ResponseEntity.ok(treasuryDirect.importLatest("manual-api"));
-    }
-
-    public record ApiMessage(String message) {
     }
 }
