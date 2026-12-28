@@ -8,6 +8,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Locale;
 
 @Entity
 @Table(name = "market_data_instruments")
@@ -49,7 +50,7 @@ public class MarketDataInstrument {
         this.instrumentType = requireText(instrumentType, "instrumentType", 50);
         this.name = requireText(name, "name", 250);
         this.currency = requireText(currency, "currency", 3).toUpperCase();
-        this.isin = isin == null || isin.isBlank() ? null : isin.trim().toUpperCase();
+        this.isin = isin == null || isin.isBlank() ? null : isin.trim().toUpperCase(Locale.ROOT);
     }
 
     @PrePersist
