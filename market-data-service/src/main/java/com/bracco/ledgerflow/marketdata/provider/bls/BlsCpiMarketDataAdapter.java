@@ -68,9 +68,14 @@ public class BlsCpiMarketDataAdapter {
                 throw new IllegalStateException("BLS Public Data API did not return REQUEST_SUCCEEDED: "
                         + (response == null ? "empty response" : response.path("message").toString()));
             }
-            JsonNode series = response.path("Results").path(0).path("series").path(0);
+            JsonNode results = response.path("Results");
+            JsonNode seriesCollection = results.isArray()
+                    ? results.path(0).path("series")
+                    : results.path("series");
+            JsonNode series = seriesCollection.isArray() ? seriesCollection.path(0) : tools.jackson.databind.node.MissingNode.getInstance();
             if (!SERIES_ID.equals(series.path("seriesID").asString("")) || !series.path("data").isArray()) {
-                throw new IllegalStateException("BLS response did not contain the expected CPI-U series");
+                throw new IllegalStateException("BLS response did not contain the expected CPI-U series. "
+                        + "Results shape: " + results.getNodeType() + ", series shape: " + seriesCollection.getNodeType());
             }
 
             List<CpiIndexPoint> points = new ArrayList<>();
