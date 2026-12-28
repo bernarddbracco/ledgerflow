@@ -51,7 +51,7 @@ class MarketPriceProjectionIntegrationTest {
         Portfolio portfolio = portfolios.saveAndFlush(
                 new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user));
         InvestmentInstrument instrument = instruments.create(
-                "TD-IPCA-2035", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
+                "TD-IPCA-20350101", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
                 "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", null);
         PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
         position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("1000"),
