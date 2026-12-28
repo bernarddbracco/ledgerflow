@@ -40,9 +40,14 @@ public class MarketDataIndicatorImportService {
         }
         MarketDataIndicator indicator = indicators.findByCanonicalCode(canonicalCode)
                 .orElseGet(() -> indicators.save(new MarketDataIndicator(canonicalCode, name, unit, periodicity)));
-        series.findByProviderCodeAndExternalSeriesCode(providerCode, externalSeriesCode)
-                .orElseGet(() -> series.save(new MarketDataIndicatorProviderSeries(
-                        indicator, providerCode, externalSeriesCode)));
+        var providerSeries = series.findByProviderCodeAndExternalSeriesCode(providerCode, externalSeriesCode);
+        if (providerSeries.isPresent()
+                && !providerSeries.get().getIndicator().getId().equals(indicator.getId())) {
+            throw new IllegalStateException("Provider series is already mapped to another canonical indicator");
+        }
+        if (providerSeries.isEmpty()) {
+            series.save(new MarketDataIndicatorProviderSeries(indicator, providerCode, externalSeriesCode));
+        }
 
         String sourceRecordKey = externalSeriesCode + "|" + referenceDate;
         var existing = observations.findByProviderCodeAndSourceRecordKey(providerCode, sourceRecordKey);
@@ -51,7 +56,7 @@ public class MarketDataIndicatorImportService {
             if (!stored.getIndicator().getId().equals(indicator.getId())) {
                 throw new IllegalStateException("BCB source record key is already assigned to another indicator");
             }
-            boolean changed = stored.revise(value, unit, methodology, observedAt);
+            boolean changed = stored.revise(value, unit, methodology, externalSeriesCode, observedAt);
             observations.save(stored);
             if (!changed) return ImportOutcome.UNCHANGED;
             publish(indicator, stored, "UPDATED");
