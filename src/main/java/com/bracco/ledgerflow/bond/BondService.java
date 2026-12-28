@@ -98,7 +98,7 @@ public class BondService {
     @Transactional
     public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request) {
         BondResponse current = get(code, maturityDate);
-        if (!current.instrument().getCode().equalsIgnoreCase(request.code())
+        if (!current.instrument().code().equalsIgnoreCase(request.code())
                 || !maturityDate.equals(request.maturityDate())) {
             throw new IllegalArgumentException("Bond code and maturity date identify the bond and cannot be changed");
         }

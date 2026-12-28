@@ -261,7 +261,6 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
-  const [referenceIndices, setReferenceIndices] = useState<ReferenceIndex[]>([])
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
@@ -396,9 +395,7 @@ export default function PortfolioWorkspace({
     setTransactionInstrumentId(current => current || data[0]?.id || '')
   }, [request])
 
-  const loadReferenceIndices = useCallback(async () => {
-    setReferenceIndices(await request<ReferenceIndex[]>('/api/reference-indices'))
-  }, [request])
+
 
   const loadTransactions = useCallback(async () => {
     if (!selectedPortfolioId) {
@@ -794,6 +791,290 @@ export default function PortfolioWorkspace({
 
   async function confirmShortSale() {
     if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+  }
+
+  function beginTransactionCorrection(item: InvestmentTransaction) {
+    setEditingTransaction(item)
+    setCorrectionSide(item.side)
+    setCorrectionQuantity(String(item.quantity))
+    setCorrectionUnitPrice(String(item.unitPrice))
+    setCorrectionFees(String(item.fees))
+    setCorrectionTradeDate(item.tradeDate)
+    setCorrectionSettlementDate(item.settlementDate)
+    setCorrectionReason('')
+    setCorrectionShortConfirmation(null)
+    setFormError(null)
+  }
+
+  async function saveTransactionCorrection(confirmedShortQuantity: string | null) {
+    if (!editingTransaction) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/investment-transactions/${editingTransaction.id}/corrections`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedRevision: editingTransaction.revision,
+          side: correctionSide,
+          quantity: correctionQuantity,
+          unitPrice: correctionUnitPrice,
+          fees: correctionFees,
+          tradeDate: correctionTradeDate,
+          settlementDate: correctionSettlementDate,
+          allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
+          reason: correctionReason,
+          confirmedShortQuantity,
+        }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as ShortSaleConfirmation & { message?: string }
+        if (response.status === 409 && body.shortQuantity !== undefined) {
+          setCorrectionShortConfirmation(body)
+          return
+        }
+        throw new Error(body.message || 'Unable to correct investment transaction.')
+      }
+      const correctionResult = await response.json() as { reprocessingStatus: string; calculationRevision: number; report: string[] }
+      setEditingTransaction(null)
+      setCorrectionShortConfirmation(null)
+      setCorrectionReason('')
+      setAuditTransactionId(null)
+      setTransactionAuditEntries([])
+      await Promise.all([loadTransactions(), loadPositions(), loadLots()])
+      const reportMessage = (correctionResult.report ?? []).join(' ')
+      setLocalSuccess('Investment transaction corrected. Calculation revision ' + correctionResult.calculationRevision + ': ' + reportMessage)
+      onSuccess('Investment transaction corrected and portfolio projections rebuilt.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to correct investment transaction.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitTransactionCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!correctionReason.trim()) {
+      setFormError('A correction reason is required.')
+      return
+    }
+    await saveTransactionCorrection(null)
+  }
+
+  async function showTransactionAudit(item: InvestmentTransaction) {
+    setAuditTransactionId(item.id)
+    setTransactionAuditEntries([])
+    try {
+      const entries = await request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`)
+      setTransactionAuditEntries(entries)
+    } catch (auditError) {
+      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load transaction audit history.')
+    }
+  }
+
+  async function submitPrice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedInstrument) {
+      setFormError('Select an instrument.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<PersonalPrice>(portfolioRoute('personalPrices', { instrumentId: selectedInstrument.id }), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          price: priceValue, currency: selectedInstrument.currency,
+          referenceDate: priceEffectiveAt, reason: manualPriceReason,
+        }),
+      })
+      setPriceValue('')
+      setManualPriceReason('')
+      await Promise.all([loadPersonalPrices(), loadPositions()])
+      setLocalSuccess('Personal price recorded. Shared prices remain unchanged.')
+      onSuccess('Personal price recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record personal price.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function saveAlias(remove = false) {
+    if (!selectedPortfolioId || !editingAlias) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<void>(portfolioRoute('alias', { portfolioId: selectedPortfolioId, instrumentId: editingAlias.instrumentId }), {
+        method: remove ? 'DELETE' : 'PUT',
+        ...(remove ? {} : {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alias: editingAlias.alias }),
+        }),
+      })
+      setEditingAlias(null)
+      await loadPositions()
+      onSuccess(remove ? 'Portfolio alias removed.' : 'Portfolio alias saved.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to save portfolio alias.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitCashEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId) {
+      setFormError('Select a portfolio first.')
+      return
+    }
+    if (!cashSourceAccountId && !cashDestinationAccountId) {
+      setFormError('Select at least one source or destination account for this cash movement.')
+      return
+    }
+    if (cashSourceAccountId && cashSourceAccountId === cashDestinationAccountId) {
+      setFormError('Source and destination accounts must be different.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const payload = {
+        entryType: cashEntryType,
+        effectiveDate: cashEffectiveDate,
+        currency: cashCurrency,
+        amount: cashAmount,
+        description: cashDescription,
+        reason: cashReason,
+        instrumentId: cashInstrumentId || null,
+        sourceAccountId: cashSourceAccountId || null,
+        destinationAccountId: cashDestinationAccountId || null,
+      }
+      await request<CashLedgerEntry>(
+        editingCashEntry
+          ? portfolioRoute('cashCorrections', { portfolioId: selectedPortfolioId, entryId: editingCashEntry.id })
+          : portfolioRoute('cashEntries', { portfolioId: selectedPortfolioId }),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
+      setCashAmount('')
+      setCashDescription('')
+      setCashReason('')
+      setCashSourceAccountId('')
+      setCashDestinationAccountId('')
+      setCashInstrumentId('')
+      setEditingCashEntry(null)
+      await loadCashData()
+      setLocalSuccess('Cash movement recorded. Daily cash balances were recalculated.')
+      onSuccess('Cash ledger movement recorded successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record cash movement.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitCashReversal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !reversingCashEntry) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<CashLedgerEntry>(portfolioRoute('cashReversals', { portfolioId: selectedPortfolioId, entryId: reversingCashEntry.id }), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ effectiveDate: cashReversalDate, reason: cashReversalReason }),
+      })
+      setReversingCashEntry(null)
+      setCashReversalReason('')
+      await loadCashData()
+      setLocalSuccess('Cash entry reversed with a new compensating ledger record. Original history was preserved.')
+      onSuccess('Cash ledger entry reversed successfully.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to reverse cash entry.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitLendingContract(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !lendingInstrumentId || !lendingAccountId) {
+      setFormError('Select a portfolio, stock/ETF and settlement account.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          portfolioId: selectedPortfolioId,
+          instrumentId: lendingInstrumentId,
+          accountId: lendingAccountId,
+          direction: lendingDirection,
+          quantity: lendingQuantity,
+          annualFeeRate: lendingAnnualFeeRate,
+          collateralPercent: lendingCollateralPercent || null,
+          startDate: lendingStartDate,
+          endDate: lendingEndDate || null,
+          counterparty: lendingCounterparty || null,
+          contractReference: lendingContractReference || null,
+          notes: lendingNotes || null,
+        }),
+      })
+      setLendingQuantity('')
+      setLendingAnnualFeeRate('')
+      setLendingCollateralPercent('')
+      setLendingCounterparty('')
+      setLendingContractReference('')
+      setLendingNotes('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract recorded.')
+      onSuccess('Securities lending contract recorded.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitLendingClose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!closingLendingContractId || !lendingCloseReason.trim()) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending/' + closingLendingContractId + '/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: lendingCloseReason }),
+      })
+      setClosingLendingContractId(null)
+      setLendingCloseReason('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract closed with an audit reason.')
+      onSuccess('Securities lending contract closed.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to close securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function showPriceAudit(item: InstrumentPrice) {
+    setAuditPriceId(item.id)
+    try {
+      const entries = await request<PriceAuditEntry[]>('/api/instruments/' + item.instrumentId + '/prices/' + item.id + '/audit')
+      setPriceAuditEntries(entries)
+    } catch (auditError) {
+      setFormError(auditError instanceof Error ? auditError.message : 'Unable to load price audit history.')
+    }
   }
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -1279,7 +1560,7 @@ export default function PortfolioWorkspace({
             </>
           )}
 
-          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} onIndicesChanged={() => void loadReferenceIndices()} />}
+          {tab === 'indices' && <ReferenceIndices apiBaseUrl={apiBaseUrl} onIndicesChanged={() => undefined} />}
 
           {tab === 'prices' && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
