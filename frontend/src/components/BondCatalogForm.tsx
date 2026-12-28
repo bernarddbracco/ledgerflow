@@ -16,8 +16,7 @@ type Coupon = {
   id?: string
   couponNumber: number
   paymentDate: string
-  amortizationPercent: number
-  amortizationBasis: 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'
+  amortizationPercent: number | null
   interestReincorporated: boolean
 }
 type Bond = {
@@ -34,6 +33,7 @@ type Bond = {
   yieldRateConvention: string | null
   dayCountConvention: string | null
   amortizationType: string | null
+  amortizationBasis: 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'
   coupons: Array<Coupon & { id: string; code: string; maturityDate: string }>
 }
 type AuditEntry = {
@@ -55,8 +55,8 @@ type Props = {
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900'
 const buttonClass = 'rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50'
 const secondaryButtonClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50'
-const emptyCoupon = (couponNumber: number, paymentDate: string, amortizationPercent = 0): Coupon => ({
-  couponNumber, paymentDate, amortizationPercent, amortizationBasis: 'ISSUE_VALUE', interestReincorporated: false,
+const emptyCoupon = (couponNumber: number, paymentDate: string, amortizationPercent: number | null = 0): Coupon => ({
+  couponNumber, paymentDate, amortizationPercent, interestReincorporated: false,
 })
 function addMonths(date: string, months: number): string {
   const [year, month, day] = date.split('-').map(Number)
@@ -83,6 +83,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [yieldRateConvention, setYieldRateConvention] = useState('')
   const [dayCountConvention, setDayCountConvention] = useState('')
   const [amortizationType, setAmortizationType] = useState('')
+  const [amortizationBasis, setAmortizationBasis] = useState<'ISSUE_VALUE' | 'COUPON_DATE_VALUE'>('ISSUE_VALUE')
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [auditCouponId, setAuditCouponId] = useState<string | null>(null)
@@ -91,13 +92,29 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [savingCouponId, setSavingCouponId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const amortizationTotal = coupons.reduce((total, coupon) => coupon.amortizationBasis === 'ISSUE_VALUE' ? total + coupon.amortizationPercent : total, 0)
-  const scheduleBasis = coupons[0]?.amortizationBasis
-  const scheduleBasisConsistent = coupons.every(coupon => coupon.amortizationBasis === scheduleBasis)
-  const amortizationComplete = coupons.length > 0 && scheduleBasisConsistent
-    && (scheduleBasis === 'ISSUE_VALUE'
-      ? Math.abs(amortizationTotal - 100) < 0.000001
-      : coupons[coupons.length - 1].amortizationPercent === 100)
+  const effectiveAmortization = (index: number): number => {
+    const coupon = coupons[index]
+    if (index === coupons.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE') return 100
+    if (index === coupons.length - 1 && coupon.amortizationPercent == null && amortizationBasis === 'ISSUE_VALUE') {
+      const allocated = coupons.slice(0, index).reduce((total, item) => total + (item.amortizationPercent ?? 0), 0)
+      return Math.max(0, 100 - allocated)
+    }
+    return coupon.amortizationPercent ?? 0
+  }
+  const amortizationTotal = coupons.reduce((total, _, index) => total + effectiveAmortization(index), 0)
+  const remainingPrincipal = (index: number): number => {
+    let remaining = 100
+    for (let i = 0; i <= index; i++) {
+      const percent = effectiveAmortization(i)
+      remaining = amortizationBasis === 'ISSUE_VALUE'
+        ? remaining - percent
+        : remaining * (1 - percent / 100)
+    }
+    return Math.max(0, remaining)
+  }
+  const amortizationValid = coupons.every((_, index) => effectiveAmortization(index) >= 0 && effectiveAmortization(index) <= 100)
+    && (amortizationBasis !== 'ISSUE_VALUE' || amortizationTotal <= 100.000001)
+
   const isEditing = Boolean(initialInstrument?.id)
   const isLegacyConversion = Boolean(initialInstrument?.id && !initialInstrument.maturityDate)
   const bondPath = useMemo(() => initialInstrument?.maturityDate
@@ -127,10 +144,10 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         setYieldRateConvention(bond.yieldRateConvention ?? '')
         setDayCountConvention(bond.dayCountConvention ?? '')
         setAmortizationType(bond.amortizationType ?? '')
+        setAmortizationBasis(bond.amortizationBasis ?? 'ISSUE_VALUE')
         setCoupons(bond.coupons.map(item => ({
           id: item.id, couponNumber: item.couponNumber, paymentDate: item.paymentDate,
-          amortizationPercent: Number(item.amortizationPercent), amortizationBasis: item.amortizationBasis,
-          interestReincorporated: item.interestReincorporated,
+          amortizationPercent: Number(item.amortizationPercent), interestReincorporated: item.interestReincorporated,
         })))
       })
       .catch(loadError => { if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load bond.') })
@@ -162,7 +179,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     if (!dates.length || dates[dates.length - 1] !== maturityDate) dates.push(maturityDate)
     let values = dates.map((date, index) => emptyCoupon(index + 1, date,
       (amortizationType === 'BULLET' || amortizationType === 'PERIODIC_INTEREST') && index === dates.length - 1 ? 100 : 0))
-    if (amortizationType === 'SAC' && values.length) {
+    if (amortizationType === 'SAC' && values.length && amortizationBasis === 'ISSUE_VALUE') {
       const installment = Math.floor((100 / values.length) * 1_000_000) / 1_000_000
       let allocated = 0
       values = values.map((item, index) => {
@@ -182,6 +199,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!amortizationValid) { setError('Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.'); return }
     if (couponFrequency !== '' && coupons.length === 0
       && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
       setError('Generate and review the expected payment schedule before saving this Bond.')
@@ -196,11 +214,11 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         couponPaymentsPerYear: couponFrequency === '' ? null : Number(couponFrequency),
         preFixedRatePercent: preFixedRatePercent || null, yieldDayBasis: yieldDayBasis || null,
         yieldRateConvention: yieldRateConvention || null, dayCountConvention: dayCountConvention || null,
-        amortizationType: amortizationType || null,
+        amortizationType: amortizationType || null, amortizationBasis,
         instrumentId: isLegacyConversion ? initialInstrument?.id : null,
         coupons: coupons.map(coupon => ({
           paymentDate: coupon.paymentDate, amortizationPercent: coupon.amortizationPercent,
-          amortizationBasis: coupon.amortizationBasis, interestReincorporated: coupon.interestReincorporated,
+          interestReincorporated: coupon.interestReincorporated,
         })),
       }
       const response = await apiFetch(apiBaseUrl + (isEditing && !isLegacyConversion ? bondPath : '/api/bonds'), {
@@ -279,14 +297,17 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">Amortization<select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationType} onChange={event => setAmortizationType(event.target.value)}><option value="">Not informed</option><option value="BULLET">Bullet</option><option value="PERIODIC_INTEREST">Periodic interest</option><option value="PRICE">Price</option><option value="SAC">SAC</option><option value="CUSTOM">Custom</option></select></label>
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-semibold text-slate-900">Expected future payment schedule</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>Generate / regenerate schedule</button></div>
+            <label className="block max-w-xl text-xs font-medium text-slate-600">Amortization percentage is based on
+              <select className={inputClass} value={amortizationBasis} onChange={event => setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE')}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
+            </label>
+            <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? 'Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.' : 'Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.'}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">Expected future payment schedule</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>Generate / regenerate schedule</button></div>
             {coupons.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-              <span className="font-semibold text-slate-700">Amortization: {scheduleBasis === 'ISSUE_VALUE' ? amortizationTotal.toFixed(6) + '%' : 'based on outstanding principal'}</span>
-              {!scheduleBasisConsistent && <span className="font-semibold text-rose-700">Use the same amortization basis for every payment.</span>}
-              {scheduleBasisConsistent && !amortizationComplete && <span className="font-semibold text-amber-700">The schedule does not yet redeem all principal. Review the amortization percentages.</span>}
-              {amortizationComplete && <span className="font-semibold text-emerald-700">Principal redemption totals 100%.</span>}
+              <span className="font-semibold text-slate-700">Total amortization: {amortizationTotal.toFixed(6)}%</span>
+              <span className={amortizationValid ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>{amortizationValid ? 'Percentages within limits' : 'Review amortization percentages'}</span>
+              <span className="text-slate-500">Outstanding principal is calculated after each payment.</span>
             </div>}
-            {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Payment date</th><th className="pb-2 pr-3">Amortization %</th><th className="pb-2 pr-3">Base</th><th className="pb-2 pr-3">Interest incorporated</th><th className="pb-2">Audit / save</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" className={inputClass} value={coupon.amortizationPercent} onChange={event => updateCoupon(index, { amortizationPercent: Number(event.target.value) })} /></td><td className="py-2 pr-3"><select className={inputClass} value={coupon.amortizationBasis} onChange={event => updateCoupon(index, { amortizationBasis: event.target.value as Coupon['amortizationBasis'] })}><option value="ISSUE_VALUE">Issue value</option><option value="COUPON_DATE_VALUE">Value on payment date</option></select></td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">Yes</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>History</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? 'Saving…' : 'Save'}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.</p>}
+            {coupons.length > 0 ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="pb-2 pr-3">#</th><th className="pb-2 pr-3">Payment date</th><th className="pb-2 pr-3">Amortization %</th><th className="pb-2 pr-3">Principal after payment</th><th className="pb-2 pr-3">Interest incorporated</th><th className="pb-2">Audit / save</th></tr></thead><tbody className="divide-y divide-slate-100">{coupons.map((coupon, index) => <tr key={coupon.id ?? coupon.couponNumber}><td className="py-2 pr-3 font-semibold">{index === coupons.length - 1 ? 'Maturity' : coupon.couponNumber}</td><td className="py-2 pr-3"><input type="date" className={inputClass} value={coupon.paymentDate} onChange={event => updateCoupon(index, { paymentDate: event.target.value })} /></td><td className="py-2 pr-3"><input type="number" min="0" max="100" step="0.000001" disabled={index === coupons.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE'} className={inputClass} value={coupon.amortizationPercent == null && index === coupons.length - 1 && amortizationBasis === 'ISSUE_VALUE' ? effectiveAmortization(index) : coupon.amortizationPercent ?? ''} onChange={event => updateCoupon(index, { amortizationPercent: event.target.value === '' ? null : Number(event.target.value) })} /></td><td className="py-2 pr-3 font-mono">{remainingPrincipal(index).toFixed(6)}%</td><td className="py-2 pr-3"><label className="flex items-center gap-2"><input type="checkbox" checked={coupon.interestReincorporated} onChange={event => updateCoupon(index, { interestReincorporated: event.target.checked })} /><span className="text-xs">Yes</span></label></td><td className="py-2"><div className="flex gap-2"><button type="button" className={secondaryButtonClass} disabled={!coupon.id} onClick={() => void loadAudit(coupon)}>History</button><button type="button" className={buttonClass} disabled={!coupon.id || savingCouponId === coupon.id} onClick={() => void saveCoupon(coupon)}>{savingCouponId === coupon.id ? 'Saving…' : 'Save'}</button></div></td></tr>)}</tbody></table></div> : <p className="mt-3 text-sm text-slate-500">No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.</p>}
             {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">Payment change history</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>Close</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">Before: {item.previousValues}</p><p>After: {item.newValues}</p><p className="text-slate-500">Changed by: {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No changes recorded for this payment yet.</p>}</div>}
           </div>
           <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? 'Saving…' : isLegacyConversion ? 'Convert to Bond and confirm schedule' : isEditing ? 'Save bond details' : 'Create bond and confirm schedule'}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>Cancel</button></div>

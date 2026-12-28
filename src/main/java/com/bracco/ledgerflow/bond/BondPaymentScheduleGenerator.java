@@ -48,8 +48,6 @@ public final class BondPaymentScheduleGenerator {
             BigDecimal amortization = null;
             boolean finalPayment = i == dates.size() - 1;
             if (finalPayment && "COUPON_DATE_VALUE".equals(basis)) amortization = HUNDRED;
-            else if (finalPayment && "BULLET".equalsIgnoreCase(amortizationType)) amortization = HUNDRED;
-            else if (finalPayment && "PERIODIC_INTEREST".equalsIgnoreCase(amortizationType)) amortization = null;
             result.add(new BondCouponInput(dates.get(i), amortization, false));
         }
         if ("SAC".equalsIgnoreCase(amortizationType) && !result.isEmpty()
