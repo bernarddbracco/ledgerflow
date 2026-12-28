@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.marketdata.api;
 
 import com.bracco.ledgerflow.marketdata.provider.bcb.BcbSgsODataAdapter;
+import com.bracco.ledgerflow.marketdata.provider.bls.BlsCpiMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.cvm.CvmMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.tesouro.TreasuryDirectMarketDataAdapter;
 import java.nio.charset.StandardCharsets;
@@ -22,14 +23,16 @@ public class MarketDataImportController {
     private final TreasuryDirectMarketDataAdapter treasuryDirect;
     private final CvmMarketDataAdapter cvm;
     private final BcbSgsODataAdapter bcbSgs;
+    private final BlsCpiMarketDataAdapter blsCpi;
     private final String importToken;
 
     public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
-            CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs,
+            CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.treasuryDirect = treasuryDirect;
         this.cvm = cvm;
         this.bcbSgs = bcbSgs;
+        this.blsCpi = blsCpi;
         this.importToken = importToken == null ? "" : importToken.trim();
     }
 
@@ -60,6 +63,13 @@ public class MarketDataImportController {
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
         authorize(providedToken);
         return ResponseEntity.ok(bcbSgs.importHistory("manual-api"));
+    }
+
+    @PostMapping("/bls-cpi")
+    public ResponseEntity<?> importBlsCpi(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(blsCpi.importLatestTenYears("manual-api"));
     }
 
     private void authorize(String providedToken) {
