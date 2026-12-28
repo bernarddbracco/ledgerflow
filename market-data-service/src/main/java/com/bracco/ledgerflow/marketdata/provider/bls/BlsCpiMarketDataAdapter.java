@@ -82,9 +82,14 @@ public class BlsCpiMarketDataAdapter {
             for (JsonNode item : series.path("data")) {
                 String period = item.path("period").asString("");
                 if (!period.matches("M(0[1-9]|1[0-2])")) continue;
-                int year = Integer.parseInt(item.path("year").asString(""));
+                String yearText = item.path("year").asString("");
+                String valueText = item.path("value").asString("").trim();
+                // BLS may return a dash for a monthly observation that is not published yet.
+                // Ignore non-numeric values instead of failing the entire ten-year import.
+                if (!yearText.matches("\\d{4}") || !valueText.matches("-?\\d+(\\.\\d+)?")) continue;
+                int year = Integer.parseInt(yearText);
                 int month = Integer.parseInt(period.substring(1));
-                BigDecimal index = new BigDecimal(item.path("value").asString(""));
+                BigDecimal index = new BigDecimal(valueText);
                 points.add(new CpiIndexPoint(LocalDate.of(year, month, 1), index));
             }
             points.sort(Comparator.comparing(CpiIndexPoint::referenceDate));
