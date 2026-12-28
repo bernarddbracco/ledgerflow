@@ -6,6 +6,7 @@ type ReferenceIndex = {
   code: string
   name: string
   periodicity: 'DAILY' | 'MONTHLY'
+  rateBasis: 'PERIOD_RATE' | 'ANNUALIZED_RATE'
   referencePreviousMonth: boolean
   active: boolean
   source: string
@@ -61,6 +62,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [periodicity, setPeriodicity] = useState<'DAILY' | 'MONTHLY'>('DAILY')
+  const [rateBasis, setRateBasis] = useState<'PERIOD_RATE' | 'ANNUALIZED_RATE'>('PERIOD_RATE')
   const [referencePreviousMonth, setReferencePreviousMonth] = useState(false)
   const [indexSource, setIndexSource] = useState('MANUAL')
   const [referenceDate, setReferenceDate] = useState('')
@@ -123,6 +125,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
           code: code.trim().toUpperCase(),
           name: name.trim(),
           periodicity,
+          rateBasis,
           referencePreviousMonth: periodicity === 'MONTHLY' && referencePreviousMonth,
           source: indexSource.trim() || 'MANUAL',
         }),
@@ -197,9 +200,16 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-slate-600">Periodicity</span>
-              <select className={inputClass} value={periodicity} onChange={event => { setPeriodicity(event.target.value as 'DAILY' | 'MONTHLY'); setReferencePreviousMonth(false) }}>
+              <select className={inputClass} value={periodicity} onChange={event => { setPeriodicity(event.target.value as 'DAILY' | 'MONTHLY'); setReferencePreviousMonth(false); if (event.target.value === 'MONTHLY') setRateBasis('PERIOD_RATE') }}>
                 <option value="DAILY">Daily</option>
                 <option value="MONTHLY">Monthly</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Rate basis</span>
+              <select className={inputClass} value={rateBasis} onChange={event => setRateBasis(event.target.value as 'PERIOD_RATE' | 'ANNUALIZED_RATE')}>
+                <option value="PERIOD_RATE">Rate for the observation period</option>
+                {periodicity === 'DAILY' && <option value="ANNUALIZED_RATE">Annualized rate (252 business days)</option>}
               </select>
             </label>
             {periodicity === 'MONTHLY' && (
@@ -221,7 +231,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
                 {indices.map(item => (
                   <button key={item.id} type="button" onClick={() => setSelectedIndexId(item.id)}
                     className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left ${selectedIndexId === item.id ? 'border-blue-300 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.periodicity} · {item.source}{item.referencePreviousMonth ? ' · previous-month reference' : ''}</span></span>
+                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.periodicity} · {item.rateBasis === 'ANNUALIZED_RATE' ? 'annualized' : 'period rate'} · {item.source}{item.referencePreviousMonth ? ' · previous-month reference' : ''}</span></span>
                     <span className="text-xs font-semibold text-slate-500">{item.active ? 'ACTIVE' : 'INACTIVE'}</span>
                   </button>
                 ))}
@@ -250,8 +260,8 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
                 <input required type="date" className={inputClass} value={publicationDate} onChange={event => setPublicationDate(event.target.value)} />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">Official variation (%)</span>
-                <input required type="number" step="0.0000000001" min="-99.9999999999" className={inputClass} value={valuePercent} onChange={event => setValuePercent(event.target.value)} placeholder={selectedIndex.periodicity === 'DAILY' ? 'e.g. 0.0456' : 'e.g. 0.30'} />
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'Annualized rate (% p.a.)' : 'Official variation (%)'}</span>
+                <input required type="number" step="0.0000000001" min="-99.9999999999" className={inputClass} value={valuePercent} onChange={event => setValuePercent(event.target.value)} placeholder={selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'e.g. 13.15' : selectedIndex.periodicity === 'DAILY' ? 'e.g. 0.0456' : 'e.g. 0.30'} />
               </label>
               {selectedIndex.periodicity === 'MONTHLY' && (
                 <label className="block">
@@ -267,7 +277,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
             </form>
           )}
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
-            Values are entered as percentages and stored as decimal rates (3% = 0.03). For monthly indices, the system derives an equivalent daily factor using the informed business-day count: (1 + monthly rate)^(1 / business days) − 1. For daily indices, the daily variation equals the official observation.
+            Values are entered as percentages and stored as decimal rates (3% = 0.03). Monthly period rates are converted using the informed business-day count: (1 + period rate)^(1 / business days) − 1. Annualized daily rates use a 252-business-day conversion. Direct daily rates are stored unchanged as the daily variation.
           </p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
