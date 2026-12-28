@@ -88,10 +88,10 @@ class InstrumentServiceTest {
     @Test
     void shouldReuseBondOnlyWhenBothCodeAndMaturityMatch() {
         InvestmentInstrument existing = new InvestmentInstrument(
-                "NTNB", "NTNB", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
+                "NTNB", "ntnb", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
                 "BRL", null, "Tesouro Nacional", "B3", java.time.LocalDate.of(2030, 5, 15));
         when(repository.findByNormalizedCodeAndMaturityDate(
-                "NTNB", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.of(existing));
+                "ntnb", java.time.LocalDate.of(2030, 5, 15))).thenReturn(Optional.of(existing));
 
         assertSame(existing, instrumentService.create(
                 "NTNB", "Tesouro IPCA+ 2030", AssetClass.FIXED_INCOME,
