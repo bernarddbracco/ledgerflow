@@ -405,21 +405,13 @@ export default function Transfers({
               <CheckCircle2 size={17} className="text-green-400" />{t("Idempotency protection against duplicate requests")}</div>
           </div>
 
-          <p className="mt-5 text-xs leading-relaxed text-slate-500">
-            The backend is responsible for validating and executing the
-            transfer. The frontend never changes account balances directly.
-          </p>
+          <p className="mt-5 text-xs leading-relaxed text-slate-500">{t("The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.")}</p>
         </aside>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="font-semibold text-slate-800">{t("How transfers work")}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
-          Every transfer is processed by the LedgerFlow API. The source
-          account is debited and the destination account is credited within
-          a single database transaction. If an operation fails, the backend
-          rolls back the transaction.
-        </p>
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">{t("Every transfer is processed by the LedgerFlow API. The source account is debited and the destination account is credited within a single database transaction. If an operation fails, the backend rolls back the transaction.")}</p>
       </div>
     </div>
   )
