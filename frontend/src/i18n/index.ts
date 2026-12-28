@@ -817,7 +817,7 @@ export function getLocale() { return currentLocale }
 export function getIntlLocale() { return currentLocale === 'en' ? 'en-US' : currentLocale }
 export function translate(key: string, values?: Record<string, string | number>) {
   const template = currentLocale === 'en' ? key : messages[currentLocale][key] ?? key
-  return template.replace(/{{(\\w+)}}/g, (match, name: string) => String(values?.[name] ?? match))
+  return template.replace(/{{(\w+)}}/g, (match, name: string) => String(values?.[name] ?? match))
 }
 export function useI18n() {
   const locale = useSyncExternalStore(subscribe, getSnapshot, () => 'en' as Locale)
