@@ -52,7 +52,7 @@ public class BlsCpiMarketDataAdapter {
 
     public BlsCpiImportResult importLatestTenYears(String requestedBy) {
         int endYear = LocalDate.now().getYear();
-        int startYear = endYear - 10;
+        int startYear = endYear - 9;
         UUID runId = importRuns.start(PROVIDER, "CPI_U_MONTHLY",
                 Map.of("seriesId", SERIES_ID, "startYear", Integer.toString(startYear),
                         "endYear", Integer.toString(endYear), "apiVersion", "1.0"),
