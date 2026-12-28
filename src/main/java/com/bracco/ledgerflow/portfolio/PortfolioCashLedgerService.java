@@ -69,7 +69,7 @@ public class PortfolioCashLedgerService {
         BigDecimal signedAmount = signedAmount(request.entryType(), amount);
         String description = normalizeOptionalText(request.description());
         String reason = request.reason().trim();
-        validateLinkedReferences(ownerId, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
+        validateLinkedReferences(ownerId, currency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         Instant createdAt = Instant.now();
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
@@ -211,7 +211,7 @@ public class PortfolioCashLedgerService {
         }
 
         String correctedCurrency = normalizeCurrency(request.currency());
-        validateLinkedReferences(ownerId, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
+        validateLinkedReferences(ownerId, correctedCurrency, request.instrumentId(), request.sourceAccountId(), request.destinationAccountId());
         BigDecimal correctedAmount = normalizeAmount(request.amount());
         BigDecimal correctedSignedAmount = signedAmount(request.entryType(), correctedAmount);
         String description = normalizeOptionalText(request.description());
@@ -385,19 +385,30 @@ public class PortfolioCashLedgerService {
     }
 
     private void validateLinkedReferences(
-            UUID ownerId, UUID instrumentId, UUID sourceAccountId, UUID destinationAccountId) {
+            UUID ownerId, String currency, UUID instrumentId,
+            UUID sourceAccountId, UUID destinationAccountId) {
+        if (sourceAccountId == null && destinationAccountId == null) {
+            throw new IllegalArgumentException("At least one source or destination account is required for a cash movement");
+        }
         if (instrumentId != null && !instrumentRepository.existsById(instrumentId)) {
             throw new IllegalArgumentException("Linked investment instrument was not found");
         }
-        if (sourceAccountId != null && accountRepository.findByIdAndOwnerId(sourceAccountId, ownerId).isEmpty()) {
-            throw new IllegalArgumentException("Source account was not found for this owner");
-        }
-        if (destinationAccountId != null
-                && accountRepository.findByIdAndOwnerId(destinationAccountId, ownerId).isEmpty()) {
-            throw new IllegalArgumentException("Destination account was not found for this owner");
-        }
         if (sourceAccountId != null && sourceAccountId.equals(destinationAccountId)) {
             throw new IllegalArgumentException("Source and destination accounts must be different");
+        }
+        if (sourceAccountId != null) {
+            var sourceAccount = accountRepository.findByIdAndOwnerId(sourceAccountId, ownerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Source account was not found for this owner"));
+            if (!currency.equals(sourceAccount.getCurrency())) {
+                throw new IllegalArgumentException("Source account currency must match the cash ledger currency");
+            }
+        }
+        if (destinationAccountId != null) {
+            var destinationAccount = accountRepository.findByIdAndOwnerId(destinationAccountId, ownerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Destination account was not found for this owner"));
+            if (!currency.equals(destinationAccount.getCurrency())) {
+                throw new IllegalArgumentException("Destination account currency must match the cash ledger currency");
+            }
         }
     }
 

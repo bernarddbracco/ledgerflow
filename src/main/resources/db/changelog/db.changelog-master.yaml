@@ -322,3 +322,36 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261227-027-default-other-institution
+      author: ledgerflow
+      comment: Ensure the fallback financial institution exists in every environment.
+      changes:
+        - sqlFile:
+            path: sql/20261227-027-default-other-institution.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
+      id: 20261227-028-default-account-institution-function
+      author: ledgerflow
+      comment: Install the database fallback function for accounts without an institution.
+      changes:
+        - sqlFile:
+            path: sql/20261227-028-default-account-institution-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261227-029-default-account-institution-trigger
+      author: ledgerflow
+      comment: Assign OTHER when an account is inserted or updated without an institution.
+      changes:
+        - sqlFile:
+            path: sql/20261227-029-default-account-institution-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

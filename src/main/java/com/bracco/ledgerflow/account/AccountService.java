@@ -65,8 +65,12 @@ public class AccountService {
         if (initialBalance == null || initialBalance.signum() < 0) {
             throw new IllegalArgumentException("Initial balance cannot be negative");
         }
-        FinancialInstitution institution = institutionRepository.findByIdAndActiveTrue(institutionId)
-                .orElseThrow(() -> new IllegalArgumentException("Selected financial institution is not active"));
+        FinancialInstitution institution = institutionId == null
+                ? institutionRepository.findByCatalogKey("OTHER")
+                    .filter(FinancialInstitution::isActive)
+                    .orElseThrow(() -> new IllegalStateException("Fallback financial institution OTHER is missing or inactive"))
+                : institutionRepository.findByIdAndActiveTrue(institutionId)
+                    .orElseThrow(() -> new IllegalArgumentException("Selected financial institution is not active"));
         String currency = requestedCurrency == null ? "" : requestedCurrency.trim().toUpperCase(Locale.ROOT);
         try {
             Currency.getInstance(currency);

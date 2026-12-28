@@ -226,9 +226,10 @@ public class InvestmentTransactionCorrectionService {
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, source_transaction_id, actor, reason, created_at
+                    signed_amount, description, source_transaction_id,
+                    source_account_id, destination_account_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT DO NOTHING
                 """,
                 UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
@@ -236,12 +237,17 @@ public class InvestmentTransactionCorrectionService {
                 previousSide == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
                 previousSettlementDate, originalSignedAmount,
                 "Original cash impact retained for correction audit",
-                transaction.getId(), transaction.getOwner().getId().toString(),
+                transaction.getId(),
+                transaction.getSettlementAccount() == null || previousSide != InvestmentTransactionSide.BUY
+                        ? null : transaction.getSettlementAccount().getId(),
+                transaction.getSettlementAccount() == null || previousSide != InvestmentTransactionSide.SELL
+                        ? null : transaction.getSettlementAccount().getId(),
+                transaction.getOwner().getId().toString(),
                 "Original transaction cash effect retained for audit",
                 java.sql.Timestamp.from(transaction.getCreatedAt()));
 
         List<CashLedgerEntry> previousEntries = jdbcTemplate.query("""
-                SELECT id, signed_amount, effective_date
+                SELECT id, signed_amount, effective_date, source_account_id, destination_account_id
                 FROM public.portfolio_cash_ledger_entries
                 WHERE source_transaction_id = ?
                   AND entry_type IN ('INVESTMENT_BUY', 'INVESTMENT_SELL')
@@ -249,7 +255,9 @@ public class InvestmentTransactionCorrectionService {
                 LIMIT 1
                 """, (rs, row) -> new CashLedgerEntry(
                         rs.getObject("id", UUID.class), rs.getBigDecimal("signed_amount"),
-                        rs.getObject("effective_date", java.time.LocalDate.class)), transaction.getId());
+                        rs.getObject("effective_date", java.time.LocalDate.class),
+                        rs.getObject("source_account_id", UUID.class),
+                        rs.getObject("destination_account_id", UUID.class)), transaction.getId());
         // The initial outbox event may still be pending. Materialize its original cash
         // effect now so a later event delivery cannot add it after the correction.
         UUID correctionGroupId = UUID.randomUUID();
@@ -258,14 +266,15 @@ public class InvestmentTransactionCorrectionService {
             jdbcTemplate.update("""
                     INSERT INTO public.portfolio_cash_ledger_entries (
                         id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                        signed_amount, description, source_transaction_id, reverses_entry_id,
-                        correction_group_id, actor, reason, created_at
+                        signed_amount, description, source_transaction_id, source_account_id,
+                        destination_account_id, reverses_entry_id, correction_group_id, actor, reason, created_at
                     )
-                    VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, 'REVERSAL', ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                     transaction.getCurrency(), previous.effectiveDate(), previous.signedAmount().negate(),
-                    "Reversal of prior cash impact due to transaction correction", previous.id(),
+                    "Reversal of prior cash impact due to transaction correction",
+                    previous.sourceAccountId(), previous.destinationAccountId(), previous.id(),
                     correctionGroupId, transaction.getOwner().getId().toString(), correctionReason,
                     java.sql.Timestamp.from(occurredAt));
         }
@@ -274,21 +283,27 @@ public class InvestmentTransactionCorrectionService {
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
-                    signed_amount, description, source_transaction_id, correction_group_id,
-                    actor, reason, created_at
+                    signed_amount, description, source_transaction_id, source_account_id,
+                    destination_account_id, correction_group_id, actor, reason, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 UUID.randomUUID(), transaction.getOwner().getId(), transaction.getPortfolio().getId(),
                 transaction.getCurrency(),
                 transaction.getSide() == InvestmentTransactionSide.BUY ? "INVESTMENT_BUY" : "INVESTMENT_SELL",
                 transaction.getSettlementDate(), signedAmount,
                 "Corrected cash impact for investment transaction revision " + transaction.getRevision(),
-                transaction.getId(), correctionGroupId, transaction.getOwner().getId().toString(),
+                transaction.getId(),
+                transaction.getSettlementAccount() == null || transaction.getSide() != InvestmentTransactionSide.BUY
+                        ? null : transaction.getSettlementAccount().getId(),
+                transaction.getSettlementAccount() == null || transaction.getSide() != InvestmentTransactionSide.SELL
+                        ? null : transaction.getSettlementAccount().getId(),
+                correctionGroupId, transaction.getOwner().getId().toString(),
                 correctionReason, java.sql.Timestamp.from(occurredAt));
     }
 
-    private record CashLedgerEntry(UUID id, BigDecimal signedAmount, java.time.LocalDate effectiveDate) { }
+    private record CashLedgerEntry(UUID id, BigDecimal signedAmount, java.time.LocalDate effectiveDate,
+            UUID sourceAccountId, UUID destinationAccountId) { }
 
     private InvestmentTransactionAuditEntryResponse mapAudit(ResultSet rs) throws SQLException {
         return new InvestmentTransactionAuditEntryResponse(
