@@ -332,7 +332,16 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Calendar-derived count": "Contagem calculada pelo calendário",
     "LedgerFlow · Financial Transaction Management Platform": "LedgerFlow · Plataforma de Gestão de Transações Financeiras",
     "Create Account": "Criar conta",
-    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Nenhum cronograma gerado. As datas periódicas de cupom exigem data de emissão e início da rentabilidade. Um título bullet ainda pode ser programado no vencimento."
+    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Nenhum cronograma gerado. As datas periódicas de cupom exigem data de emissão e início da rentabilidade. Um título bullet ainda pode ser programado no vencimento.",
+    "Connecting...": "Conectando...",
+    "API Unavailable": "API indisponível",
+    "API Connected": "API conectada",
+    "Loading...": "Carregando...",
+    "Unavailable": "Indisponível",
+    "BRL accounts only": "Somente contas em BRL",
+    "Registered accounts": "Contas cadastradas",
+    "Total recorded transfers": "Total de transferências registradas",
+    "Latest {{count}} transfers loaded": "Últimas {{count}} transferências carregadas"
   },
   "fr-FR": {
     "Language": "Langue",
@@ -662,7 +671,16 @@ const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Calendar-derived count": "Nombre calculé à partir du calendrier",
     "LedgerFlow · Financial Transaction Management Platform": "LedgerFlow · Plateforme de gestion des transactions financières",
     "Create Account": "Créer un compte",
-    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Aucun échéancier généré. Les dates de coupon périodique exigent une date d’émission et un début de rendement. Une obligation in fine peut toutefois être programmée à l’échéance."
+    "No schedule generated yet. Periodic coupon dates require an issue date or accrual start date. A bullet bond can still be scheduled at maturity.": "Aucun échéancier généré. Les dates de coupon périodique exigent une date d’émission et un début de rendement. Une obligation in fine peut toutefois être programmée à l’échéance.",
+    "Connecting...": "Connexion...",
+    "API Unavailable": "API indisponible",
+    "API Connected": "API connectée",
+    "Loading...": "Chargement...",
+    "Unavailable": "Indisponible",
+    "BRL accounts only": "Comptes en BRL uniquement",
+    "Registered accounts": "Comptes enregistrés",
+    "Total recorded transfers": "Nombre total de virements enregistrés",
+    "Latest {{count}} transfers loaded": "Les {{count}} derniers virements chargés"
   }
 }
 
@@ -687,8 +705,9 @@ export function setLocale(locale: Locale) {
 }
 export function getLocale() { return currentLocale }
 export function getIntlLocale() { return currentLocale === 'en' ? 'en-US' : currentLocale }
-export function translate(key: string) {
-  return currentLocale === 'en' ? key : messages[currentLocale][key] ?? key
+export function translate(key: string, values?: Record<string, string | number>) {
+  const template = currentLocale === 'en' ? key : messages[currentLocale][key] ?? key
+  return template.replace(/{{(\\w+)}}/g, (match, name: string) => String(values?.[name] ?? match))
 }
 export function useI18n() {
   const locale = useSyncExternalStore(subscribe, getSnapshot, () => 'en' as Locale)

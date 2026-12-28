@@ -1331,9 +1331,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             title="Total Balance"
             value={
               loadingAccounts
-                ? 'Loading...'
+                ? t('Loading...')
                 : accountsError
-                  ? 'Unavailable'
+                  ? t('Unavailable')
                   : formatCurrency(totalBalance)
             }
             description="BRL accounts only"
@@ -1357,9 +1357,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             title="Transactions"
             value={
               loadingTransactions
-                ? 'Loading...'
+                ? t('Loading...')
                 : transactionsError
-                  ? 'Unavailable'
+                  ? t('Unavailable')
                   : String(totalTransactions)
             }
             description="Total recorded transfers"
@@ -1370,10 +1370,11 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
             title="Processed Volume"
             value={
               dashboardTransactionsError
-                ? 'Unavailable'
+                ? t('Unavailable')
                 : formatCurrency(dashboardVolume)
             }
-            description={`Latest ${DASHBOARD_PAGE_SIZE} transfers loaded`}
+            description="Latest {{count}} transfers loaded"
+            descriptionValues={{ count: DASHBOARD_PAGE_SIZE }}
             icon={<Activity size={21} />}
           />
         </section>
@@ -1870,11 +1871,13 @@ function MetricCard({
   title,
   value,
   description,
+  descriptionValues,
   icon,
 }: {
   title: string
   value: string
   description: string
+  descriptionValues?: Record<string, string | number>
   icon: ReactNode
 }) {
   const { t } = useI18n()
@@ -1892,7 +1895,7 @@ function MetricCard({
       </h3>
 
       <p className="mt-2 text-xs text-slate-500">
-        {t(description)}
+        {t(description, descriptionValues)}
       </p>
     </div>
   )
