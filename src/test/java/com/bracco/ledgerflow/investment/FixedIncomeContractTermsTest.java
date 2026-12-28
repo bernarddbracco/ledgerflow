@@ -45,6 +45,35 @@ class FixedIncomeContractTermsTest {
     }
 
     @Test
+    void acceptsOptionalIssueAccrualDatesAndSemiannualCoupons() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "IPCA", new BigDecimal("6.5"), ContractedRateUnit.PERCENTAGE_POINTS_PER_YEAR,
+                LocalDate.of(2024, 1, 1), LocalDate.of(2024, 2, 1),
+                LocalDate.of(2030, 1, 1), 2, "ACT_365", "PERIODIC_INTEREST");
+
+        assertDoesNotThrow(() -> terms.validate(tradeDate));
+    }
+
+    @Test
+    void rejectsAccrualStartBeforeIssueDate() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "CDI", null, null, LocalDate.of(2024, 2, 1),
+                LocalDate.of(2024, 1, 1), LocalDate.of(2030, 1, 1),
+                2, "BUSINESS_252", "BULLET");
+
+        assertThrows(IllegalArgumentException.class, () -> terms.validate(tradeDate));
+    }
+
+    @Test
+    void rejectsUnsupportedCouponFrequency() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "CDI", null, null, null, null, LocalDate.of(2030, 1, 1),
+                3, "BUSINESS_252", "BULLET");
+
+        assertThrows(IllegalArgumentException.class, () -> terms.validate(tradeDate));
+    }
+
+    @Test
     void rejectsRateWithUnsupportedPrecision() {
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
                 null, new BigDecimal("12.12345678901"),
