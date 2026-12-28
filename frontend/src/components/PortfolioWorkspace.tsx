@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
+  ArrowLeftRight,
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
@@ -149,6 +150,7 @@ type PricePolicy = 'PREFER_PERSONAL' | 'OFFICIAL_ONLY' | 'PERSONAL_ONLY'
 type PersonalPrice = { id: string; instrumentId: string; price: number; currency: string; priceType: string; referenceDate: string; recordedAt: string; origin: string; reason: string; supersededAt: string | null }
 type CashEntryType = 'CONTRIBUTION' | 'WITHDRAWAL' | 'DIVIDEND' | 'INTEREST' | 'AMORTIZATION' | 'FEE' | 'TAX' | 'ADJUSTMENT'
 type CashLedgerEntry = { id: string; entryType: CashEntryType | 'INVESTMENT_BUY' | 'INVESTMENT_SELL' | 'REVERSAL'; effectiveDate: string; currency: string; signedAmount: number; description: string | null; sourceTransactionId: string | null; reversesEntryId: string | null; correctionGroupId: string | null; actor: string; reason: string; createdAt: string }
+type SecuritiesLendingContract = { id: string; portfolioId: string; instrumentId: string; instrumentCode: string; instrumentName: string; accountId: string; accountNumber: string; institutionName: string; direction: 'LEND' | 'BORROW'; quantity: number; annualFeeRate: number; collateralPercent: number | null; startDate: string; endDate: string | null; counterparty: string | null; contractReference: string | null; notes: string | null; status: 'OPEN' | 'CLOSED' | 'CANCELLED'; closeReason: string | null; createdAt: string; closedAt: string | null }
 type CashSnapshot = { referenceDate: string; currency: string; openingBalance: number; inflows: number; outflows: number; closingBalance: number; calculationVersion: number; calculatedAt: string }
 
 type InstrumentPrice = {
@@ -173,7 +175,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'cash' | 'lending'
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
@@ -263,6 +265,20 @@ export default function PortfolioWorkspace({
   const [prices, setPrices] = useState<InstrumentPrice[]>([])
   const [cashEntries, setCashEntries] = useState<CashLedgerEntry[]>([])
   const [cashSnapshots, setCashSnapshots] = useState<CashSnapshot[]>([])
+  const [lendingContracts, setLendingContracts] = useState<SecuritiesLendingContract[]>([])
+  const [lendingDirection, setLendingDirection] = useState<'LEND' | 'BORROW'>('LEND')
+  const [lendingInstrumentId, setLendingInstrumentId] = useState('')
+  const [lendingAccountId, setLendingAccountId] = useState('')
+  const [lendingQuantity, setLendingQuantity] = useState('')
+  const [lendingAnnualFeeRate, setLendingAnnualFeeRate] = useState('')
+  const [lendingCollateralPercent, setLendingCollateralPercent] = useState('')
+  const [lendingStartDate, setLendingStartDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [lendingEndDate, setLendingEndDate] = useState('')
+  const [lendingCounterparty, setLendingCounterparty] = useState('')
+  const [lendingContractReference, setLendingContractReference] = useState('')
+  const [lendingNotes, setLendingNotes] = useState('')
+  const [closingLendingContractId, setClosingLendingContractId] = useState<string | null>(null)
+  const [lendingCloseReason, setLendingCloseReason] = useState('')
   const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
   const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
   const [cashCurrency, setCashCurrency] = useState('BRL')
@@ -486,6 +502,21 @@ export default function PortfolioWorkspace({
     }
   }, [request, selectedPortfolioId, cashCurrency])
 
+  const loadLendingContracts = useCallback(async () => {
+    if (!selectedPortfolioId) {
+      setLendingContracts([])
+      return
+    }
+    try {
+      const contracts = await request<SecuritiesLendingContract[]>(
+        '/api/securities-lending?portfolioId=' + encodeURIComponent(selectedPortfolioId),
+      )
+      setLendingContracts(contracts)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load securities lending contracts.')
+    }
+  }, [request, selectedPortfolioId])
+
   const refreshMasterData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -516,6 +547,10 @@ export default function PortfolioWorkspace({
   useEffect(() => {
     if (tab === 'cash' && selectedPortfolioId) void loadCashData()
   }, [tab, selectedPortfolioId, loadCashData])
+
+  useEffect(() => {
+    if (tab === 'lending') void loadLendingContracts()
+  }, [tab, selectedPortfolioId, loadLendingContracts])
 
   useEffect(() => { setEditingAlias(null) }, [selectedPortfolioId])
 
@@ -974,6 +1009,72 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function submitLendingContract(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedPortfolioId || !lendingInstrumentId || !lendingAccountId) {
+      setFormError('Select a portfolio, stock/ETF and settlement account.')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          portfolioId: selectedPortfolioId,
+          instrumentId: lendingInstrumentId,
+          accountId: lendingAccountId,
+          direction: lendingDirection,
+          quantity: lendingQuantity,
+          annualFeeRate: lendingAnnualFeeRate,
+          collateralPercent: lendingCollateralPercent || null,
+          startDate: lendingStartDate,
+          endDate: lendingEndDate || null,
+          counterparty: lendingCounterparty || null,
+          contractReference: lendingContractReference || null,
+          notes: lendingNotes || null,
+        }),
+      })
+      setLendingQuantity('')
+      setLendingAnnualFeeRate('')
+      setLendingCollateralPercent('')
+      setLendingCounterparty('')
+      setLendingContractReference('')
+      setLendingNotes('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract recorded.')
+      onSuccess('Securities lending contract recorded.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to record securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitLendingClose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!closingLendingContractId || !lendingCloseReason.trim()) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await request<SecuritiesLendingContract>('/api/securities-lending/' + closingLendingContractId + '/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: lendingCloseReason }),
+      })
+      setClosingLendingContractId(null)
+      setLendingCloseReason('')
+      await loadLendingContracts()
+      setLocalSuccess('Securities lending contract closed with an audit reason.')
+      onSuccess('Securities lending contract closed.')
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? submitError.message : 'Unable to close securities lending contract.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function showPriceAudit(item: InstrumentPrice) {
     setAuditPriceId(item.id)
     try {
@@ -993,6 +1094,7 @@ export default function PortfolioWorkspace({
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
     { id: 'cash', label: 'Cash & income', icon: <Wallet size={17} /> },
+    { id: 'lending', label: 'Securities lending', icon: <ArrowLeftRight size={17} /> },
   ]
 
   return (
@@ -1638,6 +1740,64 @@ export default function PortfolioWorkspace({
               )}
             </div>
           )}
+          {tab === 'lending' && (
+            <div className="space-y-5">
+              {!selectedPortfolioId ? (
+                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio before recording securities lending." /></section>
+              ) : (
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+                  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <SectionHeading title="Stock lending and borrowing" subtitle="Track LEND and BORROW contracts by portfolio. Fee rates are stored as annual percentages; no accrual or tax calculation is implied." />
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[1050px] text-left text-sm">
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Instrument</th><th className="px-5 py-3">Direction</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Annual fee</th><th className="px-5 py-3">Period</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Action</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {lendingContracts.map(contract => (
+                            <tr key={contract.id}>
+                              <td className="px-5 py-3"><p className="font-semibold">{contract.instrumentCode}</p><p className="text-xs text-slate-500">{contract.instrumentName}</p></td>
+                              <td className="px-5 py-3">{contract.direction === 'LEND' ? 'Lending' : 'Borrowing'}</td>
+                              <td className="px-5 py-3">{quantity(contract.quantity)}</td>
+                              <td className="px-5 py-3">{contract.annualFeeRate.toLocaleString('pt-BR')}% p.a.</td>
+                              <td className="px-5 py-3">{dateOnly(contract.startDate)} – {contract.endDate ? dateOnly(contract.endDate) : 'Open-ended'}</td>
+                              <td className="px-5 py-3"><p>{contract.institutionName}</p><p className="text-xs text-slate-500">{contract.accountNumber}</p></td>
+                              <td className="px-5 py-3">{contract.status}</td>
+                              <td className="px-5 py-3">{contract.status === 'OPEN' && <button type="button" className={secondaryButtonClass} onClick={() => { setClosingLendingContractId(contract.id); setLendingCloseReason('') }}>Close</button>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {lendingContracts.length === 0 && <EmptyState text="No securities lending contracts recorded for this portfolio." />}
+                    </div>
+                    {closingLendingContractId && (
+                      <form onSubmit={submitLendingClose} className="border-t border-slate-100 bg-amber-50/50 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-semibold">Close lending contract</h4><button type="button" className={secondaryButtonClass} onClick={() => setClosingLendingContractId(null)}>Cancel</button></div>
+                        <div className="mt-3 flex flex-wrap gap-3"><div className="min-w-[240px] flex-1"><Field label="Reason for closing"><textarea required maxLength={500} rows={2} className={inputClass} value={lendingCloseReason} onChange={event => setLendingCloseReason(event.target.value)} /></Field></div><div className="flex items-end"><button disabled={submitting || !lendingCloseReason.trim()} className={buttonClass}>Confirm close</button></div></div>
+                      </form>
+                    )}
+                  </section>
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <h3 className="font-bold">Record lending contract</h3>
+                    <p className="mt-1 text-xs text-slate-500">For listed stocks and ETFs. Choose the portfolio and settlement account explicitly.</p>
+                    <form onSubmit={submitLendingContract} className="mt-4 space-y-4">
+                      <Field label="Direction"><select className={inputClass} value={lendingDirection} onChange={event => setLendingDirection(event.target.value as 'LEND' | 'BORROW')}><option value="LEND">Lend my securities</option><option value="BORROW">Borrow securities</option></select></Field>
+                      <Field label="Stock / ETF"><select required className={inputClass} value={lendingInstrumentId} onChange={event => { setLendingInstrumentId(event.target.value); setLendingAccountId('') }}><option value="">Select instrument</option>{instruments.filter(item => item.assetClass === 'EQUITY' || item.assetClass === 'ETF').map(item => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select></Field>
+                      <Field label="Settlement account"><select required className={inputClass} value={lendingAccountId} onChange={event => setLendingAccountId(event.target.value)}><option value="">Select account</option>{settlementAccounts.filter(account => account.currency === instruments.find(item => item.id === lendingInstrumentId)?.currency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
+                      <Field label="Quantity"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingQuantity} onChange={event => setLendingQuantity(event.target.value)} /></Field>
+                      <Field label="Annual fee rate (%)"><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={lendingAnnualFeeRate} onChange={event => setLendingAnnualFeeRate(event.target.value)} placeholder="e.g. 2.5" /></Field>
+                      <Field label="Collateral (%) (optional)"><input type="number" min="0" step="0.00000001" className={inputClass} value={lendingCollateralPercent} onChange={event => setLendingCollateralPercent(event.target.value)} /></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="Start date"><input required type="date" className={inputClass} value={lendingStartDate} onChange={event => setLendingStartDate(event.target.value)} /></Field><Field label="End date (optional)"><input type="date" min={lendingStartDate} className={inputClass} value={lendingEndDate} onChange={event => setLendingEndDate(event.target.value)} /></Field></div>
+                      <Field label="Counterparty (optional)"><input maxLength={150} className={inputClass} value={lendingCounterparty} onChange={event => setLendingCounterparty(event.target.value)} /></Field>
+                      <Field label="Contract reference (optional)"><input maxLength={100} className={inputClass} value={lendingContractReference} onChange={event => setLendingContractReference(event.target.value)} /></Field>
+                      <Field label="Notes (optional)"><textarea maxLength={500} rows={2} className={inputClass} value={lendingNotes} onChange={event => setLendingNotes(event.target.value)} /></Field>
+                      <button disabled={submitting || !selectedPortfolioId || !lendingInstrumentId || !lendingAccountId} className={buttonClass}>Record contract</button>
+                    </form>
+                    <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">This records the contract only. Record actual rental income, fees and taxes in Cash & income when they occur; projected provisions are not created.</p>
+                  </section>
+                </div>
+              )}
+            </div>
+          )}
+
         </>
       )}
     </div>

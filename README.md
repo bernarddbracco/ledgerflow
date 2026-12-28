@@ -55,6 +55,7 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Short-opening lots, short coverage, per-sale strategy snapshots, and immutable versioned FIFO allocation history.
 - Audited corrections of confirmed investment transactions, including revision checks, mandatory reason, actor ID, before/after values, and deterministic downstream projection rebuild.
 - Portfolio position projections and owner-scoped position APIs.
+- Securities lending contracts for stocks and ETFs, supporting LEND/BORROW directions, explicit portfolio and settlement-account links, collateral terms, counterparties, lifecycle status, and auditable closure. LEND contracts are limited by available unencumbered position quantity.
 
 **Cash management and accounting**
 - Cash ledger for investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes, and signed adjustments.
@@ -364,6 +365,16 @@ The ledger is append-only. Existing entries are not edited or deleted; correctio
 
 Daily cash history is calculated independently for each currency. The ledger is the source of truth; daily snapshots are derived and rebuildable.
 
+#### Securities Lending API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/securities-lending` | Create a LEND or BORROW contract |
+| GET | `/api/securities-lending?portfolioId={portfolioId}` | List contracts for a portfolio |
+| POST | `/api/securities-lending/{id}/close` | Close an open contract with a required audit reason |
+
+Securities lending currently supports EQUITY and ETF instruments. The settlement account currency must match the instrument currency. Lending quantity is checked against open investment lots less quantities already committed to open LEND contracts. Actual fees, taxes, and cash movements remain separate Cash Ledger entries; the module does not accrue estimated income automatically.
+
 #### Cash Ledger API
 
 | Method | Endpoint | Description |
@@ -407,6 +418,7 @@ The following are logical API domains. Exact routes and implementation status sh
 | Instruments | Financial instrument catalog |
 | Investment Transactions | BUY/SELL operations |
 | Positions | Investment positions |
+| Securities Lending | Stock/ETF lending and borrowing contracts |
 | Cash Ledger | Portfolio cash movements |
 | Market Data | Instrument price history |
 | Valuation | Portfolio mark-to-market calculations |
@@ -457,6 +469,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Realized P&L and cost basis.
 - [x] Short-selling support.
 - [x] Audited transaction corrections.
+- [x] Securities lending contracts for stocks and ETFs (LEND/BORROW), with settlement accounts and auditable closure.
 
 ### Phase 4 — Cash Management and Accounting
 - [x] Cash ledger.
@@ -531,6 +544,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] FX conversion.
 - [ ] Additional asset classes.
 - [ ] Advanced portfolio analytics.
+- [ ] Swaps module: model swap contracts and lifecycle (e.g. interest-rate and FX swaps), legs, reference indexes, reset schedules, cash-flow generation, valuation, and risk reporting. This is a future scope item; no swaps functionality is implemented yet.
 - [ ] Historical and comparative reporting.
 
 ## Running Locally
