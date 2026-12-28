@@ -17,6 +17,12 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
 
     boolean existsByNormalizedCode(String normalizedCode);
 
+    Optional<InvestmentInstrument> findByNormalizedCodeAndAssetClassNot(
+            String normalizedCode, com.bracco.ledgerflow.instrument.AssetClass assetClass);
+
+    Optional<InvestmentInstrument> findByNormalizedCodeAndMaturityDate(
+            String normalizedCode, java.time.LocalDate maturityDate);
+
     Optional<InvestmentInstrument> findByNormalizedCode(String normalizedCode);
 
     List<InvestmentInstrument> findAllByNormalizedCodeStartingWith(String normalizedCodePrefix);

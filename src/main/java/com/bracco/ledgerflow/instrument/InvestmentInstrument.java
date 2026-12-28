@@ -16,13 +16,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(
-        name = "investment_instruments",
-        uniqueConstraints = {
-                @UniqueConstraint(name = "uk_instruments_normalized_code", columnNames = {"normalized_code"}),
-                @UniqueConstraint(name = "uk_instruments_isin", columnNames = {"isin"})
-        }
-)
+@Table(name = "investment_instruments", uniqueConstraints = @UniqueConstraint(name = "uk_instruments_isin", columnNames = {"isin"}))
 public class InvestmentInstrument {
 
     @Id

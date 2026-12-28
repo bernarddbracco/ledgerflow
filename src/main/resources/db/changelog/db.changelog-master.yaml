@@ -399,3 +399,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261228-034-bond-master-and-coupon-schedule
+      author: ledgerflow
+      comment: Introduce bond master data keyed by code and maturity with editable and auditable coupon schedules.
+      changes:
+        - sqlFile:
+            path: sql/20261228-034-bond-master-and-coupon-schedule.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
