@@ -79,6 +79,27 @@ Organize keys by feature namespace rather than by component line number, for exa
 - Test auth flows and all create/edit/delete/confirm flows in each locale.
 - Verify that switching language does not alter portfolio country, base currency, account currency, instrument currency, API payloads or financial calculations.
 
-## Current status
+## Implementation status (PR #72)
 
-This document is an inventory and implementation plan only. No translation catalog, language selector, i18n runtime, or backend error-code contract has been introduced yet.
+Implemented in this PR:
+- A lightweight locale store with `en`, `pt-BR`, and `fr-FR` support.
+- English is the initial default. The user's selection is persisted in browser storage.
+- A language selector is available on the sign-in screen and in the authenticated application header.
+- The document `lang` attribute follows the active locale.
+- Portuguese and French dictionaries currently contain 385 keys each, with matching key coverage.
+- Static copy has been externalized across the application shell, authentication screens, dashboard, accounts, transfers, portfolio workspace, investors, instruments, bond master/coupon schedule, cash ledger, securities lending, and reference indices.
+- Selected validation, success, and workflow feedback messages are localized, including bond date validation and transfer feedback.
+- Dashboard and investment workspace number/date formatting follows the selected locale where formatting is user-facing.
+- Locale changes do not modify API payloads, enums, portfolio country, account/instrument currency, or financial calculations.
+
+Implementation note:
+- This first pass uses a small internal React locale store and dictionary rather than adding runtime dependencies. This keeps the change dependency-free while the key catalog and translation coverage are established.
+- English source phrases act as the English catalog and fallback keys. Portuguese and French are explicit dictionaries in `frontend/src/i18n/index.ts`.
+
+Remaining work before calling internationalization complete:
+- Audit all string literals passed as component props, dynamic labels, chart/tooltip content, and remaining validation/error branches that are not static JSX text.
+- Replace free-form backend error messages with stable machine-readable error codes and localized frontend messages. Raw server messages may still appear in some error paths.
+- Add locale coverage checks and component tests for language switching, persistence, and representative create/edit flows in all three locales.
+- Verify every module visually in English, Brazilian Portuguese, and French, especially long French labels and responsive forms.
+
+The implementation is therefore a functional first localization pass, not yet a claim that every possible runtime message has been translated.
