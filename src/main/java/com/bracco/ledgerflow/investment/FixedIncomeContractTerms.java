@@ -1,8 +1,8 @@
 package com.bracco.ledgerflow.investment;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.Set;
 
 /**
@@ -13,7 +13,10 @@ public record FixedIncomeContractTerms(
         String indexer,
         BigDecimal contractedRate,
         ContractedRateUnit contractedRateUnit,
+        LocalDate issueDate,
+        LocalDate accrualStartDate,
         LocalDate maturityDate,
+        Integer couponPaymentsPerYear,
         String dayCountConvention,
         String amortizationType
 ) {
@@ -21,12 +24,27 @@ public record FixedIncomeContractTerms(
             Set.of("ACT_365", "ACT_360", "BUSINESS_252", "THIRTY_360");
     private static final Set<String> AMORTIZATION_TYPES =
             Set.of("BULLET", "PERIODIC_INTEREST", "PRICE", "SAC", "CUSTOM");
+    private static final Set<Integer> COUPON_FREQUENCIES = Set.of(0, 1, 2, 4, 6, 12);
+
+    public FixedIncomeContractTerms(
+            String indexer,
+            BigDecimal contractedRate,
+            ContractedRateUnit contractedRateUnit,
+            LocalDate maturityDate,
+            String dayCountConvention,
+            String amortizationType) {
+        this(indexer, contractedRate, contractedRateUnit, null, null, maturityDate,
+                null, dayCountConvention, amortizationType);
+    }
 
     public boolean isEmpty() {
         return (indexer == null || indexer.isBlank())
                 && contractedRate == null
                 && contractedRateUnit == null
+                && issueDate == null
+                && accrualStartDate == null
                 && maturityDate == null
+                && couponPaymentsPerYear == null
                 && (dayCountConvention == null || dayCountConvention.isBlank())
                 && (amortizationType == null || amortizationType.isBlank());
     }
@@ -51,8 +69,23 @@ public record FixedIncomeContractTerms(
         if (indexer != null && indexer.trim().length() > 30) {
             throw new IllegalArgumentException("Indexer cannot exceed 30 characters");
         }
+        if (issueDate != null && issueDate.isAfter(tradeDate)) {
+            throw new IllegalArgumentException("Issue date cannot be after the purchase date");
+        }
         if (maturityDate != null && maturityDate.isBefore(tradeDate)) {
             throw new IllegalArgumentException("Maturity date cannot precede the purchase date");
+        }
+        if (issueDate != null && maturityDate != null && issueDate.isAfter(maturityDate)) {
+            throw new IllegalArgumentException("Issue date cannot be after maturity date");
+        }
+        if (accrualStartDate != null && issueDate != null && accrualStartDate.isBefore(issueDate)) {
+            throw new IllegalArgumentException("Accrual start date cannot precede issue date");
+        }
+        if (accrualStartDate != null && maturityDate != null && accrualStartDate.isAfter(maturityDate)) {
+            throw new IllegalArgumentException("Accrual start date cannot be after maturity date");
+        }
+        if (couponPaymentsPerYear != null && !COUPON_FREQUENCIES.contains(couponPaymentsPerYear)) {
+            throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
         }
         if (dayCountConvention != null && !dayCountConvention.isBlank()
                 && !DAY_COUNTS.contains(dayCountConvention)) {
