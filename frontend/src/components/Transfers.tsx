@@ -6,6 +6,7 @@ import {
   CheckCircle2
 } from 'lucide-react'
 import { apiFetch } from '../api'
+import { useI18n } from '../i18n'
 
 interface Account {
   id: string
@@ -28,6 +29,7 @@ export default function Transfers({
   apiBaseUrl,
   onTransferSuccess,
 }: TransfersProps) {
+  const { t } = useI18n()
   const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
   const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
     try {
@@ -90,34 +92,34 @@ export default function Transfers({
     setSuccess('')
 
     if (!sourceAccountId || !destinationAccountId) {
-      setError('Please select both accounts.')
+      setError(t("Please select both accounts."))
       return
     }
 
     if (sourceAccount && destinationAccount && sourceAccount.currency !== destinationAccount.currency) {
-      setError('Transfers between different currencies are not supported.')
+      setError(t("Transfers between different currencies are not supported."))
       return
     }
 
     if (sourceAccountId === destinationAccountId) {
-      setError('Source and destination accounts must be different.')
+      setError(t('Source and destination accounts must be different.'))
       return
     }
 
     if (!/^\d+(\.\d{1,2})?$/.test(amount)) {
-      setError('Enter a valid amount with up to two decimal places.')
+      setError(t("Enter a valid amount with up to two decimal places."))
       return
     }
 
     const transferAmount = Number(amount)
 
     if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
-      setError('Transfer amount must be greater than zero.')
+      setError(t("Transfer amount must be greater than zero."))
       return
     }
 
     if (!sourceAccount || (!pendingRequest && transferAmount > sourceAccount.balance)) {
-      setError('Insufficient funds.')
+      setError(t("Insufficient funds."))
       return
     }
 
@@ -126,7 +128,7 @@ export default function Transfers({
 
     // An uncertain operation must be retried with its original payload and key.
     if (pendingRequest && pendingRequest.payload !== serializedPayload) {
-      setError('A previous transfer may still be processing. Retry the restored transfer before starting another one.')
+      setError(t("A previous transfer may still be processing. Retry the restored transfer before starting another one."))
       return
     }
 
@@ -201,14 +203,13 @@ export default function Transfers({
         await onTransferSuccess()
       } catch {
         setSuccess(
-          'Transfer completed, but account balances could not be refreshed. Reload the page.',
+          t('Transfer completed, but account balances could not be refreshed. Reload the page.'),
         )
       }
     } catch (err) {
       setIsRecoveredRequest(true)
       setError(
-        err instanceof Error
-          ? err.message
+        err instanceof Error ? t(err.message)
           : 'An unexpected error occurred.',
       )
     } finally {
@@ -219,10 +220,8 @@ export default function Transfers({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">Transfers</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Move funds securely between LedgerFlow accounts.
-        </p>
+        <h2 className="text-2xl font-bold text-slate-900">{t("Transfers")}</h2>
+        <p className="mt-1 text-sm text-slate-500">{t("Move funds securely between LedgerFlow accounts.")}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -232,10 +231,8 @@ export default function Transfers({
               <ArrowDownUp size={24} />
             </div>
             <div>
-              <h3 className="text-lg font-bold">New Transfer</h3>
-              <p className="text-sm text-slate-500">
-                Select the accounts and enter the amount.
-              </p>
+              <h3 className="text-lg font-bold">{t("New Transfer")}</h3>
+              <p className="text-sm text-slate-500">{t("Select the accounts and enter the amount.")}</p>
             </div>
           </div>
 
@@ -244,9 +241,7 @@ export default function Transfers({
               <label
                 htmlFor="sourceAccount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                From account
-              </label>
+              >{t("From account")}</label>
               <select
                 id="sourceAccount"
                 value={sourceAccountId}
@@ -255,7 +250,7 @@ export default function Transfers({
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
-                <option value="">Select source account</option>
+                <option value="">{t("Select source account")}</option>
                 {accounts.map(account => (
                   <option key={account.id} value={account.id}>
                     {account.accountHolder} — {account.accountNumber} · {account.currency}
@@ -264,8 +259,7 @@ export default function Transfers({
               </select>
 
               {sourceAccount && (
-                <p className="mt-2 text-xs text-slate-500">
-                  Available balance: {sourceAccount.balance.toFixed(2)} {sourceAccount.currency}
+                <p className="mt-2 text-xs text-slate-500">{t("Available balance:")} {sourceAccount.balance.toFixed(2)} {sourceAccount.currency}
                 </p>
               )}
             </div>
@@ -280,9 +274,7 @@ export default function Transfers({
               <label
                 htmlFor="destinationAccount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                To account
-              </label>
+              >{t("To account")}</label>
               <select
                 id="destinationAccount"
                 value={destinationAccountId}
@@ -293,7 +285,7 @@ export default function Transfers({
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
-                <option value="">Select destination account</option>
+                <option value="">{t("Select destination account")}</option>
                 {accounts
                   .filter(account => account.id !== sourceAccountId && (!sourceAccount || account.currency === sourceAccount.currency))
                   .map(account => (
@@ -308,9 +300,7 @@ export default function Transfers({
               <label
                 htmlFor="transferAmount"
                 className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Transfer amount
-              </label>
+              >{t("Transfer amount")}</label>
               <input
                 id="transferAmount"
                 type="number"
@@ -328,25 +318,21 @@ export default function Transfers({
             {error && (
               <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                <span>{error}</span>
+                <span>{t(error)}</span>
               </div>
             )}
 
             {pendingRequest && isRecoveredRequest && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                <span>
-                  A previous transfer has an uncertain result. Its original details and
-                  idempotency key have been restored. Retry this same transfer to safely
-                  confirm the result; the form is locked to prevent a different transfer.
-                </span>
+                <span>{t("A previous transfer has an uncertain result. Its original details and idempotency key have been restored. Retry this same transfer to safely confirm the result; the form is locked to prevent a different transfer.")}</span>
               </div>
             )}
 
             {success && (
               <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
                 <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
-                <span>{success}</span>
+                <span>{t(success)}</span>
               </div>
             )}
 
@@ -357,49 +343,39 @@ export default function Transfers({
             >
               <ArrowDownUp size={18} />
               {loading
-                ? 'Processing transfer...'
+                ? t("Processing transfer...")
                 : pendingRequest
-                  ? 'Retry Pending Transfer'
-                  : 'Submit Transfer'}
+                  ? t("Retry Pending Transfer")
+                  : t("Submit Transfer")}
             </button>
 
             {accounts.length < 2 && (
-              <p className="text-center text-sm text-amber-700">
-                At least two accounts are required to make a transfer.
-              </p>
+              <p className="text-center text-sm text-amber-700">{t("At least two accounts are required to make a transfer.")}</p>
             )}
           </form>
         </section>
 
         <aside className="h-fit rounded-2xl bg-slate-950 p-6 text-white">
-          <h3 className="font-semibold">Transfer Summary</h3>
-          <p className="mt-1 text-sm text-slate-400">
-            Review the operation before submitting.
-          </p>
+          <h3 className="font-semibold">{t("Transfer Summary")}</h3>
+          <p className="mt-1 text-sm text-slate-400">{t("Review the operation before submitting.")}</p>
 
           <div className="my-6 space-y-5">
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Source
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Source")}</p>
               <p className="mt-1 font-medium">
-                {sourceAccount?.accountHolder ?? 'Not selected'}
+                {sourceAccount?.accountHolder ?? t("Not selected")}
               </p>
             </div>
 
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Destination
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Destination")}</p>
               <p className="mt-1 font-medium">
-                {destinationAccount?.accountHolder ?? 'Not selected'}
+                {destinationAccount?.accountHolder ?? t("Not selected")}
               </p>
             </div>
 
             <div className="border-t border-slate-800 pt-5">
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                Amount
-              </p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">{t("Amount")}</p>
               <p className="mt-1 text-2xl font-bold">
                 {amount ? Number(amount).toFixed(2) : '0.00'}
               </p>
@@ -408,38 +384,22 @@ export default function Transfers({
 
           <div className="rounded-xl bg-slate-900 p-4">
             <div className="flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Server-side balance validation
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Server-side balance validation")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Atomic database transaction
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Atomic database transaction")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Account locking
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Account locking")}</div>
             <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-              <CheckCircle2 size={17} className="text-green-400" />
-              Idempotency protection against duplicate requests
-            </div>
+              <CheckCircle2 size={17} className="text-green-400" />{t("Idempotency protection against duplicate requests")}</div>
           </div>
 
-          <p className="mt-5 text-xs leading-relaxed text-slate-500">
-            The backend is responsible for validating and executing the
-            transfer. The frontend never changes account balances directly.
-          </p>
+          <p className="mt-5 text-xs leading-relaxed text-slate-500">{t("The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.")}</p>
         </aside>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="font-semibold text-slate-800">How transfers work</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
-          Every transfer is processed by the LedgerFlow API. The source
-          account is debited and the destination account is credited within
-          a single database transaction. If an operation fails, the backend
-          rolls back the transaction.
-        </p>
+        <h3 className="font-semibold text-slate-800">{t("How transfers work")}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">{t("Every transfer is processed by the LedgerFlow API. The source account is debited and the destination account is credited within a single database transaction. If an operation fails, the backend rolls back the transaction.")}</p>
       </div>
     </div>
   )

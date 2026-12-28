@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
+import { getIntlLocale, useI18n } from '../i18n'
 
 type ReferenceIndex = {
   id: string
@@ -45,7 +46,7 @@ function percentToDecimal(value: string) {
 }
 
 function percent(value: number) {
-  return `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 10 })}%`
+  return `${(value * 100) .toLocaleString(getIntlLocale(), { maximumFractionDigits: 10 })}%`
 }
 
 async function readError(response: Response, fallback: string) {
@@ -58,6 +59,7 @@ async function readError(response: Response, fallback: string) {
 }
 
 export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { apiBaseUrl: string; onIndicesChanged: () => void }) {
+  const { t } = useI18n()
   const [indices, setIndices] = useState<ReferenceIndex[]>([])
   const [selectedIndexId, setSelectedIndexId] = useState('')
   const [observations, setObservations] = useState<Observation[]>([])
@@ -94,7 +96,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       setIndices(data)
       setSelectedIndexId(current => data.some(item => item.id === current) ? current : data[0]?.id ?? '')
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load reference indices.')
+      setError(loadError instanceof Error ? t(loadError.message) : 'Unable to load reference indices.')
     } finally {
       setLoading(false)
     }
@@ -111,7 +113,7 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       if (sequence === observationRequest.current) setObservations(data)
     } catch (loadError) {
       if (sequence === observationRequest.current) {
-        setError(loadError instanceof Error ? loadError.message : 'Unable to load index observations.')
+        setError(loadError instanceof Error ? t(loadError.message) : t('Unable to load index observations.'))
       }
     }
   }, [request])
@@ -154,9 +156,9 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       await loadIndices()
       onIndicesChanged()
       setSelectedIndexId(created.id)
-      setSuccess(`Index ${created.code} registered successfully.`)
+      setSuccess(t('Index {{code}} registered successfully.', { code: created.code }))
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to register index.')
+      setError(submitError instanceof Error ? t(submitError.message) : 'Unable to register index.')
     } finally {
       setSubmitting(false)
     }
@@ -186,9 +188,9 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
       setPeriodBusinessDays('')
       setEditingObservationId(null)
       await loadObservations(selectedIndex.id)
-      setSuccess('Index observation saved. The daily variation was stored separately from the official value.')
+      setSuccess(t("Index observation saved. The daily variation was stored separately from the official value."))
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to save index observation.')
+      setError(submitError instanceof Error ? t(submitError.message) : 'Unable to save index observation.')
     } finally {
       setSubmitting(false)
     }
@@ -225,66 +227,64 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Market reference data</p>
-        <h3 className="mt-1 text-xl font-bold text-slate-950">Reference indices</h3>
-        <p className="mt-1 max-w-3xl text-sm text-slate-500">
-          Maintain index definitions and dated observations. Official values are stored separately from the derived daily rate used by future accrual and yield-curve calculations.
-        </p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">{t("Market reference data")}</p>
+        <h3 className="mt-1 text-xl font-bold text-slate-950">{t("Reference indices")}</h3>
+        <p className="mt-1 max-w-3xl text-sm text-slate-500">{t("Maintain index definitions and dated observations. Official values are stored separately from the derived daily rate used by future accrual and yield-curve calculations.")}</p>
       </div>
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>}
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+      {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{t(success)}</div>}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h4 className="font-bold text-slate-900">Register an index</h4>
+          <h4 className="font-bold text-slate-900">{t("Register an index")}</h4>
           <form onSubmit={createIndex} className="mt-4 space-y-3">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Code</span>
-              <input required maxLength={30} className={inputClass} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="CDI, IPCA, CPI" />
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Code")}</span>
+              <input required maxLength={30} className={inputClass} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder={t("CDI, IPCA, CPI")} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Name</span>
-              <input required maxLength={120} className={inputClass} value={name} onChange={event => setName(event.target.value)} placeholder="Index name" />
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Name")}</span>
+              <input required maxLength={120} className={inputClass} value={name} onChange={event => setName(event.target.value)} placeholder={t("Index name")} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Periodicity</span>
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Periodicity")}</span>
               <select className={inputClass} value={periodicity} onChange={event => { setPeriodicity(event.target.value as 'DAILY' | 'MONTHLY'); setReferencePreviousMonth(false); if (event.target.value === 'MONTHLY') setRateBasis('PERIOD_RATE') }}>
-                <option value="DAILY">Daily</option>
-                <option value="MONTHLY">Monthly</option>
+                <option value="DAILY">{t("Daily")}</option>
+                <option value="MONTHLY">{t("Monthly")}</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Rate basis</span>
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Rate basis")}</span>
               <select className={inputClass} value={rateBasis} onChange={event => setRateBasis(event.target.value as 'PERIOD_RATE' | 'ANNUALIZED_RATE')}>
-                <option value="PERIOD_RATE">Rate for the observation period</option>
-                {periodicity === 'DAILY' && <option value="ANNUALIZED_RATE">Annualized rate (252 business days)</option>}
+                <option value="PERIOD_RATE">{t("Rate for the observation period")}</option>
+                {periodicity === 'DAILY' && <option value="ANNUALIZED_RATE">{t("Annualized rate (252 business days)")}</option>}
               </select>
             </label>
             {periodicity === 'MONTHLY' && (
               <label className="flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={referencePreviousMonth} onChange={event => setReferencePreviousMonth(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-blue-600" />
-                <span>Observation refers to the previous month (published in the following month)</span>
+                <span>{t("Observation refers to the previous month (published in the following month)")}</span>
               </label>
             )}
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">Default source</span>
-              <input maxLength={80} className={inputClass} value={indexSource} onChange={event => setIndexSource(event.target.value)} placeholder="BCB, IBGE, BLS, ANBIMA" />
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Default source")}</span>
+              <input maxLength={80} className={inputClass} value={indexSource} onChange={event => setIndexSource(event.target.value)} placeholder={t("BCB, IBGE, BLS, ANBIMA")} />
             </label>
-            <button disabled={submitting || !code.trim() || !name.trim()} className={buttonClass}>Register index</button>
+            <button disabled={submitting || !code.trim() || !name.trim()} className={buttonClass}>{t("Register index")}</button>
           </form>
           <div className="mt-5 border-t border-slate-100 pt-4">
-            <h4 className="font-bold text-slate-900">Registered indices</h4>
-            {loading ? <p className="mt-3 text-sm text-slate-500">Loading indices...</p> : (
+            <h4 className="font-bold text-slate-900">{t("Registered indices")}</h4>
+            {loading ? <p className="mt-3 text-sm text-slate-500">{t("Loading indices...")}</p> : (
               <div className="mt-3 space-y-2">
                 {indices.map(item => (
                   <button key={item.id} type="button" onClick={() => setSelectedIndexId(item.id)}
                     className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left ${selectedIndexId === item.id ? 'border-blue-300 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.periodicity} · {item.rateBasis === 'ANNUALIZED_RATE' ? 'annualized' : 'period rate'} · {item.source}{item.referencePreviousMonth ? ' · previous-month reference' : ''}</span></span>
-                    <span className="text-xs font-semibold text-slate-500">{item.active ? 'ACTIVE' : 'INACTIVE'}</span>
+                    <span><strong className="block text-sm text-slate-900">{item.code} · {item.name}</strong><span className="mt-1 block text-xs text-slate-500">{t(item.periodicity)} · {item.rateBasis === 'ANNUALIZED_RATE' ? t("annualized") : t("period rate")} · {item.source}{item.referencePreviousMonth ? t("· previous-month reference") : ''}</span></span>
+                    <span className="text-xs font-semibold text-slate-500">{item.active ? t("ACTIVE") : t("INACTIVE")}</span>
                   </button>
                 ))}
-                {indices.length === 0 && <p className="text-sm text-slate-500">No indices registered.</p>}
+                {indices.length === 0 && <p className="text-sm text-slate-500">{t("No indices registered.")}</p>}
               </div>
             )}
           </div>
@@ -293,49 +293,47 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h4 className="font-bold text-slate-900">Index observations</h4>
-              <p className="mt-1 text-xs text-slate-500">{selectedIndex ? `${selectedIndex.code} · ${selectedIndex.periodicity}` : 'Select or register an index.'}</p>
+              <h4 className="font-bold text-slate-900">{t("Index observations")}</h4>
+              <p className="mt-1 text-xs text-slate-500">{selectedIndex ? `${selectedIndex.code} · ${t(selectedIndex.periodicity)}` : t("Select or register an index.")}</p>
             </div>
-            <button type="button" onClick={() => void loadObservations(selectedIndexId)} disabled={!selectedIndexId} className={secondaryButtonClass}>Refresh</button>
+            <button type="button" onClick={() => void loadObservations(selectedIndexId)} disabled={!selectedIndexId} className={secondaryButtonClass}>{t("Refresh")}</button>
           </div>
           {selectedIndex && (
             <form onSubmit={addObservation} className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">Reference date {selectedIndex.periodicity === 'MONTHLY' ? '(first day of reference month)' : ''}</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Reference date")} {selectedIndex.periodicity === 'MONTHLY' ? t("(first day of reference month)") : ''}</span>
                 <input required type="date" className={inputClass} value={referenceDate} onChange={event => setReferenceDate(event.target.value)} />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">Publication date</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Publication date")}</span>
                 <input required type="date" className={inputClass} value={publicationDate} onChange={event => setPublicationDate(event.target.value)} />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'Annualized rate (% p.a.)' : 'Official variation (%)'}</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? t("Annualized rate (% p.a.)") : t("Official variation (%)")}</span>
                 <input required type="number" step="0.0000000001" min="-99.9999999999" className={inputClass} value={valuePercent} onChange={event => setValuePercent(event.target.value)} placeholder={selectedIndex.rateBasis === 'ANNUALIZED_RATE' ? 'e.g. 13.15' : selectedIndex.periodicity === 'DAILY' ? 'e.g. 0.0456' : 'e.g. 0.30'} />
               </label>
               {selectedIndex.periodicity === 'MONTHLY' && (
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-600">Business days in reference period</span>
-                  <input required type="number" min="1" max="31" step="1" className={inputClass} value={periodBusinessDays} onChange={event => setPeriodBusinessDays(event.target.value)} placeholder="Calendar-derived count" />
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Business days in reference period")}</span>
+                  <input required type="number" min="1" max="31" step="1" className={inputClass} value={periodBusinessDays} onChange={event => setPeriodBusinessDays(event.target.value)} placeholder={t("Calendar-derived count")} />
                 </label>
               )}
               <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">Observation source</span>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Observation source")}</span>
                 <input maxLength={80} className={inputClass} value={observationSource} onChange={event => setObservationSource(event.target.value)} />
               </label>
               <div className="flex flex-wrap gap-2 sm:col-span-2">
-                <button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>{editingObservationId ? 'Update personal observation' : 'Save personal observation'}</button>
+                <button disabled={submitting || !referenceDate || !publicationDate || !valuePercent || (selectedIndex.periodicity === 'MONTHLY' && !periodBusinessDays)} className={buttonClass}>{editingObservationId ? t('Update personal observation') : t('Save personal observation')}</button>
                 {editingObservationId && <button type="button" onClick={() => {
                   setEditingObservationId(null); setReferenceDate(''); setPublicationDate(''); setValuePercent(''); setPeriodBusinessDays(''); setObservationSource('MANUAL')
-                }} className={secondaryButtonClass}>Cancel edit</button>}
+                }} className={secondaryButtonClass}>{t('Cancel edit')}</button>}
               </div>
             </form>
           )}
-          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
-            Values are entered as percentages and stored as decimal rates (3% = 0.03). Monthly period rates are converted using the informed business-day count: (1 + period rate)^(1 / business days) − 1. Annualized daily rates use a 252-business-day conversion. Direct daily rates are stored unchanged as the daily variation.
-          </p>
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">{t("Values are entered as percentages and stored as decimal rates (3% = 0.03). Monthly period rates are converted using the informed business-day count: (1 + period rate)^(1 / business days) − 1. Annualized daily rates use a 252-business-day conversion. Direct daily rates are stored unchanged as the daily variation.")}</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Reference</th><th className="px-3 py-3">Published</th><th className="px-3 py-3">Value</th><th className="px-3 py-3">Daily variation</th><th className="px-3 py-3">Business days</th><th className="px-3 py-3">Source</th><th className="px-3 py-3">Origin</th><th className="px-3 py-3">Actions</th></tr></thead>
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">{t('Reference')}</th><th className="px-3 py-3">{t('Published')}</th><th className="px-3 py-3">{t('Value')}</th><th className="px-3 py-3">{t('Daily variation')}</th><th className="px-3 py-3">{t('Business days')}</th><th className="px-3 py-3">{t('Source')}</th><th className="px-3 py-3">{t('Origin')}</th><th className="px-3 py-3">{t('Actions')}</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {observations.map(item => <tr key={item.id}>
                   <td className="px-3 py-3">{item.referenceDate}</td>
@@ -344,17 +342,17 @@ export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { api
                   <td className="px-3 py-3">{percent(item.dailyVariation)}</td>
                   <td className="px-3 py-3">{item.periodBusinessDays ?? '—'}</td>
                   <td className="px-3 py-3">{item.source}</td>
-                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? 'Personal' : 'Imported'}</td>
+                  <td className="px-3 py-3">{item.origin === 'MANUAL' ? t("Personal") : t("Imported")}</td>
                   <td className="px-3 py-3">{item.origin === 'MANUAL' ? (
                     <div className="flex gap-2">
-                      <button type="button" disabled={submitting} onClick={() => editObservation(item)} className={secondaryButtonClass}>Edit</button>
-                      <button type="button" disabled={submitting} onClick={() => void deleteObservation(item)} className={secondaryButtonClass}>Delete</button>
+                      <button type="button" disabled={submitting} onClick={() => editObservation(item)} className={secondaryButtonClass}>{t("Edit")}</button>
+                      <button type="button" disabled={submitting} onClick={() => void deleteObservation(item)} className={secondaryButtonClass}>{t("Delete")}</button>
                     </div>
-                  ) : 'Read only'}</td>
+                  ) : t("Read only")}</td>
                 </tr>)}
               </tbody>
             </table>
-            {selectedIndex && observations.length === 0 && <p className="py-6 text-center text-sm text-slate-500">No observations recorded for this index.</p>}
+            {selectedIndex && observations.length === 0 && <p className="py-6 text-center text-sm text-slate-500">{t("No observations recorded for this index.")}</p>}
           </div>
         </section>
       </div>
