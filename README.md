@@ -20,9 +20,9 @@ The product is focused on Brazilian individual investors (CPF), not institutiona
 
 LedgerFlow aims to provide individual investors with a centralized platform to:
 
-- Organize investment portfolios.
-- Register purchases, sales, and other investment transactions.
-- Track asset positions, cost basis, and cash balances.
+- Organize investment portfolios and settlement accounts.
+- Register purchases, sales, and other investment transactions linked to settlement accounts.
+- Track asset positions, cost basis, cash balances, and the accounts associated with each cash movement.
 - Monitor market prices and historical data.
 - Calculate portfolio valuation and investment performance.
 - Track dividends, interest, fees, taxes, and other cash movements.
@@ -50,6 +50,8 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Instrument metadata including asset class, currency, issuer, ISIN, and maturity.
 - Owner-scoped BUY/SELL transaction history with fees, trade and settlement dates, and 8-decimal quantity precision.
 - Idempotent investment transaction creation with portfolio-level locking.
+- Mandatory owner-owned settlement account for new BUY/SELL operations, validated against the instrument currency.
+- Settlement account details included in investment transaction history.
 - Short-selling support with explicit quantity confirmation.
 - FIFO lot accounting, realized P&L, and consolidated cost basis.
 - Short-opening lots, short coverage, per-sale strategy snapshots, and immutable versioned FIFO allocation history.
@@ -59,6 +61,9 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 
 **Cash management and accounting**
 - Cash ledger for investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes, and signed adjustments.
+- Investment BUY/SELL cash effects automatically linked to the transaction's settlement account.
+- Manual cash movements require at least one owner-owned source or destination account; linked account currencies must match the ledger currency.
+- Source and destination account links are preserved in reversals and audited corrections.
 - Append-only cash ledger with compensating reversal entries.
 - Daily per-currency closing-balance snapshots.
 - Cash history calculated independently per currency; no FX conversion is implied.
@@ -112,16 +117,15 @@ For these events, Outbox publication and corresponding consumer processing were 
 
 Retry and Dead Letter Topic configuration are implemented. This does not mean every possible failure and recovery scenario has been tested in production.
 
-### Planned
+### Planned — Next Development Phases
 
-- Market data provider integrations and automated imports.
-- Fixed-income yield curves, accrued interest, and mark-to-curve valuation.
-- FX conversion for portfolios with multiple instrument currencies.
-- OpenTelemetry instrumentation and distributed tracing.
-- Metrics, operational dashboards, and alerting.
-- OpenAPI / Swagger documentation.
-- Load and performance testing.
-- Gradual extraction of independent microservices when justified.
+1. **Observability and reliability:** OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alerting.
+2. **Market data integrations:** CVM, B3 (subject to licensing and data availability), Banco Central do Brasil, Tesouro Direto, and ANBIMA.
+3. **Microservices evolution:** extract bounded contexts incrementally when operationally justified.
+4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
+5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
+
+OpenAPI / Swagger documentation and load/performance testing remain cross-cutting engineering improvements.
 
 ## Architecture
 
@@ -490,44 +494,38 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Selected end-to-end event flow verification.
 - [x] Expanded failure-injection and recovery testing.
 
-### Phase 6 — Market Data
-- [ ] Provider registry.
-- [ ] CVM integration.
-- [ ] Tesouro Direto integration.
-- [ ] Banco Central integration.
-- [ ] B3 and commercial provider licensing evaluation.
-- [ ] Manual price imports.
-- [ ] Scheduled imports.
-- [ ] External instrument identifier mapping.
-- [ ] Source prioritization and price validation.
-- [ ] Historical market data.
-- [ ] Import monitoring and error tracking.
-
-### Phase 7 — Portfolio Experience
-- [ ] Complete portfolio dashboard.
-- [ ] Asset allocation visualization.
-- [ ] Historical portfolio performance.
-- [ ] Advanced realized and unrealized results.
-- [ ] Dividend and income reporting.
-- [ ] Portfolio reports and exports.
-- [ ] Improved fixed-income tracking.
-
-### Phase 8 — Observability and Reliability
+### Phase 6 — Observability and Reliability
 - [ ] OpenTelemetry instrumentation.
 - [ ] HTTP distributed tracing.
 - [ ] PostgreSQL instrumentation.
 - [ ] Kafka producer and consumer tracing.
 - [ ] OTLP export and trace context propagation.
+- [ ] Jaeger trace storage and investigation.
+- [ ] Prometheus metrics collection.
+- [ ] Grafana dashboards.
 - [ ] Business and infrastructure metrics.
 - [ ] Outbox backlog and consumer lag monitoring.
 - [ ] Retry and DLT monitoring.
-- [ ] Operational dashboards and alerts.
+- [ ] Operational alerts.
 
-### Phase 9 — Microservices Evolution
+### Phase 7 — Market Data Integrations
+- [ ] Provider registry and integration architecture.
+- [ ] CVM integration.
+- [ ] B3 integration, subject to licensing and data availability.
+- [ ] Banco Central do Brasil integration.
+- [ ] Tesouro Direto integration.
+- [ ] ANBIMA integration.
+- [ ] External instrument identifier mapping.
+- [ ] Source prioritization and price validation.
+- [ ] Historical market data imports.
+- [ ] Scheduled and manual imports.
+- [ ] Import monitoring and error tracking.
+
+### Phase 8 — Microservices Evolution
 - [ ] Define bounded contexts and service boundaries.
 - [ ] Document domain event contracts and schema versioning.
-- [ ] Extract Market Data as the first independent service.
-- [ ] Establish independent data ownership for extracted services.
+- [ ] Evaluate Market Data Service extraction.
+- [ ] Establish independent data ownership.
 - [ ] Implement service-level Outbox and Inbox patterns.
 - [ ] Establish asynchronous communication through Kafka.
 - [ ] Evaluate Portfolio Valuation / Projection extraction.
@@ -536,6 +534,15 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Establish independent CI/CD pipelines.
 - [ ] Add contract, integration, and resilience testing.
 - [ ] Document eventual consistency and failure-recovery strategies.
+
+### Phase 9 — Portfolio Experience
+- [ ] Complete portfolio dashboard.
+- [ ] Asset allocation visualization.
+- [ ] Historical portfolio performance.
+- [ ] Advanced realized and unrealized results.
+- [ ] Dividend and income reporting.
+- [ ] Portfolio reports and exports.
+- [ ] Improved fixed-income tracking.
 
 ### Phase 10 — Advanced Financial Features
 - [ ] Fixed-income yield curves.
