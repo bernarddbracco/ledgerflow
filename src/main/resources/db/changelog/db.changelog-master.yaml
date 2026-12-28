@@ -388,3 +388,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261228-033-fixed-income-yield-and-coupon-schedule
+      author: ledgerflow
+      comment: Add pre-fixed rate conventions and per-coupon amortization instructions.
+      changes:
+        - sqlFile:
+            path: sql/20261228-033-fixed-income-yield-and-coupon-schedule.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
