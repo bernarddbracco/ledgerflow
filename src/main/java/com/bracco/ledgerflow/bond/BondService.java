@@ -1,0 +1,311 @@
+package com.bracco.ledgerflow.bond;
+
+import com.bracco.ledgerflow.bond.dto.BondCouponAuditResponse;
+import com.bracco.ledgerflow.bond.dto.BondCouponInput;
+import com.bracco.ledgerflow.bond.dto.BondCouponResponse;
+import com.bracco.ledgerflow.bond.dto.BondCouponUpdateRequest;
+import com.bracco.ledgerflow.bond.dto.BondResponse;
+import com.bracco.ledgerflow.bond.dto.CreateBondRequest;
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.InstrumentService;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
+import com.bracco.ledgerflow.investment.ContractedRateUnit;
+import com.bracco.ledgerflow.investment.FixedIncomeContractTerms;
+import com.bracco.ledgerflow.user.User;
+import com.github.f4b6a3.uuid.UuidCreator;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BondService {
+    private static final Set<String> AMORTIZATION_BASES = Set.of("ISSUE_VALUE", "COUPON_DATE_VALUE");
+    private final InstrumentService instrumentService;
+    private final JdbcTemplate jdbc;
+
+    public BondService(InstrumentService instrumentService, JdbcTemplate jdbc) {
+        this.instrumentService = instrumentService;
+        this.jdbc = jdbc;
+    }
+
+    @Transactional
+    public BondResponse create(CreateBondRequest request) {
+        if (request.maturityDate() == null) throw new IllegalArgumentException("Bond maturity date is required");
+        if (request.couponPaymentsPerYear() != null
+                && !Set.of(0, 1, 2, 4, 6, 12).contains(request.couponPaymentsPerYear())) {
+            throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
+        }
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                request.indexer(), request.contractedRate(),
+                request.contractedRateUnit() == null || request.contractedRateUnit().isBlank()
+                        ? null : ContractedRateUnit.valueOf(request.contractedRateUnit()),
+                request.issueDate(), request.accrualStartDate(), request.maturityDate(),
+                request.couponPaymentsPerYear(), request.preFixedRatePercent(),
+                request.yieldDayBasis(), request.yieldRateConvention(),
+                request.dayCountConvention(), request.amortizationType());
+        terms.validate(request.maturityDate());
+
+        InvestmentInstrument instrument = instrumentService.create(
+                request.code(), request.name(), AssetClass.FIXED_INCOME,
+                request.currency(), request.isin(), request.issuer(), request.exchange(),
+                request.maturityDate(), null, null);
+        String code = instrument.getNormalizedCode();
+        Integer exists = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",
+                Integer.class, code, request.maturityDate());
+        if (exists != null && exists > 0) {
+            throw new IllegalArgumentException("A bond with this code and maturity date already exists");
+        }
+
+        jdbc.update("""
+                INSERT INTO public.bonds
+                    (code, maturity_date, instrument_id, indexer, contracted_rate, contracted_rate_unit,
+                     issue_date, accrual_start_date, coupon_payments_per_year, pre_fixed_rate_percent,
+                     yield_day_basis, yield_rate_convention, day_count_convention, amortization_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                code, request.maturityDate(), instrument.getId(), terms.normalizedIndexer(),
+                request.contractedRate(), terms.contractedRateUnit() == null ? null : terms.contractedRateUnit().name(),
+                request.issueDate(), request.accrualStartDate(), request.couponPaymentsPerYear(),
+                request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
+                terms.normalizedDayCountConvention(), terms.normalizedAmortizationType());
+
+        List<BondCouponInput> coupons = request.coupons();
+        if (coupons == null || coupons.isEmpty()) {
+            coupons = generateDefaultSchedule(request);
+        }
+        validateSchedule(coupons, request.accrualStartDate() != null
+                ? request.accrualStartDate() : request.issueDate(), request.maturityDate());
+        int number = 1;
+        for (BondCouponInput coupon : coupons) {
+            insertCoupon(code, request.maturityDate(), number++, coupon);
+        }
+        return get(code, request.maturityDate());
+    }
+
+    @Transactional(readOnly = true)
+    public List<BondResponse> list() {
+        List<Object[]> rows = jdbc.query("""
+                SELECT b.code, b.maturity_date
+                FROM public.bonds b
+                ORDER BY b.code, b.maturity_date
+                """, (rs, row) -> new Object[]{rs.getString(1), rs.getObject(2, LocalDate.class)});
+        return rows.stream().map(row -> get((String) row[0], (LocalDate) row[1])).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BondResponse get(String code, LocalDate maturityDate) {
+        BondRow bond = jdbc.queryForObject("""
+                SELECT b.instrument_id, b.indexer, b.contracted_rate, b.contracted_rate_unit,
+                       b.issue_date, b.accrual_start_date, b.maturity_date, b.coupon_payments_per_year,
+                       b.pre_fixed_rate_percent, b.yield_day_basis, b.yield_rate_convention,
+                       b.day_count_convention, b.amortization_type
+                FROM public.bonds b
+                WHERE b.code = ? AND b.maturity_date = ?
+                """, (rs, row) -> new BondRow(
+                rs.getObject("instrument_id", UUID.class), rs.getString("indexer"),
+                rs.getBigDecimal("contracted_rate"), rs.getString("contracted_rate_unit"),
+                rs.getObject("issue_date", LocalDate.class), rs.getObject("accrual_start_date", LocalDate.class),
+                rs.getObject("maturity_date", LocalDate.class), (Integer) rs.getObject("coupon_payments_per_year"),
+                rs.getBigDecimal("pre_fixed_rate_percent"), rs.getString("yield_day_basis"),
+                rs.getString("yield_rate_convention"), rs.getString("day_count_convention"),
+                rs.getString("amortization_type")), code, maturityDate);
+        InvestmentInstrument instrument = instrumentService.getById(bond.instrumentId());
+        return new BondResponse(InstrumentResponse.from(instrument), bond.indexer(), bond.contractedRate(),
+                bond.contractedRateUnit(), bond.issueDate(), bond.accrualStartDate(), bond.maturityDate(),
+                bond.couponPaymentsPerYear(), bond.preFixedRatePercent(), bond.yieldDayBasis(),
+                bond.yieldRateConvention(), bond.dayCountConvention(), bond.amortizationType(),
+                listCoupons(code, maturityDate));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BondCouponResponse> listCoupons(String code, LocalDate maturityDate) {
+        return jdbc.query("""
+                SELECT id, code, maturity_date, coupon_number, payment_date,
+                       amortization_percent, amortization_basis, interest_reincorporated
+                FROM public.bond_coupon_schedule
+                WHERE code = ? AND maturity_date = ?
+                ORDER BY coupon_number
+                """, (rs, row) -> mapCoupon(rs), code, maturityDate);
+    }
+
+    @Transactional
+    public BondCouponResponse updateCoupon(
+            String code, LocalDate maturityDate, UUID couponId, User actor, BondCouponUpdateRequest request) {
+        if (actor == null || actor.getId() == null) throw new IllegalArgumentException("Authenticated user is required");
+        BondResponse bond = get(code, maturityDate);
+        LocalDate start = bond.accrualStartDate() != null ? bond.accrualStartDate() : bond.issueDate();
+        if (request.paymentDate().isAfter(maturityDate)
+                || (start != null && !request.paymentDate().isAfter(start))) {
+            throw new IllegalArgumentException("Payment date must be after the accrual start and on or before maturity");
+        }
+        String basis = request.amortizationBasis().trim().toUpperCase();
+        if (!AMORTIZATION_BASES.contains(basis)) throw new IllegalArgumentException("Unsupported amortization basis");
+        var previous = jdbc.queryForMap("""
+                SELECT payment_date, amortization_percent, amortization_basis, interest_reincorporated
+                FROM public.bond_coupon_schedule
+                WHERE id = ? AND code = ? AND maturity_date = ?
+                """, couponId, code, maturityDate);
+        Integer duplicate = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.bond_coupon_schedule
+                WHERE code = ? AND maturity_date = ? AND payment_date = ? AND id <> ?
+                """, Integer.class, code, maturityDate, request.paymentDate(), couponId);
+        if (duplicate != null && duplicate > 0) throw new IllegalArgumentException("Another payment already uses this date");
+        BigDecimal otherAmortization = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amortization_percent), 0)
+                FROM public.bond_coupon_schedule
+                WHERE code = ? AND maturity_date = ? AND amortization_basis = 'ISSUE_VALUE' AND id <> ?
+                """, BigDecimal.class, code, maturityDate, couponId);
+        if (otherAmortization.add(request.amortizationPercent()).compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("Total amortization based on issue value cannot exceed 100%");
+        }
+        jdbc.update("""
+                UPDATE public.bond_coupon_schedule
+                SET payment_date = ?, amortization_percent = ?, amortization_basis = ?,
+                    interest_reincorporated = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND code = ? AND maturity_date = ?
+                """, request.paymentDate(), request.amortizationPercent(), basis,
+                request.interestReincorporated(), couponId, code, maturityDate);
+        jdbc.update("""
+                INSERT INTO public.bond_coupon_schedule_audit_logs
+                    (id, code, maturity_date, coupon_id, changed_by_user_id, previous_values, new_values)
+                VALUES (?, ?, ?, ?, ?, jsonb_build_object(
+                    'paymentDate', ?, 'amortizationPercent', ?, 'amortizationBasis', ?, 'interestReincorporated', ?),
+                    jsonb_build_object(
+                    'paymentDate', ?, 'amortizationPercent', ?, 'amortizationBasis', ?, 'interestReincorporated', ?))
+                """,
+                UuidCreator.getTimeOrderedEpoch(), code, maturityDate, couponId, actor.getId(),
+                previous.get("payment_date"), previous.get("amortization_percent"), previous.get("amortization_basis"),
+                previous.get("interest_reincorporated"), request.paymentDate(), request.amortizationPercent(),
+                basis, request.interestReincorporated());
+        return jdbc.queryForObject("""
+                SELECT id, code, maturity_date, coupon_number, payment_date,
+                       amortization_percent, amortization_basis, interest_reincorporated
+                FROM public.bond_coupon_schedule WHERE id = ?
+                """, (rs, row) -> mapCoupon(rs), couponId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BondCouponAuditResponse> couponAudit(
+            String code, LocalDate maturityDate, UUID couponId, User owner) {
+        if (owner == null || owner.getId() == null) throw new IllegalArgumentException("Authenticated user is required");
+        return jdbc.query("""
+                SELECT id, coupon_id, changed_by_user_id, previous_values::text, new_values::text, changed_at
+                FROM public.bond_coupon_schedule_audit_logs
+                WHERE code = ? AND maturity_date = ? AND coupon_id = ?
+                ORDER BY changed_at, id
+                """, (rs, row) -> new BondCouponAuditResponse(
+                rs.getObject("id", UUID.class), rs.getObject("coupon_id", UUID.class),
+                rs.getObject("changed_by_user_id", UUID.class), rs.getString("previous_values"),
+                rs.getString("new_values"), rs.getTimestamp("changed_at").toInstant()),
+                code, maturityDate, couponId);
+    }
+
+    private List<BondCouponInput> generateDefaultSchedule(CreateBondRequest request) {
+        Integer frequency = request.couponPaymentsPerYear();
+        if (frequency == null) return List.of();
+        if (frequency == 0) return List.of(new BondCouponInput(
+                request.maturityDate(), new BigDecimal("100.000000"), "ISSUE_VALUE", false));
+        LocalDate anchor = request.accrualStartDate() != null ? request.accrualStartDate() : request.issueDate();
+        if (anchor == null || !request.maturityDate().isAfter(anchor)) return List.of();
+        int intervalMonths = 12 / frequency;
+        List<BondCouponInput> result = new ArrayList<>();
+        int number = 1;
+        while (true) {
+            LocalDate date = anchor.plusMonths((long) intervalMonths * number);
+            if (!date.isBefore(request.maturityDate())) {
+                result.add(new BondCouponInput(request.maturityDate(),
+                        defaultFinalAmortization(request.amortizationType(), result.size() + 1),
+                        "ISSUE_VALUE", false));
+                break;
+            }
+            result.add(new BondCouponInput(date, BigDecimal.ZERO.setScale(6), "ISSUE_VALUE", false));
+            number++;
+        }
+        if ("SAC".equalsIgnoreCase(request.amortizationType()) && !result.isEmpty()) {
+            BigDecimal installment = new BigDecimal("100").divide(
+                    BigDecimal.valueOf(result.size()), 6, RoundingMode.DOWN);
+            BigDecimal allocated = BigDecimal.ZERO;
+            List<BondCouponInput> sac = new ArrayList<>();
+            for (int i = 0; i < result.size(); i++) {
+                BigDecimal percent = i == result.size() - 1
+                        ? new BigDecimal("100").subtract(allocated) : installment;
+                allocated = allocated.add(percent);
+                BondCouponInput item = result.get(i);
+                sac.add(new BondCouponInput(item.paymentDate(), percent, item.amortizationBasis(),
+                        item.interestReincorporated()));
+            }
+            return sac;
+        }
+        return result;
+    }
+
+    private BigDecimal defaultFinalAmortization(String type, int numberOfPayments) {
+        if ("BULLET".equalsIgnoreCase(type) || "PERIODIC_INTEREST".equalsIgnoreCase(type)) {
+            return new BigDecimal("100.000000");
+        }
+        return BigDecimal.ZERO.setScale(6);
+    }
+
+    private void validateSchedule(List<BondCouponInput> coupons, LocalDate start, LocalDate maturity) {
+        Set<LocalDate> dates = new HashSet<>();
+        BigDecimal totalIssueValueAmortization = BigDecimal.ZERO;
+        LocalDate previous = start;
+        for (BondCouponInput coupon : coupons) {
+            if (coupon.paymentDate() == null || coupon.paymentDate().isAfter(maturity)
+                    || (start != null && !coupon.paymentDate().isAfter(start))) {
+                throw new IllegalArgumentException("Payment dates must be after the start date and on or before maturity");
+            }
+            if (!dates.add(coupon.paymentDate()) || (previous != null && coupon.paymentDate().isBefore(previous))) {
+                throw new IllegalArgumentException("Payment dates must be unique and ordered");
+            }
+            String basis = coupon.amortizationBasis() == null ? "ISSUE_VALUE"
+                    : coupon.amortizationBasis().trim().toUpperCase();
+            if (!AMORTIZATION_BASES.contains(basis)) throw new IllegalArgumentException("Unsupported amortization basis");
+            if (coupon.amortizationPercent() == null || coupon.amortizationPercent().signum() < 0
+                    || coupon.amortizationPercent().compareTo(new BigDecimal("100")) > 0) {
+                throw new IllegalArgumentException("Amortization percentage must be between 0 and 100");
+            }
+            if ("ISSUE_VALUE".equals(basis)) totalIssueValueAmortization = totalIssueValueAmortization.add(coupon.amortizationPercent());
+            previous = coupon.paymentDate();
+        }
+        if (totalIssueValueAmortization.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("Total amortization based on issue value cannot exceed 100%");
+        }
+    }
+
+    private void insertCoupon(String code, LocalDate maturity, int number, BondCouponInput coupon) {
+        String basis = coupon.amortizationBasis() == null || coupon.amortizationBasis().isBlank()
+                ? "ISSUE_VALUE" : coupon.amortizationBasis().trim().toUpperCase();
+        jdbc.update("""
+                INSERT INTO public.bond_coupon_schedule
+                    (id, code, maturity_date, coupon_number, payment_date, amortization_percent,
+                     amortization_basis, interest_reincorporated)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, UuidCreator.getTimeOrderedEpoch(), code, maturity, number, coupon.paymentDate(),
+                coupon.amortizationPercent(), basis, coupon.interestReincorporated());
+    }
+
+    private BondCouponResponse mapCoupon(ResultSet rs) throws SQLException {
+        return new BondCouponResponse(rs.getObject("id", UUID.class), rs.getString("code"),
+                rs.getObject("maturity_date", LocalDate.class), rs.getInt("coupon_number"),
+                rs.getObject("payment_date", LocalDate.class), rs.getBigDecimal("amortization_percent"),
+                rs.getString("amortization_basis"), rs.getBoolean("interest_reincorporated"));
+    }
+
+    private record BondRow(UUID instrumentId, String indexer, BigDecimal contractedRate,
+            String contractedRateUnit, LocalDate issueDate, LocalDate accrualStartDate,
+            LocalDate maturityDate, Integer couponPaymentsPerYear, BigDecimal preFixedRatePercent,
+            String yieldDayBasis, String yieldRateConvention, String dayCountConvention, String amortizationType) {}
+}
