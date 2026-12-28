@@ -391,8 +391,10 @@ public class PortfolioCashLedgerService {
             throw new IllegalArgumentException("At least one source or destination account is required for a cash movement");
         }
         if (instrumentId != null) {
-            if (!instrumentRepository.existsById(instrumentId)) {
-                throw new IllegalArgumentException("Linked investment instrument was not found");
+            var instrument = instrumentRepository.findById(instrumentId)
+                    .orElseThrow(() -> new IllegalArgumentException("Linked investment instrument was not found"));
+            if (!currency.equals(instrument.getCurrency())) {
+                throw new IllegalArgumentException("Cash ledger currency must match the linked instrument currency");
             }
             Integer linkedAsset = jdbcTemplate.queryForObject("""
                     SELECT (
