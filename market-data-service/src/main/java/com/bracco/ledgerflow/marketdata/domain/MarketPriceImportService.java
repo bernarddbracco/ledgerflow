@@ -30,8 +30,10 @@ public class MarketPriceImportService {
             String methodology, Instant effectiveAt, Instant observedAt) {
         MarketDataInstrument instrument = instruments.findById(instrumentId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown market-data instrument: " + instrumentId));
-        if (!providers.existsById(providerCode)) {
-            throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
+        var provider = providers.findById(providerCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: " + providerCode));
+        if (!provider.isEnabled()) {
+            throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         }
         validate(price, currency, sourceRecordKey, providerReference, priceType, methodology, effectiveAt, observedAt);
 
