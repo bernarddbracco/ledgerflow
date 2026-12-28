@@ -178,13 +178,21 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     }
     if (!dates.length || dates[dates.length - 1] !== maturityDate) dates.push(maturityDate)
     let values = dates.map((date, index) => emptyCoupon(index + 1, date,
-      (amortizationType === 'BULLET' || amortizationType === 'PERIODIC_INTEREST') && index === dates.length - 1 ? 100 : 0))
-    if (amortizationType === 'SAC' && values.length && amortizationBasis === 'ISSUE_VALUE') {
+      index === dates.length - 1 && amortizationBasis === 'COUPON_DATE_VALUE' ? 100
+        : index === dates.length - 1 && amortizationType === 'BULLET' ? null : 0))
+    if (amortizationType === 'SAC' && values.length) {
       const installment = Math.floor((100 / values.length) * 1_000_000) / 1_000_000
       let allocated = 0
+      let outstanding = 100
       values = values.map((item, index) => {
-        const percent = index === values.length - 1 ? Number((100 - allocated).toFixed(6)) : installment
-        allocated += percent
+        let percent: number
+        if (amortizationBasis === 'ISSUE_VALUE') {
+          percent = index === values.length - 1 ? Number((100 - allocated).toFixed(6)) : installment
+          allocated += percent
+        } else {
+          percent = index === values.length - 1 ? 100 : Number((installment * 100 / outstanding).toFixed(6))
+          outstanding -= installment
+        }
         return { ...item, amortizationPercent: percent }
       })
     }
@@ -298,7 +306,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           </div></div>
           <div className="rounded-xl border border-slate-200 p-4">
             <label className="block max-w-xl text-xs font-medium text-slate-600">Amortization percentage is based on
-              <select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE')}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
+              <select disabled={isEditing && coupons.length > 0} className={inputClass} value={amortizationBasis} onChange={event => { setAmortizationBasis(event.target.value as 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'); setCoupons([]); setMessage('Amortization basis changed. Generate the payment schedule again to apply the new basis.') }}><option value="ISSUE_VALUE">Face value at issue</option><option value="COUPON_DATE_VALUE">Outstanding value on each coupon date</option></select>
             </label>
             <p className="mt-2 text-xs text-slate-500">{amortizationBasis === 'ISSUE_VALUE' ? 'Each percentage is calculated over original face value. The maturity amount is automatically completed with the remaining percentage when left blank.' : 'Each percentage is calculated over principal outstanding immediately before that payment. Maturity is automatically set to 100% of the remaining principal.'}</p>
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3"><div><h4 className="font-semibold text-slate-900">Expected future payment schedule</h4><p className="mt-1 text-xs text-slate-500">Generated dates are a draft. Confirm each payment date, interest incorporation flag and principal amortization percentage. After a schedule exists, edit individual rows; schedule-defining terms stay locked to preserve consistency.</p></div><button type="button" className={secondaryButtonClass} onClick={generateSchedule}>Generate / regenerate schedule</button></div>
