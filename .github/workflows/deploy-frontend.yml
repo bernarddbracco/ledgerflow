@@ -1,0 +1,117 @@
+name: Deploy frontend
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ledgerflow-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-frontend:
+    name: Wait for backend and deploy frontend
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout the exact commit validated by CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Wait for the matching Render backend deployment
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: srv-dclsq0uq1p3s73ca5jr0
+          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${RENDER_API_KEY:-}" ]]; then
+            echo "::error::Missing GitHub Actions secret RENDER_API_KEY. Add a Render API key with Deploys: Read permission before enabling production frontend deployments."
+            exit 1
+          fi
+
+          echo "Waiting for Render to deploy commit ${EXPECTED_COMMIT}..."
+          for attempt in $(seq 1 60); do
+            deploys="$(curl --fail-with-body --silent --show-error \
+              --retry 2 --retry-all-errors --retry-delay 5 \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Accept: application/json" \
+              "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys?limit=20")"
+
+            matching_deploy="$(jq -c --arg sha "${EXPECTED_COMMIT}" \
+              '[.[] | .deploy | select(.commit.id == $sha)] | first // empty' \
+              <<< "${deploys}")"
+
+            if [[ -n "${matching_deploy}" ]]; then
+              status="$(jq -r '.status' <<< "${matching_deploy}")"
+              deploy_id="$(jq -r '.id' <<< "${matching_deploy}")"
+              echo "Render deploy ${deploy_id} status: ${status}"
+
+              case "${status}" in
+                live)
+                  echo "The backend deployment for the expected commit is live."
+                  break
+                  ;;
+                build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
+                  echo "::error::Render deployment ${deploy_id} ended with status ${status}. Frontend deployment will not run."
+                  exit 1
+                  ;;
+              esac
+            else
+              echo "No Render deployment for the expected commit yet (attempt ${attempt}/60)."
+            fi
+
+            if [[ "${attempt}" -eq 60 ]]; then
+              echo "::error::Timed out waiting for Render to deploy commit ${EXPECTED_COMMIT}. Frontend deployment will not run."
+              exit 1
+            fi
+            sleep 30
+          done
+
+      - name: Verify backend readiness
+        run: |
+          curl --fail --silent --show-error \
+            --retry 12 --retry-all-errors --retry-delay 5 \
+            https://ledgerflow-x1x4.onrender.com/actuator/health/readiness
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Deploy Worker and static assets
+        working-directory: frontend
+        run: npx wrangler deploy --config wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Smoke test frontend
+        run: |
+          curl --fail --silent --show-error \
+            --retry 12 --retry-all-errors --retry-delay 5 \
+            https://ledgerflow.bracco42.workers.dev/
