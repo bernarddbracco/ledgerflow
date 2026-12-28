@@ -21,8 +21,10 @@ public class MarketDataImportRunService {
 
     @Transactional
     public UUID start(String providerCode, String importType, Map<String, Object> parameters, String requestedBy) {
-        if (!providers.existsById(providerCode)) {
-            throw new IllegalArgumentException("Unknown market-data provider: " + providerCode);
+        var provider = providers.findById(providerCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: " + providerCode));
+        if (!provider.isEnabled()) {
+            throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         }
         return runs.save(new MarketDataImportRun(providerCode, importType, parameters, requestedBy)).getId();
     }
