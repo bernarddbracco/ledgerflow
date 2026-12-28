@@ -1300,12 +1300,55 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'instruments' && (
-            <div className={instrumentClass === 'FIXED_INCOME' ? 'grid min-w-0 gap-5' : 'grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]'}>
+            <>
+              <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5">
+                <Field label="Asset type">
+                  <select className={inputClass} value={instrumentClass} onChange={event => {
+                    const next = event.target.value as AssetClass
+                    setInstrumentClass(next)
+                    setSelectedAssetClass(next)
+                    if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
+                    if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
+                  }}>
+                    {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                </Field>
+              </section>
+              <div className={instrumentClass === 'FIXED_INCOME' ? 'grid min-w-0 gap-5' : 'grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]'}>
+
+              {instrumentClass === 'FIXED_INCOME' && (
+                <BondCatalogForm
+                  apiBaseUrl={apiBaseUrl}
+                  initialInstrument={editingInstrumentId
+                    ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
+                    : undefined}
+                  initialValues={{
+                    code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
+                    isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
+                  }}
+                  onSaved={async saved => {
+                    await loadInstruments()
+                    setSelectedInstrumentId(saved.id)
+                    setEditingInstrumentId(saved.id)
+                    setLocalSuccess('Bond master data and payment schedule saved.')
+                    onSuccess('Bond master data saved successfully.')
+                  }}
+                  onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY'); setSelectedAssetClass('ALL') }}
+                />
+              )}
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title="Instrument catalog" subtitle="Separate views for each asset category." />
                 <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
                   {([{ value: 'ALL', label: 'All' }, { value: 'FIXED_INCOME', label: 'Fixed income' }, { value: 'FUTURES', label: 'Futures' }, { value: 'EQUITY', label: 'Stocks' }, { value: 'OPTIONS', label: 'Options' }, { value: 'INVESTMENT_FUND', label: 'Funds / ETFs / FII' }, { value: 'OTHER', label: 'Others' }] as const).map(item => (
-                    <button key={item.value} type="button" onClick={() => setSelectedAssetClass(item.value)}
+                    <button key={item.value} type="button" onClick={() => {
+                        setSelectedAssetClass(item.value)
+                        if (item.value !== 'ALL') {
+                          const next = item.value as AssetClass
+                          setInstrumentClass(next)
+                          if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
+                          if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
+                        }
+                      }}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold ${selectedAssetClass === item.value ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
                       {item.label}
                     </button>
@@ -1338,26 +1381,7 @@ export default function PortfolioWorkspace({
                   {instruments.length === 0 && <EmptyState text="No active instruments in the catalog." />}
                 </div>
               </section>
-              {instrumentClass === 'FIXED_INCOME' ? (
-                <BondCatalogForm
-                  apiBaseUrl={apiBaseUrl}
-                  initialInstrument={editingInstrumentId
-                    ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
-                    : undefined}
-                  initialValues={{
-                    code: instrumentCode, name: instrumentName, currency: instrumentCurrency,
-                    isin: instrumentIsin, issuer: instrumentIssuer, exchange: instrumentExchange,
-                  }}
-                  onSaved={async saved => {
-                    await loadInstruments()
-                    setSelectedInstrumentId(saved.id)
-                    setEditingInstrumentId(saved.id)
-                    setLocalSuccess('Bond master data and payment schedule saved.')
-                    onSuccess('Bond master data saved successfully.')
-                  }}
-                  onCancel={() => { resetInstrumentForm(); setInstrumentClass('EQUITY') }}
-                />
-              ) : (
+              {instrumentClass !== 'FIXED_INCOME' && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? 'Personal name' : 'Add instrument'}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>Cancel</button>}</div>
                   {editingInstrumentId ? (
@@ -1374,7 +1398,6 @@ export default function PortfolioWorkspace({
                     </div>
                     <Field label="Official name"><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder="Petrobras PN" /></Field>
                     <Field label="Personal name (optional)"><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
-                    <Field label="Asset class"><select className={inputClass} value={instrumentClass} onChange={event => { const next = event.target.value as AssetClass; setInstrumentClass(next); if (next !== 'FUTURES') setInstrumentFuturesPointValue(''); if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('') }}>{assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                     <Field label="ISIN"><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                     <div className="grid grid-cols-2 gap-3">
                       <Field label="Issuer"><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
@@ -1386,8 +1409,11 @@ export default function PortfolioWorkspace({
                     <button disabled={submitting} className={buttonClass}>{submitting ? 'Saving...' : editingInstrumentId ? 'Save changes' : 'Add instrument'}</button>
                   </form>}
                 </section>
+
               )}
-            </div>
+
+              </div>
+            </>
           )}
 
           {tab === 'transactions' && (
