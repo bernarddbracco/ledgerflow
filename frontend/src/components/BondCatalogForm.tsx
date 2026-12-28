@@ -242,8 +242,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       const response = await apiFetch(apiBaseUrl + `${bondPath}/coupons/${coupon.id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          paymentDate: coupon.paymentDate, amortizationPercent: coupon.amortizationPercent,
-          amortizationBasis: coupon.amortizationBasis, interestReincorporated: coupon.interestReincorporated,
+          paymentDate: coupon.paymentDate, amortizationPercent: effectiveAmortization(coupon.couponNumber - 1),
+          interestReincorporated: coupon.interestReincorporated,
         }),
       })
       const saved = await response.json() as Coupon & { id: string }
