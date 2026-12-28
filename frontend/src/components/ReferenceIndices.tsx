@@ -55,7 +55,7 @@ async function readError(response: Response, fallback: string) {
   }
 }
 
-export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string }) {
+export default function ReferenceIndices({ apiBaseUrl, onIndicesChanged }: { apiBaseUrl: string; onIndicesChanged: () => void }) {
   const [indices, setIndices] = useState<ReferenceIndex[]>([])
   const [selectedIndexId, setSelectedIndexId] = useState('')
   const [observations, setObservations] = useState<Observation[]>([])
@@ -134,6 +134,7 @@ export default function ReferenceIndices({ apiBaseUrl }: { apiBaseUrl: string })
       setName('')
       setReferencePreviousMonth(false)
       await loadIndices()
+      onIndicesChanged()
       setSelectedIndexId(created.id)
       setSuccess(`Index ${created.code} registered successfully.`)
     } catch (submitError) {
