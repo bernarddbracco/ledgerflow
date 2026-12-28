@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261228-001-market-data-foundation
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261228-001-market-data-foundation.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false

@@ -1,0 +1,92 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: ${OTEL_SERVICE_NAME:ledgerflow-market-data}
+  datasource:
+    url: ${MARKET_DATA_DB_URL:jdbc:postgresql://localhost:5432/ledgerflow_market_data}
+    username: ${MARKET_DATA_DB_USERNAME:ledgerflow_market_data}
+    password: ${MARKET_DATA_DB_PASSWORD:ledgerflow_market_data_dev}
+    driver-class-name: org.postgresql.Driver
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+    export:
+      otlp:
+        enabled: ${OTEL_TRACES_EXPORT_ENABLED:false}
+  opentelemetry:
+    resource-attributes:
+      service.name: ${OTEL_SERVICE_NAME:ledgerflow-market-data}
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+          headers:
+            Authorization: ${GRAFANA_CLOUD_OTLP_AUTHORIZATION:}
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+        headers:
+          Authorization: ${GRAFANA_CLOUD_OTLP_AUTHORIZATION:}
+        step: ${OTEL_METRICS_EXPORT_INTERVAL:30s}
+  observations:
+    conventions: open-telemetry
+
+jdbc:
+  include: QUERY
+  opentelemetry:
+    enabled: true
+    spans:
+      enabled: true
+    metrics:
+      enabled: true
+    analysis:
+      enabled: true
+      sanitize:
+        enabled: true
+      summary:
+        enabled: true
+
+app:
+  kafka:
+    topic: ${KAFKA_MARKET_DATA_TOPIC:ledgerflow.market-data}
+    enabled: ${MARKET_DATA_KAFKA_ENABLED:false}
+  imports:
+    scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:false}
