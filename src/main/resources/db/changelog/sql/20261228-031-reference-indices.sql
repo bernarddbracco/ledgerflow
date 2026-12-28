@@ -32,7 +32,7 @@ CREATE TABLE public.reference_index_observations (
     CONSTRAINT ck_reference_index_observations_value CHECK (value > -1),
     CONSTRAINT ck_reference_index_observations_daily_variation CHECK (daily_variation > -1),
     CONSTRAINT ck_reference_index_observations_period_days CHECK (
-        period_business_days IS NULL OR period_business_days BETWEEN 1 AND 31
+        period_business_days IS NULL OR period_business_days BETWEEN 1 AND 366
     )
 );
 
