@@ -30,7 +30,7 @@ public class ReferenceIndexService {
     @Transactional(readOnly = true)
     public List<ReferenceIndexResponse> list() {
         return jdbcTemplate.query("""
-                SELECT id, code, name, periodicity, reference_previous_month, active, source, created_at
+                SELECT id, code, name, periodicity, rate_basis, reference_previous_month, active, source, created_at
                 FROM public.reference_indices
                 ORDER BY active DESC, code
                 """, (rs, row) -> mapIndex(rs));
@@ -40,6 +40,10 @@ public class ReferenceIndexService {
     public ReferenceIndexResponse create(CreateReferenceIndexRequest request) {
         String code = request.code().trim().toUpperCase(Locale.ROOT);
         String periodicity = request.periodicity().trim().toUpperCase(Locale.ROOT);
+        String rateBasis = request.rateBasis().trim().toUpperCase(Locale.ROOT);
+        if ("ANNUALIZED_RATE".equals(rateBasis) && !"DAILY".equals(periodicity)) {
+            throw new IllegalArgumentException("Annualized rates are supported only for daily indices");
+        }
         boolean previousMonth = Boolean.TRUE.equals(request.referencePreviousMonth());
         if (previousMonth && !"MONTHLY".equals(periodicity)) {
             throw new IllegalArgumentException("Previous-month reference is only valid for monthly indices");
@@ -47,10 +51,10 @@ public class ReferenceIndexService {
         UUID id = UuidCreator.getTimeOrderedEpoch();
         jdbcTemplate.update("""
                 INSERT INTO public.reference_indices
-                    (id, code, name, periodicity, reference_previous_month, active, source, created_at, updated_at)
+                    (id, code, name, periodicity, rate_basis, reference_previous_month, active, source, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, TRUE, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """,
-                id, code, request.name().trim(), periodicity, previousMonth, normalizeSource(request.source()));
+                id, code, request.name().trim(), periodicity, rateBasis, previousMonth, normalizeSource(request.source()));
         return findIndex(id);
     }
 
@@ -76,7 +80,12 @@ public class ReferenceIndexService {
         }
         BigDecimal dailyVariation;
         Integer periodBusinessDays = request.periodBusinessDays();
-        if ("DAILY".equals(index.periodicity())) {
+        if ("ANNUALIZED_RATE".equals(index.rateBasis())) {
+            if (!"DAILY".equals(index.periodicity()) || periodBusinessDays != null) {
+                throw new IllegalArgumentException("Annualized rates require daily observations and no period-day count");
+            }
+            dailyVariation = calculateDailyEquivalent(request.value(), 252);
+        } else if ("DAILY".equals(index.periodicity())) {
             if (periodBusinessDays != null) {
                 throw new IllegalArgumentException("Period business days only apply to monthly index observations");
             }
@@ -112,8 +121,8 @@ public class ReferenceIndexService {
         if (periodRate == null || periodRate.compareTo(BigDecimal.ONE.negate()) <= 0) {
             throw new IllegalArgumentException("Index variation must be greater than -100%");
         }
-        if (periodBusinessDays < 1 || periodBusinessDays > 31) {
-            throw new IllegalArgumentException("Period business days must be between 1 and 31");
+        if (periodBusinessDays < 1 || periodBusinessDays > 366) {
+            throw new IllegalArgumentException("Period length must be between 1 and 366 days");
         }
         BigDecimal grossFactor = BigDecimal.ONE.add(periodRate, ROOT_CONTEXT);
         BigDecimal guess = BigDecimal.valueOf(
@@ -135,7 +144,7 @@ public class ReferenceIndexService {
 
     private ReferenceIndexResponse findIndex(UUID id) {
         return jdbcTemplate.queryForObject("""
-                SELECT id, code, name, periodicity, reference_previous_month, active, source, created_at
+                SELECT id, code, name, periodicity, rate_basis, reference_previous_month, active, source, created_at
                 FROM public.reference_indices WHERE id = ?
                 """, (rs, row) -> mapIndex(rs), id);
     }
@@ -155,7 +164,7 @@ public class ReferenceIndexService {
     private ReferenceIndexResponse mapIndex(ResultSet rs) throws SQLException {
         return new ReferenceIndexResponse(
                 rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                rs.getString("periodicity"), rs.getBoolean("reference_previous_month"),
+                rs.getString("periodicity"), rs.getString("rate_basis"), rs.getBoolean("reference_previous_month"),
                 rs.getBoolean("active"), rs.getString("source"), rs.getTimestamp("created_at").toInstant());
     }
 
