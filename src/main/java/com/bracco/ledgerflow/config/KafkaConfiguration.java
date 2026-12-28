@@ -1,7 +1,10 @@
 package com.bracco.ledgerflow.config;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tag;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -38,7 +41,8 @@ public class KafkaConfiguration {
             @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
             @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
             @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
-            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig,
+            MeterRegistry meterRegistry) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
@@ -49,12 +53,17 @@ public class KafkaConfiguration {
         properties.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
         properties.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 5);
         properties.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 120_000);
-        return new DefaultKafkaProducerFactory<>(properties);
+        DefaultKafkaProducerFactory<String, String> factory = new DefaultKafkaProducerFactory<>(properties);
+        factory.addListener(new org.springframework.kafka.core.MicrometerProducerListener<>(
+                meterRegistry, List.of(Tag.of("application", "ledgerflow"))));
+        return factory;
     }
 
     @Bean
     public KafkaTemplate<String, String> kafkaTemplate(ProducerFactory<String, String> producerFactory) {
-        return new KafkaTemplate<>(producerFactory);
+        KafkaTemplate<String, String> template = new KafkaTemplate<>(producerFactory);
+        template.setObservationEnabled(true);
+        return template;
     }
 
     @Bean
@@ -62,7 +71,8 @@ public class KafkaConfiguration {
             @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
             @Value("${spring.kafka.properties.security.protocol:SASL_SSL}") String securityProtocol,
             @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}") String saslMechanism,
-            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig) {
+            @Value("${spring.kafka.properties.sasl.jaas.config:}") String jaasConfig,
+            MeterRegistry meterRegistry) {
         Map<String, Object> properties = new HashMap<>();
         properties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         applySecurityProperties(properties, securityProtocol, saslMechanism, jaasConfig);
@@ -88,7 +98,10 @@ public class KafkaConfiguration {
         properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         properties.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
-        return new DefaultKafkaConsumerFactory<>(properties);
+        DefaultKafkaConsumerFactory<String, String> factory = new DefaultKafkaConsumerFactory<>(properties);
+        factory.addListener(new org.springframework.kafka.core.MicrometerConsumerListener<>(
+                meterRegistry, List.of(Tag.of("application", "ledgerflow"))));
+        return factory;
     }
 
     private static void applySecurityProperties(
@@ -120,6 +133,7 @@ public class KafkaConfiguration {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory);
         factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.getContainerProperties().setObservationEnabled(true);
         factory.setConcurrency(3);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
         return factory;
