@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -48,7 +50,8 @@ public class MarketDataImportRun {
     @Column(name = "error_summary", length = 2000)
     private String errorSummary;
 
-    @Column(nullable = false, columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "parameters", nullable = false, columnDefinition = "jsonb")
     private String parameters = "{}";
 
     @Column(name = "requested_by", length = 150)
