@@ -6,12 +6,14 @@ on:
       - main
     paths:
       - "market-data-service/**"
+      - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
   pull_request:
     branches:
       - main
     paths:
       - "market-data-service/**"
+      - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
   workflow_dispatch:
 
