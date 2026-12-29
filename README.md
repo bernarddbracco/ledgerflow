@@ -160,13 +160,16 @@ Retry and Dead Letter Topic configuration are implemented. This does not mean ev
 
 ### Planned — Next Development Phases
 
-1. **Market Data Integration Service:** isolate external provider integrations, ingestion workflows, normalization, import execution tracking, retries, and incremental synchronization.
-2. **Microservices evolution:** extract bounded contexts incrementally when operationally justified, beginning with Market Data Integration.
-3. **Portfolio Analytics / Valuation Service:** eventually isolate historical position snapshots, daily/monthly/annual/ITD returns, performance calculations, and analytical workloads from the Core transactional database.
-4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
-5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
+The next development cycle prioritizes the Market Data service and its cloud deployment before introducing AI-assisted portfolio analysis.
 
-OpenAPI / Swagger documentation and load/performance testing remain cross-cutting engineering improvements.
+1. **Market Data and Import Center:** complete the independent provider-ingestion service; establish a generic file-import pipeline beginning with authorized ZIP/COTAHIST files; prepare institution-specific adapters for bank, brokerage, and fund-administrator statements; add provider scheduling, retries, reconciliation, and incremental synchronization.
+2. **GCP foundation:** use Google Cloud as the initial cloud platform for the Market Data service. Configure project, billing budgets and alerts, IAM/service accounts, Artifact Registry, Cloud Run, and Cloud Scheduler. Keep PostgreSQL on Neon initially; do not migrate the Core or provision GKE/Cloud SQL prematurely.
+3. **Microservices evolution:** extract bounded contexts incrementally, beginning with Market Data. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
+4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
+5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
+6. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, additional asset classes, and Swaps.
+
+OpenAPI / Swagger documentation, load/performance testing, infrastructure as code, and operational cost governance remain cross-cutting engineering improvements.
 
 ## Architecture
 
@@ -326,9 +329,12 @@ Before extracting a service, the project must establish clear domain ownership, 
 ### Infrastructure and Deployment
 - Docker
 - Docker Compose
-- Render — backend hosting
+- Render — current Core backend hosting
+- Google Cloud Run — planned Market Data service hosting
+- Google Artifact Registry — planned container image registry
+- Google Cloud Scheduler — planned scheduled import triggers
 - Cloudflare Workers — frontend hosting
-- Neon — PostgreSQL hosting
+- Neon — PostgreSQL hosting (initially retained for Market Data)
 - GitHub Actions — CI/CD
 - GitHub — source control
 
@@ -495,143 +501,113 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 ## Roadmap
 
 ### Phase 1 — Core Financial Transaction Processing
-- [x] Account management.
-- [x] Account creation and retrieval.
-- [x] Internal account transfers.
-- [x] Transactional debit and credit.
-- [x] Atomic transfer operations.
-- [x] Concurrency control.
-- [x] Insufficient-funds validation.
-- [x] Paginated transaction history.
-- [x] Integration testing.
-- [x] Backend and frontend deployment.
+- [x] Account management and retrieval.
+- [x] Atomic internal account transfers and transactional debit/credit.
+- [x] Concurrency control, stable account-locking order, and insufficient-funds validation.
+- [x] Transfer idempotency, safe replay, and paginated transaction history.
+- [x] Integration testing and initial frontend/backend deployment.
 
 ### Phase 2 — Authentication and Security
 - [x] Spring Security integration.
-- [x] Email and password authentication.
+- [x] Email/password authentication, email verification, and password recovery.
 - [x] Google OAuth 2.0 / OpenID Connect.
-- [x] Email verification.
-- [x] Password recovery.
-- [x] Session-based authentication.
-- [x] CSRF protection.
-- [x] User ownership and authorization.
+- [x] Session-based authentication and CSRF protection.
+- [x] User ownership and authorization controls.
 
 ### Phase 3 — Investment Management
-- [x] Investor registry.
-- [x] Investment instrument catalog.
-- [x] Portfolio management.
-- [x] Investment transaction history.
-- [x] BUY/SELL operations.
-- [x] Position projections.
-- [x] FIFO lot accounting.
-- [x] Realized P&L and cost basis.
-- [x] Short-selling support.
-- [x] Audited transaction corrections.
+- [x] Investor registry and investment instrument catalog.
+- [x] Portfolio management and owner-scoped investment transactions.
+- [x] BUY/SELL operations, position projections, and FIFO lot accounting.
+- [x] Realized P&L, cost basis, and short-selling support.
+- [x] Audited investment transaction corrections and deterministic projection rebuilds.
 - [x] Securities lending contracts for stocks and ETFs (LEND/BORROW), with settlement accounts and auditable closure.
 
 ### Phase 4 — Cash Management and Accounting
-- [x] Cash ledger.
-- [x] Investment settlements.
+- [x] Append-only Cash Ledger and investment settlements.
 - [x] Link BUY/SELL cash settlements to the selected owner settlement account.
-- [x] Require owner-owned source and/or destination accounts for manual cash movements.
-- [x] Validate linked account ownership and currency against the cash ledger.
-- [x] Display source and destination accounts in cash movement history.
-- [x] Link manual cash movements to an asset held in the selected portfolio, with portfolio-membership and currency validation.
-- [x] Preserve settlement account links in audited corrections and reversals.
-- [x] Contributions and withdrawals.
-- [x] Dividends and interest.
-- [x] Fees, taxes, and amortization.
-- [x] Compensating reversal entries.
-- [x] Daily per-currency cash history.
+- [x] Validate ownership and currency for linked cash accounts.
+- [x] Contributions, withdrawals, dividends, interest, amortization, fees, and taxes.
+- [x] Compensating reversal entries and daily per-currency cash history.
+- [x] Fixed-income contract metadata, yield conventions, configurable coupon schedules, and index registration settings.
+- [ ] Separate projected fixed-income cash flows from confirmed Cash Ledger entries; post actual movements only when confirmed.
 
 ### Phase 5 — Event-Driven Architecture
-- [x] Transactional Outbox.
-- [x] Kafka producer and consumer.
+- [x] Transactional Outbox and Apache Kafka producer/consumer integration.
 - [x] Versioned domain event envelope.
-- [x] Consumer Inbox and event-ID deduplication.
-- [x] Retry policies.
-- [x] Dead Letter Topic configuration.
-- [x] Selected end-to-end event flow verification.
-- [x] Expanded failure-injection and recovery testing.
+- [x] Consumer Inbox, event-ID deduplication, and payload-collision detection.
+- [x] Retry policies and Dead Letter Topic configuration.
+- [x] Selected investment transaction and market-price event flows verified end to end.
+- [x] Failure-injection and recovery testing.
 
 ### Phase 6 — Observability and Reliability
-- [x] OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alert rules.
-- [x] Centralized application log forwarding to Grafana Cloud, alongside traces and metrics.
-- [x] Enable Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
-- [x] OpenTelemetry instrumentation in the Spring Boot backend.
-- [x] HTTP server observations, distributed tracing, latency histograms, and 5xx metrics.
-- [x] JDBC query spans and metrics with SQL sanitization.
-- [x] Kafka producer and consumer tracing with trace-context propagation.
-- [x] OTLP trace and metric export configuration.
-- [x] Local OpenTelemetry Collector and Jaeger trace investigation stack.
-- [x] Prometheus metrics collection and self-monitoring.
-- [x] Grafana operational dashboard and data-source provisioning.
-- [x] Outbox backlog and publication success/failure metrics.
-- [x] Kafka retry, DLT recovery/failure, and client-side fetch-lag metrics.
-- [x] Prometheus operational alert rules for HTTP, Outbox, Kafka, Collector, and remote-write health.
-- [x] Grafana Cloud hosted trace and metrics export configuration for the Render backend.
-- [x] Production trace sampling configured at 100% for the current validation phase.
-- [x] Verify representative production traces end to end in Grafana Cloud and validate span coverage.
+- [x] OpenTelemetry instrumentation and distributed tracing.
+- [x] Jaeger local tracing, Prometheus metrics, Grafana dashboards, and alert rules.
+- [x] HTTP, JDBC, Kafka, Outbox, and operational metrics instrumentation.
+- [x] Centralized application log forwarding and hosted telemetry in Grafana Cloud.
+- [x] Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting.
+- [x] Representative production traces verified end to end in Grafana Cloud.
 - [ ] Configure Alertmanager notification routing and delivery channels.
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 
-### Phase 7 — Market Data Integrations
-- [ ] Design and implement the Market Data Integration Service boundary and provider registry.
-- [ ] CVM integration.
-- [ ] B3 integration, subject to licensing and data availability.
-- [ ] Banco Central do Brasil integration.
-- [ ] Tesouro Direto integration.
-- [ ] ANBIMA integration, including authorized access to reference data, fixed-income instruments, rates, and market datasets.
-- [ ] Reference-index catalog and maintenance (e.g. CDI, IPCA, and future CPI support), including daily/monthly periodicity and index-specific publication conventions.
-- [ ] Automated, monitored imports of CDI and IPCA from authoritative/authorized providers, with CPI added when a reliable provider and methodology are defined.
-- [ ] Country and market business calendars for Brazil, the United States, and other supported portfolio countries; holiday ingestion, business-day calculations, and date-adjustment conventions.
-- [ ] External instrument identifier mapping.
-- [ ] Source prioritization and price validation.
-- [ ] Historical market data imports.
-- [ ] Scheduled and manual imports.
-- [ ] Import execution monitoring, retries, recovery, and error tracking.
-- [ ] Incremental and versioned synchronization, including historical corrections.
-- [ ] Core-side fund onboarding/upsert workflow using normalized CVM reference data.
-- [ ] API and batch contracts between Market Data Integration and the Core.
+### Phase 7 — Market Data, Import Center, and GCP
+- [ ] Complete the independent Market Data Integration Service and provider registry.
+- [ ] Configure the GCP project, billing account, budgets, and billing alerts.
+- [ ] Configure least-privilege IAM and dedicated service accounts.
+- [ ] Configure Artifact Registry for versioned container images.
+- [ ] Deploy the Java/Spring Market Data service to Cloud Run with scale-to-zero, request limits, and bounded instance concurrency.
+- [ ] Configure Cloud Scheduler to invoke authenticated import endpoints.
+- [ ] Keep PostgreSQL on Neon initially; evaluate managed database migration only with a cost and operational justification.
+- [ ] Implement a generic Import Center with upload, file identification, parsing, validation, preview, persistence, and execution history.
+- [ ] Support ZIP as the initial archive format and authorized B3 COTAHIST ZIP/TXT imports.
+- [ ] Build extensible institution-specific adapters for banks, brokerages, and fund administrators.
+- [ ] Enforce idempotency, deduplication, auditability, and all-or-nothing persistence for inconsistent imports.
+- [ ] Implement CVM, Tesouro Direto, and Banco Central integrations.
+- [ ] Implement CDI and IPCA ingestion; add CPI when a reliable provider and methodology are defined.
+- [ ] Add country/market calendars and index-specific publication conventions.
+- [ ] Implement external instrument identifier mapping, source prioritization, price validation, and historical corrections.
+- [ ] Support manual and scheduled imports with monitoring, retries, recovery, and incremental/versioned synchronization.
+- [ ] Define API and batch contracts for delivering normalized data to the Core.
+- [ ] Evaluate ANBIMA integration when authorized access and a concrete requirement exist.
+
+B3 COTAHIST ingestion is based on files obtained through authorized means. Automated collection that conflicts with B3 access terms is out of scope.
 
 ### Phase 8 — Microservices Evolution
 - [ ] Define bounded contexts and service boundaries.
-- [ ] Document domain event contracts and schema versioning.
-- [ ] Extract the Market Data Integration Service for external-provider ingestion only.
-- [ ] Establish independent data ownership.
-- [ ] Implement service-level Outbox and Inbox patterns.
-- [ ] Establish asynchronous communication through Kafka.
-- [ ] Design and later evaluate Portfolio Analytics / Valuation Service extraction for historical snapshots, returns, performance, and analytical workloads.
+- [ ] Extract Market Data as an independently deployable service for external-provider ingestion.
+- [ ] Establish independent data ownership and versioned API/event contracts.
+- [ ] Implement service-level Outbox/Inbox patterns and idempotent processing.
+- [ ] Use Kafka for asynchronous communication where it provides clear value.
+- [ ] Establish independent CI/CD pipelines and deployment configuration.
+- [ ] Add contract, integration, resilience, and failure-recovery testing.
+- [ ] Extend distributed observability across service boundaries.
+- [ ] Evaluate Portfolio Analytics / Valuation Service extraction for historical snapshots, returns, and analytical workloads.
 - [ ] Evaluate Notification Service extraction.
-- [ ] Implement cross-service observability.
-- [ ] Establish independent CI/CD pipelines.
-- [ ] Add contract, integration, and resilience testing.
-- [ ] Document eventual consistency and failure-recovery strategies.
+- [ ] Document eventual consistency and recovery strategies.
 
-### Phase 9 — Portfolio Experience
-- [ ] Complete portfolio dashboard.
-- [ ] Asset allocation visualization.
-- [ ] Historical portfolio performance.
-- [ ] Daily, monthly, annual, and ITD returns.
-- [ ] Performance by portfolio and instrument.
-- [ ] Advanced realized and unrealized results.
-- [ ] Dividend and income reporting.
-- [ ] Portfolio reports and exports.
-- [x] Improved fixed-income contract tracking, including optional issue/accrual-start dates and configurable annual coupon frequency.
-- [x] Store pre-fixed rate, yield day basis (business/calendar days), and exponential/linear yield convention.
-- [x] Generate editable coupon dates with per-coupon amortization percentage, amortization base (issue value or value on coupon date), and interest-reincorporation flag.
-- [x] Index registration UI with daily/monthly frequency, rate basis, publication date, and index-specific reference-period settings (including IPCA prior-month reference).
-- [ ] Separate projected fixed-income cash flows from confirmed Cash Ledger entries; post actual cash movements only when confirmed.
+### Phase 9 — Portfolio Experience, Analytics, and Spring AI
+- [ ] Complete portfolio dashboard and asset-allocation visualization.
+- [ ] Implement daily, monthly, annual, and ITD returns.
+- [ ] Implement performance by portfolio and instrument.
+- [ ] Add historical comparisons, dividend/income reporting, and exports.
+- [ ] Build deterministic analytics for benchmarks, volatility, drawdown, concentration, exposure, and scenarios.
+- [ ] Integrate Spring AI for contextual portfolio analysis and natural-language queries.
+- [ ] Generate explanations of portfolio performance and risk using trusted domain outputs.
+- [ ] Add assisted reports and period/instrument comparisons.
+- [ ] Ensure AI responses reference traceable, authorized data sources.
+- [ ] Implement AI governance: privacy, access control, auditability, model/provider configuration, and cost limits.
+- [ ] Keep all authoritative financial calculations and validations in deterministic Java domain services; AI explains and assists rather than inventing figures.
 
-### Phase 10 — Advanced Financial Features
-- [ ] Fixed-income yield curves.
-- [ ] Accrued interest.
+### Phase 10 — Advanced Financial Features and Engineering
+- [ ] Fixed-income yield curves and accrued interest.
 - [ ] Mark-to-curve valuation.
-- [ ] FX conversion.
-- [ ] Additional asset classes.
-- [ ] Advanced portfolio analytics.
-- [ ] Swaps module: model swap contracts and lifecycle (e.g. interest-rate and FX swaps), legs, reference indexes, reset schedules, cash-flow generation, valuation, and risk reporting. This is a future scope item; no swaps functionality is implemented yet.
-- [ ] Historical and comparative reporting.
+- [ ] FX conversion and international financial calendars/conventions.
+- [ ] Additional asset classes and advanced analytical scenarios.
+- [ ] Swaps module: contracts, legs, reference indexes, reset schedules, cash flows, valuation, and risk reporting.
+- [ ] Advanced historical and comparative reporting.
+- [ ] OpenAPI / Swagger documentation.
+- [ ] Load, stress, and performance testing.
+- [ ] Infrastructure as code with Terraform, including GCP resources.
+- [ ] Operational cost, security, backup, and disaster-recovery reviews.
 
 ## Running Locally
 
@@ -706,12 +682,13 @@ npm run build
 
 ## Deployment
 
-The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. The backend is hosted separately on Render.
+The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. The Core backend is hosted separately on Render. The Market Data service is planned for Google Cloud Run; GCP resources are not yet provisioned.
 
 | Component | Platform |
 |---|---|
 | Frontend | Cloudflare Workers |
-| Backend | Render |
+| Core Backend | Render |
+| Market Data Service | Google Cloud Run (planned; not yet deployed) |
 | Database | Neon PostgreSQL |
 | CI/CD | GitHub Actions |
 | Source Code | GitHub |
