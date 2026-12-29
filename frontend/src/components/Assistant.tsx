@@ -44,8 +44,6 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
   const [error, setError] = useState('')
   const [dataConsent, setDataConsent] = useState(false)
 
-  useEffect(() => { setDataConsent(false) }, [portfolioId])
-
   useEffect(() => {
     let active = true
     apiFetch(`${apiBaseUrl}/api/portfolios`)
@@ -150,6 +148,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">{item.icon}</span>
                     <span className="mt-3 block text-sm font-semibold text-slate-800">{t(item.title)}</span>
+                    {item.title === 'Análise de documentos' && <span className="mt-1 inline-block text-[10px] font-semibold uppercase tracking-wide text-amber-700">{t('In development')}</span>}
                     <span className="mt-1 block text-xs leading-5 text-slate-500">{t(item.prompt)}</span>
                   </button>
                 ))}
@@ -211,7 +210,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
           <h4 className="font-semibold text-slate-900">{t('Portfolio context')}</h4>
           <p className="mt-1 text-xs leading-5 text-slate-500">{t('Choose which portfolio the assistant should analyze.')}</p>
           {portfolios.length > 1 ? (
-            <select value={portfolioId} onChange={event => setPortfolioId(event.target.value)}
+            <select value={portfolioId} onChange={event => { setPortfolioId(event.target.value); setDataConsent(false); setMessages([]); setError('') }}
               className="mt-4 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-500">
               <option value="">{t('Select a portfolio')}</option>
               {portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}
