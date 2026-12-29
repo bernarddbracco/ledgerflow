@@ -462,11 +462,11 @@ The Market Data microservice retrieves, normalizes, stores, and publishes offici
 - **Tesouro Direto:** government-bond rates and quote data from published datasets.
 - **Banco Central do Brasil SGS:** economic indicator series, including CDI annualized and IPCA monthly observations.
 - **BLS:** U.S. CPI-U observations through the public API.
-- **B3 COTAHIST:** authorized TXT/ZIP file upload and parsing. This is not an automatic public B3 feed; the user/operator must supply an authorized file.
+- **B3 COTAHIST:** authorized TXT/ZIP file upload and parsing through the authenticated manual import API. This is not an automatic public B3 feed; the user/operator must supply an authorized file.
 
 **Provider access and limitations**
 - Public-provider adapters include live smoke tests in the Market Data CI workflow.
-- B3 import is based on authorized file acquisition and controlled fixtures in automated tests. The current Cloud Run staging workflow keeps `MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false` for the initial rollout; the parser and authenticated upload flow are implemented, but enabling the endpoint in that runtime remains a deployment configuration step.
+- B3 import is based on authorized file acquisition and controlled fixtures in automated tests. The current Cloud Run staging workflow keeps `MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false`, which disables only the optional scheduled local-file poller; the authenticated manual TXT/ZIP upload endpoint remains available when the service import token is configured.
 - ANBIMA is not an active integration; it requires a future decision on authorized access, licensing, and data availability.
 - A provider being implemented does not imply that every historical period, instrument, or data product is available.
 
