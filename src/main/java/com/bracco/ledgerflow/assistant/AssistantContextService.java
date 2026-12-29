@@ -105,6 +105,16 @@ public class AssistantContextService {
             if (row.marketValue() != null) {
                 marketValueByCurrency.merge(row.currency(), row.marketValue(), BigDecimal::add);
             }
+            if (row.costBasis() != null) {
+                costBasisByCurrency.merge(row.currency(), row.costBasis(), BigDecimal::add);
+            }
+            if (row.latestPriceAt() != null) {
+                latestPriceAtByCurrency.merge(row.currency(), row.latestPriceAt(),
+                        (left, right) -> left.isAfter(right) ? left : right);
+            }
+            unpricedByCurrency.merge(row.currency(), row.unpricedCount(), Long::sum);
+        }
+
         context.append("Valuation source: current Core position projection. Market value is only available ")
                 .append("for positions with a recorded price; currencies must never be added together.\n");
         for (Map.Entry<String, BigDecimal> entry : marketValueByCurrency.entrySet()) {
