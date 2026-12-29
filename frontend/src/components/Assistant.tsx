@@ -42,6 +42,9 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [dataConsent, setDataConsent] = useState(false)
+
+  useEffect(() => { setDataConsent(false) }, [portfolioId])
 
   useEffect(() => {
     let active = true
@@ -65,6 +68,10 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
   async function sendMessage(text: string) {
     const trimmed = text.trim()
     if (!trimmed || loading) return
+    if (!dataConsent) {
+      setError('Please confirm that you understand your question and aggregated financial context will be processed by Google Gemini.')
+      return
+    }
 
     setMessage('')
     setError('')
@@ -78,6 +85,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
         body: JSON.stringify({
           message: trimmed,
           portfolioId: portfolioId || null,
+          dataProcessingConsent: dataConsent,
           history: messages.slice(-8).map(item => ({ role: item.role.toUpperCase(), content: item.content })),
         }),
       })
@@ -137,7 +145,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
                     key={item.title}
                     type="button"
                     onClick={() => void sendMessage(item.prompt)}
-                    disabled={loading}
+                    disabled={loading || !dataConsent}
                     className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/50 disabled:opacity-50"
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">{item.icon}</span>
@@ -185,14 +193,16 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
               aria-label={t('Write your question')}
               className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none"
             />
-            <button type="submit" disabled={loading || !message.trim()} aria-label={t('Send question')}
+            <button type="submit" disabled={loading || !message.trim() || !dataConsent} aria-label={t('Send question')}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Send size={18} />
             </button>
           </div>
-          <p className="mt-2 text-xs leading-5 text-slate-400">
-            {t('Your question and aggregated data from the selected portfolio are sent to Google Gemini to generate the answer. Personal account identifiers are not included.')}
-          </p>
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-slate-600">
+            <input type="checkbox" checked={dataConsent} onChange={event => setDataConsent(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" />
+            <span>{t('I agree that my question and aggregated financial data from LedgerFlow may be sent to Google Gemini to generate the answer. Personal account identifiers are not included.')}</span>
+          </label>
         </form>
       </section>
 
