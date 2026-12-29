@@ -32,7 +32,7 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 
 ## Project Status
 
-The project currently consists of two independently deployable Spring Boot applications: the LedgerFlow Core and the Market Data microservice. The Core remains responsible for user, portfolio, transaction, accounting, and valuation domains. Market Data independently integrates external providers, stores official market observations, and publishes domain events for the Core to consume.
+The project currently consists of two independently deployable Spring Boot applications: the LedgerFlow Core and the Market Data microservice. The Core remains responsible for user, portfolio, transaction, accounting, and valuation domains. Market Data independently integrates external providers, stores official market observations in its own Neon PostgreSQL database, and publishes domain events for the Core to consume.
 
 ### Implemented
 
@@ -120,8 +120,8 @@ ANBIMA is not currently an active provider integration. It remains a future inte
 - After both Core and frontend CI jobs pass on `main`, GitHub Actions builds and deploys the frontend to Cloudflare Workers.
 - A dedicated Market Data CI workflow runs Maven verification with PostgreSQL integration tests and live public-provider smoke tests, then builds the Docker image.
 - A separate Cloud Run deployment workflow starts only after Market Data Service CI completes successfully on `main`. It deploys the exact commit tested by CI.
-- Core backend hosted on Render; frontend hosted on Cloudflare Workers; PostgreSQL hosted on Neon.
-- Market Data is deployed to the Google Cloud Run staging service. The first deployment completed successfully and the Cloud Run liveness endpoint returned healthy; end-to-end database, Kafka, and provider-import validation remains in progress.
+- Core backend hosted on Render; frontend hosted on Cloudflare Workers; PostgreSQL hosted on Neon, with separate database ownership for Core and Market Data.
+- Market Data is deployed to Google Cloud Run staging. Neon connectivity and Liquibase migrations have been verified, and a manual Tesouro Direto import completed successfully with 58 of 58 prices persisted and zero failures. Market Data Outbox → Kafka → Core projection verification remains pending.
 
 **Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
 
@@ -168,18 +168,18 @@ The following event flows have been verified in the Core event-driven architectu
 
 Outbox publication and corresponding consumer processing have been confirmed for these flows. The Market Data service also implements its own Outbox publisher for the shared domain-events topic. End-to-end verification from the final Market Data runtime through Kafka to Core projections remains part of the deployment validation checklist.
 
-### Cloud Run Staging Deployment — Initial Health Check Passed
+### Cloud Run Staging Deployment — Runtime and First Import Verified
 
 The Market Data microservice is implemented as an independently deployable Java 25 / Spring Boot 4 service with its own PostgreSQL persistence, provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U, plus authenticated B3 COTAHIST TXT/ZIP file ingestion. The first automated deployment to Google Cloud Run staging completed successfully on 2026-12-29. The workflow built and pushed the image to Artifact Registry, deployed the service, and passed the `/actuator/health/liveness` check.
 
-This confirms deployment and process health, not full business-flow validation. Remaining operational checks are Neon database connectivity and Liquibase startup, real provider imports, Market Data Outbox publication to Kafka, and resulting Core projections. The temporary Render staging service remains active until those checks pass.
+Beyond the initial liveness check, the service has connected to its dedicated Neon PostgreSQL database and applied its Liquibase migrations. On 2026-12-29, a manual Tesouro Direto `DAILY_MARK_TO_MARKET` import completed with status `SUCCEEDED`: 58 records processed, 58 prices persisted in `market_prices`, and zero errors. This verifies the Cloud Run → Neon persistence path for this provider. Market Data Outbox publication through Kafka and the resulting Core projections still require end-to-end verification. The temporary Render Market Data staging service is suspended and retained as a fallback; it has not been resumed.
 
 ### Planned — Next Development Phases
 
-The next development cycle prioritizes end-to-end validation of Market Data on Cloud Run, deployment of the new authenticated frontend Import Center, and verification of provider imports and Kafka projections before introducing AI-assisted portfolio analysis.
+The next development cycle prioritizes end-to-end verification of Market Data Outbox → Kafka → Core projections, additional provider/import validation, operational safeguards, and richer file-import workflows before introducing AI-assisted portfolio analysis.
 
-1. **Market Data and Import Center:** the Market Data microservice, provider adapters, authenticated import APIs, B3 COTAHIST TXT/ZIP ingestion, import-run history API, and provider Import Center UI are implemented. The UI and Core-side authenticated proxy are in this feature branch; after merge, configure `MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` on the Core Render service before using it. Remaining work includes end-to-end provider validation, richer generic file identification/preview, institution-specific statement adapters, reconciliation, and incremental synchronization.
-2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The automatic Cloud Run staging deployment has succeeded and its liveness check passed. Still validate Neon migrations/connectivity, provider imports, Kafka publication and Core projections. Billing budgets/alerts and a future Cloud Scheduler strategy remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
+1. **Market Data and Import Center:** the Market Data microservice, provider adapters, authenticated import APIs, B3 COTAHIST TXT/ZIP ingestion, import-run history API, and authenticated frontend Import Center are implemented and deployed. The Core-side proxy forwards requests server-side and keeps the import token out of the browser. The first manual Tesouro Direto import was verified on 2026-12-29: 58 of 58 prices persisted, zero failures. Remaining work includes Market Data Outbox → Kafka → Core projection verification, richer generic file identification/preview, institution-specific statement adapters, reconciliation, and incremental synchronization.
+2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The automatic Cloud Run staging deployment and liveness check succeeded. Neon connectivity and Liquibase migrations are verified, and a manual Tesouro Direto import persisted 58 prices without failures. Kafka publication and Core projections still require end-to-end verification. Billing budgets/alerts and a future Cloud Scheduler strategy remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
 3. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, and operational needs justify it. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
 4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
 5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
@@ -247,7 +247,7 @@ The current deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service `ledgerflow-market-data-staging` has been deployed to Cloud Run staging in `southamerica-east1` at [https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app](https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app); the deployment workflow and liveness probe succeeded on 2026-12-29. The separate Render Market Data service is retained temporarily as a fallback and must not be retired before Neon connectivity, real imports, Kafka delivery, and Core projections are verified.
+The Market Data service `ledgerflow-market-data-staging` is deployed to Cloud Run staging in `southamerica-east1` at [https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app](https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app). The deployment workflow and liveness probe succeeded on 2026-12-29. Neon connectivity and Liquibase migrations are verified; the first manual Tesouro Direto import persisted 58 prices with zero failures. The separate Render Market Data service is suspended and retained as a fallback until Kafka delivery and Core projections are verified.
 
 ### Event-Driven Processing
 
@@ -477,7 +477,7 @@ The Market Data microservice retrieves, normalizes, stores, and publishes offici
 - The Core stores local copies of prices and indicator observations for valuation.
 - Portfolio valuations are calculated from investor positions and quantities; Market Data does not calculate investor-specific portfolio performance.
 
-The Market Data service is deployed to Google Cloud Run staging and passed its liveness check. End-to-end validation of Neon, provider imports, Kafka delivery, and Core projections remains pending; the Render instance is retained as temporary fallback.
+The Market Data service is deployed to Google Cloud Run staging. Neon connectivity and Liquibase migrations are verified, and the first manual Tesouro Direto import persisted 58 prices with zero failures. Market Data Kafka delivery and resulting Core projections remain pending; the Render instance is suspended and retained as a fallback.
 
 ## API Domains
 
@@ -763,15 +763,15 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and the independent Market Data microservice is deployed to Google Cloud Run staging. GitHub Actions automatically validates and deploys Market Data after its dedicated CI succeeds on `main`, using GitHub OIDC / Workload Identity Federation. The first Cloud Run deployment and liveness check succeeded on 2026-12-29. The staging service URL is `https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app`. Full validation of Neon connectivity, provider imports, Kafka publication, and Core projections remains pending. The Market Data Import Center and its authenticated Core proxy are implemented in this feature branch and will become available in the frontend after merge and Core environment configuration.
+The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and the independent Market Data microservice is deployed to Google Cloud Run staging. GitHub Actions automatically validates and deploys Market Data after its dedicated CI succeeds on `main`, using GitHub OIDC / Workload Identity Federation. The Cloud Run deployment and liveness check succeeded on 2026-12-29. Neon connectivity and Liquibase migrations are verified. The Market Data Import Center and its authenticated Core proxy are deployed, and a manual Tesouro Direto import was verified with 58 prices persisted and zero failures. End-to-end Market Data Outbox → Kafka → Core projection delivery remains pending.
 
 | Component | Platform | Status |
 |---|---|---|
 | Frontend | Cloudflare Workers | Deployed |
 | LedgerFlow Core | Render | Deployed |
-| Market Data microservice | Google Cloud Run | Deployed to staging; liveness check passed |
-| Market Data Import Center UI | Cloudflare Workers | Implemented in this branch; deploys after merge; Core environment variables required |
-| Market Data fallback | Render | Temporary staging retained until end-to-end validation |
+| Market Data microservice | Google Cloud Run | Deployed to staging; liveness, Neon/Liquibase, and Tesouro Direto import verified |
+| Market Data Import Center UI | Cloudflare Workers | Deployed; manual Tesouro Direto import verified |
+| Market Data fallback | Render | Temporary staging service suspended; retained as fallback |
 | PostgreSQL | Neon | Separate data ownership for Core and Market Data |
 | Messaging | Shared Kafka cluster | Configured through service environment |
 | Core CI | GitHub Actions | Java 25 backend tests, Node.js 24 frontend tests, and production build |
@@ -795,7 +795,7 @@ The following staging infrastructure has been configured in Google Cloud:
 
 The workflow on `main` triggers automatically after the `Market Data Service CI` workflow completes successfully on `main`. It checks out the exact commit validated by that CI run, authenticates to Google Cloud through Workload Identity Federation (GitHub OIDC; no long-lived service-account key), builds and pushes the container image to Artifact Registry, and deploys the staging service to Cloud Run with its runtime secrets and provider configuration. Failed or cancelled CI runs do not trigger deployment. The workflow then polls the Cloud Run liveness endpoint and fails if the service does not become healthy. Never commit secret values or service-account keys.
 
-The Market Data service still requires end-to-end verification against its dedicated Neon database and shared Kafka connection, including at least one successful provider import and resulting Core projection, before the temporary Render fallback is retired. Do not commit secret values or service-account keys.
+The Market Data service has verified connectivity to its dedicated Neon database, Liquibase schema creation, and a successful manual Tesouro Direto import (58 prices persisted, zero failures). End-to-end Market Data Outbox → Kafka → Core projection delivery remains to be verified before the temporary Render fallback is retired. Do not commit secret values or service-account keys.
 
 ## CI/CD Pipelines
 
@@ -809,19 +809,20 @@ All workflows are defined in `.github/workflows/`. The pipelines intentionally s
 ### Market Data — `market-data-ci.yml` and `market-data-cloud-run.yml`
 1. **Market Data CI:** on relevant changes to `market-data-service/` and its deployment workflows, configures Java 25 and runs `mvn verify -Dmarketdata.live=true`. This includes PostgreSQL/Testcontainers integration tests, live public-provider smoke tests, and a Docker image build.
 2. **Market Data CD:** a separate `workflow_run` workflow starts only when Market Data Service CI completes successfully on `main`. It checks out and verifies the exact SHA tested by CI, authenticates to GCP using GitHub OIDC / Workload Identity Federation, builds and pushes the image to Artifact Registry, deploys `ledgerflow-market-data-staging` to Cloud Run, and polls `/actuator/health/liveness`. A failed or cancelled CI run does not deploy.
-3. **Verified first deployment:** the Cloud Run deployment and liveness verification completed successfully on 2026-12-29 (workflow run [#4](https://github.com/bracco42/ledgerflow/actions/runs/52558485537)). This is a staging deployment; it does not by itself prove provider imports, Neon persistence, Kafka delivery, or Core projection updates.
+3. **Verified deployment and runtime:** Cloud Run deployment and liveness verification succeeded on 2026-12-29. The Market Data Service CI run [#52562420588](https://github.com/bracco42/ledgerflow/actions/runs/52562420588) and Cloud Run deployment run [#52563579115](https://github.com/bracco42/ledgerflow/actions/runs/52563579115) completed successfully. Neon connectivity, Liquibase migrations, and a manual Tesouro Direto import (58/58 prices, zero failures) were subsequently verified. Kafka delivery to Core projections remains pending.
 
 ### Scheduled provider imports — `market-data-imports.yml`
 - GitHub Actions runs the scheduled/manual import workflow using the configured `MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` secrets.
-- Scheduled jobs call the Tesouro Direto, CVM, BCB SGS, and BLS CPI-U import endpoints. B3 COTAHIST remains an authorized manual TXT/ZIP upload; it is not downloaded automatically.
-- The schedule is configured in UTC and the workflow supports `workflow_dispatch`. Confirm a successful run against the Cloud Run URL before treating recurring imports as operationally validated.
+- Scheduled jobs call Tesouro Direto at 12:00 UTC on weekdays (09:00 BRT), CVM at 12:15 UTC Monday–Saturday (09:15 BRT), BCB SGS at 12:30 UTC on weekdays (09:30 BRT), and BLS CPI-U at 18:00 UTC on weekdays. These are GitHub Actions schedules, not an in-service Cloud Scheduler.
+- The workflow also supports `workflow_dispatch` and uses `MARKET_DATA_BASE_URL` plus `MARKET_DATA_IMPORT_TOKEN`. A successful manual Tesouro Direto import through the Import Center is verified; recurring scheduled executions should be monitored separately.
+- B3 COTAHIST remains an authorized manual TXT/ZIP upload; it is not downloaded automatically.
 
 ### Import Center configuration
-The frontend calls the Core API only. The Core server-side proxy forwards authenticated import requests to Market Data and injects the import token server-side; the token is never exposed to browser code. Before using the Import Center after merging this branch, configure these environment variables on the Core Render service:
+The frontend calls the Core API only. The Core server-side proxy forwards authenticated import requests to Market Data and injects the import token server-side; the token is never exposed to browser code. The Core Render service uses these environment variables for the server-side proxy (never place the token in frontend variables):
 - `MARKET_DATA_BASE_URL`: `https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app` (current Cloud Run staging service URL).
 - `MARKET_DATA_IMPORT_TOKEN`: the same token configured in Google Secret Manager for the Market Data runtime.
 
-The Market Data API remains independently protected by its dedicated import token. Never place the token in frontend variables, source code, or committed configuration.
+The Market Data API remains independently protected by its dedicated import token. The successful manual import through the Import Center confirms the current manual import path is operational. Never place the token in frontend variables, source code, or committed configuration.
 
 ## Engineering Principles
 
