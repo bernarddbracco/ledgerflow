@@ -114,13 +114,13 @@ ANBIMA is not currently an active provider integration. It remains a future inte
 **Frontend, testing, and delivery**
 - Responsive React and TypeScript frontend.
 - Financial dashboard, account management, transfers, and transaction history.
-- JUnit and Testcontainers integration tests.
-- GitHub Actions CI for Core backend tests and frontend production build.
-- Dedicated Market Data CI workflow.
-- Successful pushes to main deploy the frontend to Cloudflare Workers.
-- Core backend hosted on Render.
-- Frontend hosted on Cloudflare Workers.
-- PostgreSQL hosted on Neon.
+- JUnit and Testcontainers unit and integration tests.
+- GitHub Actions CI validates the Core backend with Java 25, runs frontend tests with Node.js 24, and creates a production frontend build.
+- After both Core and frontend CI jobs pass on `main`, GitHub Actions builds and deploys the frontend to Cloudflare Workers.
+- A dedicated Market Data CI workflow runs Maven verification with PostgreSQL integration tests and live public-provider smoke tests, then builds the Docker image.
+- A separate Cloud Run deployment workflow starts only after Market Data Service CI completes successfully on `main`. It deploys the exact commit tested by CI.
+- Core backend hosted on Render; frontend hosted on Cloudflare Workers; PostgreSQL hosted on Neon.
+- Market Data Cloud Run deployment is configured, with first deployment and runtime validation pending.
 
 **Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
 
@@ -167,21 +167,18 @@ The following event flows have been verified in the Core event-driven architectu
 
 Outbox publication and corresponding consumer processing have been confirmed for these flows. The Market Data service also implements its own Outbox publisher for the shared domain-events topic. End-to-end verification from the final Market Data runtime through Kafka to Core projections remains part of the deployment validation checklist.
 
-### In Review / Implementation Under Validation
+### Deployment Validation Pending
 
-**Market Data Integration Service — PR #79**
-- Separate Java 25 / Spring Boot 4 service with its own PostgreSQL persistence and event-driven integration with the Core.
-- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U.
-- B3 COTAHIST ingestion through authenticated upload of authorized TXT/ZIP files; no automated B3 scraping or assumed public download endpoint.
-- Provider-specific normalization, instrument identification, import execution tracking, idempotent persistence, and delivery of normalized market data to the Core.
-- The implementation is complete for the provider adapters and import flows. The latest Market Data CI run passed PostgreSQL integration tests, live smoke tests against CVM, BCB SGS, BLS CPI-U and Tesouro Direto, B3 TXT/ZIP fixture-import tests, and the Docker build. Cloud Run health, ingestion from the deployed runtime, Kafka delivery from that runtime, and resulting Core projections still require end-to-end validation.
+The Market Data microservice and its provider-import capabilities have been merged into `main`. The implementation includes the independent Java 25 / Spring Boot 4 service, its own PostgreSQL persistence, provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U, plus authenticated B3 COTAHIST TXT/ZIP file ingestion.
+
+The remaining validation is operational: first successful deployment to Cloud Run, runtime health, Neon connectivity, imports executed from the deployed service, Market Data Outbox publication to Kafka, and resulting Core projections. The temporary Render staging service remains available until these checks pass.
 
 ### Planned — Next Development Phases
 
 The next development cycle prioritizes operational validation of the implemented Market Data integrations and the Cloud Run staging rollout before introducing AI-assisted portfolio analysis.
 
-1. **Market Data and Import Center:** provider adapters for Tesouro Direto, CVM, BCB SGS (CDI/IPCA), BLS CPI-U, and authorized B3 COTAHIST file ingestion are implemented in this PR. Remaining work is end-to-end validation in the target runtime, plus the generic Import Center, institution-specific statement adapters, reconciliation, and incremental synchronization.
-2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access have been configured. The automatic Cloud Run staging deployment is configured in this PR to run after successful Market Data CI on `main`; its first successful deployment and runtime validation are still pending. Billing budgets/alerts and authenticated scheduling remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
+1. **Market Data and Import Center:** provider adapters for Tesouro Direto, CVM, BCB SGS (CDI/IPCA), BLS CPI-U, and authorized B3 COTAHIST file ingestion are implemented and merged into `main`. Remaining work is end-to-end validation in the target runtime, plus the generic Import Center, institution-specific statement adapters, reconciliation, and incremental synchronization.
+2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The automatic Cloud Run staging deployment runs after successful Market Data CI on `main`; its first successful deployment and runtime validation are still pending. Billing budgets/alerts and authenticated scheduling remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
 3. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, and operational needs justify it. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
 4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
 5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
@@ -249,7 +246,7 @@ The intended deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target platform. The GCP project, Artifact Registry repository, Workload Identity Federation pool/provider, deployer and runtime service accounts, IAM bindings, GitHub Actions variables, Secret Manager secrets, and runtime access to those secrets are configured. An automatic Cloud Run staging deployment is configured in this PR to run after successful Market Data CI on `main`; its first successful deployment and runtime validation remain pending. The temporary Render staging service must not be retired before Cloud Run health, Neon connectivity, Kafka delivery, and Core projections are verified.
+The Market Data service is deployed temporarily to Render for staging and database/runtime validation; this is not its target platform. The GCP project, Artifact Registry repository, Workload Identity Federation pool/provider, deployer and runtime service accounts, IAM bindings, GitHub Actions variables, Secret Manager secrets, and runtime access to those secrets are configured. The Cloud Run staging deployment workflow is now on `main` and runs automatically after successful Market Data Service CI. Its first successful deployment and runtime validation remain pending. The temporary Render staging service must not be retired before Cloud Run health, Neon connectivity, Kafka delivery, and Core projections are verified.
 
 ### Event-Driven Processing
 
@@ -769,7 +766,10 @@ The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Re
 | Market Data staging | Render | Temporary validation only |
 | PostgreSQL | Neon | Separate data ownership for Core and Market Data |
 | Messaging | Shared Kafka cluster | Configured through service environment |
-| CI | GitHub Actions | Core and Market Data workflows |
+| Core CI | GitHub Actions | Java 25 backend tests, Node.js 24 frontend tests, and production build |
+| Frontend CD | GitHub Actions | Deploys to Cloudflare Workers on `main` after Core and frontend CI pass |
+| Market Data CI | GitHub Actions | Maven verification, PostgreSQL integration tests, live provider smoke tests, Docker image build |
+| Market Data CD | GitHub Actions | Deploys the tested commit to Cloud Run staging after successful Market Data CI on `main` |
 | Source code | GitHub | Repository and pull requests |
 
 ### Google Cloud staging foundation
@@ -785,7 +785,7 @@ The following staging infrastructure has been configured in Google Cloud:
 - **Secret Manager:** the runtime service account has access to the eight configured secrets: `market-data-db-url`, `market-data-db-password`, `market-data-import-token`, `kafka-bootstrap-servers`, `kafka-security-protocol`, `kafka-sasl-mechanism`, `kafka-sasl-jaas-config`, and `grafana-cloud-otlp-authorization`.
 - **GitHub Actions repository variables:** `GCP_DEPLOY_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`.
 
-Before this PR is merged, the workflow on `main` still uses the earlier manual deployment configuration. This PR changes the Cloud Run workflow to trigger automatically only after the `Market Data Service CI` workflow succeeds on `main`. The deployment checks out the exact commit validated by that CI run, initializes Git's SHA-256 object format before checkout, builds and pushes the image, and deploys the integrated service with the import-token secret, HTTP/2, and provider runtime configuration. A failed or cancelled CI run does not trigger deployment. Never commit secret values or service-account keys.
+The workflow on `main` triggers automatically after the `Market Data Service CI` workflow completes successfully on `main`. It checks out the exact commit validated by that CI run, authenticates to Google Cloud through Workload Identity Federation (GitHub OIDC; no long-lived service-account key), builds and pushes the container image to Artifact Registry, and deploys the staging service to Cloud Run with its runtime secrets and provider configuration. Failed or cancelled CI runs do not trigger deployment. The workflow then polls the Cloud Run liveness endpoint and fails if the service does not become healthy. Never commit secret values or service-account keys.
 
 The Market Data service must be validated on Cloud Run with its dedicated Neon database and shared Kafka connection before the temporary Render staging service is retired. Do not keep the temporary staging service running longer than necessary because it consumes Render free-tier runtime.
 
