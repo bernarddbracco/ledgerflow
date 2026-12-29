@@ -181,7 +181,7 @@ Outbox publication and corresponding consumer processing have been confirmed for
 The next development cycle prioritizes operational validation of the implemented Market Data integrations and the Cloud Run staging rollout before introducing AI-assisted portfolio analysis.
 
 1. **Market Data and Import Center:** provider adapters for Tesouro Direto, CVM, BCB SGS (CDI/IPCA), BLS CPI-U, and authorized B3 COTAHIST file ingestion are implemented in this PR. Remaining work is end-to-end validation in the target runtime, plus the generic Import Center, institution-specific statement adapters, reconciliation, and incremental synchronization.
-2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access have been configured. The manual Cloud Run staging workflow is present on `main`; its first successful deployment and runtime validation are still pending. Billing budgets/alerts and authenticated scheduling remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
+2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access have been configured. The automatic Cloud Run staging deployment is configured in this PR to run after successful Market Data CI on `main`; its first successful deployment and runtime validation are still pending. Billing budgets/alerts and authenticated scheduling remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
 3. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, and operational needs justify it. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
 4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
 5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
@@ -249,7 +249,7 @@ The intended deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target platform. The GCP project, Artifact Registry repository, Workload Identity Federation pool/provider, deployer and runtime service accounts, IAM bindings, GitHub Actions variables, Secret Manager secrets, and runtime access to those secrets are configured. A manual Cloud Run staging workflow is available on `main`; its first successful deployment and runtime validation remain pending. The temporary Render staging service must not be retired before Cloud Run health, Neon connectivity, Kafka delivery, and Core projections are verified.
+The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target platform. The GCP project, Artifact Registry repository, Workload Identity Federation pool/provider, deployer and runtime service accounts, IAM bindings, GitHub Actions variables, Secret Manager secrets, and runtime access to those secrets are configured. An automatic Cloud Run staging deployment is configured in this PR to run after successful Market Data CI on `main`; its first successful deployment and runtime validation remain pending. The temporary Render staging service must not be retired before Cloud Run health, Neon connectivity, Kafka delivery, and Core projections are verified.
 
 ### Event-Driven Processing
 
@@ -350,7 +350,7 @@ Before extracting additional services, the project must establish clear domain o
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
 - Apache Kafka — asynchronous service communication
-- GitHub Actions — CI/CD, including a manual Cloud Run staging deployment workflow
+- GitHub Actions — CI/CD, including automatic Cloud Run staging deployment after successful Market Data CI on `main`
 - GitHub — source control
 
 ### Observability
