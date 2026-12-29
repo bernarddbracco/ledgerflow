@@ -468,7 +468,7 @@ The Market Data microservice retrieves, normalizes, stores, and publishes offici
 
 **Provider access and limitations**
 - Public-provider adapters include live smoke tests in the Market Data CI workflow.
-- B3 import is based on authorized file acquisition and controlled fixtures in automated tests.
+- B3 import is based on authorized file acquisition and controlled fixtures in automated tests. The current Cloud Run staging workflow keeps `MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false` for the initial rollout; the parser and authenticated upload flow are implemented, but enabling the endpoint in that runtime remains a deployment configuration step.
 - ANBIMA is not an active integration; it requires a future decision on authorized access, licensing, and data availability.
 - A provider being implemented does not imply that every historical period, instrument, or data product is available.
 
