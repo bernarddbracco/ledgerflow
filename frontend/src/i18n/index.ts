@@ -1661,7 +1661,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Inserted": "Insérés",
     "Updated": "Mis à jour",
     "Skipped": "Ignorés",
-    "Status": "Statut",
   }
 }
 
