@@ -194,14 +194,22 @@ public class AssistantContextService {
                         rs.getLong("lot_count")),
                 portfolioId, ownerId, ownerId);
 
-        context.append("\nFIXED-INCOME INDEXER EXPOSURE (remaining cost basis, not current market value):\n");
+        context.append("\nFIXED-INCOME INDEXER EXPOSURE (percentage of fixed-income residual cost basis, not market value):\n");
         if (rows.isEmpty()) {
             context.append("No active fixed-income lot indexer details are available.\n");
             return;
         }
+        Map<String, BigDecimal> totalsByCurrency = new LinkedHashMap<>();
         for (IndexerRow row : rows) {
+            if (row.remainingCostBasis() != null) {
+                totalsByCurrency.merge(row.currency(), row.remainingCostBasis(), BigDecimal::add);
+            }
+        }
+        for (IndexerRow row : rows) {
+            BigDecimal total = totalsByCurrency.getOrDefault(row.currency(), BigDecimal.ZERO);
             context.append(row.currency()).append(" / ").append(row.indexer())
-                    .append(": remaining cost basis ").append(money(row.remainingCostBasis()))
+                    .append(": residual cost basis ").append(money(row.remainingCostBasis()))
+                    .append(" (").append(percentage(row.remainingCostBasis(), total)).append("%)")
                     .append(", remaining quantity ").append(row.remainingQuantity().stripTrailingZeros().toPlainString())
                     .append(", lots ").append(row.lotCount()).append(".\n");
         }
