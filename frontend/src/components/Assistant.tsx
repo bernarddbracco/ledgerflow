@@ -200,7 +200,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
           <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-slate-600">
             <input type="checkbox" checked={dataConsent} onChange={event => setDataConsent(event.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" />
-            <span>{t('I agree that my question and aggregated financial data from LedgerFlow may be sent to Google Gemini to generate the answer. Personal account identifiers are not included.')}</span>
+            <span>{t('I understand that my question and aggregated portfolio data are sent to Google Gemini to generate the answer. LedgerFlow does not add account identifiers to the portfolio context; I will not include passwords, CPF or account numbers in my message.')}</span>
           </label>
         </form>
       </section>
