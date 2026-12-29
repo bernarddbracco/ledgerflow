@@ -2,10 +2,8 @@ package com.bracco.ledgerflow.marketdata;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -92,12 +90,8 @@ public class MarketDataImportProxyController {
                 if (file == null || file.isEmpty()) {
                     return ResponseEntity.badRequest().body(Map.of("message", "Select an authorized COTAHIST TXT or ZIP file."));
                 }
-                String filename = file.getOriginalFilename() == null ? "COTAHIST" : file.getOriginalFilename();
-                ByteArrayResource resource = new ByteArrayResource(file.getBytes()) {
-                    @Override public String getFilename() { return filename; }
-                };
                 MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
-                parts.add("file", resource);
+                parts.add("file", file.getResource());
                 request.contentType(MediaType.MULTIPART_FORM_DATA);
                 return ResponseEntity.ok(request.body(parts).retrieve().body(JsonNode.class));
             }
@@ -107,9 +101,6 @@ public class MarketDataImportProxyController {
             return upstreamError(exception);
         } catch (ResourceAccessException exception) {
             return unavailable();
-        } catch (IOException exception) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("message", "Unable to read the uploaded COTAHIST file."));
         }
     }
 
