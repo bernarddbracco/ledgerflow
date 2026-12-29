@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +43,7 @@ public class AssistantContextService {
         StringBuilder context = new StringBuilder();
         context.append("DATA CONTEXT FROM LEDGERFLOW (read-only, owner-authorized).\n");
         context.append("Current date: ").append(LocalDate.now(MARKET_ZONE)).append(".\n");
-        context.append("DOCUMENT ANALYSIS: No financial statement or document text is attached or indexed for this request. Do not claim to have read any document.\\n");
+        context.append("DOCUMENT ANALYSIS: No financial statement or document text is attached or indexed for this request. Do not claim to have read any document.\n");
 
         List<Portfolio> activePortfolios = portfolioRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId)
                 .stream()
@@ -101,10 +100,20 @@ public class AssistantContextService {
         Map<String, BigDecimal> marketValueByCurrency = new LinkedHashMap<>();
         Map<String, BigDecimal> costBasisByCurrency = new LinkedHashMap<>();
         Map<String, Long> unpricedByCurrency = new LinkedHashMap<>();
+        Map<String, java.time.Instant> latestPriceAtByCurrency = new LinkedHashMap<>();
         for (ExposureRow row : rows) {
             if (row.marketValue() != null) {
                 marketValueByCurrency.merge(row.currency(), row.marketValue(), BigDecimal::add);
             }
+            if (row.costBasis() != null) {
+                costBasisByCurrency.merge(row.currency(), row.costBasis(), BigDecimal::add);
+            }
+            if (row.latestPriceAt() != null) {
+                latestPriceAtByCurrency.merge(row.currency(), row.latestPriceAt(),
+                        (left, right) -> left.isAfter(right) ? left : right);
+            }
+            unpricedByCurrency.merge(row.currency(), row.unpricedCount(), Long::sum);
+        }
             if (row.costBasis() != null) {
                 costBasisByCurrency.merge(row.currency(), row.costBasis(), BigDecimal::add);
             }
@@ -120,6 +129,10 @@ public class AssistantContextService {
         for (Map.Entry<String, BigDecimal> entry : costBasisByCurrency.entrySet()) {
             context.append("Remaining cost basis (").append(entry.getKey()).append("): ")
                     .append(money(entry.getValue())).append(". This is not market value.\n");
+        }
+        for (Map.Entry<String, java.time.Instant> entry : latestPriceAtByCurrency.entrySet()) {
+            context.append("Latest included position price timestamp (").append(entry.getKey()).append("): ")
+                    .append(entry.getValue()).append(".\n");
         }
         for (Map.Entry<String, Long> entry : unpricedByCurrency.entrySet()) {
             context.append("Unpriced open positions (").append(entry.getKey()).append("): ")
