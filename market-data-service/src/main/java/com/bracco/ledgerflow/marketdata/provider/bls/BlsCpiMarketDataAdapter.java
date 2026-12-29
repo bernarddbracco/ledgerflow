@@ -90,7 +90,13 @@ public class BlsCpiMarketDataAdapter {
                 if (!yearText.matches("[0-9]{4}") || !valueText.matches("-?[0-9]+(\\.[0-9]+)?")) continue;
                 int year = Integer.parseInt(yearText);
                 int month = Integer.parseInt(period.substring(1));
-                BigDecimal index = new BigDecimal(valueText);
+                BigDecimal index;
+                try {
+                    index = new BigDecimal(valueText);
+                } catch (NumberFormatException exception) {
+                    log.debug("Skipping non-numeric BLS CPI value for {} {}: [{}]", yearText, period, valueText);
+                    continue;
+                }
                 points.add(new CpiIndexPoint(LocalDate.of(year, month, 1), index));
             }
             points.sort(Comparator.comparing(CpiIndexPoint::referenceDate));
