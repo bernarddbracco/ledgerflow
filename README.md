@@ -1,10 +1,10 @@
 # LedgerFlow
 
-**Open-Source Investment Portfolio Management Platform for Individual Investors**
+**Open-source investment portfolio management platform for individual investors**
 
 LedgerFlow is an open-source financial technology project focused on helping individual investors organize investments, manage portfolio transactions, track positions and cash balances, monitor market prices, and understand portfolio performance.
 
-Built with Java, Spring Boot, React, and PostgreSQL, LedgerFlow combines financial domain modeling with modern software engineering practices, emphasizing accounting accuracy, transaction integrity, data consistency, security, and reliable event-driven processing.
+Built with Java 25, Spring Boot 4, React, TypeScript, PostgreSQL, and Apache Kafka, LedgerFlow combines financial domain modeling with modern software engineering practices, emphasizing accounting accuracy, transaction integrity, data consistency, security, and reliable event-driven processing.
 
 The product is focused on Brazilian individual investors (CPF), not institutional asset management or B2B workflows.
 
@@ -13,7 +13,7 @@ The product is focused on Brazilian individual investors (CPF), not institutiona
 ## Live Demo
 
 - **Frontend:** https://ledgerflow.bracco42.workers.dev/
-- **Backend API:** https://ledgerflow-x1x4.onrender.com/
+- **Core API:** https://ledgerflow-x1x4.onrender.com/
 - **Repository:** https://github.com/bracco42/ledgerflow
 
 ## Project Vision
@@ -31,6 +31,8 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Understand portfolio allocation and evolution over time.
 
 ## Project Status
+
+The project currently consists of two independently deployable Spring Boot applications: the LedgerFlow Core and the Market Data microservice. The Core remains responsible for user, portfolio, transaction, accounting, and valuation domains. Market Data independently integrates external providers, stores official market observations, and publishes domain events for the Core to consume.
 
 ### Implemented
 
@@ -69,12 +71,26 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Cash history calculated independently per currency; no FX conversion is implied.
 - Opening cash predating the ledger must be represented explicitly as an opening contribution or signed adjustment.
 
-**Market data and valuation**
-- Instrument price history with source, currency, and effective timestamp.
-- Event-driven mark-to-market valuation.
-- Market value and unrealized P&L.
-- Audited market-price correction and lifecycle management.
-- Stale market-price events are ignored to prevent older snapshots from rolling valuations backwards.
+**Market Data microservice**
+- Independent Spring Boot 4 / Java 25 application with its own PostgreSQL database and Liquibase-managed schema.
+- Separate persistence for provider registry, instrument identifiers, official prices, economic indicators, and import execution history.
+- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS, and the U.S. Bureau of Labor Statistics CPI-U.
+- BCB SGS series support for CDI annualized and IPCA monthly observations.
+- Authenticated manual import endpoints protected by a dedicated import token.
+- B3 COTAHIST authorized-file import through multipart TXT or ZIP upload. The parser handles fixed-width 245-byte records and imports supported cash-market BRL unit quotes; no public B3 download feed is assumed.
+- ISIN-aware instrument matching, import provenance, audit history, and idempotent price imports for B3 files.
+- Independent import execution tracking and provider scheduling components.
+- Transactional Outbox for reliable publication of market-data events to the shared Kafka topic.
+- Dedicated Market Data CI workflow with Java 25 Maven verification, PostgreSQL integration tests, live public-provider smoke tests, and Docker image build.
+
+ANBIMA is not currently an active provider integration. It remains a future integration subject to authorized access, licensing, and data availability.
+
+**Core market-data consumption**
+- Core consumes domain events from the shared Kafka topic.
+- Event-ID deduplication and idempotent processing protect local projections from duplicate delivery.
+- Core maintains local copies of official prices and economic-indicator observations needed by portfolio valuation.
+- Core only applies prices to instruments already onboarded and mapped in its own catalog; unknown provider instruments do not block event consumption.
+- Portfolio valuation uses Core-owned data and does not require synchronous calls to Market Data or external provider APIs.
 
 **Event-driven architecture**
 - Apache Kafka producer and consumer integration.
@@ -89,7 +105,7 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 **Financial transaction processing**
 - Account creation and retrieval.
 - Atomic internal account transfers.
-- Transaction management with `@Transactional`.
+- Transaction management with @Transactional.
 - Pessimistic locking and consistent account-locking order.
 - Transfer idempotency using request keys and payload fingerprints.
 - Safe replay of previously completed transfer requests.
@@ -99,17 +115,18 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Responsive React and TypeScript frontend.
 - Financial dashboard, account management, transfers, and transaction history.
 - JUnit and Testcontainers integration tests.
-- GitHub Actions CI/CD: backend tests and frontend build run on pushes and pull requests; successful pushes to `main` deploy the frontend to Cloudflare Workers.
-- Backend deployment on Render.
-- Frontend deployment on Cloudflare Workers.
-- PostgreSQL hosting with Neon.
-- Cloudflare Workers observability enabled for Worker logs, invocation logs, traces, and runtime issues (edge layer only).
+- GitHub Actions CI for Core backend tests and frontend production build.
+- Dedicated Market Data CI workflow.
+- Successful pushes to main deploy the frontend to Cloudflare Workers.
+- Core backend hosted on Render.
+- Frontend hosted on Cloudflare Workers.
+- PostgreSQL hosted on Neon.
 
-**Data protection note:** the demo masks CPF/CNPJ in API responses and avoids exposing document digits in duplicate-error messages, but normalized document digits are stored in PostgreSQL. Field-level encryption and key management are required before production use with real personal data.
+**Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
 
 ### Observability and Reliability — Implemented
 
-**OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alerting are implemented.** LedgerFlow has application-level observability across the Spring Boot backend and Cloudflare edge, with local investigation and hosted telemetry in Grafana Cloud. The setup covers HTTP, JDBC, Kafka, Outbox processing, operational metrics, dashboards, and alert rules.
+**OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alert rules are implemented.** LedgerFlow has application-level observability across the Spring Boot backend and Cloudflare edge, with local investigation and hosted telemetry in Grafana Cloud.
 
 **Spring Boot backend instrumentation**
 - OpenTelemetry tracing through Spring Boot Actuator, Micrometer Observation/Tracing, and OTLP.
@@ -119,7 +136,7 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Outbox batch-publication tracing, pending-event gauge, and publication success/failure counters.
 - Kafka delivery-retry, successful Dead Letter Topic recovery, and failed DLT-publication counters.
 - Kafka client metrics, including maximum observed consumer fetch lag.
-- Trace/span correlation IDs in application log output. Application logs are also forwarded to Grafana Cloud, where they can be queried alongside the platform's telemetry.
+- Trace/span correlation IDs in application log output. Application logs are forwarded to Grafana Cloud for centralized investigation alongside telemetry.
 
 **Local observability stack**
 - OpenTelemetry Collector receives OTLP traces and metrics.
@@ -128,160 +145,149 @@ LedgerFlow aims to provide individual investors with a centralized platform to:
 - Grafana is provisioned with Prometheus and Jaeger data sources and a LedgerFlow operational dashboard.
 - Prometheus alert rules cover HTTP error rate/latency, Outbox backlog/publication failures, Kafka retries/DLT failures, client-side fetch lag, Collector availability, and Grafana Cloud remote-write health.
 
-**Hosted backend telemetry**
-- The Render backend exports traces and metrics directly to Grafana Cloud through OTLP using a dedicated access-policy token with `traces:write` and `metrics:write` scopes.
-- Application logs are forwarded to Grafana Cloud through the configured log-ingestion path, making logs available for centralized investigation alongside traces and metrics.
-- Telemetry export is configured through Render environment variables and service integration settings; credentials are not stored in source control.
-- Production trace sampling is configured at 100% for the current learning/validation phase. This increases telemetry volume and should be reviewed against Grafana Cloud usage and retention.
-- Grafana Cloud stores and explores hosted traces through its Tempo-compatible tracing backend. Jaeger remains the local tracing backend; the two are not the same deployment.
-
-**Edge observability — Cloudflare Workers**
-- Worker logs and invocation logs, with persistence enabled.
-- Worker traces, with persistence enabled.
-- Runtime issue reporting.
-- Query-string redaction for observability data.
+**Hosted telemetry and edge observability**
+- The Render Core backend exports traces and metrics to Grafana Cloud through OTLP.
+- Application logs are forwarded to Grafana Cloud through the configured log-ingestion path.
+- Telemetry credentials are supplied through environment variables and are not stored in source control.
+- Cloudflare Workers logs, invocation logs, traces, and runtime issue reporting are enabled.
+- Production trace sampling is currently configured at 100% for the Core validation phase; this should be reviewed against telemetry usage and retention.
 
 **Operational boundaries**
 - The local Jaeger stack is for development and investigation; its all-in-one storage is in memory.
 - Prometheus alert rules currently surface alert states in Prometheus; notification delivery through Alertmanager is not configured.
-- Kafka `records-lag-max` is a client-side fetch-lag signal, not a complete consumer-group lag measurement.
-- Representative production traces have been verified end to end in Grafana Cloud. Continued monitoring is still needed as new application paths and integrations are added.
+- Kafka records-lag-max is a client-side fetch-lag signal, not a complete consumer-group lag measurement.
+- Representative production traces have been verified end to end in Grafana Cloud. Continued monitoring is needed as new application paths and integrations are added.
 
 ### Verified Kafka Event Flows
 
-The following event flows have been verified end to end:
+The following event flows have been verified in the Core event-driven architecture:
 
-- `investment.transaction.created`
-- `market.price.updated`
+- investment.transaction.created
+- market.price.updated
 
-For these events, Outbox publication and corresponding consumer processing were confirmed.
-
-Retry and Dead Letter Topic configuration are implemented. This does not mean every possible failure and recovery scenario has been tested in production.
+Outbox publication and corresponding consumer processing have been confirmed for these flows. The Market Data service also implements its own Outbox publisher for the shared domain-events topic. End-to-end verification from the final Market Data runtime through Kafka to Core projections remains part of the deployment validation checklist.
 
 ### Planned — Next Development Phases
 
-1. **Market Data Integration Service:** isolate external provider integrations, ingestion workflows, normalization, import execution tracking, retries, and incremental synchronization.
-2. **Microservices evolution:** extract bounded contexts incrementally when operationally justified, beginning with Market Data Integration.
-3. **Portfolio Analytics / Valuation Service:** eventually isolate historical position snapshots, daily/monthly/annual/ITD returns, performance calculations, and analytical workloads from the Core transactional database.
-4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
-5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
+1. **GCP deployment:** deploy the Market Data microservice to Google Cloud Run, connect it to its dedicated Neon PostgreSQL database, and validate publication to the shared Kafka cluster. The temporary Render deployment is for staging only and is not the target production platform for Market Data.
+2. **End-to-end market-data validation:** verify provider imports, Market Data persistence, Kafka delivery, and Core price/indicator projections in the target runtime.
+3. **Generic file-import center:** extend the current B3 COTAHIST file-import foundation into a reusable import center for ZIP files and institution-specific portfolio, position, and transaction statements.
+4. **Portfolio Analytics / Valuation Service:** evaluate a separate service for historical position snapshots, returns, performance calculations, and analytical workloads.
+5. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
+6. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
+7. **Financial data protection:** application-level AES-256 encryption for sensitive portfolio and financial data, with secure key management.
 
-OpenAPI / Swagger documentation and load/performance testing remain cross-cutting engineering improvements.
+OpenAPI / Swagger documentation, load/performance testing, and further resilience testing remain cross-cutting engineering improvements.
 
 ## Architecture
 
-### Current Architecture — Modular Monolith
+### Current Logical Architecture
 
-LedgerFlow currently follows a modular monolithic architecture. Business domains are organized within one backend application and share a PostgreSQL database.
+LedgerFlow is evolving from a modular monolith into independently deployable services. The Core and Market Data are separate Spring Boot applications with separate data ownership. They communicate asynchronously through Kafka rather than sharing database tables.
 
-```text
-                 React + TypeScript
-                         |
-                     HTTPS / REST
-                         |
-                  Spring Boot API
-                      Java 25
-                         |
-              Spring Security / OAuth2
-                         |
-                 Application Services
-                         |
-       +-----------------+------------------+
-       |                 |                  |
-    Accounts         Investments         Portfolios
-                         |                  |
-                    Transactions         Positions
-                         |                  |
-                    FIFO Accounting     Valuation
-                         |                  |
-       +-----------------+------------------+
-                         |
-                    PostgreSQL
-                         |
-                 Transactional Outbox
-                         |
-                    Apache Kafka
-                         |
-                Domain Event Consumers
-                         |
-                 Inbox / Projections
-```
+    React + TypeScript Frontend
+                |
+             HTTPS / REST
+                |
+        +-------+--------+
+        |                |
+    LedgerFlow Core   Market Data Service
+    Spring Boot       Spring Boot
+    Java 25           Java 25
+        |                |
+    Core PostgreSQL   Market Data PostgreSQL
+        |                |
+    Core Outbox       Market Data Outbox
+        |                |
+        +------ Kafka --+
+                |
+       ledgerflow.domain-events
+                |
+        Core event consumers
+                |
+      Inbox / local projections
+                |
+      Portfolio positions/valuation
 
-The modular monolith keeps domain boundaries clear while preserving transactional consistency and avoiding premature distributed-system complexity. The diagram is a logical view of modules inside one deployable backend, not a set of independently deployed services.
+**Core owns**
+- Users, authentication, investors, portfolios, instruments, transactions, cash ledger, positions, and portfolio valuation.
+- Canonical instrument records and portfolio-specific context.
+- Local projections of official market prices and economic indicators required for valuation.
+
+**Market Data owns**
+- External provider integrations and provider-specific access.
+- Provider identifiers and external instrument mappings.
+- Official market-price and economic-indicator observations.
+- Import executions, source provenance, corrections, and import audit history.
+
+**Data ownership rules**
+- Each service owns its database; services do not share tables or schemas.
+- Core does not call external provider APIs synchronously.
+- Market Data publishes versioned domain events through its transactional Outbox.
+- Core consumes events idempotently and stores local copies needed for its own business operations.
+- Unknown external instruments are not automatically made canonical in Core; instrument onboarding and mapping remain controlled by Core.
+
+### Deployment Topology
+
+The intended deployment topology is:
+
+- **LedgerFlow Core:** Render.
+- **Market Data:** Google Cloud Run.
+- **Frontend:** Cloudflare Workers.
+- **PostgreSQL:** Neon, with separate databases/projects or isolated database ownership for Core and Market Data.
+- **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
+- **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
+
+The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target production platform. The GCP Cloud Run deployment is still pending and must be validated before the temporary Render staging service is retired.
 
 ### Event-Driven Processing
 
-The application uses the Transactional Outbox pattern to reliably publish domain events.
+The Core and Market Data services use the Transactional Outbox pattern to publish domain events reliably.
 
-```text
-          Financial Operation
-                  |
-                  v
-          Spring Boot Service
-                  |
-                  v
-          PostgreSQL Transaction
-                  |
-          +-------+--------+
-          |                |
-     Business Data      Outbox Event
-          |                |
-          +-------+--------+
-                  |
-                Commit
-                  |
-                  v
-           Outbox Publisher
-                  |
-                  v
-             Apache Kafka
-                  |
-                  v
-          Domain Event Consumer
-                  |
-                  v
-           Inbox Deduplication
-                  |
-                  v
-        Portfolio Projection Update
-```
+    Market Data import
+           |
+      Provider adapter
+           |
+      Market Data DB transaction
+           |
+      +----+----------------+
+      |                     |
+    Market data        Outbox event
+      |                     |
+      +----------+----------+
+                 |
+               Commit
+                 |
+          Outbox publisher
+                 |
+               Kafka
+                 |
+          Core event consumer
+                 |
+          Inbox deduplication
+                 |
+       Local price/indicator projection
+                 |
+          Portfolio valuation
 
 Key characteristics:
-
-- Business changes and Outbox events are persisted atomically.
+- Business changes and Outbox events are persisted atomically within each service.
 - Kafka publication waits for broker acknowledgment.
 - Consumers use event IDs for deduplication.
-- Inbox claims and projection updates are transactionally coordinated.
+- Inbox claims and projection updates are transactionally coordinated in Core.
 - Retry handling and Dead Letter Topic configuration isolate repeated processing failures.
-- Investment transaction events use portfolio identifiers as message keys to preserve per-portfolio ordering.
+- Market Data events use aggregate keys to preserve ordering for related records.
 
-### Future Architecture — Microservices Evolution
+### Future Service Candidates
 
-Microservices are a long-term architectural direction, not the current deployment model.
-
-The project will first strengthen its modular monolith and extract services only when there is a clear technical or operational justification.
-
-**Market Data Integration Service is the first planned extraction.** Its responsibility is limited to external-provider integration and ingestion, including:
-
-- Integrations with CVM, B3 (subject to licensing and data availability), Tesouro Direto, ANBIMA, Banco Central do Brasil, and authorized economic-indicator providers.
-- Manual and scheduled imports, with a shared execution workflow.
-- Retrieval of external fund and instrument reference data; the service supplies normalized data to the Core but does not create canonical instruments there.
-- Basic input normalization and integrity validation.
-- Import execution tracking, including status, timestamps, counts, errors, retries, and recovery.
-- Independent, incremental, versioned synchronization so one provider's failure does not block successful data from other providers.
-- APIs and incremental batches for delivering imported data to the Core; bulk price data is not published as one Kafka event per price.
-
-The Core retains ownership of canonical `InvestmentInstrument` records and identifiers, official prices and price history (`instrument_prices`), economic-indicator observations, instrument matching, price validation and persistence through `InstrumentPriceService`, and portfolio valuation through the current `PortfolioValuationService`. Valuation does not depend on real-time calls to the integration service.
-
-**Portfolio Analytics / Valuation Service is a later, separate candidate for extraction.** It may own derived analytical workloads such as historical position and quantity snapshots, daily/monthly/annual/ITD returns, performance by portfolio and instrument, and historical recalculation. Its projections must be rebuildable from authoritative Core records and controlled incremental feeds. It will not own canonical instruments, original transactions, Cash Ledger entries, or official prices.
+**Portfolio Analytics / Valuation Service** is a later candidate for extraction. It may own derived analytical workloads such as historical position and quantity snapshots, daily/monthly/annual/ITD returns, performance by portfolio and instrument, and historical recalculation. Its projections must be rebuildable from authoritative Core records and controlled incremental feeds. It will not own canonical instruments, original transactions, Cash Ledger entries, or official prices.
 
 Other potential future services include:
-
 - **Notification Service:** email and other user notifications.
 
-Before extracting a service, the project must establish clear domain ownership, versioned event contracts, independent data ownership, service-level Outbox/Inbox patterns, idempotency, contract testing, failure recovery, and distributed observability.
+Before extracting additional services, the project must establish clear domain ownership, versioned event contracts, independent data ownership, service-level Outbox/Inbox patterns, idempotency, contract testing, failure recovery, and distributed observability.
 
-**Architectural principle:** evolve from a modular monolith into independently deployable services incrementally. Do not introduce distributed-system complexity before it solves a real problem.
+**Architectural principle:** keep service boundaries explicit, data ownership independent, and asynchronous communication reliable. Add distributed-system complexity only where it solves a real domain or operational problem.
 
 ## Technology Stack
 
@@ -322,14 +328,16 @@ Before extracting a service, the project must establish clear domain ownership, 
 - Spring Boot Test
 - Testcontainers
 - PostgreSQL integration testing
+- Live public-provider smoke tests for Market Data
 
 ### Infrastructure and Deployment
-- Docker
-- Docker Compose
-- Render — backend hosting
+- Docker and Docker Compose
+- Render — Core backend hosting
+- Google Cloud Run — target runtime for the Market Data microservice; deployment pending
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
-- GitHub Actions — CI/CD
+- Apache Kafka — asynchronous service communication
+- GitHub Actions — CI
 - GitHub — source control
 
 ### Observability
@@ -339,7 +347,7 @@ Before extracting a service, the project must establish clear domain ownership, 
 - OpenTelemetry Collector — local OTLP receiver and telemetry pipeline.
 - Jaeger — local distributed tracing.
 - Prometheus — metrics scraping, recording, and alert rules.
-- Grafana — dashboards and exploration; Grafana Cloud for hosted traces and metrics.
+- Grafana — dashboards and exploration; Grafana Cloud for hosted traces, metrics, and logs.
 - Cloudflare Workers observability — edge logs, invocation logs, traces, and runtime issues.
 
 See [docs/observability.md](docs/observability.md) for local setup, Grafana Cloud configuration, security boundaries, and troubleshooting.
@@ -417,9 +425,9 @@ Daily cash history is calculated independently for each currency. The ledger is 
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/securities-lending` | Create a LEND or BORROW contract |
-| GET | `/api/securities-lending?portfolioId={portfolioId}` | List contracts for a portfolio |
-| POST | `/api/securities-lending/{id}/close` | Close an open contract with a required audit reason |
+| POST | /api/securities-lending | Create a LEND or BORROW contract |
+| GET | /api/securities-lending?portfolioId={portfolioId} | List contracts for a portfolio |
+| POST | /api/securities-lending/{id}/close | Close an open contract with a required audit reason |
 
 Securities lending currently supports EQUITY and ETF instruments. The settlement account currency must match the instrument currency. Lending quantity is checked against open investment lots less quantities already committed to open LEND contracts. Actual fees, taxes, and cash movements remain separate Cash Ledger entries; the module does not accrue estimated income automatically.
 
@@ -427,40 +435,38 @@ Securities lending currently supports EQUITY and ETF instruments. The settlement
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/portfolios/{portfolioId}/cash-ledger-entries` | Append a cash entry |
-| GET | `/api/portfolios/{portfolioId}/cash-ledger-entries` | Retrieve cash ledger |
-| POST | `/api/portfolios/{portfolioId}/cash-ledger-entries/{entryId}/reversals` | Reverse a manual entry |
-| GET | `/api/portfolios/{portfolioId}/cash-history?currency=BRL` | Retrieve daily cash history |
+| POST | /api/portfolios/{portfolioId}/cash-ledger-entries | Append a cash entry |
+| GET | /api/portfolios/{portfolioId}/cash-ledger-entries | Retrieve cash ledger |
+| POST | /api/portfolios/{portfolioId}/cash-ledger-entries/{entryId}/reversals | Reverse a manual entry |
+| GET | /api/portfolios/{portfolioId}/cash-history?currency=BRL | Retrieve daily cash history |
 
 Every manual entry requires a reason and records the authenticated actor. Investment settlements must be corrected through the investment transaction workflow.
 
 ### 6. Market Data and Portfolio Valuation
 
-Reference-index observations entered manually are personal to the submitting user.
-Imported observations are shared and are read-only through the manual editing API.
-The Core records the origin independently of the source label, so a manually entered
-value can cite a provider without becoming an imported observation. The planned
-Market Data Integration Service can deliver imported observations to the Core.
+The Market Data microservice retrieves, normalizes, stores, and publishes official market observations. The Core consumes these events and maintains its own local data required for investment valuation.
 
-Observations created before personal ownership was recorded are retained as
-unassigned legacy data. They are excluded from the normal user view until their
-origin and ownership can be reconciled explicitly.
+**Provider integrations currently implemented**
+- **CVM:** fund reference data and daily fund information from published datasets.
+- **Tesouro Direto:** government-bond rates and quote data from published datasets.
+- **Banco Central do Brasil SGS:** economic indicator series, including CDI annualized and IPCA monthly observations.
+- **BLS:** U.S. CPI-U observations through the public API.
+- **B3 COTAHIST:** authorized TXT/ZIP file upload and parsing. This is not an automatic public B3 feed; the user/operator must supply an authorized file.
 
-The current application supports:
-- Instrument price history.
-- Price source and currency tracking.
-- Effective price timestamps.
-- Price lifecycle management.
-- Audited price corrections.
-- Event-driven mark-to-market valuation.
-- Market value and unrealized P&L.
-- Stale event protection.
+**Provider access and limitations**
+- Public-provider adapters include live smoke tests in the Market Data CI workflow.
+- B3 import is based on authorized file acquisition and controlled fixtures in automated tests.
+- ANBIMA is not an active integration; it requires a future decision on authorized access, licensing, and data availability.
+- A provider being implemented does not imply that every historical period, instrument, or data product is available.
 
-The planned Market Data Integration Service will retrieve and normalize external data from CVM, B3 (subject to licensing and data availability), Tesouro Direto, ANBIMA, Banco Central do Brasil, and authorized providers of economic indicators such as CDI, IPCA, and CPI.
+**Core responsibilities**
+- The Core owns canonical instruments and portfolio-specific context.
+- External provider identifiers are mapped to Core instruments through controlled matching.
+- Only known and mapped Core instruments receive market-price projections.
+- The Core stores local copies of prices and indicator observations for valuation.
+- Portfolio valuations are calculated from investor positions and quantities; Market Data does not calculate investor-specific portfolio performance.
 
-The service will track each provider's import execution independently and deliver completed or partially completed datasets to the Core through APIs and incremental, versioned batches. A failed provider must not block data successfully imported from other sources. Manual and scheduled synchronization will use the same workflow, with retries, idempotency, deduplication, and support for historical corrections.
-
-The Core remains the canonical owner of instruments, official instrument prices and history, economic-indicator observations, instrument matching, and valuation. Asset prices and economic-indicator observations remain separate concepts in the Core data model. Official market prices are shared reference data; portfolio valuations are calculated from each investor's positions and quantities.
+The target runtime for Market Data is Google Cloud Run. The temporary Render deployment is staging only; GCP deployment and end-to-end validation remain pending.
 
 ## API Domains
 
@@ -478,19 +484,32 @@ The following are logical API domains. Exact routes and implementation status sh
 | Positions | Investment positions |
 | Securities Lending | Stock/ETF lending and borrowing contracts |
 | Cash Ledger | Portfolio cash movements |
-| Market Data | Instrument price history |
+| Market Data | External provider imports and official observations |
 | Valuation | Portfolio mark-to-market calculations |
 
 ### Account and Transfer API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/accounts` | Create an account |
-| GET | `/api/accounts` | Retrieve authenticated user's accounts |
-| POST | `/api/transfers` | Transfer funds between accounts |
-| GET | `/api/transfers` | Retrieve paginated transfer history |
+| POST | /api/accounts | Create an account |
+| GET | /api/accounts | Retrieve authenticated user's accounts |
+| POST | /api/transfers | Transfer funds between accounts |
+| GET | /api/transfers | Retrieve paginated transfer history |
 
 Transfers use database transactions, pessimistic locking, stable account-locking order, idempotency keys, payload fingerprints, and safe replay of completed requests.
+
+### Market Data Import API
+
+Manual import endpoints are protected by the X-Market-Data-Import-Token header. The token must be configured in the Market Data runtime.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /api/imports/tesouro-direto | Import latest Tesouro Direto data |
+| POST | /api/imports/cvm | Import latest CVM fund data |
+| POST | /api/imports/bcb-sgs | Import recent BCB SGS observations |
+| POST | /api/imports/bcb-sgs/history | Import BCB SGS history |
+| POST | /api/imports/bls-cpi | Import BLS CPI observations |
+| POST | /api/imports/b3-cotahist | Upload an authorized COTAHIST TXT or ZIP file (multipart field: file) |
 
 ## Roadmap
 
@@ -515,6 +534,13 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Session-based authentication.
 - [x] CSRF protection.
 - [x] User ownership and authorization.
+- [ ] Application-level AES-256 encryption for sensitive financial and portfolio data.
+- [ ] Use authenticated encryption (for example, AES-256-GCM) and envelope encryption with keys managed outside the application database.
+- [ ] Integrate a managed key service/KMS, initially evaluating Google Cloud KMS.
+- [ ] Define key rotation, access policies, recovery procedures, and audit logging.
+- [ ] Identify encrypted fields and preserve only the minimum metadata needed for relationships and operational queries.
+- [ ] Review query, indexing, sorting, aggregation, reporting, and performance implications before encrypting each field.
+- [ ] Verify that direct PostgreSQL reads and database backups do not reveal protected financial values without the application-managed keys.
 
 ### Phase 3 — Investment Management
 - [x] Investor registry.
@@ -545,14 +571,16 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Daily per-currency cash history.
 
 ### Phase 5 — Event-Driven Architecture
-- [x] Transactional Outbox.
-- [x] Kafka producer and consumer.
+- [x] Core Transactional Outbox.
+- [x] Kafka producer and consumer integration.
 - [x] Versioned domain event envelope.
 - [x] Consumer Inbox and event-ID deduplication.
 - [x] Retry policies.
 - [x] Dead Letter Topic configuration.
-- [x] Selected end-to-end event flow verification.
-- [x] Expanded failure-injection and recovery testing.
+- [x] Selected Core event-flow verification.
+- [x] Market Data transactional Outbox and Kafka publisher implementation.
+- [x] Core consumers and local projections for market prices and economic indicators.
+- [ ] Verify Market Data-to-Kafka-to-Core event delivery in the target GCP runtime.
 
 ### Phase 6 — Observability and Reliability
 - [x] OpenTelemetry instrumentation, Jaeger distributed tracing, Prometheus metrics, Grafana dashboards, and alert rules.
@@ -569,44 +597,45 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [x] Outbox backlog and publication success/failure metrics.
 - [x] Kafka retry, DLT recovery/failure, and client-side fetch-lag metrics.
 - [x] Prometheus operational alert rules for HTTP, Outbox, Kafka, Collector, and remote-write health.
-- [x] Grafana Cloud hosted trace and metrics export configuration for the Render backend.
-- [x] Production trace sampling configured at 100% for the current validation phase.
-- [x] Verify representative production traces end to end in Grafana Cloud and validate span coverage.
+- [x] Grafana Cloud hosted trace and metrics export configuration for the Render Core backend.
+- [x] Verify representative Core production traces end to end in Grafana Cloud.
 - [ ] Configure Alertmanager notification routing and delivery channels.
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
+- [ ] Validate Market Data telemetry export from its GCP runtime.
 
 ### Phase 7 — Market Data Integrations
-- [ ] Design and implement the Market Data Integration Service boundary and provider registry.
-- [ ] CVM integration.
-- [ ] B3 integration, subject to licensing and data availability.
-- [ ] Banco Central do Brasil integration.
-- [ ] Tesouro Direto integration.
-- [ ] ANBIMA integration, including authorized access to reference data, fixed-income instruments, rates, and market datasets.
-- [ ] Reference-index catalog and maintenance (e.g. CDI, IPCA, and future CPI support), including daily/monthly periodicity and index-specific publication conventions.
-- [ ] Automated, monitored imports of CDI and IPCA from authoritative/authorized providers, with CPI added when a reliable provider and methodology are defined.
-- [ ] Country and market business calendars for Brazil, the United States, and other supported portfolio countries; holiday ingestion, business-day calculations, and date-adjustment conventions.
-- [ ] External instrument identifier mapping.
-- [ ] Source prioritization and price validation.
-- [ ] Historical market data imports.
-- [ ] Scheduled and manual imports.
-- [ ] Import execution monitoring, retries, recovery, and error tracking.
-- [ ] Incremental and versioned synchronization, including historical corrections.
-- [ ] Core-side fund onboarding/upsert workflow using normalized CVM reference data.
-- [ ] API and batch contracts between Market Data Integration and the Core.
+- [x] Create an independent Market Data Spring Boot service and dedicated PostgreSQL persistence.
+- [x] Implement provider registry, external instrument identifiers, price and indicator observations, and import-run tracking.
+- [x] Implement CVM fund-data adapter and parsers.
+- [x] Implement Tesouro Direto data adapter and parser.
+- [x] Implement Banco Central do Brasil SGS adapter for configured economic indicator series.
+- [x] Implement BLS CPI-U adapter.
+- [x] Implement authenticated manual import endpoints.
+- [x] Implement B3 COTAHIST authorized TXT/ZIP upload and fixed-width parser.
+- [x] Add import provenance, audit history, and idempotent import handling.
+- [x] Add Market Data Outbox publisher to the shared Kafka topic.
+- [x] Add live public-provider smoke tests and PostgreSQL integration tests to Market Data CI.
+- [ ] Deploy Market Data to Google Cloud Run.
+- [ ] Validate Cloud Run connectivity to the dedicated Neon database and successful Liquibase startup.
+- [ ] Validate scheduled/manual provider imports in the target runtime.
+- [ ] Verify end-to-end Kafka publication and Core projection updates from GCP.
+- [ ] Add ANBIMA integration, subject to authorized access, licensing, and data availability.
+- [ ] Expand supported instruments, historical datasets, source prioritization, and correction workflows.
+- [ ] Add provider-level operational dashboards, alerting, and recovery runbooks.
 
 ### Phase 8 — Microservices Evolution
-- [ ] Define bounded contexts and service boundaries.
-- [ ] Document domain event contracts and schema versioning.
-- [ ] Extract the Market Data Integration Service for external-provider ingestion only.
-- [ ] Establish independent data ownership.
-- [ ] Implement service-level Outbox and Inbox patterns.
-- [ ] Establish asynchronous communication through Kafka.
+- [x] Define Core and Market Data service boundaries.
+- [x] Establish independent data ownership for Core and Market Data.
+- [x] Implement asynchronous communication through the shared Kafka topic.
+- [x] Implement service-level Market Data Outbox and Core Inbox/idempotent consumers.
+- [x] Create a dedicated Market Data CI workflow.
+- [ ] Complete independent GCP deployment and runtime configuration for Market Data.
+- [ ] Establish deployment automation and release strategy for Cloud Run.
+- [ ] Add contract testing for cross-service event schemas.
+- [ ] Document eventual consistency, replay, and failure-recovery procedures.
 - [ ] Design and later evaluate Portfolio Analytics / Valuation Service extraction for historical snapshots, returns, performance, and analytical workloads.
 - [ ] Evaluate Notification Service extraction.
-- [ ] Implement cross-service observability.
-- [ ] Establish independent CI/CD pipelines.
-- [ ] Add contract, integration, and resilience testing.
-- [ ] Document eventual consistency and failure-recovery strategies.
+- [ ] Establish service-level SLOs and operational ownership.
 
 ### Phase 9 — Portfolio Experience
 - [ ] Complete portfolio dashboard.
@@ -630,8 +659,10 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] FX conversion.
 - [ ] Additional asset classes.
 - [ ] Advanced portfolio analytics.
-- [ ] Swaps module: model swap contracts and lifecycle (e.g. interest-rate and FX swaps), legs, reference indexes, reset schedules, cash-flow generation, valuation, and risk reporting. This is a future scope item; no swaps functionality is implemented yet.
+- [ ] Swaps module: model swap contracts and lifecycle (e.g. interest-rate and FX swaps), legs, reference indexes, reset schedules, cash-flow generation, valuation, and risk reporting.
 - [ ] Historical and comparative reporting.
+- [ ] Generic file-import center for ZIP files and institution-specific portfolio, position, and transaction statements.
+- [ ] Spring AI-assisted portfolio analysis, explanations, insights, and natural-language queries. Financial calculations, validations, and accounting rules must remain deterministic and implemented in the Java domain layer.
 
 ## Running Locally
 
@@ -639,82 +670,91 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - Java 25.
 - Docker and Docker Compose.
 - Node.js and npm.
+- Maven (or use the Maven wrapper).
 
 ### 1. Clone the repository
 
-```bash
-git clone https://github.com/bracco42/ledgerflow.git
-cd ledgerflow
-```
+    git clone https://github.com/bracco42/ledgerflow.git
+    cd ledgerflow
 
 ### 2. Configure environment variables
 
-Configure the database connection:
+Configure the Core database connection:
 
-```bash
-export DB_URL="jdbc:postgresql://localhost:5432/ledgerflow"
-export DB_USERNAME="ledgerflow"
-export DB_PASSWORD="your_local_password"
-```
+    export DB_URL="jdbc:postgresql://localhost:5432/ledgerflow"
+    export DB_USERNAME="ledgerflow"
+    export DB_PASSWORD="your_local_password"
 
 Configure Google OAuth, email provider credentials, and frontend URL according to the application's environment configuration.
 
-Never commit credentials, API keys, or `.env` files.
+Never commit credentials, API keys, or .env files.
 
 ### 3. Start PostgreSQL
 
-```bash
-docker compose up -d postgres
-```
+    docker compose up -d postgres
 
-### 4. Start the backend
+### 4. Start the Core backend
 
 From the repository root:
 
-```bash
-./mvnw spring-boot:run
-```
+    ./mvnw spring-boot:run
 
-Backend default address: `http://localhost:8080`
+Core backend default address: http://localhost:8080
 
-### 5. Start the frontend
+### 5. Start the Market Data service
 
-```bash
-cd frontend
-npm install
-npm run dev -- --host 0.0.0.0
-```
+From the Market Data service directory:
 
-Frontend default address: `http://localhost:5173`
+    cd market-data-service
+    mvn spring-boot:run
 
-Configure `VITE_API_URL` to point to the backend. Ensure the backend CORS configuration allows the local frontend origin.
+The Market Data service uses its own PostgreSQL database. Configure MARKET_DATA_DB_URL, MARKET_DATA_DB_USERNAME, and MARKET_DATA_DB_PASSWORD. Configure Kafka variables when testing event publication.
 
-### 6. Run backend tests
+### 6. Start the frontend
 
-```bash
-./mvnw clean test
-```
+    cd frontend
+    npm install
+    npm run dev -- --host 0.0.0.0
 
-Docker must be available for Testcontainers integration tests.
+Frontend default address: http://localhost:5173
 
-### 7. Build the frontend
+Configure VITE_API_URL to point to the Core backend. Ensure the Core CORS configuration allows the local frontend origin.
 
-```bash
-cd frontend
-npm run build
-```
+### 7. Run tests
+
+Core backend:
+
+    ./mvnw clean test
+
+Market Data:
+
+    cd market-data-service
+    mvn verify
+
+Docker must be available for Testcontainers integration tests. Market Data live provider smoke tests can be enabled with -Dmarketdata.live=true.
+
+### 8. Build the frontend
+
+    cd frontend
+    npm install
+    npm run build
 
 ## Deployment
 
-The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. The backend is hosted separately on Render.
+The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only and must not be treated as the production destination.
 
-| Component | Platform |
-|---|---|
-| Frontend | Cloudflare Workers |
-| Backend | Render |
-| Database | Neon PostgreSQL |
-| CI/CD | GitHub Actions |
-| Source Code | GitHub |
+| Component | Platform | Status |
+|---|---|---|
+| Frontend | Cloudflare Workers | Deployed |
+| LedgerFlow Core | Render | Deployed |
+| Market Data microservice | Google Cloud Run | Target platform; deployment pending |
+| Market Data staging | Render | Temporary validation only |
+| PostgreSQL | Neon | Separate data ownership for Core and Market Data |
+| Messaging | Shared Kafka cluster | Configured through service environment |
+| CI | GitHub Actions | Core and Market Data workflows |
+| Source code | GitHub | Repository and pull requests |
+
+The Market Data service must be validated on Cloud Run with its dedicated Neon database and shared Kafka connection before the temporary Render staging service is retired. Do not keep the temporary staging service running longer than necessary because it consumes Render free-tier runtime.
 
 ## Engineering Principles
 
@@ -726,10 +766,11 @@ The GitHub Actions workflow runs backend tests and the frontend production build
 - Auditable corrections.
 - Authentication and authorization.
 - User data isolation.
-- Clear business-domain boundaries.
+- Clear business-domain boundaries and independent data ownership.
 - Reliable asynchronous processing.
-- Automated integration testing.
+- Automated integration and resilience testing.
 - Observability for distributed systems.
+- Defense in depth for sensitive financial data.
 - Incremental architectural evolution.
 
 ## Contributing
