@@ -833,7 +833,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Updated": "Atualizados",
     "Skipped": "Ignorados",
   },
-  -FR": {
+  "fr-FR": {
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
     "Password successfully reset. You can now sign in.": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
     "Unable to reset password.": "Impossible de réinitialiser le mot de passe.",
