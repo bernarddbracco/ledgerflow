@@ -1,6 +1,14 @@
 package com.bracco.ledgerflow.marketdata.api;
 
 import com.bracco.ledgerflow.marketdata.provider.bcb.BcbSgsODataAdapter;
+import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRun;
+import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.GetMapping;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import com.bracco.ledgerflow.marketdata.provider.b3.B3CotahistMarketDataAdapter;
 import java.io.IOException;
 import org.springframework.http.MediaType;
@@ -24,6 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/imports")
 public class MarketDataImportController {
 
+    private final MarketDataImportRunRepository importRuns;
     private final TreasuryDirectMarketDataAdapter treasuryDirect;
     private final CvmMarketDataAdapter cvm;
     private final BcbSgsODataAdapter bcbSgs;
@@ -34,13 +43,28 @@ public class MarketDataImportController {
     public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
             CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
             B3CotahistMarketDataAdapter b3Cotahist,
+            MarketDataImportRunRepository importRuns,
             @Value("${app.market-data.import-token:}") String importToken) {
+        this.importRuns = importRuns;
         this.treasuryDirect = treasuryDirect;
         this.cvm = cvm;
         this.bcbSgs = bcbSgs;
         this.blsCpi = blsCpi;
         this.b3Cotahist = b3Cotahist;
         this.importToken = importToken == null ? "" : importToken.trim();
+    }
+
+    @GetMapping("/runs")
+    public List<ImportRunResponse> getRecentRuns(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @RequestParam(defaultValue = "25") int limit) {
+        authorize(providedToken);
+        int pageSize = Math.max(1, Math.min(limit, 100));
+        return importRuns.findAllByOrderByStartedAtDesc(
+                PageRequest.of(0, pageSize, Sort.by(Sort.Direction.DESC, "startedAt")))
+                .stream()
+                .map(ImportRunResponse::from)
+                .toList();
     }
 
     @PostMapping("/tesouro-direto")
@@ -89,6 +113,19 @@ public class MarketDataImportController {
         }
         try (var input = file.getInputStream()) {
             return ResponseEntity.ok(b3Cotahist.importFile(input, file.getOriginalFilename(), "manual-api"));
+        }
+    }
+
+    public record ImportRunResponse(
+            UUID id, String providerCode, String importType, String status,
+            Instant startedAt, Instant finishedAt, long recordsReceived,
+            long recordsInserted, long recordsUpdated, long recordsSkipped,
+            long recordsFailed, String errorSummary) {
+        static ImportRunResponse from(MarketDataImportRun run) {
+            return new ImportRunResponse(run.getId(), run.getProviderCode(), run.getImportType(),
+                    run.getStatus(), run.getStartedAt(), run.getFinishedAt(),
+                    run.getRecordsReceived(), run.getRecordsInserted(), run.getRecordsUpdated(),
+                    run.getRecordsSkipped(), run.getRecordsFailed(), run.getErrorSummary());
         }
     }
 

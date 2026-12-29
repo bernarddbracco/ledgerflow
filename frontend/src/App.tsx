@@ -34,11 +34,13 @@ import {
   ShieldCheck,
   LogOut,
   BriefcaseBusiness,
+  Database,
   UserRound,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
+import MarketDataImportCenter from './components/MarketDataImportCenter'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -104,6 +106,7 @@ type Section =
   | 'Accounts'
   | 'Transfers'
   | 'Portfolios'
+  | 'Market Data'
   | 'Transactions'
   | 'Settings'
 
@@ -998,6 +1001,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Accounts', icon: <Wallet size={19} /> },
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
     { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
+    { label: 'Market Data', icon: <Database size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
   ]
 
@@ -1006,6 +1010,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Accounts: 'Manage accounts registered in LedgerFlow.',
     Transfers: 'Move funds securely between accounts.',
     Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
+    'Market Data': 'Import official market data and review provider execution history.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
   }
@@ -1542,6 +1547,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
       case 'Portfolios':
         return <PortfolioWorkspace apiBaseUrl={API_BASE_URL} onSuccess={setSuccessMessage} />
+
+      case 'Market Data':
+        return <MarketDataImportCenter />
 
       case 'Transactions':
         return renderTransactions()
