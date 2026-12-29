@@ -36,7 +36,7 @@ public class AssistantController {
         User owner = currentUserService.getAuthenticatedUser(principal);
         String context = contextService.buildContext(owner.getId(), request.portfolioId());
         return new AssistantChatResponse(
-                assistantService.answer(request.message(), context),
+                assistantService.answer(request.message(), context, request.history()),
                 Instant.now());
     }
 }
