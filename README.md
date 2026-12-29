@@ -1,12 +1,12 @@
 # LedgerFlow
 
-**Open-Source Investment Portfolio Management Platform for Individual Investors**
+**Open-Source Investment Portfolio Management Platform for Individual and Institutional Use Cases**
 
-LedgerFlow is an open-source financial technology project focused on helping individual investors organize investments, manage portfolio transactions, track positions and cash balances, monitor market prices, and understand portfolio performance.
+LedgerFlow is an open-source financial technology project for organizing investment portfolios, recording financial operations, tracking positions and cash balances, integrating market data, and analyzing portfolio performance. Its domain is designed to support individual investors as well as institutional investment workflows as the platform evolves.
 
-Built with Java, Spring Boot, React, and PostgreSQL, LedgerFlow combines financial domain modeling with modern software engineering practices, emphasizing accounting accuracy, transaction integrity, data consistency, security, and reliable event-driven processing.
+Built with Java 25, Spring Boot 4, React, TypeScript, PostgreSQL, and Apache Kafka, LedgerFlow emphasizes financial correctness, accounting integrity, auditability, security, reliable event-driven processing, and clear domain boundaries.
 
-The product is focused on Brazilian individual investors (CPF), not institutional asset management or B2B workflows.
+The current implementation provides owner-scoped investor and portfolio workflows. Broader institutional capabilities—such as organization administration, delegated access, and role-based operational workflows—remain part of the product evolution and are not represented as completed features.
 
 > **Disclaimer:** LedgerFlow is an educational and open-source project. It does not execute real financial transactions, custody assets, or provide investment advice. Do not use it with real financial data or credentials.
 
@@ -158,15 +158,27 @@ For these events, Outbox publication and corresponding consumer processing were 
 
 Retry and Dead Letter Topic configuration are implemented. This does not mean every possible failure and recovery scenario has been tested in production.
 
+### In Review / Implementation Under Validation
+
+**Market Data Integration Service — PR #79**
+- Separate Java 25 / Spring Boot 4 service with its own PostgreSQL persistence and event-driven integration with the Core.
+- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U.
+- B3 COTAHIST ingestion through authenticated upload of authorized TXT/ZIP files; no automated B3 scraping or assumed public download endpoint.
+- Provider-specific normalization, instrument identification, import execution tracking, idempotent persistence, and delivery of normalized market data to the Core.
+- The service remains under review until CI, deployment health, real-provider ingestion, Kafka delivery, and Core projections are verified end to end.
+
 ### Planned — Next Development Phases
 
-1. **Market Data Integration Service:** isolate external provider integrations, ingestion workflows, normalization, import execution tracking, retries, and incremental synchronization.
-2. **Microservices evolution:** extract bounded contexts incrementally when operationally justified, beginning with Market Data Integration.
-3. **Portfolio Analytics / Valuation Service:** eventually isolate historical position snapshots, daily/monthly/annual/ITD returns, performance calculations, and analytical workloads from the Core transactional database.
-4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
-5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
+1. **Generic Import Center:** introduce a reusable ZIP/file import workflow, beginning with B3 COTAHIST. Detect file layouts using signatures and metadata, route each format to a dedicated parser/adapter, validate records and financial totals before persistence, support idempotent re-imports, and reject inconsistent batches without partial writes.
+2. **Institution and custodian adapters:** extend the import pipeline to broker, bank, fund administrator, and custodian statements. Keep each institution/layout isolated behind adapters; provide an import preview, reconciliation results, audit history, and human confirmation for ambiguous classifications. Do not silently convert suggestions into accounting entries.
+3. **Portfolio operations and positions:** continue the investment lifecycle from transaction capture through cash settlement, position projections, corporate actions, and historical snapshots, preserving the existing FIFO and cash-ledger invariants.
+4. **Portfolio analytics:** add daily/monthly/annual/ITD performance, benchmark comparisons, returns, volatility, drawdown, allocation, concentration, and risk indicators using deterministic domain calculations.
+5. **Spring AI portfolio intelligence:** integrate Spring AI for natural-language portfolio questions, explanations of performance and risk, contextual insights, and report drafting. AI will interpret trusted results produced by the Java financial engine; it will not be the source of financial calculations or authoritative ledger data.
+6. **Cloud deployment with Google Cloud:** deploy a service to Cloud Run with scale-to-zero, controlled instance limits, Secret Manager, Artifact Registry, and budget alerts. Start with the Market Data service after its review and validation; keep the Core deployment unchanged until migration is justified.
+7. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, operational needs, and data boundaries justify the added distributed-system complexity.
+8. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, Swaps, and richer institutional workflows.
 
-OpenAPI / Swagger documentation and load/performance testing remain cross-cutting engineering improvements.
+**Cross-cutting engineering work:** OpenAPI / Swagger documentation, load and performance testing, security hardening, contract testing, and operational runbooks. These items remain planned until implemented and verified.
 
 ## Architecture
 
@@ -326,11 +338,12 @@ Before extracting a service, the project must establish clear domain ownership, 
 ### Infrastructure and Deployment
 - Docker
 - Docker Compose
-- Render — backend hosting
+- Render — current Core backend hosting
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
 - GitHub Actions — CI/CD
 - GitHub — source control
+- Google Cloud Platform (planned): Cloud Run, Artifact Registry, Secret Manager, and budget monitoring for a staged cloud deployment
 
 ### Observability
 - OpenTelemetry — distributed tracing and OTLP export.
