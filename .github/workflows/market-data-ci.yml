@@ -16,6 +16,7 @@ on:
       - "market-data-service/**"
       - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
+      - ".github/workflows/market-data-cloud-run.yml"
   workflow_dispatch:
 
 permissions:
