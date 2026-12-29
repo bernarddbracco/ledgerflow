@@ -11,26 +11,12 @@ services:
     autoDeployTrigger: checksPass
     healthCheckPath: /actuator/health/liveness
     envVars:
-      - key: MARKET_DATA_DB_HOST
-        fromDatabase:
-          name: ledgerflow-market-data-test
-          property: host
-      - key: MARKET_DATA_DB_PORT
-        fromDatabase:
-          name: ledgerflow-market-data-test
-          property: port
-      - key: MARKET_DATA_DB_NAME
-        fromDatabase:
-          name: ledgerflow-market-data-test
-          property: database
+      - key: MARKET_DATA_DB_URL
+        sync: false
       - key: MARKET_DATA_DB_USERNAME
-        fromDatabase:
-          name: ledgerflow-market-data-test
-          property: user
+        value: neondb_owner
       - key: MARKET_DATA_DB_PASSWORD
-        fromDatabase:
-          name: ledgerflow-market-data-test
-          property: password
+        sync: false
       - key: KAFKA_BOOTSTRAP_SERVERS
         fromService:
           name: ledgerflow
