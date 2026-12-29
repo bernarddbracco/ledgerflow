@@ -114,6 +114,7 @@ ANBIMA is not currently an active provider integration. It remains a future inte
 **Frontend, testing, and delivery**
 - Responsive React and TypeScript frontend.
 - Financial dashboard, account management, transfers, and transaction history.
+- Authenticated Market Data Import Center with Tesouro Direto, CVM, BCB SGS, BLS CPI-U, authorized B3 COTAHIST TXT/ZIP upload, and recent import execution history. The UI calls the Core API; the Core forwards requests server-side and keeps the Market Data import token out of the browser.
 - JUnit and Testcontainers unit and integration tests.
 - GitHub Actions CI validates the Core backend with Java 25, runs frontend tests with Node.js 24, and creates a production frontend build.
 - After both Core and frontend CI jobs pass on `main`, GitHub Actions builds and deploys the frontend to Cloudflare Workers.
@@ -510,7 +511,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 
 ### Market Data Import API
 
-Manual import endpoints are protected by the X-Market-Data-Import-Token header. The token must be configured in the Market Data runtime.
+Market Data manual import endpoints and import history are protected by the X-Market-Data-Import-Token header. The browser must not call these endpoints directly. The authenticated Core proxy injects the token server-side and exposes session-protected routes under `/api/market-data/imports`.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -520,6 +521,9 @@ Manual import endpoints are protected by the X-Market-Data-Import-Token header. 
 | POST | /api/imports/bcb-sgs/history | Import BCB SGS history |
 | POST | /api/imports/bls-cpi | Import BLS CPI observations |
 | POST | /api/imports/b3-cotahist | Upload an authorized COTAHIST TXT or ZIP file (multipart field: file) |
+| GET | /api/imports/runs | Retrieve recent import executions (limit 1–100) |
+
+The Core proxy exposes `GET /api/market-data/imports/runs` and `POST /api/market-data/imports/{provider}` to authenticated sessions. The POST route accepts multipart form data; for `b3-cotahist`, the file field is `file`. The Core service requires `MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` environment variables.
 
 ## Roadmap
 
@@ -766,6 +770,7 @@ The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render
 | Frontend | Cloudflare Workers | Deployed |
 | LedgerFlow Core | Render | Deployed |
 | Market Data microservice | Google Cloud Run | Deployed to staging; liveness check passed |
+| Market Data Import Center UI | Cloudflare Workers | Implemented in this branch; deploys after merge; Core environment variables required |
 | Market Data fallback | Render | Temporary staging retained until end-to-end validation |
 | PostgreSQL | Neon | Separate data ownership for Core and Market Data |
 | Messaging | Shared Kafka cluster | Configured through service environment |
