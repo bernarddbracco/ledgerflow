@@ -160,8 +160,8 @@ Retry and Dead Letter Topic configuration are implemented. This does not mean ev
 
 ### Planned — Next Development Phases
 
-1. **Market Data Integration Service:** the independent Spring Boot module, PostgreSQL/Liquibase foundation, initial provider/instrument/price/import persistence model, and transactional Outbox/Kafka publishing scaffold are present in `main`. Provider adapters, authenticated import APIs, complete import workflows, and end-to-end Core projections remain in progress on PR #79 and are not part of the current `main` deployment.
-2. **Microservices evolution:** continue the incremental extraction of bounded contexts. Market Data has an initial independent service foundation; production-ready provider ingestion, independent operational ownership, and verified Core integration remain outstanding.
+1. **Market Data Integration Service:** isolate external provider integrations, ingestion workflows, normalization, import execution tracking, retries, and incremental synchronization.
+2. **Microservices evolution:** extract bounded contexts incrementally when operationally justified, beginning with Market Data Integration.
 3. **Portfolio Analytics / Valuation Service:** eventually isolate historical position snapshots, daily/monthly/annual/ITD returns, performance calculations, and analytical workloads from the Core transactional database.
 4. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
 5. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
@@ -170,9 +170,9 @@ OpenAPI / Swagger documentation and load/performance testing remain cross-cuttin
 
 ## Architecture
 
-### Current Architecture — Core Modular Monolith + Market Data Service Foundation
+### Current Architecture — Modular Monolith
 
-LedgerFlow Core remains a modular monolith: its business domains are organized within one backend application and share the Core PostgreSQL database. The repository also contains an independently buildable Market Data Spring Boot service foundation under `market-data-service/`, with its own datasource, Liquibase schema, initial provider/price/import persistence model, and transactional Outbox/Kafka publishing scaffold. The provider adapters and complete ingestion workflows are not yet part of `main`; see PR #79 for the in-progress implementation.
+LedgerFlow currently follows a modular monolithic architecture. Business domains are organized within one backend application and share a PostgreSQL database.
 
 ```text
                  React + TypeScript
@@ -261,7 +261,7 @@ Microservices are a long-term architectural direction, not the current deploymen
 
 The project will first strengthen its modular monolith and extract services only when there is a clear technical or operational justification.
 
-**Market Data Integration Service is the first service extraction in progress.** An initial independent Spring Boot service foundation is present in `main`; provider adapters and production ingestion workflows remain under development. Its intended responsibility is limited to external-provider integration and ingestion, including:
+**Market Data Integration Service is the first planned extraction.** Its responsibility is limited to external-provider integration and ingestion, including:
 
 - Integrations with CVM, B3 (subject to licensing and data availability), Tesouro Direto, ANBIMA, Banco Central do Brasil, and authorized economic-indicator providers.
 - Manual and scheduled imports, with a shared execution workflow.
@@ -576,8 +576,7 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 
 ### Phase 7 — Market Data Integrations
-- [x] Create the independent Market Data Spring Boot service foundation, initial provider/instrument/price/import persistence model, Liquibase schema, and transactional Outbox/Kafka publishing scaffold.
-- [ ] Implement production provider adapters, authenticated import APIs, execution tracking, and end-to-end Core projection flows.
+- [ ] Design and implement the Market Data Integration Service boundary and provider registry.
 - [ ] CVM integration.
 - [ ] B3 integration, subject to licensing and data availability.
 - [ ] Banco Central do Brasil integration.
@@ -596,10 +595,9 @@ Transfers use database transactions, pessimistic locking, stable account-locking
 - [ ] API and batch contracts between Market Data Integration and the Core.
 
 ### Phase 8 — Microservices Evolution
-- [x] Establish the initial independently buildable Market Data service module and separate database boundary.
-- [x] Define the initial Market Data-to-Core ownership boundary and Outbox event envelope scaffold.
-- [ ] Complete production provider ingestion and validate versioned cross-service event contracts end to end.
-- [ ] Complete the Market Data Integration Service extraction for external-provider ingestion only.
+- [ ] Define bounded contexts and service boundaries.
+- [ ] Document domain event contracts and schema versioning.
+- [ ] Extract the Market Data Integration Service for external-provider ingestion only.
 - [ ] Establish independent data ownership.
 - [ ] Implement service-level Outbox and Inbox patterns.
 - [ ] Establish asynchronous communication through Kafka.
@@ -708,50 +706,15 @@ npm run build
 
 ## Deployment
 
-The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. LedgerFlow Core remains hosted on Render. The independent Market Data service foundation is targeted for a separate staging deployment on Google Cloud Run; this staging deployment does not replace Core or make the provider integrations in PR #79 part of `main`.
+The GitHub Actions workflow runs backend tests and the frontend production build for pushes and pull requests. For pushes to `main`, the frontend deployment job runs only after both checks pass. The backend is hosted separately on Render.
 
 | Component | Platform |
 |---|---|
 | Frontend | Cloudflare Workers |
-| LedgerFlow Core API | Render |
-| Core and Market Data PostgreSQL | Neon PostgreSQL (separate databases) |
-| Market Data staging | Google Cloud Run (project `ledgerflow-platform`, region `southamerica-east1`) |
-| Container images | Google Artifact Registry (`ledgerflow` repository) |
+| Backend | Render |
+| Database | Neon PostgreSQL |
 | CI/CD | GitHub Actions |
 | Source Code | GitHub |
-
-### Google Cloud staging infrastructure
-
-The following Google Cloud identity and deployment foundation has been configured for the Market Data staging deployment:
-
-- **Project:** `ledgerflow-platform` (project number `881765401322`).
-- **Region:** `southamerica-east1`.
-- **Cloud Run staging service:** `ledgerflow-market-data-staging`.
-- **Artifact Registry:** repository `ledgerflow` in `southamerica-east1`.
-- **Workload Identity Federation:** pool `github-actions`, provider `github`; GitHub Actions authenticates using OIDC, without a long-lived service-account key.
-- **Deployment service account:** `ledgerflow-github-deployer@ledgerflow-platform.iam.gserviceaccount.com`.
-- **Runtime service account:** `ledgerflow-market-data-runtime@ledgerflow-platform.iam.gserviceaccount.com`.
-- **Secret Manager:** runtime access is granted to the eight application secrets listed below. Secret values are not stored in GitHub variables or source control.
-
-GitHub repository Actions variables used by the deployment workflow:
-
-- `GCP_DEPLOY_SERVICE_ACCOUNT`
-- `GCP_WORKLOAD_IDENTITY_PROVIDER`
-- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`
-- `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`
-
-Secret Manager secret names referenced by the Cloud Run service:
-
-- `market-data-db-url`
-- `market-data-db-password`
-- `market-data-import-token`
-- `kafka-bootstrap-servers`
-- `kafka-security-protocol`
-- `kafka-sasl-mechanism`
-- `kafka-sasl-jaas-config`
-- `grafana-cloud-otlp-authorization`
-
-The deployment workflow is manually triggered from GitHub Actions and targets the staging service only. It builds `market-data-service/Dockerfile`, pushes an immutable commit-tagged image to Artifact Registry, deploys Cloud Run, and checks the Actuator liveness endpoint. The current `main` service is a foundation build; provider-specific import endpoints and ingestion adapters are not claimed as deployed. Never commit secret values, service-account keys, database passwords, Kafka credentials, or Grafana authorization tokens.
 
 ## Engineering Principles
 
