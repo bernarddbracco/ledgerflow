@@ -95,6 +95,9 @@ spring:
 
 app:
   market-data:
+    # Server-side proxy to the independently deployed Market Data service.
+    base-url: ${MARKET_DATA_BASE_URL:}
+    import-token: ${MARKET_DATA_IMPORT_TOKEN:}
     cvm:
       enabled: ${MARKET_DATA_CVM_ENABLED:false}
       catalog-enabled: ${MARKET_DATA_CVM_CATALOG_ENABLED:false}
