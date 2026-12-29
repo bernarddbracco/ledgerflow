@@ -1,0 +1,109 @@
+name: Deploy Market Data to Cloud Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: "Confirm deployment to the temporary Cloud Run staging service"
+        required: true
+        type: choice
+        options:
+          - deploy-staging
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: market-data-cloud-run-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy Market Data staging
+    if: github.ref == 'refs/heads/feat/market-data-provider-imports'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ledgerflow-platform
+      GCP_REGION: southamerica-east1
+      GCP_ARTIFACT_REPOSITORY: ledgerflow
+      GCP_SERVICE: ledgerflow-market-data-staging
+      GCP_RUNTIME_SERVICE_ACCOUNT: ledgerflow-market-data-runtime@ledgerflow-platform.iam.gserviceaccount.com
+    steps:
+      - name: Validate deployment configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          OTLP_TRACES_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT }}
+          OTLP_METRICS_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "Missing GitHub variable GCP_WORKLOAD_IDENTITY_PROVIDER"; exit 1; }
+          test -n "$DEPLOY_SERVICE_ACCOUNT" || { echo "Missing GitHub variable GCP_DEPLOY_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$OTLP_TRACES_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"; exit 1; }
+          test -n "$OTLP_METRICS_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"; exit 1; }
+
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push container image
+        run: |
+          set -euo pipefail
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/ledgerflow-market-data:${GITHUB_SHA}"
+          docker build --pull --file market-data-service/Dockerfile --tag "$IMAGE" market-data-service
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy staging service to Cloud Run
+        env:
+          OTLP_TRACES_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT }}
+          OTLP_METRICS_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --platform managed \
+            --image "$IMAGE" \
+            --port 8080 \
+            --use-http2 \
+            --allow-unauthenticated \
+            --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --min 0 \
+            --max 2 \
+            --cpu 1 \
+            --memory 1Gi \
+            --concurrency 4 \
+            --timeout 3600 \
+            --set-env-vars "SERVER_HTTP2_ENABLED=true,MARKET_DATA_DB_USERNAME=neondb_owner,MARKET_DATA_KAFKA_ENABLED=true,MARKET_DATA_SCHEDULING_ENABLED=false,MARKET_DATA_CVM_ENABLED=true,MARKET_DATA_BCB_ENABLED=true,MARKET_DATA_TREASURY_DIRECT_ENABLED=true,MARKET_DATA_BLS_CPI_ENABLED=true,MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false,KAFKA_SECURITY_PROTOCOL=SASL_SSL,KAFKA_SASL_MECHANISM=PLAIN,KAFKA_MARKET_DATA_TOPIC=ledgerflow.domain-events,OTEL_SERVICE_NAME=ledgerflow-market-data,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTLP_TRACES_ENDPOINT},OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTLP_METRICS_ENDPOINT},TRACING_SAMPLING_PROBABILITY=0.1" \
+            --set-secrets "MARKET_DATA_DB_URL=market-data-db-url:latest,MARKET_DATA_DB_PASSWORD=market-data-db-password:latest,MARKET_DATA_IMPORT_TOKEN=market-data-import-token:latest,KAFKA_BOOTSTRAP_SERVERS=kafka-bootstrap-servers:latest,KAFKA_SASL_JAAS_CONFIG=kafka-sasl-jaas-config:latest,GRAFANA_CLOUD_OTLP_AUTHORIZATION=grafana-cloud-otlp-authorization:latest"
+
+      - name: Verify Cloud Run liveness endpoint
+        run: |
+          set -euo pipefail
+          SERVICE_URL="$(gcloud run services describe "$GCP_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='value(status.url)')"
+          echo "Cloud Run URL: $SERVICE_URL"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$SERVICE_URL/actuator/health/liveness"; then
+              echo
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Cloud Run liveness check did not become healthy"
+          exit 1
