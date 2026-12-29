@@ -88,10 +88,10 @@ public class MarketDataImportProxyController {
                 MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
                 parts.add("file", file.getResource());
                 request.contentType(MediaType.MULTIPART_FORM_DATA);
-                return ResponseEntity.ok(request.body(parts).retrieve().body(JsonNode.class));
+                return ResponseEntity.ok(request.body(parts).retrieve().body(Object.class));
             }
 
-            return ResponseEntity.ok(request.retrieve().body(JsonNode.class));
+            return ResponseEntity.ok(request.retrieve().body(Object.class));
         } catch (RestClientResponseException exception) {
             return upstreamError(exception);
         } catch (ResourceAccessException exception) {
