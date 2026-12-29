@@ -260,7 +260,7 @@ public class AssistantContextService {
                 BigDecimal change = observations.get(0).value().subtract(observations.get(1).value());
                 context.append("Deterministic change between the two latest ").append(entry.getKey())
                         .append(" observations: ").append(change.setScale(4, RoundingMode.HALF_UP).toPlainString())
-                        .append(" ").append(observations.get(0).unit()).append(".\\n");
+                        .append(" ").append(observations.get(0).unit()).append(".\n");
             }
         }
 
