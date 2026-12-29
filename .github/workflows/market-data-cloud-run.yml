@@ -44,6 +44,9 @@ jobs:
           test -n "$OTLP_TRACES_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"; exit 1; }
           test -n "$OTLP_METRICS_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"; exit 1; }
 
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Check out source
         uses: actions/checkout@v4
         with:
