@@ -6,12 +6,14 @@ on:
       - main
     paths:
       - "market-data-service/**"
+      - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
   pull_request:
     branches:
       - main
     paths:
       - "market-data-service/**"
+      - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
   workflow_dispatch:
 
@@ -43,9 +45,9 @@ jobs:
           cache: maven
           cache-dependency-path: market-data-service/pom.xml
 
-      - name: Verify service and integration tests
+      - name: Verify service, PostgreSQL integration tests and live public-provider smoke tests
         working-directory: market-data-service
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress verify -Dmarketdata.live=true
 
       - name: Build container image
         run: docker build --tag ledgerflow-market-data:ci --file market-data-service/Dockerfile market-data-service

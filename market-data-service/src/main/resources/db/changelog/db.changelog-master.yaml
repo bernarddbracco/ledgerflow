@@ -26,3 +26,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261228-004-enable-b3-cotahist
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261228-004-enable-b3-cotahist.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false

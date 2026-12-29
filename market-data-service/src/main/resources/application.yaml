@@ -1,12 +1,18 @@
 server:
   port: ${PORT:8080}
+  http2:
+    enabled: ${SERVER_HTTP2_ENABLED:false}
   forward-headers-strategy: framework
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
   application:
     name: ${OTEL_SERVICE_NAME:ledgerflow-market-data}
   datasource:
-    url: ${MARKET_DATA_DB_URL:jdbc:postgresql://localhost:5432/ledgerflow_market_data}
+    url: ${MARKET_DATA_DB_URL:jdbc:postgresql://${MARKET_DATA_DB_HOST:localhost}:${MARKET_DATA_DB_PORT:5432}/${MARKET_DATA_DB_NAME:ledgerflow_market_data}}
     username: ${MARKET_DATA_DB_USERNAME:ledgerflow_market_data}
     password: ${MARKET_DATA_DB_PASSWORD:ledgerflow_market_data_dev}
     driver-class-name: org.postgresql.Driver
@@ -20,6 +26,8 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
       properties:
         enable.idempotence: true
@@ -90,4 +98,30 @@ app:
     topic: ${KAFKA_MARKET_DATA_TOPIC:ledgerflow.domain-events}
     enabled: ${MARKET_DATA_KAFKA_ENABLED:false}
   imports:
-    scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:false}
+    scheduling-enabled: ${MARKET_DATA_SCHEDULING_ENABLED:true}
+  market-data:
+    import-token: ${MARKET_DATA_IMPORT_TOKEN:}
+    cvm:
+      metadata-url: ${MARKET_DATA_CVM_METADATA_URL:https://dados.cvm.gov.br/api/3/action/package_show?id=fi-doc-inf_diario}
+      enabled: ${MARKET_DATA_CVM_ENABLED:true}
+      cron: ${MARKET_DATA_CVM_CRON:0 15 9 * * MON-SAT}
+    bcb-sgs:
+      base-url: ${MARKET_DATA_BCB_SGS_BASE_URL:https://www3.bcb.gov.br/sgspub/rest/odata}
+      series-code-field: ${MARKET_DATA_BCB_SERIES_CODE_FIELD:CodigoSerie}
+      reference-date-field: ${MARKET_DATA_BCB_REFERENCE_DATE_FIELD:Data}
+      value-field: ${MARKET_DATA_BCB_VALUE_FIELD:Valor}
+      page-size: ${MARKET_DATA_BCB_PAGE_SIZE:1000}
+      enabled: ${MARKET_DATA_BCB_ENABLED:true}
+      cron: ${MARKET_DATA_BCB_CRON:0 30 9 * * MON-FRI}
+    bls-cpi:
+      endpoint: ${MARKET_DATA_BLS_CPI_ENDPOINT:https://api.bls.gov/publicAPI/v1/timeseries/data/}
+      enabled: ${MARKET_DATA_BLS_CPI_ENABLED:true}
+      cron: ${MARKET_DATA_BLS_CPI_CRON:0 0 13 * * MON-FRI}
+    treasury-direct:
+      metadata-url: ${MARKET_DATA_TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
+      enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:true}
+      cron: ${MARKET_DATA_TREASURY_DIRECT_CRON:0 0 9 * * MON-FRI}
+    b3-cotahist:
+      file-enabled: ${MARKET_DATA_B3_COTAHIST_FILE_ENABLED:false}
+      file-path: ${MARKET_DATA_B3_COTAHIST_FILE_PATH:}
+      cron: ${MARKET_DATA_B3_COTAHIST_CRON:0 30 19 * * MON-FRI}
