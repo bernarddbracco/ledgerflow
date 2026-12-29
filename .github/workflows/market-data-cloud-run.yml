@@ -79,22 +79,22 @@ jobs:
           OTLP_METRICS_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT }}
         run: |
           set -euo pipefail
-          gcloud run deploy "$GCP_SERVICE" \\
-            --project "$GCP_PROJECT_ID" \\
-            --region "$GCP_REGION" \\
-            --platform managed \\
-            --image "$IMAGE" \\
-            --port 8080 \\
-            --use-http2 \\
-            --allow-unauthenticated \\
-            --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \\
-            --min 0 \\
-            --max 2 \\
-            --cpu 1 \\
-            --memory 1Gi \\
-            --concurrency 4 \\
-            --timeout 3600 \\
-            --set-env-vars "SERVER_HTTP2_ENABLED=true,MARKET_DATA_DB_USERNAME=neondb_owner,MARKET_DATA_KAFKA_ENABLED=true,MARKET_DATA_SCHEDULING_ENABLED=false,MARKET_DATA_CVM_ENABLED=true,MARKET_DATA_BCB_ENABLED=true,MARKET_DATA_TREASURY_DIRECT_ENABLED=true,MARKET_DATA_BLS_CPI_ENABLED=true,MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false,KAFKA_MARKET_DATA_TOPIC=ledgerflow.domain-events,OTEL_SERVICE_NAME=ledgerflow-market-data,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTLP_TRACES_ENDPOINT},OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTLP_METRICS_ENDPOINT},TRACING_SAMPLING_PROBABILITY=0.1" \\
+          gcloud run deploy "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --platform managed \
+            --image "$IMAGE" \
+            --port 8080 \
+            --use-http2 \
+            --allow-unauthenticated \
+            --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --min 0 \
+            --max 2 \
+            --cpu 1 \
+            --memory 1Gi \
+            --concurrency 4 \
+            --timeout 3600 \
+            --set-env-vars "SERVER_HTTP2_ENABLED=true,MARKET_DATA_DB_USERNAME=neondb_owner,MARKET_DATA_KAFKA_ENABLED=true,MARKET_DATA_SCHEDULING_ENABLED=false,MARKET_DATA_CVM_ENABLED=true,MARKET_DATA_BCB_ENABLED=true,MARKET_DATA_TREASURY_DIRECT_ENABLED=true,MARKET_DATA_BLS_CPI_ENABLED=true,MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false,KAFKA_MARKET_DATA_TOPIC=ledgerflow.domain-events,OTEL_SERVICE_NAME=ledgerflow-market-data,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTLP_TRACES_ENDPOINT},OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTLP_METRICS_ENDPOINT},TRACING_SAMPLING_PROBABILITY=0.1" \
             --set-secrets "MARKET_DATA_DB_URL=market-data-db-url:latest,MARKET_DATA_DB_PASSWORD=market-data-db-password:latest,MARKET_DATA_IMPORT_TOKEN=market-data-import-token:latest,KAFKA_BOOTSTRAP_SERVERS=kafka-bootstrap-servers:latest,KAFKA_SECURITY_PROTOCOL=kafka-security-protocol:latest,KAFKA_SASL_MECHANISM=kafka-sasl-mechanism:latest,KAFKA_SASL_JAAS_CONFIG=kafka-sasl-jaas-config:latest,GRAFANA_CLOUD_OTLP_AUTHORIZATION=grafana-cloud-otlp-authorization:latest"
 
       - name: Verify Cloud Run liveness endpoint
