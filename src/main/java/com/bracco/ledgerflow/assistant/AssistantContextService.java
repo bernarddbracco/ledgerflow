@@ -74,22 +74,22 @@ public class AssistantContextService {
 
         List<ExposureRow> rows = jdbcTemplate.query("""
                 SELECT instrument.asset_class,
-                       position.currency,
+                       pp.currency,
                        COALESCE(NULLIF(BTRIM(instrument.issuer), ''), 'Not informed') AS issuer,
-                       SUM(position.market_value) AS market_value,
-                       SUM(position.cost_basis) AS cost_basis,
+                       SUM(pp.market_value) AS market_value,
+                       SUM(pp.cost_basis) AS cost_basis,
                        COUNT(*) AS position_count,
-                       COUNT(*) FILTER (WHERE position.market_value IS NULL) AS unpriced_count,
-                       MAX(position.price_at) AS latest_price_at
-                FROM public.portfolio_positions position
+                       COUNT(*) FILTER (WHERE pp.market_value IS NULL) AS unpriced_count,
+                       MAX(pp.price_at) AS latest_price_at
+                FROM public.portfolio_positions pp
                 JOIN public.portfolios portfolio ON portfolio.id = position.portfolio_id
                 JOIN public.investment_instruments instrument ON instrument.id = position.instrument_id
                 WHERE portfolio.id = ?
                   AND portfolio.owner_id = ?
-                  AND position.quantity <> 0
-                GROUP BY instrument.asset_class, position.currency,
+                  AND pp.quantity <> 0
+                GROUP BY instrument.asset_class, pp.currency,
                          COALESCE(NULLIF(BTRIM(instrument.issuer), ''), 'Not informed')
-                ORDER BY position.currency, instrument.asset_class, issuer
+                ORDER BY pp.currency, instrument.asset_class, issuer
                 """, (rs, row) -> mapExposure(rs), portfolio.getId(), ownerId);
 
         if (rows.isEmpty()) {
@@ -122,7 +122,7 @@ public class AssistantContextService {
                     .append(money(entry.getValue())).append(".\n");
         }
         for (Map.Entry<String, BigDecimal> entry : costBasisByCurrency.entrySet()) {
-            context.append("Remaining cost basis (").append(entry.getKey()).append("): ")
+            context.append("Core recorded cost basis / short proceeds (").append(entry.getKey()).append("): ")
                     .append(money(entry.getValue())).append(". This is not market value.\n");
         }
         for (Map.Entry<String, java.time.Instant> entry : latestPriceAtByCurrency.entrySet()) {
