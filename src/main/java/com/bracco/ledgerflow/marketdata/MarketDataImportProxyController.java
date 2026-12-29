@@ -1,8 +1,5 @@
 package com.bracco.ledgerflow.marketdata;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -28,18 +25,15 @@ public class MarketDataImportProxyController {
     private static final String TOKEN_HEADER = "X-Market-Data-Import-Token";
 
     private final RestClient restClient;
-    private final ObjectMapper objectMapper;
     private final String importToken;
     private final boolean configured;
 
     public MarketDataImportProxyController(
             RestClient.Builder restClientBuilder,
-            ObjectMapper objectMapper,
             @Value("${app.market-data.base-url:}") String baseUrl,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.restClient = baseUrl == null || baseUrl.isBlank()
                 ? null : restClientBuilder.baseUrl(baseUrl.trim()).build();
-        this.objectMapper = objectMapper;
         this.importToken = importToken == null ? "" : importToken.trim();
         this.configured = this.restClient != null && !this.importToken.isBlank();
     }
@@ -49,11 +43,11 @@ public class MarketDataImportProxyController {
         if (!configured) return notConfigured();
         int safeLimit = Math.max(1, Math.min(limit, 100));
         try {
-            JsonNode response = restClient.get()
+            Object response = restClient.get()
                     .uri("/api/imports/runs?limit={limit}", safeLimit)
                     .header(TOKEN_HEADER, importToken)
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(Object.class);
             return ResponseEntity.ok(response);
         } catch (RestClientResponseException exception) {
             return upstreamError(exception);
@@ -116,12 +110,9 @@ public class MarketDataImportProxyController {
     }
 
     private ResponseEntity<?> upstreamError(RestClientResponseException exception) {
-        try {
-            return ResponseEntity.status(exception.getStatusCode())
-                    .body(objectMapper.readTree(exception.getResponseBodyAsByteArray()));
-        } catch (IOException ignored) {
-            return ResponseEntity.status(exception.getStatusCode())
-                    .body(Map.of("message", "Market Data service rejected the request."));
-        }
+        String body = exception.getResponseBodyAsString();
+        return ResponseEntity.status(exception.getStatusCode())
+                .body(Map.of("message", body == null || body.isBlank()
+                        ? "Market Data service rejected the request." : body));
     }
 }
