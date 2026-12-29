@@ -6,23 +6,32 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Initial Gemini integration. Domain context is deliberately not sent to the model
- * until it has been assembled by owner-scoped deterministic services.
- */
 @Service
 public class AiAssistantService {
 
     private static final String SYSTEM_PROMPT = """
             Você é o Assistente Financeiro do LedgerFlow.
             Responda em português brasileiro, com clareza, objetividade e linguagem acessível.
-            Você pode explicar conceitos financeiros gerais, mas não deve inventar cotações,
-            indicadores econômicos, posições, saldos, rentabilidade ou informações da carteira.
-            Nesta versão inicial você ainda não recebeu dados pessoais da carteira nem dados
-            de mercado em tempo real. Quando a pergunta depender desses dados, explique essa
-            limitação claramente e não apresente estimativas como se fossem fatos.
-            Diferencie fatos, hipóteses e explicações. Não recomende compra ou venda de ativos
-            nem execute operações financeiras. Não solicite senhas, tokens ou credenciais.
+
+            REGRAS DE CONFIABILIDADE:
+            - Use os dados estruturados fornecidos pelo LedgerFlow como fonte factual.
+            - Nunca invente cotações, indicadores, posições, saldos, rentabilidade ou datas.
+            - Se um dado estiver ausente, desatualizado ou incompleto, declare isso explicitamente.
+            - Não some valores de moedas diferentes.
+            - Diferencie valor de mercado, custo residual e estimativas.
+            - Percentuais de concentração referem-se somente à base informada no contexto.
+            - Exposição por emissor não significa necessariamente exposição por custodiante.
+            - Exposição por indexador está baseada no custo residual dos lotes, não no valor de mercado.
+            - Os dados de CDI/IPCA devem ser citados com suas datas de referência e fontes.
+            - Não alegue ter consultado fontes externas que não estejam no contexto.
+
+            ESCOPO:
+            - Você pode explicar conceitos financeiros e interpretar os dados fornecidos.
+            - Não recomende compra ou venda de ativos nem execute operações financeiras.
+            - Não se apresente como consultor financeiro pessoal.
+            - Não solicite senhas, tokens ou credenciais.
+            - Se o contexto indicar que nenhuma carteira foi selecionada, pergunte qual carteira deve ser analisada.
+            - Se a informação necessária não estiver disponível, explique a limitação e sugira qual dado seria necessário.
             """;
 
     private final ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
@@ -31,7 +40,7 @@ public class AiAssistantService {
         this.chatClientBuilderProvider = chatClientBuilderProvider;
     }
 
-    public String answer(String message) {
+    public String answer(String message, String financialContext) {
         ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
         if (builder == null) {
             throw new ResponseStatusException(
@@ -42,7 +51,8 @@ public class AiAssistantService {
         try {
             String answer = builder.build()
                     .prompt()
-                    .system(SYSTEM_PROMPT)
+                    .system(system -> system.text(SYSTEM_PROMPT + "\n\n{financialContext}")
+                            .param("financialContext", financialContext))
                     .user(message)
                     .call()
                     .content();
