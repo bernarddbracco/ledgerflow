@@ -47,10 +47,20 @@ jobs:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Check out the exact commit validated by CI
+      - name: Check out main history containing the CI-validated commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: main
+          fetch-depth: 0
+
+      - name: Check out and verify the exact commit validated by CI
+        run: |
+          set -euo pipefail
+          git checkout --detach "$DEPLOY_SHA"
+          CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+          echo "CI-validated SHA: $DEPLOY_SHA"
+          echo "Checked-out SHA:  $CHECKED_OUT_SHA"
+          test "$CHECKED_OUT_SHA" = "$DEPLOY_SHA"
 
       - name: Authenticate to Google Cloud using Workload Identity Federation
         uses: google-github-actions/auth@v3
