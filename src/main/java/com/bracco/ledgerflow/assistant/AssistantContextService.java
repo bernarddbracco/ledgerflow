@@ -82,8 +82,8 @@ public class AssistantContextService {
                        COUNT(*) FILTER (WHERE pp.market_value IS NULL) AS unpriced_count,
                        MAX(pp.price_at) AS latest_price_at
                 FROM public.portfolio_positions pp
-                JOIN public.portfolios portfolio ON portfolio.id = position.portfolio_id
-                JOIN public.investment_instruments instrument ON instrument.id = position.instrument_id
+                JOIN public.portfolios portfolio ON portfolio.id = pp.portfolio_id
+                JOIN public.investment_instruments instrument ON instrument.id = pp.instrument_id
                 WHERE portfolio.id = ?
                   AND portfolio.owner_id = ?
                   AND pp.quantity <> 0
