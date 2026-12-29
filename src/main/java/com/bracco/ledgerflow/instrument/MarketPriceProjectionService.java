@@ -5,12 +5,18 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 @Service
 public class MarketPriceProjectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
     private final PortfolioPositionRepository positionRepository;
@@ -36,19 +42,56 @@ public class MarketPriceProjectionService {
         Instant effectiveAt = Instant.parse(requiredText(data, "effectiveAt"));
         Instant eventAt = Instant.parse(requiredText(event, "occurredAt"));
 
-        InvestmentInstrument instrument = instrumentRepository.findById(instrumentId)
-                .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+        InvestmentInstrument instrument;
+        if (data.has("marketDataInstrumentId")) {
+            Optional<InvestmentInstrument> mapped = resolveMarketDataInstrument(data);
+            if (mapped.isEmpty()) {
+                log.debug("Ignoring market price event for provider instrument not yet onboarded in Core: {}:{}",
+                        data.path("providerCode").asString("unknown"),
+                        data.path("providerIdentifier").asString("unknown"));
+                return;
+            }
+            instrument = mapped.get();
+        } else {
+            instrument = instrumentRepository.findById(instrumentId)
+                    .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+        }
         if (!instrument.getCurrency().equals(currency)) {
             throw new IllegalStateException("Market price currency does not match the instrument currency");
         }
 
-        var positions = positionRepository.findAllByInstrumentIdForUpdate(instrumentId);
+        var positions = positionRepository.findAllByInstrumentIdForUpdate(instrument.getId());
         for (PortfolioPosition position : positions) {
             position.updateMarketPrice(price, currency, effectiveAt, eventId, eventAt);
         }
         if (!positions.isEmpty()) {
             positionRepository.saveAllAndFlush(positions);
         }
+    }
+
+    private Optional<InvestmentInstrument> resolveMarketDataInstrument(JsonNode data) {
+        String providerCode = requiredText(data, "providerCode");
+        String providerIdentifier = requiredText(data, "providerIdentifier");
+        String normalizedCode = switch (providerCode) {
+            case "CVM" -> "cvm-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            case "TESOURO_DIRETO" -> "td-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            case "B3_COTAHIST" -> providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            default -> requiredText(data, "canonicalKey").replace(':', '-').toLowerCase(Locale.ROOT);
+        };
+        Optional<InvestmentInstrument> mapped = instrumentRepository.findByNormalizedCode(normalizedCode);
+        if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
+            mapped = instrumentRepository.findByNormalizedCode("b3-" + normalizedCode);
+        }
+        if (mapped.isPresent() && "B3_COTAHIST".equals(providerCode)) {
+            String providerIsin = data.path("isin").asString("");
+            String coreIsin = mapped.get().getIsin();
+            if (providerIsin.isBlank() || coreIsin == null || !coreIsin.equalsIgnoreCase(providerIsin)) {
+                log.debug("Ignoring B3 market price with missing or mismatched ISIN: ticker={}, providerIsin={}",
+                        providerIdentifier, providerIsin);
+                return Optional.empty();
+            }
+        }
+        return mapped;
     }
 
     private String requiredText(JsonNode node, String field) {

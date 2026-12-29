@@ -1,0 +1,270 @@
+package com.bracco.ledgerflow.instrument;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.bracco.ledgerflow.portfolio.Portfolio;
+import com.bracco.ledgerflow.portfolio.PortfolioPosition;
+import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.user.UserRepository;
+import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
+
+@Testcontainers
+@SpringBootTest(properties = {
+        "app.kafka.enabled=false",
+        "app.kafka.consumer.enabled=false",
+        "app.outbox.publisher.enabled=false",
+        "spring.liquibase.enabled=true",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "management.otlp.metrics.export.enabled=false"
+})
+@Transactional
+class MarketPriceProjectionIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+
+    @Autowired private UserRepository users;
+    @Autowired private PortfolioRepository portfolios;
+    @Autowired private PortfolioPositionRepository positions;
+    @Autowired private InstrumentService instruments;
+    @Autowired private MarketPriceProjectionService projection;
+    @Autowired private EconomicIndicatorProjectionService indicatorProjection;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+
+
+    @Test
+    void projectsAndCorrectsOfficialEconomicIndicatorObservationsIdempotently() throws Exception {
+        var first = json.readTree("""
+                {"data":{
+                  "canonicalCode":"BR:BCB:IPCA_MONTHLY",
+                  "indicatorName":"Índice nacional de preços ao consumidor-amplo (IPCA)",
+                  "providerCode":"BCB_SGS",
+                  "sourceRecordKey":"433|2026-11-01",
+                  "referenceDate":"2026-11-01",
+                  "value":"0.36",
+                  "unit":"% a.m.",
+                  "observedAt":"2026-12-28T18:00:00Z"
+                }}
+                """);
+        var correction = json.readTree("""
+                {"data":{
+                  "canonicalCode":"BR:BCB:IPCA_MONTHLY",
+                  "indicatorName":"Índice nacional de preços ao consumidor-amplo (IPCA)",
+                  "providerCode":"BCB_SGS",
+                  "sourceRecordKey":"433|2026-11-01",
+                  "referenceDate":"2026-11-01",
+                  "value":"0.37",
+                  "unit":"% a.m.",
+                  "observedAt":"2026-12-28T18:10:00Z"
+                }}
+                """);
+
+        indicatorProjection.applyMarketIndicatorObservationUpdated(first);
+        indicatorProjection.applyMarketIndicatorObservationUpdated(correction);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from market_data_indicator_observations where provider_code = 'BCB_SGS'",
+                Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select value from market_data_indicator_observations where source_record_key = '433|2026-11-01'",
+                BigDecimal.class)).isEqualByComparingTo("0.37");
+    }
+
+    @Test
+    void ignoresProviderPricesForInstrumentsNotYetOnboardedInCore() throws Exception {
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:UNMAPPED1",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Not onboarded in Core",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "UNMAPPED1",
+                    "identifierType": "TICKER",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject("select count(*) from portfolio_positions", Long.class)).isZero();
+    }
+
+    @Test
+    void mapsB3TickerToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
+        User user = users.saveAndFlush(new User("B3 Market Data Projection", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("B3 Projection", "b3-projection-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("30"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:PETR4",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Petrobras PN (PETR4)",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "PETR4",
+                    "isin": "BRPETRACNPR6",
+                    "identifierType": "TICKER",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("42.50000000");
+        assertThat(jdbc.queryForObject(
+                "select market_value from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("425.00000000");
+    }
+
+    @Test
+    void ignoresB3PriceWhenTickerMatchesButIsinDoesNot() throws Exception {
+        User user = users.saveAndFlush(new User("B3 ISIN Validation", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("30"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:PETR4",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Different security reusing PETR4",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "PETR4",
+                    "isin": "BR0000000000",
+                    "identifierType": "TICKER",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isNull();
+    }
+
+    @Test
+    void mapsTesouroProviderIdentifierToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
+        User user = users.saveAndFlush(new User("Market Data Projection", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "TD-IPCA-20350101", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", LocalDate.of(2035, 1, 1));
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("1000"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:TESOURO_DIRETO:IPCA:20350101",
+                    "instrumentType": "FIXED_INCOME",
+                    "instrumentName": "Tesouro IPCA+ 2035",
+                    "providerCode": "TESOURO_DIRETO",
+                    "providerIdentifier": "IPCA:20350101",
+                    "identifierType": "TITLE_MATURITY",
+                    "price": "101.2500000000",
+                    "currency": "BRL",
+                    "priceType": "MARK_TO_MARKET",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("101.25000000");
+        assertThat(jdbc.queryForObject(
+                "select market_value from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("1012.50000000");
+    }
+}

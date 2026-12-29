@@ -1,14 +1,13 @@
 name: Deploy Market Data to Cloud Run
 
 on:
-  workflow_dispatch:
-    inputs:
-      deploy_staging:
-        description: "Confirm deployment to the temporary Cloud Run staging service"
-        required: true
-        type: choice
-        options:
-          - deploy-staging
+  workflow_run:
+    workflows:
+      - Market Data Service CI
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -21,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy Market Data staging
-    if: github.ref == 'refs/heads/main'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -30,6 +29,7 @@ jobs:
       GCP_ARTIFACT_REPOSITORY: ledgerflow
       GCP_SERVICE: ledgerflow-market-data-staging
       GCP_RUNTIME_SERVICE_ACCOUNT: ledgerflow-market-data-runtime@ledgerflow-platform.iam.gserviceaccount.com
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Validate deployment configuration
         env:
@@ -47,10 +47,10 @@ jobs:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Check out source
+      - name: Check out the exact commit validated by CI
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Authenticate to Google Cloud using Workload Identity Federation
         uses: google-github-actions/auth@v3
@@ -68,7 +68,7 @@ jobs:
       - name: Build and push container image
         run: |
           set -euo pipefail
-          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/ledgerflow-market-data:${GITHUB_SHA}"
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/ledgerflow-market-data:${DEPLOY_SHA}"
           docker build --pull --file market-data-service/Dockerfile --tag "$IMAGE" market-data-service
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
@@ -85,6 +85,7 @@ jobs:
             --platform managed \
             --image "$IMAGE" \
             --port 8080 \
+            --use-http2 \
             --allow-unauthenticated \
             --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \
             --min 0 \
@@ -93,8 +94,8 @@ jobs:
             --memory 1Gi \
             --concurrency 4 \
             --timeout 3600 \
-            --set-env-vars "MARKET_DATA_DB_USERNAME=neondb_owner,MARKET_DATA_KAFKA_ENABLED=true,OTEL_SERVICE_NAME=ledgerflow-market-data,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTLP_TRACES_ENDPOINT},OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTLP_METRICS_ENDPOINT},TRACING_SAMPLING_PROBABILITY=0.1" \
-            --set-secrets "MARKET_DATA_DB_URL=market-data-db-url:latest,MARKET_DATA_DB_PASSWORD=market-data-db-password:latest,KAFKA_BOOTSTRAP_SERVERS=kafka-bootstrap-servers:latest,KAFKA_SECURITY_PROTOCOL=kafka-security-protocol:latest,KAFKA_SASL_MECHANISM=kafka-sasl-mechanism:latest,KAFKA_SASL_JAAS_CONFIG=kafka-sasl-jaas-config:latest,GRAFANA_CLOUD_OTLP_AUTHORIZATION=grafana-cloud-otlp-authorization:latest"
+            --set-env-vars "SERVER_HTTP2_ENABLED=true,MARKET_DATA_DB_USERNAME=neondb_owner,MARKET_DATA_KAFKA_ENABLED=true,MARKET_DATA_SCHEDULING_ENABLED=false,MARKET_DATA_CVM_ENABLED=true,MARKET_DATA_BCB_ENABLED=true,MARKET_DATA_TREASURY_DIRECT_ENABLED=true,MARKET_DATA_BLS_CPI_ENABLED=true,MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false,KAFKA_MARKET_DATA_TOPIC=ledgerflow.domain-events,OTEL_SERVICE_NAME=ledgerflow-market-data,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${OTLP_TRACES_ENDPOINT},OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=${OTLP_METRICS_ENDPOINT},TRACING_SAMPLING_PROBABILITY=0.1" \
+            --set-secrets "MARKET_DATA_DB_URL=market-data-db-url:latest,MARKET_DATA_DB_PASSWORD=market-data-db-password:latest,MARKET_DATA_IMPORT_TOKEN=market-data-import-token:latest,KAFKA_BOOTSTRAP_SERVERS=kafka-bootstrap-servers:latest,KAFKA_SECURITY_PROTOCOL=kafka-security-protocol:latest,KAFKA_SASL_MECHANISM=kafka-sasl-mechanism:latest,KAFKA_SASL_JAAS_CONFIG=kafka-sasl-jaas-config:latest,GRAFANA_CLOUD_OTLP_AUTHORIZATION=grafana-cloud-otlp-authorization:latest"
 
       - name: Verify Cloud Run liveness endpoint
         run: |

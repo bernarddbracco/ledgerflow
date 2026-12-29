@@ -8,6 +8,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
+import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,16 +21,19 @@ public class DomainEventKafkaConsumer {
     private final ProcessedDomainEventService processedEventService;
     private final InvestmentPositionProjectionService positionProjectionService;
     private final MarketPriceProjectionService marketPriceProjectionService;
+    private final EconomicIndicatorProjectionService economicIndicatorProjectionService;
 
     public DomainEventKafkaConsumer(
             JsonMapper jsonMapper,
             ProcessedDomainEventService processedEventService,
             InvestmentPositionProjectionService positionProjectionService,
-            MarketPriceProjectionService marketPriceProjectionService) {
+            MarketPriceProjectionService marketPriceProjectionService,
+            EconomicIndicatorProjectionService economicIndicatorProjectionService) {
         this.jsonMapper = jsonMapper;
         this.processedEventService = processedEventService;
         this.positionProjectionService = positionProjectionService;
         this.marketPriceProjectionService = marketPriceProjectionService;
+        this.economicIndicatorProjectionService = economicIndicatorProjectionService;
     }
 
     @KafkaListener(
@@ -58,6 +62,14 @@ public class DomainEventKafkaConsumer {
                     aggregateId,
                     payload,
                     () -> marketPriceProjectionService.applyMarketPriceUpdated(event)
+            );
+        } else if ("market.indicator.observation.updated".equals(eventType)) {
+            firstDelivery = processedEventService.processIfNew(
+                    eventId,
+                    eventType,
+                    aggregateId,
+                    payload,
+                    () -> economicIndicatorProjectionService.applyMarketIndicatorObservationUpdated(event)
             );
         } else {
             firstDelivery = processedEventService.recordIfNew(

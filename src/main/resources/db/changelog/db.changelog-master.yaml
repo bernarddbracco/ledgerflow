@@ -460,3 +460,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261228-040-market-data-economic-indicator-projection
+      author: ledgerflow
+      comment: Persist raw official economic indicator observations projected from the Market Data service.
+      changes:
+        - sqlFile:
+            path: sql/20261228-040-market-data-economic-indicator-projection.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
