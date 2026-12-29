@@ -623,7 +623,7 @@ Manual import endpoints are protected by the X-Market-Data-Import-Token header. 
 - [x] Implement provider normalization, import execution tracking, idempotent persistence, and Market Data Outbox publication.
 - [x] Implement Core-side Kafka consumption and local price/indicator projections for verified event flows.
 - [x] Create the GCP project and the `ledgerflow` Artifact Registry repository in `southamerica-east1`.
-- [x] Add a manual GitHub Actions workflow for Cloud Run staging deployment using Workload Identity Federation.
+- [x] Add automatic GitHub Actions deployment to Cloud Run after successful Market Data CI on `main`, using Workload Identity Federation.
 - [x] Configure the GCP Workload Identity Pool/provider and IAM bindings for dedicated deployer and runtime service accounts.
 - [x] Create the required Secret Manager secrets and grant the runtime service account access.
 - [ ] Deploy the Market Data service to Cloud Run and validate health, Neon connectivity, Kafka delivery, and Core projections.
@@ -645,7 +645,7 @@ B3 COTAHIST ingestion is based on files obtained through authorized means. Autom
 - [x] Implement asynchronous communication through the shared Kafka topic.
 - [x] Implement service-level Market Data Outbox and Core Inbox/idempotent consumers.
 - [x] Create a dedicated Market Data CI workflow.
-- [x] Add a manual Cloud Run staging deployment workflow to the repository.
+- [x] Add automatic Cloud Run staging deployment after successful Market Data CI on `main`.
 - [x] Complete GCP Workload Identity Federation, IAM bindings, dedicated service accounts, and Secret Manager runtime access.
 - [ ] Complete the first Cloud Run deployment and validate runtime configuration and service health.
 - [ ] Establish and validate the production release strategy for Cloud Run.
@@ -759,7 +759,7 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only. The repository includes a manual GitHub Actions workflow to build and deploy Market Data to Cloud Run using Workload Identity Federation. The GCP project, Artifact Registry, Workload Identity Federation, IAM bindings, dedicated service accounts, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The first successful Cloud Run deployment and end-to-end runtime validation are still pending.
+The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only. The repository includes an automatic GitHub Actions deployment that builds and deploys Market Data to Cloud Run after the Market Data Service CI workflow completes successfully on `main`, using Workload Identity Federation. The GCP project, Artifact Registry, Workload Identity Federation, IAM bindings, dedicated service accounts, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The first successful Cloud Run deployment and end-to-end runtime validation are still pending.
 
 | Component | Platform | Status |
 |---|---|---|
@@ -785,7 +785,7 @@ The following staging infrastructure has been configured in Google Cloud:
 - **Secret Manager:** the runtime service account has access to the eight configured secrets: `market-data-db-url`, `market-data-db-password`, `market-data-import-token`, `kafka-bootstrap-servers`, `kafka-security-protocol`, `kafka-sasl-mechanism`, `kafka-sasl-jaas-config`, and `grafana-cloud-otlp-authorization`.
 - **GitHub Actions repository variables:** `GCP_DEPLOY_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`.
 
-The manual workflow currently on `main` deploys the foundation version of Market Data, not the provider-adapter implementation in this PR. Its first run failed during checkout because this repository uses Git's SHA-256 object format and the workflow had not initialized the runner accordingly; no Google Cloud authentication or deployment was attempted. The `main` workflow has been corrected to initialize SHA-256 before checkout. This PR also updates the Cloud Run workflow so that, after merge, it targets `main`, initializes SHA-256 before checkout, and deploys the integrated service with the import-token secret and provider runtime configuration. Never commit secret values or service-account keys.
+Before this PR is merged, the workflow on `main` still uses the earlier manual deployment configuration. This PR changes the Cloud Run workflow to trigger automatically only after the `Market Data Service CI` workflow succeeds on `main`. The deployment checks out the exact commit validated by that CI run, initializes Git's SHA-256 object format before checkout, builds and pushes the image, and deploys the integrated service with the import-token secret, HTTP/2, and provider runtime configuration. A failed or cancelled CI run does not trigger deployment. Never commit secret values or service-account keys.
 
 The Market Data service must be validated on Cloud Run with its dedicated Neon database and shared Kafka connection before the temporary Render staging service is retired. Do not keep the temporary staging service running longer than necessary because it consumes Render free-tier runtime.
 
