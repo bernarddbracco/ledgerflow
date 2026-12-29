@@ -1,12 +1,12 @@
 # LedgerFlow
 
-**Open-source investment portfolio management platform for individual investors**
+**Open-source investment portfolio management platform for individual investors, designed to evolve toward institutional workflows**
 
-LedgerFlow is an open-source financial technology project focused on helping individual investors organize investments, manage portfolio transactions, track positions and cash balances, monitor market prices, and understand portfolio performance.
+LedgerFlow is an open-source financial technology project for organizing investment portfolios, recording financial operations, tracking positions and cash balances, integrating market data, and analyzing portfolio performance. Its domain is designed to support individual investors as well as institutional investment workflows as the platform evolves.
 
-Built with Java 25, Spring Boot 4, React, TypeScript, PostgreSQL, and Apache Kafka, LedgerFlow combines financial domain modeling with modern software engineering practices, emphasizing accounting accuracy, transaction integrity, data consistency, security, and reliable event-driven processing.
+Built with Java 25, Spring Boot 4, React, TypeScript, PostgreSQL, and Apache Kafka, LedgerFlow emphasizes financial correctness, accounting integrity, auditability, security, reliable event-driven processing, and clear domain boundaries.
 
-The product is focused on Brazilian individual investors (CPF), not institutional asset management or B2B workflows.
+The current implementation provides owner-scoped investor and portfolio workflows. Broader institutional capabilities—such as organization administration, delegated access, and role-based operational workflows—remain part of the product evolution and are not represented as completed features.
 
 > **Disclaimer:** LedgerFlow is an educational and open-source project. It does not execute real financial transactions, custody assets, or provide investment advice. Do not use it with real financial data or credentials.
 
@@ -167,17 +167,28 @@ The following event flows have been verified in the Core event-driven architectu
 
 Outbox publication and corresponding consumer processing have been confirmed for these flows. The Market Data service also implements its own Outbox publisher for the shared domain-events topic. End-to-end verification from the final Market Data runtime through Kafka to Core projections remains part of the deployment validation checklist.
 
+### In Review / Implementation Under Validation
+
+**Market Data Integration Service — PR #79**
+- Separate Java 25 / Spring Boot 4 service with its own PostgreSQL persistence and event-driven integration with the Core.
+- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U.
+- B3 COTAHIST ingestion through authenticated upload of authorized TXT/ZIP files; no automated B3 scraping or assumed public download endpoint.
+- Provider-specific normalization, instrument identification, import execution tracking, idempotent persistence, and delivery of normalized market data to the Core.
+- The service remains under review until CI, deployment health, real-provider ingestion, Kafka delivery, and Core projections are verified end to end.
+
 ### Planned — Next Development Phases
 
-1. **GCP deployment:** deploy the Market Data microservice to Google Cloud Run, connect it to its dedicated Neon PostgreSQL database, and validate publication to the shared Kafka cluster. The temporary Render deployment is for staging only and is not the target production platform for Market Data.
-2. **End-to-end market-data validation:** verify provider imports, Market Data persistence, Kafka delivery, and Core price/indicator projections in the target runtime.
-3. **Generic file-import center:** extend the current B3 COTAHIST file-import foundation into a reusable import center for ZIP files and institution-specific portfolio, position, and transaction statements.
-4. **Portfolio Analytics / Valuation Service:** evaluate a separate service for historical position snapshots, returns, performance calculations, and analytical workloads.
-5. **Portfolio experience:** richer dashboards, performance analytics, and reporting.
-6. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, and Swaps.
-7. **Financial data protection:** application-level AES-256 encryption for sensitive portfolio and financial data, with secure key management.
+The next development cycle prioritizes completing the Market Data service and its cloud deployment before introducing AI-assisted portfolio analysis.
 
-OpenAPI / Swagger documentation, load/performance testing, and further resilience testing remain cross-cutting engineering improvements.
+1. **Market Data and Import Center:** complete end-to-end validation of provider ingestion; establish a reusable file-import pipeline beginning with authorized ZIP/COTAHIST files; prepare institution-specific adapters for bank, brokerage, and fund-administrator statements; add reconciliation, retries, and incremental synchronization.
+2. **GCP foundation and operations:** complete Workload Identity Federation, least-privilege IAM, runtime service accounts, Secret Manager, Cloud Run deployment, budget alerts, and authenticated scheduling. The repository already contains a manual Cloud Run staging workflow and targets the existing Artifact Registry repository. Merging this PR does not itself provision GCP IAM, secrets, or deploy the service; the first deployment remains subject to those setup and validation steps. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
+3. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, and operational needs justify it. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
+4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
+5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
+6. **Advanced financial features:** fixed-income yield curves, accrued interest, mark-to-curve valuation, FX conversion, additional asset classes, and Swaps.
+7. **Financial data protection:** implement application-level AES-256-GCM encryption for selected sensitive fields, envelope encryption with managed keys, key rotation, access policies, and auditability. Validate effects on search, indexing, reporting, and database-level exposure before enabling real financial data.
+
+**Cross-cutting engineering work:** OpenAPI / Swagger documentation, load and performance testing, contract testing, infrastructure as code, operational runbooks, security hardening, and cost governance remain planned until implemented and verified.
 
 ## Architecture
 
@@ -238,7 +249,7 @@ The intended deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target production platform. The GCP Cloud Run deployment is still pending and must be validated before the temporary Render staging service is retired.
+The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target production platform. The repository now includes a manual Cloud Run staging deployment workflow and targets the existing GCP Artifact Registry repository. GCP Workload Identity Federation, IAM bindings, runtime secrets, Cloud Run service creation, and end-to-end deployment validation remain outstanding; the temporary Render staging service must not be retired before those checks pass.
 
 ### Event-Driven Processing
 
@@ -333,11 +344,13 @@ Before extracting additional services, the project must establish clear domain o
 ### Infrastructure and Deployment
 - Docker and Docker Compose
 - Render — Core backend hosting
-- Google Cloud Run — target runtime for the Market Data microservice; deployment pending
+- Google Cloud Run — target runtime for the Market Data microservice
+- Google Artifact Registry — existing container image repository in `southamerica-east1`
+- Google Secret Manager — target runtime secret storage; secret resources and access policies still need configuration
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
 - Apache Kafka — asynchronous service communication
-- GitHub Actions — CI
+- GitHub Actions — CI/CD, including a manual Cloud Run staging deployment workflow
 - GitHub — source control
 
 ### Observability
@@ -603,25 +616,28 @@ Manual import endpoints are protected by the X-Market-Data-Import-Token header. 
 - [ ] Establish long-term sampling, retention, and telemetry-cost policies.
 - [ ] Validate Market Data telemetry export from its GCP runtime.
 
-### Phase 7 — Market Data Integrations
-- [x] Create an independent Market Data Spring Boot service and dedicated PostgreSQL persistence.
-- [x] Implement provider registry, external instrument identifiers, price and indicator observations, and import-run tracking.
-- [x] Implement CVM fund-data adapter and parsers.
-- [x] Implement Tesouro Direto data adapter and parser.
-- [x] Implement Banco Central do Brasil SGS adapter for configured economic indicator series.
-- [x] Implement BLS CPI-U adapter.
-- [x] Implement authenticated manual import endpoints.
-- [x] Implement B3 COTAHIST authorized TXT/ZIP upload and fixed-width parser.
-- [x] Add import provenance, audit history, and idempotent import handling.
-- [x] Add Market Data Outbox publisher to the shared Kafka topic.
-- [x] Add live public-provider smoke tests and PostgreSQL integration tests to Market Data CI.
-- [ ] Deploy Market Data to Google Cloud Run.
-- [ ] Validate Cloud Run connectivity to the dedicated Neon database and successful Liquibase startup.
-- [ ] Validate scheduled/manual provider imports in the target runtime.
-- [ ] Verify end-to-end Kafka publication and Core projection updates from GCP.
-- [ ] Add ANBIMA integration, subject to authorized access, licensing, and data availability.
-- [ ] Expand supported instruments, historical datasets, source prioritization, and correction workflows.
-- [ ] Add provider-level operational dashboards, alerting, and recovery runbooks.
+### Phase 7 — Market Data, Import Center, and GCP
+- [x] Define the separate Market Data service boundary and its independent PostgreSQL ownership.
+- [x] Implement provider adapters for CVM, Tesouro Direto, BCB SGS (CDI/IPCA), and BLS CPI-U.
+- [x] Implement authorized B3 COTAHIST TXT/ZIP upload and parsing.
+- [x] Implement provider normalization, import execution tracking, idempotent persistence, and Market Data Outbox publication.
+- [x] Implement Core-side Kafka consumption and local price/indicator projections for verified event flows.
+- [x] Create the GCP project and the `ledgerflow` Artifact Registry repository in `southamerica-east1`.
+- [x] Add a manual GitHub Actions workflow for Cloud Run staging deployment using Workload Identity Federation.
+- [ ] Configure the GCP Workload Identity Pool/provider, IAM bindings, and dedicated runtime/deployer service accounts.
+- [ ] Create Secret Manager secrets and grant least-privilege runtime access.
+- [ ] Deploy the Market Data service to Cloud Run and validate health, Neon connectivity, Kafka delivery, and Core projections.
+- [ ] Configure billing budgets and alerts before sustained cloud usage.
+- [ ] Configure authenticated Cloud Scheduler triggers after validating single-execution and idempotency safeguards.
+- [x] Keep PostgreSQL on the dedicated Neon Market Data database initially.
+- [ ] Extend the B3 COTAHIST upload flow into a generic Import Center with file identification, preview, validation, persistence, and execution history.
+- [ ] Build institution-specific adapters for banks, brokerages, fund administrators, and custodians.
+- [ ] Add reconciliation workflows and all-or-nothing persistence for inconsistent imports.
+- [ ] Add country/market calendars and index-specific publication conventions.
+- [ ] Extend historical corrections, source prioritization, and incremental/versioned synchronization.
+- [ ] Evaluate ANBIMA integration when authorized access and a concrete requirement exist.
+
+B3 COTAHIST ingestion is based on files obtained through authorized means. Automated collection that conflicts with B3 access terms is out of scope.
 
 ### Phase 8 — Microservices Evolution
 - [x] Define Core and Market Data service boundaries.
@@ -629,8 +645,9 @@ Manual import endpoints are protected by the X-Market-Data-Import-Token header. 
 - [x] Implement asynchronous communication through the shared Kafka topic.
 - [x] Implement service-level Market Data Outbox and Core Inbox/idempotent consumers.
 - [x] Create a dedicated Market Data CI workflow.
-- [ ] Complete independent GCP deployment and runtime configuration for Market Data.
-- [ ] Establish deployment automation and release strategy for Cloud Run.
+- [x] Add a manual Cloud Run staging deployment workflow to the repository.
+- [ ] Complete GCP identity, IAM, secrets, runtime configuration, and first Cloud Run deployment.
+- [ ] Establish and validate the production release strategy for Cloud Run.
 - [ ] Add contract testing for cross-service event schemas.
 - [ ] Document eventual consistency, replay, and failure-recovery procedures.
 - [ ] Design and later evaluate Portfolio Analytics / Valuation Service extraction for historical snapshots, returns, performance, and analytical workloads.
@@ -741,13 +758,13 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only and must not be treated as the production destination.
+The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only. The repository includes a manual GitHub Actions workflow to build and deploy Market Data to Cloud Run using Workload Identity Federation. The GCP project and Artifact Registry repository are identified, but WIF/IAM bindings, runtime secrets, Cloud Run service creation, and first deployment still require setup and validation in Google Cloud.
 
 | Component | Platform | Status |
 |---|---|---|
 | Frontend | Cloudflare Workers | Deployed |
 | LedgerFlow Core | Render | Deployed |
-| Market Data microservice | Google Cloud Run | Target platform; deployment pending |
+| Market Data microservice | Google Cloud Run | Deployment workflow prepared; first deployment pending |
 | Market Data staging | Render | Temporary validation only |
 | PostgreSQL | Neon | Separate data ownership for Core and Market Data |
 | Messaging | Shared Kafka cluster | Configured through service environment |
