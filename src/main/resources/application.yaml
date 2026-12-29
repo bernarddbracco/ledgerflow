@@ -58,6 +58,10 @@ jdbc:
         enabled: true
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
   application:
     name: ledgerflow
   datasource:
