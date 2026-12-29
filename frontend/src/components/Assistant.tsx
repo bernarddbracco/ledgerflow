@@ -75,7 +75,11 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
       const response = await apiFetch(`${apiBaseUrl}/api/assistant/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: trimmed, portfolioId: portfolioId || null }),
+        body: JSON.stringify({
+          message: trimmed,
+          portfolioId: portfolioId || null,
+          history: messages.slice(-8).map(item => ({ role: item.role.toUpperCase(), content: item.content })),
+        }),
       })
 
       if (!response.ok) {
