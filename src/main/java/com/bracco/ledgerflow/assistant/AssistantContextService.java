@@ -44,6 +44,7 @@ public class AssistantContextService {
         StringBuilder context = new StringBuilder();
         context.append("DATA CONTEXT FROM LEDGERFLOW (read-only, owner-authorized).\n");
         context.append("Current date: ").append(LocalDate.now(MARKET_ZONE)).append(".\n");
+        context.append("DOCUMENT ANALYSIS: No financial statement or document text is attached or indexed for this request. Do not claim to have read any document.\\n");
 
         List<Portfolio> activePortfolios = portfolioRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId)
                 .stream()
