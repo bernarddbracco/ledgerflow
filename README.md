@@ -247,7 +247,7 @@ The current deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service has been deployed to Cloud Run staging in `southamerica-east1`; the deployment workflow and liveness probe succeeded on 2026-12-29. The separate Render Market Data service is retained temporarily as a fallback and must not be retired before Neon connectivity, real imports, Kafka delivery, and Core projections are verified.
+The Market Data service `ledgerflow-market-data-staging` has been deployed to Cloud Run staging in `southamerica-east1` at [https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app](https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app); the deployment workflow and liveness probe succeeded on 2026-12-29. The separate Render Market Data service is retained temporarily as a fallback and must not be retired before Neon connectivity, real imports, Kafka delivery, and Core projections are verified.
 
 ### Event-Driven Processing
 
@@ -763,7 +763,7 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and the independent Market Data microservice is deployed to Google Cloud Run staging. GitHub Actions automatically validates and deploys Market Data after its dedicated CI succeeds on `main`, using GitHub OIDC / Workload Identity Federation. The first Cloud Run deployment and liveness check succeeded on 2026-12-29. Full validation of Neon connectivity, provider imports, Kafka publication, and Core projections remains pending. The Market Data Import Center and its authenticated Core proxy are implemented in this feature branch and will become available in the frontend after merge and Core environment configuration.
+The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and the independent Market Data microservice is deployed to Google Cloud Run staging. GitHub Actions automatically validates and deploys Market Data after its dedicated CI succeeds on `main`, using GitHub OIDC / Workload Identity Federation. The first Cloud Run deployment and liveness check succeeded on 2026-12-29. The staging service URL is `https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app`. Full validation of Neon connectivity, provider imports, Kafka publication, and Core projections remains pending. The Market Data Import Center and its authenticated Core proxy are implemented in this feature branch and will become available in the frontend after merge and Core environment configuration.
 
 | Component | Platform | Status |
 |---|---|---|
@@ -818,7 +818,7 @@ All workflows are defined in `.github/workflows/`. The pipelines intentionally s
 
 ### Import Center configuration
 The frontend calls the Core API only. The Core server-side proxy forwards authenticated import requests to Market Data and injects the import token server-side; the token is never exposed to browser code. Before using the Import Center after merging this branch, configure these environment variables on the Core Render service:
-- `MARKET_DATA_BASE_URL`: the public base URL of the deployed Cloud Run Market Data service.
+- `MARKET_DATA_BASE_URL`: `https://ledgerflow-market-data-staging-qspwfy5gta-rj.a.run.app` (current Cloud Run staging service URL).
 - `MARKET_DATA_IMPORT_TOKEN`: the same token configured in Google Secret Manager for the Market Data runtime.
 
 The Market Data API remains independently protected by its dedicated import token. Never place the token in frontend variables, source code, or committed configuration.
