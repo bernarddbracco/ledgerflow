@@ -250,6 +250,20 @@ public class AssistantContextService {
                     .append(" | provider: ").append(row.providerCode())
                     .append(" | ingested at: ").append(row.observedAt()).append(".\n");
         }
+        Map<String, List<IndicatorRow>> byIndicator = new LinkedHashMap<>();
+        for (IndicatorRow row : rows) {
+            byIndicator.computeIfAbsent(row.canonicalCode(), ignored -> new java.util.ArrayList<>()).add(row);
+        }
+        for (Map.Entry<String, List<IndicatorRow>> entry : byIndicator.entrySet()) {
+            List<IndicatorRow> observations = entry.getValue();
+            if (observations.size() >= 2) {
+                BigDecimal change = observations.get(0).value().subtract(observations.get(1).value());
+                context.append("Deterministic change between the two latest ").append(entry.getKey())
+                        .append(" observations: ").append(change.setScale(4, RoundingMode.HALF_UP).toPlainString())
+                        .append(" ").append(observations.get(0).unit()).append(".\\n");
+            }
+        }
+
     }
 
     private ExposureRow mapExposure(ResultSet rs) throws SQLException {
