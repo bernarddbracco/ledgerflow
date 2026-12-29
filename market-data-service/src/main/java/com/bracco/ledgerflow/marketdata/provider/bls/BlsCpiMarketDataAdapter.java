@@ -86,7 +86,8 @@ public class BlsCpiMarketDataAdapter {
                 String valueText = item.path("value").asString("").trim();
                 // BLS may return a dash for a monthly observation that is not published yet.
                 // Ignore non-numeric values instead of failing the entire ten-year import.
-                // Accept ASCII decimal digits only. Java \\d can match Unicode digits that BigDecimal rejects.\n                if (!yearText.matches("[0-9]{4}") || !valueText.matches("-?[0-9]+(\\\\.[0-9]+)?")) continue;
+                // Accept ASCII decimal digits only. Java \\d can match Unicode digits that BigDecimal rejects.
+                if (!yearText.matches("[0-9]{4}") || !valueText.matches("-?[0-9]+(\\.[0-9]+)?")) continue;
                 int year = Integer.parseInt(yearText);
                 int month = Integer.parseInt(period.substring(1));
                 BigDecimal index = new BigDecimal(valueText);
