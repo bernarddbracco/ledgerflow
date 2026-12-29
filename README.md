@@ -174,7 +174,7 @@ Outbox publication and corresponding consumer processing have been confirmed for
 - Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS (including CDI and IPCA), and BLS CPI-U.
 - B3 COTAHIST ingestion through authenticated upload of authorized TXT/ZIP files; no automated B3 scraping or assumed public download endpoint.
 - Provider-specific normalization, instrument identification, import execution tracking, idempotent persistence, and delivery of normalized market data to the Core.
-- The service remains under review until CI, deployment health, real-provider ingestion, Kafka delivery, and Core projections are verified end to end.
+- The implementation is complete for the provider adapters and import flows. The latest Market Data CI run passed PostgreSQL integration tests, live smoke tests against CVM, BCB SGS, BLS CPI-U and Tesouro Direto, B3 TXT/ZIP fixture-import tests, and the Docker build. Cloud Run health, ingestion from the deployed runtime, Kafka delivery from that runtime, and resulting Core projections still require end-to-end validation.
 
 ### Planned — Next Development Phases
 
@@ -346,7 +346,7 @@ Before extracting additional services, the project must establish clear domain o
 - Render — Core backend hosting
 - Google Cloud Run — target runtime for the Market Data microservice
 - Google Artifact Registry — existing container image repository in `southamerica-east1`
-- Google Secret Manager — target runtime secret storage; secret resources and access policies still need configuration
+- Google Secret Manager — configured runtime secret storage for Market Data, with access granted to the dedicated runtime service account.
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
 - Apache Kafka — asynchronous service communication
@@ -759,7 +759,7 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only. The repository includes a manual GitHub Actions workflow to build and deploy Market Data to Cloud Run using Workload Identity Federation. The GCP project and Artifact Registry repository are identified, but WIF/IAM bindings, runtime secrets, Cloud Run service creation, and first deployment still require setup and validation in Google Cloud.
+The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Render. Market Data is a separate service whose target runtime is Google Cloud Run; its temporary Render deployment is staging only. The repository includes a manual GitHub Actions workflow to build and deploy Market Data to Cloud Run using Workload Identity Federation. The GCP project, Artifact Registry, Workload Identity Federation, IAM bindings, dedicated service accounts, GitHub Actions variables, Secret Manager secrets, and runtime secret access are configured. The first successful Cloud Run deployment and end-to-end runtime validation are still pending.
 
 | Component | Platform | Status |
 |---|---|---|
