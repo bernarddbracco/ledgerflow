@@ -96,6 +96,16 @@ spring:
               - profile
               - email
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+  ai:
+    # Keep the application bootable without a Gemini key; enable explicitly per environment.
+    model:
+      chat: ${SPRING_AI_MODEL_CHAT:none}
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: ${GEMINI_MODEL:gemini-2.5-flash}
+          temperature: ${GEMINI_TEMPERATURE:0.2}
 
 app:
   market-data:
