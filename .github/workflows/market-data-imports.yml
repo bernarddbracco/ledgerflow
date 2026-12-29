@@ -25,13 +25,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MARKET_DATA_BASE_URL: ${{ vars.MARKET_DATA_BASE_URL }}
+      MARKET_DATA_BASE_URL: ${{ secrets.MARKET_DATA_BASE_URL }}
       MARKET_DATA_IMPORT_TOKEN: ${{ secrets.MARKET_DATA_IMPORT_TOKEN }}
     steps:
       - name: Validate configuration
         run: |
           set -euo pipefail
-          test -n "$MARKET_DATA_BASE_URL" || { echo "Missing Actions variable MARKET_DATA_BASE_URL"; exit 1; }
+          test -n "$MARKET_DATA_BASE_URL" || { echo "Missing Actions secret MARKET_DATA_BASE_URL"; exit 1; }
           test -n "$MARKET_DATA_IMPORT_TOKEN" || { echo "Missing Actions secret MARKET_DATA_IMPORT_TOKEN"; exit 1; }
           echo "Market Data import endpoint configured."
 
@@ -39,30 +39,34 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 12 * * 1-5'
         run: |
           set -euo pipefail
+          BASE_URL="${MARKET_DATA_BASE_URL%/}"
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --retry-delay 20 --max-time 900 \
-            -X POST "$MARKET_DATA_BASE_URL/api/imports/tesouro-direto" \
+            -X POST "$BASE_URL/api/imports/tesouro-direto" \
             -H "X-Market-Data-Import-Token: $MARKET_DATA_IMPORT_TOKEN"
 
       - name: Import CVM
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '15 12 * * 1-6'
         run: |
           set -euo pipefail
+          BASE_URL="${MARKET_DATA_BASE_URL%/}"
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --retry-delay 20 --max-time 900 \
-            -X POST "$MARKET_DATA_BASE_URL/api/imports/cvm" \
+            -X POST "$BASE_URL/api/imports/cvm" \
             -H "X-Market-Data-Import-Token: $MARKET_DATA_IMPORT_TOKEN"
 
       - name: Import BCB SGS
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 12 * * 1-5'
         run: |
           set -euo pipefail
+          BASE_URL="${MARKET_DATA_BASE_URL%/}"
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --retry-delay 20 --max-time 900 \
-            -X POST "$MARKET_DATA_BASE_URL/api/imports/bcb-sgs?lookbackDays=90" \
+            -X POST "$BASE_URL/api/imports/bcb-sgs?lookbackDays=90" \
             -H "X-Market-Data-Import-Token: $MARKET_DATA_IMPORT_TOKEN"
 
       - name: Import BLS CPI-U
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 18 * * 1-5'
         run: |
           set -euo pipefail
+          BASE_URL="${MARKET_DATA_BASE_URL%/}"
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --retry-delay 20 --max-time 900 \
-            -X POST "$MARKET_DATA_BASE_URL/api/imports/bls-cpi" \
+            -X POST "$BASE_URL/api/imports/bls-cpi" \
             -H "X-Market-Data-Import-Token: $MARKET_DATA_IMPORT_TOKEN"
