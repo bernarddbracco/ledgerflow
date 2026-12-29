@@ -29,11 +29,10 @@ public class MarketDataImportProxyController {
     private final boolean configured;
 
     public MarketDataImportProxyController(
-            RestClient.Builder restClientBuilder,
             @Value("${app.market-data.base-url:}") String baseUrl,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.restClient = baseUrl == null || baseUrl.isBlank()
-                ? null : restClientBuilder.baseUrl(baseUrl.trim()).build();
+                ? null : RestClient.create(baseUrl.trim());
         this.importToken = importToken == null ? "" : importToken.trim();
         this.configured = this.restClient != null && !this.importToken.isBlank();
     }
