@@ -178,10 +178,10 @@ Outbox publication and corresponding consumer processing have been confirmed for
 
 ### Planned — Next Development Phases
 
-The next development cycle prioritizes completing the Market Data service and its cloud deployment before introducing AI-assisted portfolio analysis.
+The next development cycle prioritizes operational validation of the implemented Market Data integrations and the Cloud Run staging rollout before introducing AI-assisted portfolio analysis.
 
-1. **Market Data and Import Center:** complete end-to-end validation of provider ingestion; establish a reusable file-import pipeline beginning with authorized ZIP/COTAHIST files; prepare institution-specific adapters for bank, brokerage, and fund-administrator statements; add reconciliation, retries, and incremental synchronization.
-2. **GCP foundation and operations:** complete Workload Identity Federation, least-privilege IAM, runtime service accounts, Secret Manager, Cloud Run deployment, budget alerts, and authenticated scheduling. The repository already contains a manual Cloud Run staging workflow and targets the existing Artifact Registry repository. Merging this PR does not itself provision GCP IAM, secrets, or deploy the service; the first deployment remains subject to those setup and validation steps. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
+1. **Market Data and Import Center:** provider adapters for Tesouro Direto, CVM, BCB SGS (CDI/IPCA), BLS CPI-U, and authorized B3 COTAHIST file ingestion are implemented in this PR. Remaining work is end-to-end validation in the target runtime, plus the generic Import Center, institution-specific statement adapters, reconciliation, and incremental synchronization.
+2. **GCP foundation and operations:** the GCP project, Artifact Registry, Workload Identity Federation pool/provider, deployer/runtime service accounts, IAM access, GitHub Actions variables, Secret Manager secrets, and runtime secret access have been configured. The manual Cloud Run staging workflow is present on `main`; its first successful deployment and runtime validation are still pending. Billing budgets/alerts and authenticated scheduling remain planned. Keep PostgreSQL on Neon initially and do not migrate the Core or provision GKE/Cloud SQL prematurely.
 3. **Microservices evolution:** extract bounded contexts incrementally when domain ownership, independent scaling, and operational needs justify it. Preserve independent data ownership, versioned contracts, Outbox/Inbox reliability, and distributed observability.
 4. **Portfolio analytics:** build deterministic financial calculations for returns, benchmarks, volatility, drawdown, concentration, exposures, and historical performance.
 5. **Spring AI portfolio intelligence:** add natural-language portfolio questions, explanations, insights, and assisted reporting. Java domain services remain authoritative for financial calculations; AI interprets traceable, authorized results.
@@ -249,7 +249,7 @@ The intended deployment topology is:
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
 - **Observability:** OpenTelemetry, Grafana Cloud, and the local Collector/Jaeger/Prometheus/Grafana stack.
 
-The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target production platform. The repository now includes a manual Cloud Run staging deployment workflow and targets the existing GCP Artifact Registry repository. GCP Workload Identity Federation, IAM bindings, runtime secrets, Cloud Run service creation, and end-to-end deployment validation remain outstanding; the temporary Render staging service must not be retired before those checks pass.
+The Market Data service has been deployed temporarily to Render for staging and database/runtime validation. This is not its target platform. The GCP project, Artifact Registry repository, Workload Identity Federation pool/provider, deployer and runtime service accounts, IAM bindings, GitHub Actions variables, Secret Manager secrets, and runtime access to those secrets are configured. A manual Cloud Run staging workflow is available on `main`; its first successful deployment and runtime validation remain pending. The temporary Render staging service must not be retired before Cloud Run health, Neon connectivity, Kafka delivery, and Core projections are verified.
 
 ### Event-Driven Processing
 
@@ -624,8 +624,8 @@ Manual import endpoints are protected by the X-Market-Data-Import-Token header. 
 - [x] Implement Core-side Kafka consumption and local price/indicator projections for verified event flows.
 - [x] Create the GCP project and the `ledgerflow` Artifact Registry repository in `southamerica-east1`.
 - [x] Add a manual GitHub Actions workflow for Cloud Run staging deployment using Workload Identity Federation.
-- [ ] Configure the GCP Workload Identity Pool/provider, IAM bindings, and dedicated runtime/deployer service accounts.
-- [ ] Create Secret Manager secrets and grant least-privilege runtime access.
+- [x] Configure the GCP Workload Identity Pool/provider and IAM bindings for dedicated deployer and runtime service accounts.
+- [x] Create the required Secret Manager secrets and grant the runtime service account access.
 - [ ] Deploy the Market Data service to Cloud Run and validate health, Neon connectivity, Kafka delivery, and Core projections.
 - [ ] Configure billing budgets and alerts before sustained cloud usage.
 - [ ] Configure authenticated Cloud Scheduler triggers after validating single-execution and idempotency safeguards.
@@ -646,7 +646,8 @@ B3 COTAHIST ingestion is based on files obtained through authorized means. Autom
 - [x] Implement service-level Market Data Outbox and Core Inbox/idempotent consumers.
 - [x] Create a dedicated Market Data CI workflow.
 - [x] Add a manual Cloud Run staging deployment workflow to the repository.
-- [ ] Complete GCP identity, IAM, secrets, runtime configuration, and first Cloud Run deployment.
+- [x] Complete GCP Workload Identity Federation, IAM bindings, dedicated service accounts, and Secret Manager runtime access.
+- [ ] Complete the first Cloud Run deployment and validate runtime configuration and service health.
 - [ ] Establish and validate the production release strategy for Cloud Run.
 - [ ] Add contract testing for cross-service event schemas.
 - [ ] Document eventual consistency, replay, and failure-recovery procedures.
@@ -770,6 +771,21 @@ The frontend is deployed to Cloudflare Workers. The Core backend is hosted on Re
 | Messaging | Shared Kafka cluster | Configured through service environment |
 | CI | GitHub Actions | Core and Market Data workflows |
 | Source code | GitHub | Repository and pull requests |
+
+### Google Cloud staging foundation
+
+The following staging infrastructure has been configured in Google Cloud:
+
+- **Project:** `ledgerflow-platform` (project number `881765401322`).
+- **Region:** `southamerica-east1`.
+- **Artifact Registry:** repository `ledgerflow`.
+- **Workload Identity Federation:** pool `github-actions`, provider `github`; GitHub Actions uses OIDC rather than a long-lived service-account key.
+- **Deployment service account:** `ledgerflow-github-deployer@ledgerflow-platform.iam.gserviceaccount.com`.
+- **Runtime service account:** `ledgerflow-market-data-runtime@ledgerflow-platform.iam.gserviceaccount.com`.
+- **Secret Manager:** the runtime service account has access to the eight configured secrets: `market-data-db-url`, `market-data-db-password`, `market-data-import-token`, `kafka-bootstrap-servers`, `kafka-security-protocol`, `kafka-sasl-mechanism`, `kafka-sasl-jaas-config`, and `grafana-cloud-otlp-authorization`.
+- **GitHub Actions repository variables:** `GCP_DEPLOY_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`.
+
+The manual workflow on `main` currently deploys the foundation version of Market Data, not the provider-adapter implementation in this PR. The first deployment attempt failed during source checkout, before Google Cloud authentication or deployment; this is a workflow checkout issue, not a failed Cloud Run health check. The workflow is being corrected. After this PR is merged, the deployment workflow must be updated to build the integrated service and map `MARKET_DATA_IMPORT_TOKEN` into the Cloud Run runtime. Never commit secret values or service-account keys.
 
 The Market Data service must be validated on Cloud Run with its dedicated Neon database and shared Kafka connection before the temporary Render staging service is retired. Do not keep the temporary staging service running longer than necessary because it consumes Render free-tier runtime.
 
