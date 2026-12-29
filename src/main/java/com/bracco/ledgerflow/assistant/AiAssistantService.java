@@ -25,6 +25,7 @@ public class AiAssistantService {
             - Não some valores de moedas diferentes.
             - Diferencie valor de mercado, custo residual e estimativas.
             - Percentuais de concentração referem-se somente à base informada no contexto.
+            - O contexto não contém métricas estatísticas como volatilidade, beta, VaR ou drawdown; não apresente a análise de concentração como um modelo completo de risco de mercado.
             - Exposição por emissor não significa necessariamente exposição por custodiante.
             - Exposição por indexador está baseada no custo residual dos lotes, não no valor de mercado.
             - Os dados de CDI/IPCA devem ser citados com suas datas de referência e fontes.
