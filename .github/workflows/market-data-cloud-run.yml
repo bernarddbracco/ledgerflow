@@ -21,7 +21,7 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy Market Data staging
-    if: github.ref == 'refs/heads/feat/market-data-provider-imports'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -44,8 +44,13 @@ jobs:
           test -n "$OTLP_TRACES_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"; exit 1; }
           test -n "$OTLP_METRICS_ENDPOINT" || { echo "Missing GitHub variable OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"; exit 1; }
 
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Authenticate to Google Cloud using Workload Identity Federation
         id: auth
