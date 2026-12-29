@@ -210,7 +210,7 @@ public class AssistantContextService {
                                ORDER BY reference_date DESC, observed_at DESC
                            ) AS observation_rank
                     FROM public.market_data_indicator_observations
-                    WHERE UPPER(canonical_code) IN ('CDI', 'IPCA')
+                    WHERE canonical_code IN ('BR:BCB:CDI_ANNUALIZED', 'BR:BCB:IPCA_MONTHLY')
                 ) latest
                 WHERE observation_rank <= 3
                 ORDER BY canonical_code, reference_date DESC
