@@ -65,10 +65,12 @@ public class CotahistUploadService {
 
         UUID runId = UUID.randomUUID();
         String objectName = "cotahist/" + runId + "/" + fileName;
-        URL uploadUrl = storage.createSignedUploadUrl(bucket, objectName, contentType, uploadUrlTtlMinutes);
+        URL uploadUrl = storage.createSignedUploadUrl(bucket, objectName, contentType, uploadUrlTtlMinutes, maxFileBytes);
         importRuns.startUpload(runId, bucket, objectName, fileName, contentType, sizeBytes, requestedBy);
         log.info("Created COTAHIST upload session: runId={}, fileName={}, sizeBytes={}", runId, fileName, sizeBytes);
-        return new UploadSession(runId, uploadUrl.toString(), Map.of("Content-Type", contentType),
+        return new UploadSession(runId, uploadUrl.toString(), Map.of(
+                "Content-Type", contentType,
+                "x-goog-content-length-range", "1," + maxFileBytes),
                 Instant.now().plusSeconds(uploadUrlTtlMinutes * 60));
     }
 
