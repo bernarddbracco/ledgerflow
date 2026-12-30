@@ -22,7 +22,7 @@ const suggestions = [
   },
   {
     icon: <Sparkles size={18} />,
-    title: 'Market Intelligence',
+    title: 'Inteligência de mercado',
     prompt: 'O que aconteceu com o CDI e o IPCA e como isso afeta meus investimentos? Use as observações mais recentes disponíveis e informe as datas e fontes.',
   },
   {
