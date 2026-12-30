@@ -55,7 +55,8 @@ public class CvmDailyQuoteIdentityResolver {
                  WHERE f.cnpj_fundo = ?
                    AND (f.data_registro IS NULL OR f.data_registro <= ?)
                    AND (f.data_cancelamento IS NULL OR f.data_cancelamento >= ?)
-                """, quote.cnpj(), quote.referenceDate(), quote.referenceDate());
+                   AND (f.data_inicio_situacao IS NULL OR f.data_inicio_situacao <= ?)
+                """, quote.cnpj(), quote.referenceDate(), quote.referenceDate(), quote.referenceDate());
     }
 
     private List<Map<String, Object>> resolveClass(CvmDailyFundQuote quote) {
