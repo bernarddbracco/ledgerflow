@@ -27,7 +27,8 @@ public class CotahistGcsStorage {
         this.signerProvider = signerProvider;
     }
 
-    public URL createSignedUploadUrl(String bucket, String objectName, String contentType, long ttlMinutes) {
+    public URL createSignedUploadUrl(String bucket, String objectName, String contentType,
+            long ttlMinutes, long maxFileBytes) {
         BlobInfo blobInfo = BlobInfo.newBuilder(bucket, objectName)
                 .setContentType(contentType)
                 .build();
@@ -39,6 +40,8 @@ public class CotahistGcsStorage {
                 Storage.SignUrlOption.withV4Signature(),
                 Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
                 Storage.SignUrlOption.withContentType(),
+                Storage.SignUrlOption.withExtHeaders(java.util.Map.of(
+                        "x-goog-content-length-range", "1," + maxFileBytes)),
                 Storage.SignUrlOption.withQueryParams(java.util.Map.of("ifGenerationMatch", "0")),
                 Storage.SignUrlOption.signWith(signer));
     }
