@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Clock3, LoaderCircle, RefreshCw, RotateCcw } from 'lucide-react'
 import { apiFetch } from '../api'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -27,6 +27,7 @@ export default function UnmatchedMarketPriceEvents() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
 
   const load = useCallback(async (background = false) => {
     if (background) setRefreshing(true)
@@ -73,16 +74,27 @@ export default function UnmatchedMarketPriceEvents() {
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
-        <div>
-          <h3 className="font-bold text-slate-900">{t('Unmatched market prices')}</h3>
-          <p className="mt-1 text-sm text-slate-500">{t('Events safely stored because their instruments were not mapped in Core. Review and replay them after onboarding.')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3 sm:px-4">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-slate-800">{t('Unmatched market prices')}</h3>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {items.length} {t('pending events')} · {t('Events safely stored because their instruments were not mapped in Core.')}
+          </p>
         </div>
-        <button type="button" disabled={refreshing || loading} onClick={() => void load(true)}
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />{t('Refresh')}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {expanded ? t('Collapse') : t('Expand')}
+          </button>
+          <button type="button" disabled={refreshing || loading} onClick={() => void load(true)}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />{t('Refresh')}
+          </button>
+        </div>
       </div>
+      {expanded && (
+        <div className="border-t border-slate-100">
       {notice && <div role="status" className="m-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 size={17} />{notice}</div>}
       {error && <div role="alert" className="m-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><AlertCircle size={17} />{error}</div>}
       {loading ? (
@@ -138,6 +150,8 @@ export default function UnmatchedMarketPriceEvents() {
       <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
         <Clock3 size={13} className="mr-1 inline" />{t('Pending events are retained until successfully replayed; no automatic expiry is applied.')}
       </div>
+        </div>
+      )}
     </section>
   )
 }
