@@ -173,7 +173,8 @@ class MarketPriceProjectionIntegrationTest {
                 }
                 """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
 
-        domainEventConsumer.consume(event.toString());
+        new DomainEventKafkaConsumer(json, processedEventService, positionProjection, projection,
+                indicatorProjection, unmatchedMarketPriceEventService).consume(event.toString());
         assertThat(jdbc.queryForObject(
                 "select count(*) from unmatched_market_price_events where event_id = ? and status = 'WAITING_FOR_INSTRUMENT'",
                 Long.class, eventId)).isEqualTo(1L);
