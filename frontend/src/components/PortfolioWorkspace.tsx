@@ -709,6 +709,7 @@ export default function PortfolioWorkspace({
   function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
     setEditingPersonalNameOnly(personalNameOnly)
+    setInstrumentClass(personalNameOnly ? 'EQUITY' : instrument.assetClass)
     setPersonalNameDraft(instrument.personalName ?? '')
     if (!personalNameOnly) {
       setInstrumentCode(instrument.code)
@@ -1369,7 +1370,7 @@ export default function PortfolioWorkspace({
                   <h3 className="font-bold">{t("Instrument registration")}</h3>
                   <p className="mt-1 text-xs text-slate-500">{t("Register an instrument independently of browsing the catalog. Choose the asset type below to display the appropriate registration fields.")}</p>
                 </div>
-                <div className="mt-4">
+                {!editingPersonalNameOnly && <div className="mt-4">
                   <Field label="Asset type">
                     <select className={inputClass} value={instrumentClass} onChange={event => {
                       const next = event.target.value as AssetClass
@@ -1380,8 +1381,8 @@ export default function PortfolioWorkspace({
                       {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
                     </select>
                   </Field>
-                </div>
-                {instrumentClass === 'FIXED_INCOME' && (
+                </div>}
+                {instrumentClass === 'FIXED_INCOME' && !editingPersonalNameOnly && (
                   <BondCatalogForm
                     key={`${editingInstrumentId ?? 'new'}-${bondFormVersion}`}
                     apiBaseUrl={apiBaseUrl}
