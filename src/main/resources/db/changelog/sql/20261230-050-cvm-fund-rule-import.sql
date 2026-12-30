@@ -11,3 +11,7 @@ ALTER TABLE fund_rules
 
 CREATE INDEX IF NOT EXISTS ix_fund_rules_source_document
     ON fund_rules (instrument_id, rule_code, source_document_url);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fund_rules_source_version
+    ON fund_rules (instrument_id, rule_code, source_document_url, source_document_sha256)
+    WHERE source_document_url IS NOT NULL AND source_document_sha256 IS NOT NULL;
