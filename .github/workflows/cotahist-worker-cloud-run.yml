@@ -1,0 +1,100 @@
+name: Deploy COTAHIST Worker to Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cotahist-worker-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy private COTAHIST worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ledgerflow-platform
+      GCP_REGION: southamerica-east1
+      GCP_ARTIFACT_REPOSITORY: ledgerflow
+      GCP_SERVICE: ledgerflow-cotahist-worker
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Validate deployment configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_COTAHIST_WORKER_RUNTIME_SERVICE_ACCOUNT }}
+          IMPORT_BUCKET: ${{ vars.GCP_COTAHIST_IMPORT_BUCKET }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "Missing GCP_WORKLOAD_IDENTITY_PROVIDER"; exit 1; }
+          test -n "$DEPLOY_SERVICE_ACCOUNT" || { echo "Missing GCP_DEPLOY_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$RUNTIME_SERVICE_ACCOUNT" || { echo "Missing GCP_COTAHIST_WORKER_RUNTIME_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$IMPORT_BUCKET" || { echo "Missing GCP_COTAHIST_IMPORT_BUCKET"; exit 1; }
+
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out the validated main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify requested deployment commit is on main
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
+
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push Market Data image
+        run: |
+          set -euo pipefail
+          IMAGE="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$GCP_ARTIFACT_REPOSITORY/ledgerflow-market-data:$DEPLOY_SHA"
+          docker build --pull --file market-data-service/Dockerfile --tag "$IMAGE" market-data-service
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy private worker service
+        env:
+          RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_COTAHIST_WORKER_RUNTIME_SERVICE_ACCOUNT }}
+          IMPORT_BUCKET: ${{ vars.GCP_COTAHIST_IMPORT_BUCKET }}
+          OTLP_TRACES_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT }}
+          OTLP_METRICS_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --platform managed \
+            --image "$IMAGE" \
+            --port 8080 \
+            --no-allow-unauthenticated \
+            --service-account "$RUNTIME_SERVICE_ACCOUNT" \
+            --min 0 --max 3 \
+            --cpu 2 --memory 2Gi \
+            --concurrency 1 --timeout 3600 \
+            --update-env-vars "GCP_PROJECT_ID=$GCP_PROJECT_ID,MARKET_DATA_COTAHIST_ASYNC_ENABLED=true,MARKET_DATA_COTAHIST_WORKER_ENABLED=true,MARKET_DATA_COTAHIST_BUCKET=$IMPORT_BUCKET,MARKET_DATA_SCHEDULING_ENABLED=false,MARKET_DATA_KAFKA_ENABLED=false,MARKET_DATA_CVM_ENABLED=false,MARKET_DATA_BCB_ENABLED=false,MARKET_DATA_TREASURY_DIRECT_ENABLED=false,MARKET_DATA_BLS_CPI_ENABLED=false,MARKET_DATA_B3_COTAHIST_FILE_ENABLED=false,OTEL_SERVICE_NAME=ledgerflow-cotahist-worker,OTEL_TRACES_EXPORT_ENABLED=true,OTEL_METRICS_EXPORT_ENABLED=true,OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=$OTLP_TRACES_ENDPOINT,OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=$OTLP_METRICS_ENDPOINT"
+
+      - name: Verify worker service is ready and private
+        run: |
+          set -euo pipefail
+          gcloud run services describe "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --format="yaml(metadata.name,status.url,status.conditions,spec.template.spec.serviceAccountName)"
