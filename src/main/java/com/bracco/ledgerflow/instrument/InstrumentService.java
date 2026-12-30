@@ -119,8 +119,11 @@ public class InstrumentService {
         if (name == null || name.isBlank() || name.trim().length() > 150) {
             throw new IllegalArgumentException("The CVM fund name must contain between 1 and 150 characters");
         }
-        var existing = repository.findByCvmCnpj(normalizedCnpj);
-        if (existing.isPresent()) return existing.get();
+        var existing = repository.findAllByCvmCnpj(normalizedCnpj);
+        if (existing.size() == 1) return existing.getFirst();
+        if (existing.size() > 1) {
+            throw new IllegalStateException("CNPJ is shared by multiple CVM registrations; use the official CVM registration ID");
+        }
 
         String code = "CVM-" + normalizedCnpj;
         // CVM catalogue search does not yet provide a normalized economic fund type.
@@ -131,7 +134,9 @@ public class InstrumentService {
         try {
             return repository.saveAndFlush(instrument);
         } catch (DataIntegrityViolationException exception) {
-            return repository.findByCvmCnpj(normalizedCnpj).orElseThrow(() -> exception);
+            var concurrent = repository.findAllByCvmCnpj(normalizedCnpj);
+            if (concurrent.size() == 1) return concurrent.getFirst();
+            throw exception;
         }
     }
 
