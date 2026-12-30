@@ -284,6 +284,7 @@ export default function PortfolioWorkspace({
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [issuerCatalog, setIssuerCatalog] = useState<Issuer[]>([])
   const [issuerSelectedId, setIssuerSelectedId] = useState('')
+  const [issuerCatalogSearch, setIssuerCatalogSearch] = useState('')
   const [creatingIssuer, setCreatingIssuer] = useState(false)
   const [newIssuerCode, setNewIssuerCode] = useState('')
   const [newIssuerName, setNewIssuerName] = useState('')
@@ -769,7 +770,9 @@ export default function PortfolioWorkspace({
       setInstrumentCurrency(instrument.currency)
       setInstrumentIsin(instrument.isin ?? '')
       setInstrumentIssuer(instrument.issuer ?? '')
-    setIssuerSelectedId(issuerCatalog.find(item => item.name.toLowerCase() === (instrument.issuer ?? '').toLowerCase())?.id ?? '')
+    setIssuerSelectedId((issuerCatalog.find(item => item.name.toLowerCase() === (instrument.issuer ?? '').toLowerCase())
+      ?? ((instrument.issuer ?? '').toLowerCase().includes('tesouro nacional') || (instrument.issuer ?? '').toLowerCase().includes('tesouro direto')
+        ? issuerCatalog.find(item => item.code === 'TESOURO_DIRETO') : undefined))?.id ?? '')
       setInstrumentExchange(instrument.exchange ?? '')
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
@@ -1483,15 +1486,26 @@ export default function PortfolioWorkspace({
                                     <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                                     <div className="grid grid-cols-2 gap-3">
                                       <Field label={t("Issuer")}>
+                                        <input className={inputClass} value={issuerCatalogSearch} onChange={event => setIssuerCatalogSearch(event.target.value)} placeholder={t("Search issuer by name or code")} />
                                         <select className={inputClass} value={issuerSelectedId} onChange={event => {
                                           const selected = issuerCatalog.find(item => item.id === event.target.value)
                                           setIssuerSelectedId(event.target.value)
                                           setInstrumentIssuer(selected?.name ?? '')
                                         }}>
                                           <option value="">{t("Select an issuer")}</option>
-                                          {issuerCatalog.map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}
+                                          {issuerCatalog.filter(item => !issuerCatalogSearch || (item.name + ' ' + item.code).toLowerCase().includes(issuerCatalogSearch.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}
                                         </select>
                                         <button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => setCreatingIssuer(value => !value)}>{creatingIssuer ? t("Cancel new issuer") : t("Create new issuer")}</button>
+                                        {issuerCatalog.find(item => item.id === issuerSelectedId)?.federal && <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-700">
+                                          <p className="font-semibold">{t("Federal Treasury issuer — suggested asset codes")}</p>
+                                          <p className="mt-1">{t("Use the family code and keep maturity date separate. Do not use the SELIC identifier as the asset code.")}</p>
+                                          <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                                            <span><b>LFT</b> · {t("Tesouro Selic")}</span><span><b>NTN-B-PRINCIPAL</b> · {t("IPCA+ principal")}</span>
+                                            <span><b>NTN-B</b> · {t("IPCA+ semiannual")}</span><span><b>LTN</b> · {t("Prefixado")}</span>
+                                            <span><b>NTN-F</b> · {t("Prefixado semiannual")}</span><span><b>NTN-C</b> · {t("IGP-M+")}</span>
+                                            <span><b>RendA+</b></span><span><b>Educa+</b></span>
+                                          </div>
+                                        </div>}
                                         {creatingIssuer && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3">
                                           <input required maxLength={40} className={inputClass} value={newIssuerCode} onChange={event => setNewIssuerCode(event.target.value.toUpperCase())} placeholder={t("Issuer code")} />
                                           <input required maxLength={150} className={inputClass} value={newIssuerName} onChange={event => setNewIssuerName(event.target.value)} placeholder={t("Issuer name")} />
