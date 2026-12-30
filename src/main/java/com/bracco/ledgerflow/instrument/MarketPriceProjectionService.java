@@ -86,10 +86,10 @@ public class MarketPriceProjectionService {
             if (parts.length == 2 && parts[1].matches("\\d{8}")) {
                 String familyCode = switch (parts[0]) {
                     case "SELIC" -> "LFT";
-                    case "IPCA" -> "NTNB";
-                    case "IPCA-JS" -> "NTNB-JS";
+                    case "IPCA" -> "NTN-B";
+                    case "IPCA-JS" -> "NTN-B-JS";
                     case "PREFIXADO" -> "LTN";
-                    case "PREFIXADO-JS" -> "NTNF";
+                    case "PREFIXADO-JS" -> "NTN-F";
                     default -> null;
                 };
                 if (familyCode != null) {
