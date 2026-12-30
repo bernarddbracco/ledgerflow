@@ -305,12 +305,24 @@ class MarketPriceProjectionIntegrationTest {
 
         projection.applyMarketPriceUpdated(event);
 
+        var revisedEvent = json.readTree(event.toString()
+                .replace(eventId.toString(), UUID.randomUUID().toString())
+                .replace("4125.7500000000", "4130.0000000000")
+                .replace("2026-12-29T12:00:00Z", "2026-12-29T12:05:00Z"));
+        projection.applyMarketPriceUpdated(revisedEvent);
+
         assertThat(jdbc.queryForObject(
                 "select count(*) from instrument_prices where instrument_id = ? and source = 'TESOURO_DIRETO'",
+                Long.class, instrument.getId())).isEqualTo(2L);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where instrument_id = ? and status = 'ACTIVE'",
                 Long.class, instrument.getId())).isEqualTo(1L);
         assertThat(jdbc.queryForObject(
                 "select price from instrument_prices where instrument_id = ? and status = 'ACTIVE'",
-                BigDecimal.class, instrument.getId())).isEqualByComparingTo("4125.75000000");
+                BigDecimal.class, instrument.getId())).isEqualByComparingTo("4130.00000000");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_price_audit_logs where actor = 'SYSTEM_MARKET_DATA'",
+                Long.class)).isEqualTo(1L);
         assertThat(jdbc.queryForObject(
                 "select count(*) from portfolio_positions where instrument_id = ?",
                 Long.class, instrument.getId())).isZero();
