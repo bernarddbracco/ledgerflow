@@ -45,13 +45,13 @@ public class InvestmentInstrument {
     @Column(name = "cvm_cnpj", length = 14)
     private String cvmCnpj;
 
-    @Column(name = "cvm_fund_registration_id", length = 40)
+    @Column(name = "cvm_fund_registration_id", length = 100)
     private String cvmFundRegistrationId;
 
-    @Column(name = "cvm_class_registration_id", length = 40)
+    @Column(name = "cvm_class_registration_id", length = 100)
     private String cvmClassRegistrationId;
 
-    @Column(name = "cvm_subclass_id", length = 40)
+    @Column(name = "cvm_subclass_id", length = 100)
     private String cvmSubclassId;
 
     @Column(length = 150)
