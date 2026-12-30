@@ -157,7 +157,7 @@ public class CvmFundSearchProxyController {
                     Boolean exists = jdbc.queryForObject("""
                             SELECT EXISTS (
                                 SELECT 1 FROM fund_rules
-                                 WHERE instrument_id = ? AND rule_code = ?
+                                 WHERE instrument_id = ? AND rule_code = ? AND source_type = 'CVM_LAMINA'
                                    AND source_document_url = ? AND source_document_sha256 = ?
                             )
                             """, Boolean.class, instrumentId, ruleCode, sourceUrl, sourceHash);
