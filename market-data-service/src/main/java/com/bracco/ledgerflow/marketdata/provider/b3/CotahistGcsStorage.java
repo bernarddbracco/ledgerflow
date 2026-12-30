@@ -39,6 +39,7 @@ public class CotahistGcsStorage {
                 Storage.SignUrlOption.withV4Signature(),
                 Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
                 Storage.SignUrlOption.withContentType(),
+                Storage.SignUrlOption.withQueryParams(java.util.Map.of("ifGenerationMatch", "0")),
                 Storage.SignUrlOption.signWith(signer));
     }
 
