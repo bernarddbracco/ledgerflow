@@ -9,23 +9,31 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
-/** Deterministic Portuguese CVM-document rule extraction. No model or external AI service is used. */
+/**
+ * Deterministic Portuguese CVM-document rule extraction.
+ *
+ * The extractor deliberately rejects durations without an explicit day basis and keeps
+ * the original clause as evidence. It does not infer missing operational terms.
+ */
 @Component
 public class CvmFundRuleTextExtractor {
 
     private static final Pattern DURATION = Pattern.compile(
-            "(?i)\\bD\\s*\\+\\s*(\\d{1,3})\\s*(?:dias?\\s*)?(uteis|úteis|corridos)?\\b"
-                    + "|\\b(\\d{1,3})\\s*dias?\\s*(uteis|úteis|corridos)\\b");
-    private static final List<RuleAnchor> DEADLINE_ANCHORS = List.of(
-            new RuleAnchor("applicationSettlement", Pattern.compile(
-                    "(?i)(?:liquida[cç][aã]o|pagamento)[^.;]{0,100}aplica[cç][aã]o")),
-            new RuleAnchor("redemptionQuotation", Pattern.compile(
-                    "(?i)(?:c[oó]tiza[cç][aã]o|convers[aã]o)[^.;]{0,120}resgate|resgate[^.;]{0,120}(?:c[oó]tiza[cç][aã]o|convers[aã]o)")),
-            new RuleAnchor("redemptionSettlement", Pattern.compile(
-                    "(?i)(?:pagamento|liquida[cç][aã]o)[^.;]{0,100}resgate")),
-            new RuleAnchor("applicationQuotation", Pattern.compile(
-                    "(?i)(?:c[oó]tiza[cç][aã]o|convers[aã]o)[^.;]{0,120}aplica[cç][aã]o"))
-    );
+            "(?i)\\b(?:D\\s*\\+\\s*)?(\\d{1,3})\\s*(?:dias?\\s*)?(úteis|uteis|corridos)\\b");
+    private static final Pattern APPLICATION = Pattern.compile(
+            "(?i)\\b(aplica[cç][aã]o|aportes?|subscri[cç][aã]o|investimento)\\b");
+    private static final Pattern REDEMPTION = Pattern.compile(
+            "(?i)\\b(resgates?|pagamento\\s+de\\s+resgate)\\b");
+    private static final Pattern QUOTATION = Pattern.compile(
+            "(?i)\\b(c[oó]tiza[cç][aã]o|convers[aã]o(?:\\s+de\\s+cotas?)?)\\b");
+    private static final Pattern SETTLEMENT = Pattern.compile(
+            "(?i)\\b(pagamento|liquida[cç][aã]o|cr[eé]dito)\\b");
+    private static final Pattern GRACE_PERIOD = Pattern.compile(
+            "(?i)\\bcar[eê]ncia\\b");
+    private static final Pattern CUTOFF_TIME = Pattern.compile(
+            "(?i)(?:at[eé]\\s+(?:a|as|às)?\\s*|hor[aá]rio\\s+(?:limite\\s*)?(?:de|:)?\\s*)"
+                    + "(\\d{1,2})(?::|h|\\s+horas?)(\\d{2})?\\b");
+
     private static final List<NumericAnchor> NUMERIC_ANCHORS = List.of(
             new NumericAnchor("administrationFee", Pattern.compile(
                     "(?i)taxa\\s+de\\s+administra[cç][aã]o[^0-9%]{0,100}(\\d{1,3}(?:[,.]\\d{1,4})?)\\s*%")),
@@ -44,6 +52,7 @@ public class CvmFundRuleTextExtractor {
             new NumericAnchor("minimumMovement", Pattern.compile(
                     "(?i)(?:movimenta[cç][aã]o|resgate)\\s+m[ií]nim[oa][^R$]{0,100}R?\\$?\\s*(\\d[\\d.]*[,]?\\d{0,2})"))
     );
+
     private static final List<TextAnchor> TEXT_ANCHORS = List.of(
             new TextAnchor("investmentPolicy", Pattern.compile("(?i)pol[ií]tica\\s+de\\s+investimento")),
             new TextAnchor("targetAudience", Pattern.compile("(?i)p[uú]blico[- ]alvo")),
@@ -55,33 +64,73 @@ public class CvmFundRuleTextExtractor {
         if (documentText == null || documentText.isBlank()) return List.of();
         String text = documentText.replace('\u00a0', ' ').replaceAll("[\\t ]+", " ");
         List<ExtractedFundRule> result = new ArrayList<>();
-        extractDeadlines(text, result);
+        extractOperationalRules(text, result);
         extractNumeric(text, result);
         extractText(text, result);
         return List.copyOf(result);
     }
 
-    private void extractDeadlines(String text, List<ExtractedFundRule> result) {
-        for (RuleAnchor anchor : DEADLINE_ANCHORS) {
-            Matcher matcher = anchor.pattern().matcher(text);
-            while (matcher.find()) {
-                String evidence = sentenceWindow(text, matcher.start(), matcher.end());
-                Matcher duration = DURATION.matcher(evidence);
-                if (!duration.find()) continue;
-                String number = duration.group(1) != null ? duration.group(1) : duration.group(3);
-                String dayKind = duration.group(2) != null ? duration.group(2) : duration.group(4);
-                if (dayKind == null) {
-                    String normalized = normalize(evidence);
-                    if (normalized.contains("dias uteis") || normalized.contains("dia util")) dayKind = "uteis";
-                    else if (normalized.contains("dias corridos") || normalized.contains("dia corrido")) dayKind = "corridos";
-                    else continue;
+    private void extractOperationalRules(String text, List<ExtractedFundRule> result) {
+        for (String clause : clauses(text)) {
+            Matcher duration = DURATION.matcher(clause);
+            while (duration.find()) {
+                String dayKind = normalize(duration.group(2));
+                String unit = dayKind.startsWith("ute") ? "BUSINESS_DAYS" : "CALENDAR_DAYS";
+                String operation = nearestCategory(clause, duration.start(), APPLICATION, REDEMPTION);
+                if (operation == null) continue;
+
+                if (GRACE_PERIOD.matcher(clause).find() && "REDEMPTION".equals(operation)) {
+                    result.add(new ExtractedFundRule("redemptionGracePeriod",
+                            new BigDecimal(duration.group(1)), null, unit, clause.trim(), new BigDecimal("0.85")));
+                    continue;
                 }
-                String unit = normalize(dayKind).startsWith("ute") ? "BUSINESS_DAYS" : "CALENDAR_DAYS";
-                result.add(new ExtractedFundRule(anchor.ruleCode(), new BigDecimal(number), null, unit,
-                        evidence, new BigDecimal("0.85")));
-                break;
+
+                String stage = nearestCategory(clause, duration.start(), QUOTATION, SETTLEMENT);
+                if (stage == null) continue;
+                String ruleCode = operation.equals("APPLICATION")
+                        ? (stage.equals("QUOTATION") ? "applicationQuotation" : "applicationSettlement")
+                        : (stage.equals("QUOTATION") ? "redemptionQuotation" : "redemptionSettlement");
+                result.add(new ExtractedFundRule(ruleCode, new BigDecimal(duration.group(1)),
+                        null, unit, clause.trim(), new BigDecimal("0.90")));
+            }
+
+            Matcher cutoff = CUTOFF_TIME.matcher(clause);
+            if (cutoff.find()) {
+                String operation = nearestCategory(clause, cutoff.start(), APPLICATION, REDEMPTION);
+                if (operation != null) {
+                    int hour = Integer.parseInt(cutoff.group(1));
+                    int minute = cutoff.group(2) == null ? 0 : Integer.parseInt(cutoff.group(2));
+                    if (hour <= 23 && minute <= 59) {
+                        String ruleCode = operation.equals("APPLICATION")
+                                ? "applicationCutoffTime" : "redemptionCutoffTime";
+                        result.add(new ExtractedFundRule(ruleCode, null,
+                                "%02d:%02d".formatted(hour, minute), "TEXT",
+                                clause.trim(), new BigDecimal("0.80")));
+                    }
+                }
             }
         }
+    }
+
+    private List<String> clauses(String text) {
+        return List.of(text.split("(?<=[.;])\\s+|[\\r\\n]+"));
+    }
+
+    private String nearestCategory(String text, int position, Pattern first, Pattern second) {
+        int firstDistance = nearestDistance(first, text, position);
+        int secondDistance = nearestDistance(second, text, position);
+        if (firstDistance == Integer.MAX_VALUE && secondDistance == Integer.MAX_VALUE) return null;
+        if (firstDistance == secondDistance) return null;
+        return firstDistance < secondDistance
+                ? (first == APPLICATION ? "APPLICATION" : "QUOTATION")
+                : (second == REDEMPTION ? "REDEMPTION" : "SETTLEMENT");
+    }
+
+    private int nearestDistance(Pattern pattern, String text, int position) {
+        Matcher matcher = pattern.matcher(text);
+        int nearest = Integer.MAX_VALUE;
+        while (matcher.find()) nearest = Math.min(nearest, Math.abs(matcher.start() - position));
+        return nearest;
     }
 
     private void extractNumeric(String text, List<ExtractedFundRule> result) {
@@ -117,17 +166,6 @@ public class CvmFundRuleTextExtractor {
         }
     }
 
-    private String sentenceWindow(String text, int start, int end) {
-        int from = start;
-        while (from > 0 && text.charAt(from - 1) != '.' && text.charAt(from - 1) != ';'
-                && text.charAt(from - 1) != '\n') from--;
-        int to = end;
-        while (to < text.length() && text.charAt(to) != '.' && text.charAt(to) != ';'
-                && text.charAt(to) != '\n') to++;
-        if (to < text.length()) to++;
-        return text.substring(from, to).replaceAll("\\s+", " ").trim();
-    }
-
     private String window(String text, int start, int end, int before, int after) {
         int from = Math.max(0, start - before);
         int to = Math.min(text.length(), end + after);
@@ -140,7 +178,6 @@ public class CvmFundRuleTextExtractor {
                 .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
-    private record RuleAnchor(String ruleCode, Pattern pattern) {}
     private record NumericAnchor(String ruleCode, Pattern pattern) {}
     private record TextAnchor(String ruleCode, Pattern pattern) {}
 

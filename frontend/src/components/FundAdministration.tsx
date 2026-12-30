@@ -43,13 +43,15 @@ type FundProvider = {
 }
 
 const essentialRules = [
+  { value: 'applicationQuotation', label: 'Application quotation' },
   { value: 'applicationSettlement', label: 'Application settlement' },
   { value: 'redemptionQuotation', label: 'Redemption quotation' },
   { value: 'redemptionSettlement', label: 'Redemption settlement' },
 ]
 const ruleOptions = [
   ...essentialRules,
-  { value: 'applicationQuotation', label: 'Application quotation' },
+  { value: 'applicationCutoffTime', label: 'Application cutoff time' },
+  { value: 'redemptionCutoffTime', label: 'Redemption cutoff time' },
   { value: 'minimumApplication', label: 'Minimum application' },
   { value: 'minimumBalance', label: 'Minimum balance' },
   { value: 'minimumMovement', label: 'Minimum movement' },
