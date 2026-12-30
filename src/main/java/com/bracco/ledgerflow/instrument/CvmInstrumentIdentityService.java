@@ -69,7 +69,10 @@ public class CvmInstrumentIdentityService {
 
         String code = codePrefix + id;
         if (code.length() > 40) {
-            throw new IllegalArgumentException("CVM registration ID is too long to create an instrument code");
+            String stableSuffix = java.util.UUID.nameUUIDFromBytes(
+                    (type + ":" + id).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString().replace("-", "");
+            code = codePrefix + stableSuffix.substring(0, 32);
         }
         InvestmentInstrument instrument = instruments.create(code, name.trim(),
                 AssetClass.INVESTMENT_FUND, "BRL", null, null, "CVM", null,
