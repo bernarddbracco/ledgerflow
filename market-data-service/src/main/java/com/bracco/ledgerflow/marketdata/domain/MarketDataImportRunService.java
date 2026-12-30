@@ -25,7 +25,9 @@ public class MarketDataImportRunService {
     public UUID start(String providerCode, String importType, Map<String, Object> parameters, String requestedBy) {
         var provider = providers.findById(providerCode)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: " + providerCode));
-        if (!provider.isEnabled()) {
+        boolean authorizedCotahistFile = "B3_COTAHIST".equals(providerCode)
+                && "AUTHORIZED_FILE_UPLOAD".equals(importType);
+        if (!provider.isEnabled() && !authorizedCotahistFile) {
             throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         }
         return runs.save(new MarketDataImportRun(providerCode, importType, parameters, requestedBy)).getId();
