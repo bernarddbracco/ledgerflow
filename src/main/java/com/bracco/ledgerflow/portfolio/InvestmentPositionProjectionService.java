@@ -248,9 +248,8 @@ public class InvestmentPositionProjectionService {
                   AND tx.instrument_id = ?
                   AND (tx.status = 'CONFIRMED' OR tx.id = ?)
                   AND tx.created_at > ?
-                """, BigDecimal.class, transactionRevision, portfolioId, instrumentId,
-                correctedTransactionId, portfolioId, instrumentId,
-                correctedTransactionId, java.sql.Timestamp.from(baselineAt));
+                """, BigDecimal.class, transactionRevision, correctedTransactionId,
+                portfolioId, instrumentId, correctedTransactionId, java.sql.Timestamp.from(baselineAt));
         if (oldPostBaselineRealizedPnl == null) {
             oldPostBaselineRealizedPnl = BigDecimal.ZERO;
         }
