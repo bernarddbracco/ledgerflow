@@ -96,7 +96,7 @@ public class B3CotahistMarketDataAdapter {
                         runId, quote.ticker(), quote.referenceDate(), exception);
             } finally {
                 counters[4]++;
-                if (counters[4] % 2000 == 0) {
+                if (counters[4] % 500 == 0) {
                     try {
                         importRuns.progress(runId, counters[4], counters[0], counters[1], counters[2], counters[3]);
                     } catch (RuntimeException progressException) {
