@@ -81,6 +81,13 @@ public class B3CotahistMarketDataAdapter {
                 }
             } catch (RuntimeException exception) {
                 counters[3]++;
+                if (firstFailure[0] == null) {
+                    String detail = exception.getMessage() == null || exception.getMessage().isBlank()
+                            ? exception.getClass().getSimpleName()
+                            : exception.getClass().getSimpleName() + ": " + exception.getMessage();
+                    firstFailure[0] = "Falha ao importar o registro " + quote.ticker()
+                            + " em " + quote.referenceDate() + " — " + detail;
+                }
                 log.warn("B3 COTAHIST record import failed: ticker={}, date={}",
                         quote.ticker(), quote.referenceDate(), exception);
             } finally {
