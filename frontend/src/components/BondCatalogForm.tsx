@@ -12,7 +12,9 @@ type Instrument = {
   issuer: string | null
   exchange: string | null
   maturityDate: string | null
+  editableByCurrentUser?: boolean
 }
+type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
 type Coupon = {
   id?: string
   couponNumber: number
@@ -77,6 +79,13 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [currency, setCurrency] = useState(initialInstrument?.currency ?? initialValues?.currency ?? 'BRL')
   const [isin, setIsin] = useState(initialInstrument?.isin ?? initialValues?.isin ?? '')
   const [issuer, setIssuer] = useState(initialInstrument?.issuer ?? initialValues?.issuer ?? '')
+  const [issuers, setIssuers] = useState<Issuer[]>([])
+  const [issuerId, setIssuerId] = useState('')
+  const [creatingIssuer, setCreatingIssuer] = useState(false)
+  const [newIssuerCode, setNewIssuerCode] = useState('')
+  const [newIssuerName, setNewIssuerName] = useState('')
+  const [newIssuerFederal, setNewIssuerFederal] = useState(false)
+  const [issuerError, setIssuerError] = useState<string | null>(null)
   const [exchange, setExchange] = useState(initialInstrument?.exchange ?? initialValues?.exchange ?? 'B3')
   const [indexer, setIndexer] = useState('')
   const [contractedRate, setContractedRate] = useState('')
@@ -128,10 +137,51 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     && (amortizationBasis !== 'ISSUE_VALUE' || amortizationTotal <= 100.000001)
 
   const isEditing = Boolean(initialInstrument?.id)
+  const readOnlyMode = isEditing && !initialInstrument?.editableByCurrentUser
+  const selectedIssuer = issuers.find(item => item.id === issuerId)
   const isLegacyConversion = Boolean(initialInstrument?.id && !initialInstrument.maturityDate)
   const bondPath = useMemo(() => initialInstrument?.maturityDate
     ? `/api/bonds/${encodeURIComponent(initialInstrument.code)}/${initialInstrument.maturityDate}`
     : '', [initialInstrument?.code, initialInstrument?.maturityDate])
+
+  useEffect(() => {
+    let active = true
+    apiFetch(apiBaseUrl + '/api/issuers')
+      .then(async response => {
+        if (!response.ok) throw new Error('Unable to load issuers')
+        return await response.json() as Issuer[]
+      })
+      .then(data => {
+        if (!active) return
+        setIssuers(data)
+        const selected = data.find(item => item.name.toLowerCase() === issuer.toLowerCase())
+        if (selected) setIssuerId(selected.id)
+      })
+      .catch(loadError => { if (active) setIssuerError(loadError instanceof Error ? t(loadError.message) : 'Unable to load issuers.') })
+    return () => { active = false }
+  }, [apiBaseUrl])
+
+  async function createIssuer() {
+    setIssuerError(null)
+    try {
+      const response = await apiFetch(apiBaseUrl + '/api/issuers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: newIssuerCode, name: newIssuerName, federal: newIssuerFederal, countryCode: 'BR' }),
+      })
+      const data = await response.json() as Issuer & { message?: string }
+      if (!response.ok) throw new Error(data.message || 'Unable to create issuer')
+      setIssuers(current => [...current.filter(item => item.id !== data.id), data].sort((a, b) => a.name.localeCompare(b.name)))
+      setIssuerId(data.id)
+      setIssuer(data.name)
+      setCreatingIssuer(false)
+      setNewIssuerCode('')
+      setNewIssuerName('')
+      setNewIssuerFederal(false)
+    } catch (createError) {
+      setIssuerError(createError instanceof Error ? t(createError.message) : 'Unable to create issuer.')
+    }
+  }
 
   useEffect(() => {
     if (!initialInstrument || !bondPath) return
@@ -268,7 +318,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     setSubmitting(true); setError(null); setMessage(null)
     try {
       const payload = {
-        code, name, currency, isin: isin || null, issuer: issuer || null, exchange: exchange || null,
+        code, name, currency, isin: isin || null, issuer: issuer || null, issuerId: issuerId || null, exchange: exchange || null,
         indexer: indexer || null, contractedRate: contractedRate || null, contractedRateUnit: contractedRateUnit || null,
         issueDate: issueDate || null, accrualStartDate: accrualStartDate || null, maturityDate,
         couponPaymentsPerYear: couponFrequency === '' ? null : Number(couponFrequency),
@@ -329,19 +379,48 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="font-bold">{isLegacyConversion ? t("Complete legacy bond record") : isEditing ? t("Bond master data") : t("Register bond")}</h3><p className="mt-1 text-xs text-slate-500">{t("Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.")}</p></div>
+        <div><h3 className="font-bold">{readOnlyMode ? t("Consult bond registration") : isLegacyConversion ? t("Complete legacy bond record") : isEditing ? t("Bond master data") : t("Register bond")}</h3><p className="mt-1 text-xs text-slate-500">{readOnlyMode ? t("This instrument is shared. Its global registration is read-only under the ownership rule.") : t("Contractual terms belong to the bond identified by code and maturity date, not to an individual investment operation.")}</p></div>
         <button type="button" onClick={onCancel} className={secondaryButtonClass}>{t("Back")}</button>
       </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{t(error)}</p>}
       {message && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{t(message)}</p>}
       {loading ? <p className="py-8 text-sm text-slate-500">{t("Loading bond details…")}</p> : (
         <form onSubmit={submit} className="mt-4 space-y-5">
+          <fieldset disabled={readOnlyMode} className="space-y-5">
           <div><h4 className="text-sm font-semibold text-slate-900">{t("Bond identification")}</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-600">{t("Code")}<input required maxLength={40} readOnly={isEditing} className={inputClass} value={code} onChange={event => setCode(event.target.value)} placeholder="LFT" /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Code")}<input required maxLength={40} readOnly={readOnlyMode} className={inputClass} value={code} onChange={event => setCode(event.target.value)} placeholder="LFT" /></label>
             <label className="text-xs font-medium text-slate-600">{t("Name")}<input required maxLength={150} className={inputClass} value={name} onChange={event => setName(event.target.value)} placeholder="Tesouro Selic 2029" /></label>
             <label className="text-xs font-medium text-slate-600">{t("Currency")}<select className={inputClass} value={currency} onChange={event => setCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></label>
             <label className="block min-w-0 text-xs font-medium text-slate-600">{t("ISIN")}<span className="font-normal text-slate-400">{t("(optional)")}</span><input maxLength={12} pattern="[A-Za-z0-9]{12}" title={t("ISIN must contain exactly 12 letters or numbers when provided.")} className={inputClass} value={isin} onChange={event => setIsin(event.target.value.toUpperCase())} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Leave blank if the security has no ISIN. If provided, enter all 12 characters.")}</span></label>
-            <label className="text-xs font-medium text-slate-600">{t("Issuer")}<input maxLength={150} className={inputClass} value={issuer} onChange={event => setIssuer(event.target.value)} placeholder="Tesouro Nacional" /></label>
+            <div className="text-xs font-medium text-slate-600">
+              <label>{t("Issuer")}<select disabled={readOnlyMode} className={inputClass} value={issuerId} onChange={event => {
+                const selected = issuers.find(item => item.id === event.target.value)
+                setIssuerId(event.target.value)
+                setIssuer(selected?.name ?? '')
+              }}><option value="">{t("Select an issuer")}</option>{issuers.map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}</select></label>
+              {!readOnlyMode && <button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => setCreatingIssuer(value => !value)}>{creatingIssuer ? t("Cancel new issuer") : t("Create new issuer")}</button>}
+              {creatingIssuer && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3">
+                <label className="block">{t("Issuer code")}<input required maxLength={40} className={inputClass} value={newIssuerCode} onChange={event => setNewIssuerCode(event.target.value.toUpperCase())} placeholder="BNDES" /></label>
+                <label className="block">{t("Issuer name")}<input required maxLength={150} className={inputClass} value={newIssuerName} onChange={event => setNewIssuerName(event.target.value)} /></label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={newIssuerFederal} onChange={event => setNewIssuerFederal(event.target.checked)} />{t("Federal issuer")}</label>
+                <button type="button" className={secondaryButtonClass} disabled={!newIssuerCode.trim() || !newIssuerName.trim()} onClick={() => void createIssuer()}>{t("Save issuer")}</button>
+              </div>}
+              {issuerError && <p role="alert" className="mt-1 text-rose-600">{t(issuerError)}</p>}
+              {selectedIssuer?.federal && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-slate-700">
+                <p className="font-semibold">{t("Federal Treasury issuer — suggested asset codes")}</p>
+                <p className="mt-1">{t("Use the intuitive family code below. Keep the maturity date in its own field; do not put the SELIC identifier in the asset code.")}</p>
+                <table className="mt-2 w-full text-left"><tbody>
+                  <tr><td className="py-1 pr-3 font-semibold">LFT</td><td>{t("Tesouro Selic")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">NTN-B Principal</td><td>{t("Tesouro IPCA+ without semiannual coupons")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">NTN-B</td><td>{t("Tesouro IPCA+ with semiannual coupons")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">LTN</td><td>{t("Tesouro Prefixado")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">NTN-F</td><td>{t("Tesouro Prefixado with semiannual coupons")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">NTN-C</td><td>{t("Tesouro IGP-M+")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">RendA+</td><td>{t("Tesouro RendA+")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">Educa+</td><td>{t("Tesouro Educa+")}</td></tr>
+                </tbody></table>
+              </div>}
+            </div>
             <label className="text-xs font-medium text-slate-600">{t("Exchange")}<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} placeholder="Tesouro Direto" /></label>
             <label className="text-xs font-medium text-slate-600">{t("Maturity date")}<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>
@@ -379,7 +458,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             </div>}
             {auditCouponId && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="flex items-center justify-between"><h5 className="text-sm font-semibold">{t("Payment change history")}</h5><button type="button" className={secondaryButtonClass} onClick={() => setAuditCouponId(null)}>{t("Close")}</button></div>{audit.length ? <ul className="mt-2 space-y-2 text-xs">{audit.map(item => <li key={item.id} className="rounded border border-slate-200 bg-white p-2"><p className="font-semibold">{item.action} · {new Date(item.changedAt).toLocaleString()}</p><p className="mt-1">{t("Before:")} {item.previousValues}</p><p>{t("After:")} {item.newValues}</p><p className="text-slate-500">{t("Changed by:")} {item.changedByUserId}</p></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">{t("No changes recorded for this payment yet.")}</p>}</div>}
           </div>
-          <div className="flex flex-wrap gap-2"><button disabled={submitting} className={buttonClass}>{submitting ? t("Saving…") : isLegacyConversion ? t("Convert to Bond and confirm schedule") : isEditing ? t("Save bond details") : t("Create bond and confirm schedule")}</button><button type="button" onClick={onCancel} className={secondaryButtonClass}>{t("Cancel")}</button></div>
+          </fieldset>
+          <div className="flex flex-wrap gap-2">{!readOnlyMode && <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving…") : isLegacyConversion ? t("Convert to Bond and confirm schedule") : isEditing ? t("Save bond details") : t("Create bond and confirm schedule")}</button>}<button type="button" onClick={onCancel} className={secondaryButtonClass}>{readOnlyMode ? t("Close cadastro") : t("Cancel")}</button></div>
         </form>
       )}
     </section>
