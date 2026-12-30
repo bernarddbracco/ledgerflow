@@ -27,7 +27,7 @@ type ImportRun = {
   errorSummary: string | null
 }
 
-type ProviderKey = 'tesouro-direto' | 'cvm' | 'bcb-sgs' | 'bcb-sgs-history' | 'bls-cpi' | 'b3-cotahist'
+type ProviderKey = 'tesouro-direto' | 'cvm' | 'cvm-catalog' | 'bcb-sgs' | 'bcb-sgs-history' | 'bls-cpi' | 'b3-cotahist'
 
 const providers: {
   key: ProviderKey
@@ -43,9 +43,15 @@ const providers: {
   },
   {
     key: 'cvm',
-    title: 'CVM',
+    title: 'CVM daily NAV',
     description: 'Import daily investment-fund data from CVM public datasets.',
     label: 'Import latest data',
+  },
+  {
+    key: 'cvm-catalog',
+    title: 'CVM fund catalogue',
+    description: 'Import the complete official fi-cad catalogue of funds, classes and subclasses, including inactive registrations.',
+    label: 'Import complete catalogue',
   },
   {
     key: 'bcb-sgs',
@@ -175,6 +181,7 @@ export default function MarketDataImportCenter() {
   const providerCodes: Record<ProviderKey, string> = {
     'tesouro-direto': 'TESOURO_DIRETO',
     cvm: 'CVM',
+    'cvm-catalog': 'CVM',
     'bcb-sgs': 'BCB_SGS',
     'bcb-sgs-history': 'BCB_SGS',
     'bls-cpi': 'BLS_CPI',
