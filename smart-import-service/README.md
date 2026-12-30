@@ -92,8 +92,9 @@ the selected billing tier before sending any personal or confidential financial 
   against existing positions and transactions to prevent duplicate accounting.
 - The service never writes to LedgerFlow databases and cannot execute operations.
 - The authenticated Core must own user/portfolio authorization and only call this
-  service server-to-server. Add service authentication, request correlation,
-  idempotency, malware scanning, and retention controls before production use.
+  service server-to-server. Cloud Run IAM and the shared service-token check are
+  implemented; request correlation, idempotency, malware scanning, and retention
+  controls remain required before the complete import workflow is production-ready.
 - Treat extracted text and model output as untrusted. The Core must validate all
   fields deterministically and require explicit user review/confirmation before
   persistence.
