@@ -7,7 +7,7 @@ PDF, image, CSV, and XLSX documents with the Gemini Developer API.
 > It does not authenticate LedgerFlow users, persist data, reconcile holdings, or
 > write financial records. Keep Cloud Run IAM authentication enabled; the Core invoker
 > identity has service-level `roles/run.invoker`, and the endpoint also validates the
-> `X-Smart-Import-Token` header. The Core-side HTTP client is implemented in the feature branch and uses Google Workload Identity Federation to obtain a short-lived Cloud Run ID token, plus the shared service token.
+> `X-Smart-Import-Token` header. The Core-side HTTP client is implemented in the feature branch and uses Google Workload Identity Federation to obtain a short-lived Cloud Run ID token, plus the shared service token. Core persists the extracted JSON as an owner-scoped draft with SHA-256 verification; the uploaded file itself is not stored.
 
 ## Deployment
 
