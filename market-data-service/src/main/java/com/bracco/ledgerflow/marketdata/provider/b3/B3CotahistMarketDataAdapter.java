@@ -105,7 +105,8 @@ public class B3CotahistMarketDataAdapter {
 
         try {
             long received = parser.parse(input, fileName, importer);
-            importRuns.complete(runId, received, counters[0], counters[1], counters[2], counters[3]);
+            importRuns.complete(runId, received, counters[0], counters[1], counters[2], counters[3],
+                    firstFailure[0]);
             log.info("B3 COTAHIST authorized file import completed: runId={}, file={}, received={}, inserted={}, updated={}, skipped={}, failed={}",
                     runId, fileName, received, counters[0], counters[1], counters[2], counters[3]);
             return new B3CotahistImportResult(runId, received, counters[0], counters[1], counters[2], counters[3]);
