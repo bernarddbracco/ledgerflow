@@ -3,6 +3,8 @@ package com.bracco.ledgerflow.assistant;
 import com.bracco.ledgerflow.assistant.dto.AssistantChatRequest.HistoryMessage;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -49,9 +51,10 @@ public class AiAssistantService {
     public String answer(String message, String financialContext, List<HistoryMessage> history) {
         ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
         if (builder == null) {
+            log.error("AI assistant is unavailable: no ChatClient.Builder bean. Check SPRING_AI_MODEL_CHAT and Gemini provider configuration.");
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "O Assistente Financeiro ainda não está habilitado neste ambiente.");
+                    "O Assistente Financeiro está indisponível: o provedor de IA não foi inicializado. Verifique a configuração do modelo.");
         }
 
         try {
@@ -80,9 +83,12 @@ public class AiAssistantService {
         } catch (ResponseStatusException exception) {
             throw exception;
         } catch (RuntimeException exception) {
+            log.error("AI assistant provider request failed ({}): {}",
+                    exception.getClass().getSimpleName(), safeMessage(exception), exception);
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
-                    "Não foi possível consultar o provedor de IA neste momento.");
+                    "Não foi possível consultar o provedor de IA neste momento. O erro foi registrado para diagnóstico.",
+                    exception);
         }
     }
 }
