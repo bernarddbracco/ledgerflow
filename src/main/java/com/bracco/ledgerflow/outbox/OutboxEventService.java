@@ -173,6 +173,46 @@ public class OutboxEventService {
         return repository.save(event);
     }
 
+    public OutboxEvent recordInvestmentTransactionCancelled(
+            InvestmentTransaction transaction,
+            int revision,
+            String actor,
+            String reason,
+            String beforeValues,
+            String afterValues) {
+        Instant occurredAt = Instant.now();
+        var eventId = UuidCreator.getTimeOrderedEpoch();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("transactionId", transaction.getId());
+        data.put("ownerId", transaction.getOwner().getId());
+        data.put("portfolioId", transaction.getPortfolio().getId());
+        data.put("instrumentId", transaction.getInstrument().getId());
+        data.put("revision", revision);
+        data.put("actor", actor);
+        data.put("reason", reason);
+        data.put("beforeValues", beforeValues);
+        data.put("afterValues", afterValues);
+
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("eventId", eventId);
+        envelope.put("eventType", "investment.transaction.cancelled");
+        envelope.put("schemaVersion", EVENT_SCHEMA_VERSION);
+        envelope.put("aggregateType", "Portfolio");
+        envelope.put("aggregateId", transaction.getPortfolio().getId().toString());
+        envelope.put("occurredAt", occurredAt);
+        envelope.put("data", data);
+
+        OutboxEvent event = new OutboxEvent(
+                eventId,
+                "Portfolio",
+                transaction.getPortfolio().getId().toString(),
+                "investment.transaction.cancelled",
+                EVENT_SCHEMA_VERSION,
+                jsonMapper.writeValueAsString(envelope),
+                occurredAt);
+        return repository.save(event);
+    }
+
     public OutboxEvent recordTransferCompleted(Transfer transfer) {
         Instant occurredAt = Instant.now();
         var eventId = UuidCreator.getTimeOrderedEpoch();
