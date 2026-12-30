@@ -37,7 +37,13 @@ class B3CotahistImportIntegrationTest {
     @Test
     void importsAuthorizedCotahistZipIdempotentlyIntoMarketData() throws Exception {
         byte[] archive = zip(record());
-        var first = adapter.importFile(new ByteArrayInputStream(archive), "COTAHIST_A2026.ZIP", "integration-test");
+        var firstRunId = adapter.startImport("COTAHIST_A2026.ZIP", "integration-test");
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?",
+                String.class, firstRunId)).isEqualTo("RUNNING");
+
+        var first = adapter.importFile(
+                new ByteArrayInputStream(archive), "COTAHIST_A2026.ZIP", firstRunId);
         var second = adapter.importFile(new ByteArrayInputStream(archive), "COTAHIST_A2026.ZIP", "integration-test");
 
         assertThat(first.recordsReceived()).isEqualTo(1);
