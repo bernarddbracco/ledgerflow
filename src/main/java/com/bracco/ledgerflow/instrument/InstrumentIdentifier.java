@@ -16,16 +16,16 @@ import java.util.UUID;
         name = "uk_instrument_identifier", columnNames = {"kind", "normalized_value"}))
 public class InstrumentIdentifier {
 
-    public enum Kind { CODE, ISIN, SELIC_CODE, MARKET_DATA }
+    public enum Kind { CODE, ISIN, SELIC_CODE, MARKET_DATA, CVM_FUND_REGISTRATION, CVM_CLASS_REGISTRATION, CVM_SUBCLASS }
 
     @Id
     private UUID id = UuidCreator.getTimeOrderedEpoch();
     @Column(name = "instrument_id", nullable = false, updatable = false)
     private UUID instrumentId;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 12, updatable = false)
+    @Column(nullable = false, length = 30, updatable = false)
     private Kind kind;
-    @Column(name = "normalized_value", nullable = false, length = 40, updatable = false)
+    @Column(name = "normalized_value", nullable = false, length = 200, updatable = false)
     private String normalizedValue;
 
     protected InstrumentIdentifier() {}
