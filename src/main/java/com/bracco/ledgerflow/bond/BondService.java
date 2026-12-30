@@ -64,9 +64,9 @@ public class BondService {
             if (instrument.getAssetClass() != AssetClass.FIXED_INCOME || instrument.getMaturityDate() != null) {
                 throw new IllegalArgumentException("Only a legacy fixed-income instrument without maturity can be converted into a Bond");
             }
-            instrument = instrumentService.update(request.instrumentId(), request.code(), request.name(),
+            instrument = instrumentService.updateForUser(request.instrumentId(), request.code(), request.name(),
                     AssetClass.FIXED_INCOME, request.currency(), request.isin(), request.issuer(),
-                    request.exchange(), request.maturityDate(), null, null);
+                    request.exchange(), request.maturityDate(), null, null, actor.getId());
         } else {
             instrument = instrumentService.create(
                     request.code(), request.name(), AssetClass.FIXED_INCOME,
@@ -138,8 +138,8 @@ public class BondService {
                 request.yieldDayBasis(), request.yieldRateConvention(),
                 request.dayCountConvention(), request.amortizationType());
         terms.validate(maturityDate);
-        instrumentService.update(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
-                request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null);
+        instrumentService.updateForUser(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
+                request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null, actor.getId());
         jdbc.update("""
                 UPDATE public.bonds
                 SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
