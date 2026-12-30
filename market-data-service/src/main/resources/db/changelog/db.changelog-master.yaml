@@ -77,3 +77,13 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261230-009-cvm-operational-rules-pivot
+      author: ledgerflow
+      comment: Consolidated reviewed CVM fund operational rules for downstream consumption.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-009-cvm-operational-rules-pivot.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false

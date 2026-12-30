@@ -1,9 +1,0 @@
-INSERT INTO market_data_providers (code, display_name, base_url, access_model, enabled)
-VALUES
-    ('CVM', 'Comissão de Valores Mobiliários', 'https://dados.cvm.gov.br', 'PUBLIC_DATASET', TRUE),
-    ('TESOURO_DIRETO', 'Tesouro Direto / Tesouro Transparente', 'https://www.tesourotransparente.gov.br', 'PUBLIC_DATASET', TRUE),
-    ('BCB_SGS', 'Banco Central do Brasil - SGS', 'https://www3.bcb.gov.br/sgspub/rest/odata', 'PUBLIC_ODATA', TRUE),
-    ('B3_COTAHIST', 'B3 - COTAHIST', 'https://www.b3.com.br', 'LICENSE_OR_AUTHORIZED_FILE', FALSE),
-    ('ANBIMA', 'ANBIMA', 'https://developers.anbima.com.br', 'CONTRACT_AND_CREDENTIALS', FALSE),
-    ('BLS_CPI', 'U.S. Bureau of Labor Statistics - CPI', 'https://api.bls.gov/publicAPI/v1', 'PUBLIC_API_NO_KEY', TRUE)
-ON CONFLICT (code) DO NOTHING;
