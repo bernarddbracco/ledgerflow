@@ -86,6 +86,30 @@ class FixedIncomeContractTermsTest {
     }
 
     @Test
+    void acceptsAdditionalFixedRateForCdiBond() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "CDI", new BigDecimal("100"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
+                LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2),
+                LocalDate.of(2030, 1, 1), 0,
+                new BigDecimal("2.0"), null, null,
+                "BUSINESS_252", "BULLET");
+
+        assertDoesNotThrow(() -> terms.validate(tradeDate));
+    }
+
+    @Test
+    void rejectsFixedSpreadWithoutIndexer() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                null, null, null,
+                LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2),
+                LocalDate.of(2030, 1, 1), 0,
+                new BigDecimal("2.0"), null, null,
+                "BUSINESS_252", "BULLET");
+
+        assertThrows(IllegalArgumentException.class, () -> terms.validate(tradeDate));
+    }
+
+    @Test
     void acceptsFixedRateForPrefixedBond() {
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
                 "PREFIXED", null, null,
