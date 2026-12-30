@@ -86,6 +86,18 @@ class FixedIncomeContractTermsTest {
     }
 
     @Test
+    void acceptsFixedRateForPrefixedBond() {
+        FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
+                "PREFIXED", null, null,
+                LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2),
+                LocalDate.of(2030, 1, 1), 0,
+                new BigDecimal("12.50"), null, null,
+                "ACT_365", "BULLET");
+
+        assertDoesNotThrow(() -> terms.validate(tradeDate));
+    }
+
+    @Test
     void rejectsUnsupportedYieldDayBasis() {
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
                 "CDI", new BigDecimal("100"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
