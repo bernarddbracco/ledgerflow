@@ -62,7 +62,9 @@ public class CvmFundCatalogArchiveParser {
 
     private long parseCsv(InputStream input, Consumer<Map<String, String>> consumer) throws IOException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.ISO_8859_1));
-        List<String> header = fields(readRecord(reader));
+        String headerRecord = readRecord(reader);
+        if (headerRecord == null) throw new IllegalArgumentException("CVM CSV has no header");
+        List<String> header = fields(headerRecord);
         if (header.isEmpty()) throw new IllegalArgumentException("CVM CSV has no header");
         long count = 0;
         String record;
