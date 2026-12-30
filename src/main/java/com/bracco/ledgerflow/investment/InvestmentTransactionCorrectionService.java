@@ -352,7 +352,8 @@ public class InvestmentTransactionCorrectionService {
                 : jdbcTemplate.queryForObject(sql, BigDecimal.class,
                         transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                         transaction.getId(), tradeDate, tradeDate, java.sql.Timestamp.from(transaction.getCreatedAt()),
-                        java.sql.Timestamp.from(transaction.getCreatedAt()), transaction.getId(), baselineAt);
+                        java.sql.Timestamp.from(transaction.getCreatedAt()), transaction.getId(),
+                        java.sql.Timestamp.from(baselineAt));
         return (legacyQuantity == null ? BigDecimal.ZERO : legacyQuantity)
                 .add(net == null ? BigDecimal.ZERO : net).max(BigDecimal.ZERO);
     }
