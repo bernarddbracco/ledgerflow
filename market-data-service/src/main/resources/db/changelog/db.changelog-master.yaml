@@ -97,3 +97,14 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261230-011-cvm-cnpj-non-unique
+      author: ledgerflow
+      comment: Treat CVM registration IDs as canonical keys and allow CNPJ reuse across fund and class records.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-011-cvm-cnpj-non-unique.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
