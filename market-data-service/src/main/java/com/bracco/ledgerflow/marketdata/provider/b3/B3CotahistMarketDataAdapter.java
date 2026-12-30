@@ -37,13 +37,20 @@ public class B3CotahistMarketDataAdapter {
         this.importRuns = importRuns;
     }
 
-    public B3CotahistImportResult importFile(InputStream input, String originalFileName, String requestedBy) {
-        String fileName = originalFileName == null || originalFileName.isBlank()
-                ? "authorized-cotahist-file" : java.nio.file.Path.of(originalFileName).getFileName().toString();
-        UUID runId = importRuns.start(PROVIDER, "AUTHORIZED_FILE_UPLOAD",
+    public UUID startImport(String originalFileName, String requestedBy) {
+        String fileName = safeFileName(originalFileName);
+        return importRuns.start(PROVIDER, "AUTHORIZED_FILE_UPLOAD",
                 Map.of("fileName", fileName, "format", fileName.toLowerCase(Locale.ROOT).endsWith(".zip") ? "ZIP" : "TXT"),
                 requestedBy);
-        long[] counters = new long[4]; // inserted, updated, skipped, failed
+    }
+
+    public B3CotahistImportResult importFile(InputStream input, String originalFileName, String requestedBy) {
+        return importFile(input, originalFileName, startImport(originalFileName, requestedBy));
+    }
+
+    public B3CotahistImportResult importFile(InputStream input, String originalFileName, UUID runId) {
+        String fileName = safeFileName(originalFileName);
+        long[] counters = new long[5]; // inserted, updated, skipped, failed, parsed
         Instant observedAt = Instant.now();
         Consumer<B3CotahistQuote> importer = quote -> {
             try {
@@ -75,6 +82,16 @@ public class B3CotahistMarketDataAdapter {
                 counters[3]++;
                 log.warn("B3 COTAHIST record import failed: ticker={}, date={}",
                         quote.ticker(), quote.referenceDate(), exception);
+            } finally {
+                counters[4]++;
+                if (counters[4] % 2000 == 0) {
+                    try {
+                        importRuns.progress(runId, counters[4], counters[0], counters[1], counters[2], counters[3]);
+                    } catch (RuntimeException progressException) {
+                        // Progress reporting must never interrupt the underlying market-data import.
+                        log.warn("Unable to persist COTAHIST progress for run {}", runId, progressException);
+                    }
+                }
             }
         };
 
@@ -88,6 +105,11 @@ public class B3CotahistMarketDataAdapter {
             importRuns.fail(runId, exception.getMessage());
             throw new IllegalStateException("Unable to import authorized B3 COTAHIST file", exception);
         }
+    }
+
+    private String safeFileName(String originalFileName) {
+        return originalFileName == null || originalFileName.isBlank()
+                ? "authorized-cotahist-file" : java.nio.file.Path.of(originalFileName).getFileName().toString();
     }
 
     public record B3CotahistImportResult(UUID runId, long recordsReceived, long recordsInserted,

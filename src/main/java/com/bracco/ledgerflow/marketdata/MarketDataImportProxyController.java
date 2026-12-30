@@ -55,6 +55,50 @@ public class MarketDataImportProxyController {
         }
     }
 
+    @PostMapping("/b3-cotahist/start")
+    public ResponseEntity<?> startCotahist(@RequestParam("fileName") String fileName) {
+        if (!configured) return notConfigured();
+        try {
+            Object response = restClient.post()
+                    .uri(uriBuilder -> uriBuilder.path("/api/imports/b3-cotahist/start")
+                            .queryParam("fileName", fileName).build())
+                    .header(TOKEN_HEADER, importToken)
+                    .retrieve()
+                    .body(Object.class);
+            return ResponseEntity.accepted().body(response);
+        } catch (RestClientResponseException exception) {
+            return upstreamError(exception);
+        } catch (ResourceAccessException exception) {
+            return unavailable();
+        }
+    }
+
+    @PostMapping(value = "/b3-cotahist/{runId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadCotahist(
+            @PathVariable java.util.UUID runId,
+            @RequestParam(required = false) MultipartFile file) {
+        if (!configured) return notConfigured();
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Select an authorized COTAHIST TXT or ZIP file."));
+        }
+        try {
+            MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+            parts.add("file", file.getResource());
+            Object response = restClient.post()
+                    .uri("/api/imports/b3-cotahist/{runId}", runId)
+                    .header(TOKEN_HEADER, importToken)
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(parts)
+                    .retrieve()
+                    .body(Object.class);
+            return ResponseEntity.ok(response);
+        } catch (RestClientResponseException exception) {
+            return upstreamError(exception);
+        } catch (ResourceAccessException exception) {
+            return unavailable();
+        }
+    }
+
     @PostMapping(value = "/{provider}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> importData(
             @PathVariable String provider,

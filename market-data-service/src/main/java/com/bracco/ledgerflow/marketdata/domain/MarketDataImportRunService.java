@@ -30,6 +30,11 @@ public class MarketDataImportRunService {
     }
 
     @Transactional
+    public void progress(UUID runId, long received, long inserted, long updated, long skipped, long failed) {
+        requireRun(runId).updateProgress(received, inserted, updated, skipped, failed);
+    }
+
+    @Transactional
     public void complete(UUID runId, long received, long inserted, long updated, long skipped, long failed) {
         MarketDataImportRun run = requireRun(runId);
         run.complete(received, inserted, updated, skipped, failed);

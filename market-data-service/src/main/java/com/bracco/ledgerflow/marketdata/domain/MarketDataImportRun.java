@@ -84,6 +84,15 @@ public class MarketDataImportRun {
         this.status = failed > 0 ? (inserted + updated > 0 ? "PARTIAL" : "FAILED") : "SUCCEEDED";
     }
 
+    public void updateProgress(long received, long inserted, long updated, long skipped, long failed) {
+        if (!"RUNNING".equals(status)) return;
+        this.recordsReceived = received;
+        this.recordsInserted = inserted;
+        this.recordsUpdated = updated;
+        this.recordsSkipped = skipped;
+        this.recordsFailed = failed;
+    }
+
     public void fail(String summary) {
         this.errorSummary = summary == null ? "Unknown import failure"
                 : summary.substring(0, Math.min(summary.length(), 2000));
