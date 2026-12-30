@@ -195,6 +195,14 @@ public class InvestmentTransaction {
         this.revision++;
     }
 
+    public void cancel() {
+        if (this.status != InvestmentTransactionStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed investment transactions can be cancelled");
+        }
+        this.status = InvestmentTransactionStatus.CANCELLED;
+        this.revision++;
+    }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
