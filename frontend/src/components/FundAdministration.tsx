@@ -311,7 +311,7 @@ export default function FundAdministration({
                   {rulesList.map(rule => <tr key={rule.id} className={rule.essential ? 'bg-blue-50/60' : ''}>
                     <td className="px-4 py-3 font-semibold">{t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)} {rule.essential && <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{t('ESSENTIAL')}</span>}</td>
                     <td className="px-4 py-3">{rule.valueNumeric !== '' && rule.valueNumeric != null ? rule.valueNumeric : rule.valueText || '—'}</td>
-                    <td className="px-4 py-3">{t(rule.unit)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveFrom)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveTo)}</td><td className="px-4 py-3">{t(rule.reviewStatus)}</td>
+                    <td className="px-4 py-3">{t(rule.unit === 'BUSINESS_DAYS' ? 'Business days' : rule.unit === 'CALENDAR_DAYS' ? 'Calendar days' : rule.unit)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveFrom)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveTo)}</td><td className="px-4 py-3">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td><td className="px-4 py-3"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Edit')}</button></td>
                   </tr>)}
                 </tbody>
               </table>
