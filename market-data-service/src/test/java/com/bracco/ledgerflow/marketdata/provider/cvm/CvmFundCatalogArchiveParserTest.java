@@ -95,14 +95,14 @@ class CvmFundCatalogArchiveParserTest {
     void preservesQuoteCharactersInsideUnquotedFields() throws Exception {
         Path archive = writeArchive(
                 "registro_fundo.csv",
-                "ID;NOME;ATIVO\\n1;Fundo \\"Especial\\";Sim\\n",
-                "registro_classe.csv", "ID_Registro_Classe\\nC-1\\n",
-                "registro_subclasse.csv", "ID_Subclasse\\nS-1\\n");
+                "ID;NOME;ATIVO\n1;Fundo \"Especial\";Sim\n",
+                "registro_classe.csv", "ID_Registro_Classe\nC-1\n",
+                "registro_subclasse.csv", "ID_Subclasse\nS-1\n");
 
         var rows = read(archive, "registro_fundo.csv");
 
         assertEquals(1, rows.size());
-        assertEquals("Fundo \\"Especial\\"", rows.getFirst().get("NOME"));
+        assertEquals("Fundo \"Especial\"", rows.getFirst().get("NOME"));
     }
 
 }
