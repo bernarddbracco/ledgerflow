@@ -133,6 +133,29 @@ public class InvestmentTransactionService {
     }
 
     @Transactional
+    public InvestmentTransactionResult create(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            BigDecimal confirmedShortQuantity,
+            boolean cancelLaterTransactions,
+            String cascadeCancellationReason) {
+        return createInternal(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
+                fixedIncomeTerms, confirmedShortQuantity, null, false,
+                cancelLaterTransactions, cascadeCancellationReason);
+    }
+
+    @Transactional
     public InvestmentTransactionResult createWithAccount(
             UUID portfolioId,
             UUID instrumentId,
