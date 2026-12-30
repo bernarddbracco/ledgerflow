@@ -6,10 +6,13 @@ import com.google.cloud.storage.Blob;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import java.net.URL;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,11 +26,13 @@ public class CotahistUploadService {
     private final String bucket;
     private final long maxFileBytes;
     private final long uploadUrlTtlMinutes;
+    private final MeterRegistry meterRegistry;
 
     public CotahistUploadService(
             CotahistGcsStorage storage,
             CotahistPubSubPublisher publisher,
             MarketDataImportRunService importRuns,
+            MeterRegistry meterRegistry,
             @Value("${app.market-data.cotahist.bucket}") String bucket,
             @Value("${app.market-data.cotahist.max-file-bytes:209715200}") long maxFileBytes,
             @Value("${app.market-data.cotahist.upload-url-ttl-minutes:30}") long uploadUrlTtlMinutes) {
@@ -37,6 +42,10 @@ public class CotahistUploadService {
         this.bucket = bucket;
         this.maxFileBytes = maxFileBytes;
         this.uploadUrlTtlMinutes = uploadUrlTtlMinutes;
+        this.meterRegistry = meterRegistry;
+        if (bucket == null || bucket.isBlank()) {
+            throw new IllegalStateException("MARKET_DATA_COTAHIST_BUCKET must be configured when asynchronous COTAHIST imports are enabled");
+        }
     }
 
     public UploadSession start(String requestedFileName, long sizeBytes, String requestedBy) {
@@ -65,6 +74,15 @@ public class CotahistUploadService {
         }
         if (!"UPLOADING".equals(run.getStatus()) && !"QUEUED".equals(run.getStatus())) {
             throw new IllegalStateException("COTAHIST import run cannot be completed from status " + run.getStatus());
+        }
+        if ("UPLOADING".equals(run.getStatus()) && run.getStartedAt() != null) {
+            Timer.builder("ledgerflow.cotahist.upload.duration")
+                    .description("Time between COTAHIST upload-session creation and upload completion")
+                    .publishPercentileHistogram()
+                    .register(meterRegistry)
+                    .record(Duration.between(run.getStartedAt(), Instant.now()));
+            meterRegistry.summary("ledgerflow.cotahist.upload.bytes")
+                    .record(run.getFileSizeBytes() == null ? 0 : run.getFileSizeBytes());
         }
         Blob blob = storage.find(run.getStorageBucket(), run.getStorageObjectName());
         if (blob == null || blob.getGeneration() == null || blob.getCrc32c() == null) {
