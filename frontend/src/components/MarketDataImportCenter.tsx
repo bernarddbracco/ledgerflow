@@ -120,7 +120,7 @@ export default function MarketDataImportCenter() {
     void loadRuns()
   }, [loadRuns])
 
-  const hasRunningRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED')
+  const hasRunningRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED' || run.status === 'UPLOADING')
   const hasActiveRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED' || run.status === 'UPLOADING')
 
   useEffect(() => {
