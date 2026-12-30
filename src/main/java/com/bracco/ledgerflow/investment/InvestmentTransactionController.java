@@ -3,6 +3,8 @@ package com.bracco.ledgerflow.investment;
 import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionResponse;
+import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionResponse;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
 import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
 import com.bracco.ledgerflow.user.CurrentUserService;
@@ -75,6 +77,15 @@ public class InvestmentTransactionController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return correctionService.correct(id, owner.getId(), request);
+    }
+
+    @PostMapping("/{id}/cancellations")
+    public CancelInvestmentTransactionResponse cancel(
+            @PathVariable UUID id,
+            @Valid @RequestBody CancelInvestmentTransactionRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return correctionService.cancel(id, owner.getId(), request);
     }
 
     @GetMapping("/{id}/audit")
