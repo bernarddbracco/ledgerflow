@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.instrument;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
@@ -10,6 +11,7 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
+import com.bracco.ledgerflow.outbox.DomainEventKafkaConsumer;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,6 +48,7 @@ class MarketPriceProjectionIntegrationTest {
     @Autowired private PortfolioPositionRepository positions;
     @Autowired private InstrumentService instruments;
     @Autowired private MarketPriceProjectionService projection;
+    @Autowired private DomainEventKafkaConsumer domainEventConsumer;
     @Autowired private EconomicIndicatorProjectionService indicatorProjection;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
@@ -90,7 +93,9 @@ class MarketPriceProjectionIntegrationTest {
     }
 
     @Test
-    void ignoresProviderPricesForInstrumentsNotYetOnboardedInCore() throws Exception {
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void quarantinesProviderPricesForInstrumentsNotYetOnboardedInCore() throws Exception {
         UUID marketDataInstrumentId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
         var event = json.readTree("""
@@ -117,8 +122,17 @@ class MarketPriceProjectionIntegrationTest {
                 }
                 """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
 
-        projection.applyMarketPriceUpdated(event);
+        assertThatThrownBy(() -> projection.applyMarketPriceUpdated(event))
+                .isInstanceOf(UnmappedMarketDataInstrumentException.class);
 
+        domainEventConsumer.consume(event.toString());
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from unmatched_market_price_events where event_id = ? and status = 'WAITING_FOR_INSTRUMENT'",
+                Long.class, eventId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from processed_domain_events where id = ?",
+                Long.class, eventId)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from portfolio_positions", Long.class)).isZero();
     }
 
