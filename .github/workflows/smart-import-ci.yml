@@ -21,10 +21,13 @@ jobs:
       run:
         working-directory: smart-import-service
     steps:
+      # LedgerFlow uses Git's SHA-256 object format; configure it before checkout.
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+        working-directory: .
       - uses: actions/checkout@v4
         with:
           # Check out the PR source branch (or main for push events).
-          # A commit SHA is not a branch name in the checkout action's fetch refspec.
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
