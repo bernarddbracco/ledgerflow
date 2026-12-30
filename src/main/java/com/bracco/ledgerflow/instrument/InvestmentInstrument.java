@@ -23,10 +23,10 @@ public class InvestmentInstrument {
     @Column(nullable = false, updatable = false)
     private UUID id = UuidCreator.getTimeOrderedEpoch();
 
-    @Column(nullable = false, length = 40, updatable = false)
+    @Column(nullable = false, length = 40)
     private String code;
 
-    @Column(name = "normalized_code", nullable = false, length = 40, updatable = false)
+    @Column(name = "normalized_code", nullable = false, length = 40)
     private String normalizedCode;
 
     @Column(nullable = false, length = 150)
