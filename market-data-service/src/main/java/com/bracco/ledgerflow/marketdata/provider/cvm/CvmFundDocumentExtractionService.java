@@ -102,6 +102,7 @@ public class CvmFundDocumentExtractionService {
                 }
                 importRuns.progress(runId, pdfs, extracted, rules, 0, failed);
             }
+            jdbc.execute("SELECT refresh_cvm_fund_operational_rules()");
             importRuns.complete(runId, pdfs, extracted, rules, 0, failed);
             return new ExtractionResult(runId, archives.size(), pdfs, extracted, rules, failed);
         } catch (RuntimeException exception) {
