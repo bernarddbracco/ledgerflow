@@ -48,6 +48,9 @@ public class MarketDataImportRunService {
         // the persisted error summary observable immediately and keeps both writes
         // inside the same transaction.
         runs.saveAndFlush(run);
+        if (run.getErrorSummary() != null) {
+            runs.updateErrorSummary(runId, run.getErrorSummary());
+        }
         outbox.record("market.data.import.completed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
                 "importType", run.getImportType(),
