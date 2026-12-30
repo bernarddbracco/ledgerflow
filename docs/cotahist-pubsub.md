@@ -23,7 +23,7 @@ The Pub/Sub message contains only the run ID and Cloud Storage object metadata. 
 - The source-record unique key in `market_prices` makes replay of a partially processed file idempotent.
 - Exhausted Pub/Sub deliveries go to a dead-letter topic/subscription. Its authenticated push endpoint marks the run `FAILED`.
 - The existing multipart endpoints remain available for compatibility and local/manual fallback. The frontend uses the signed-upload flow when async imports are enabled.
-- Upload sessions still in `UPLOADING` for more than 40 minutes are marked `FAILED` when import history is refreshed; this prevents abandoned sessions from polling forever.
+- Upload sessions still in `UPLOADING` beyond the signed URL lifetime plus a configurable expiry buffer (10 minutes by default) are marked `FAILED` when import history is refreshed; this prevents abandoned sessions from polling forever.
 
 ## Required runtime configuration
 
