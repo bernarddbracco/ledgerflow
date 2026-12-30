@@ -76,7 +76,7 @@ public class CvmFundRuleTextExtractor {
                     else if (normalized.contains("dias corridos") || normalized.contains("dia corrido")) dayKind = "corridos";
                     else continue;
                 }
-                String unit = normalize(dayKind).contains("util") ? "BUSINESS_DAYS" : "CALENDAR_DAYS";
+                String unit = normalize(dayKind).startsWith("ute") ? "BUSINESS_DAYS" : "CALENDAR_DAYS";
                 result.add(new ExtractedFundRule(anchor.ruleCode(), new BigDecimal(number), null, unit,
                         evidence, new BigDecimal("0.85")));
                 break;
