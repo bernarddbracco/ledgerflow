@@ -160,9 +160,7 @@ export default function FundAdministration({
       if (!response.ok) throw new Error(await response.text())
       const result = await response.json() as { imported: number; alreadyPresent: number; totalAvailable: number }
       await loadRules(selectedFundId)
-      setNotice(t('CVM import completed: {imported} new rules, {existing} already imported.', {
-        imported: result.imported, existing: result.alreadyPresent,
-      }))
+      setNotice(`${t('CVM import completed')}: ${result.imported} ${t('new rules')}, ${result.alreadyPresent} ${t('already imported')}.`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to import CVM fund rules.')
     } finally { setImportingRules(false) }
