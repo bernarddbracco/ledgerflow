@@ -273,17 +273,22 @@ public class InvestmentTransactionCorrectionService {
     private void cancelLaterTransactions(
             UUID ownerId, UUID portfolioId, UUID instrumentId, java.time.LocalDate tradeDate,
             UUID excludedTransactionId, boolean confirmed, String reason, String operation) {
-        Instant baselineAt = lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
-        List<InvestmentTransaction> laterCandidates = baselineAt == null
-                ? transactionRepository
-                        .findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
-                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, tradeDate)
-                : transactionRepository
-                        .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
-                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, baselineAt)
-                        .stream()
-                        .filter(item -> item.getTradeDate().isAfter(tradeDate))
-                        .toList();
+        Instant baselineAt = jdbcTemplate.queryForObject("""
+                SELECT dateexecuted
+                FROM databasechangelog
+                WHERE id = '20261227-006-investment-lot-accounting'
+                ORDER BY orderexecuted
+                LIMIT 1
+                """, (resultSet, rowNumber) -> resultSet.getTimestamp(1).toInstant());
+        if (baselineAt == null) {
+            throw new IllegalStateException("Investment lot accounting baseline could not be found");
+        }
+        List<InvestmentTransaction> laterCandidates = transactionRepository
+                .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
+                        portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, baselineAt)
+                .stream()
+                .filter(item -> item.getTradeDate().isAfter(tradeDate))
+                .toList();
         List<InvestmentTransaction> later = laterCandidates.stream()
                 .filter(item -> !item.getId().equals(excludedTransactionId))
                 .toList();
