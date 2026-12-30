@@ -65,7 +65,7 @@ public class CvmFundRuleTextExtractor {
         for (RuleAnchor anchor : DEADLINE_ANCHORS) {
             Matcher matcher = anchor.pattern().matcher(text);
             while (matcher.find()) {
-                String evidence = window(text, matcher.start(), matcher.end(), 120, 220);
+                String evidence = sentenceWindow(text, matcher.start(), matcher.end());
                 Matcher duration = DURATION.matcher(evidence);
                 if (!duration.find()) continue;
                 String number = duration.group(1) != null ? duration.group(1) : duration.group(3);
@@ -115,6 +115,17 @@ public class CvmFundRuleTextExtractor {
             result.add(new ExtractedFundRule(anchor.ruleCode(), null, value, "TEXT",
                     window(text, matcher.start(), end, 0, 0), new BigDecimal("0.60")));
         }
+    }
+
+    private String sentenceWindow(String text, int start, int end) {
+        int from = start;
+        while (from > 0 && text.charAt(from - 1) != '.' && text.charAt(from - 1) != ';'
+                && text.charAt(from - 1) != '\\n') from--;
+        int to = end;
+        while (to < text.length() && text.charAt(to) != '.' && text.charAt(to) != ';'
+                && text.charAt(to) != '\\n') to++;
+        if (to < text.length()) to++;
+        return text.substring(from, to).replaceAll("\\\\s+", " ").trim();
     }
 
     private String window(String text, int start, int end, int before, int after) {
