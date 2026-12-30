@@ -15,11 +15,13 @@ public class CvmFundCatalogueScheduler {
 
     private final CvmFundCatalogImportService catalogue;
     private final CvmFundDailyHistoryImportService history;
+    private final CvmFundDocumentCatalogImportService documents;
 
     public CvmFundCatalogueScheduler(CvmFundCatalogImportService catalogue,
-            CvmFundDailyHistoryImportService history) {
+            CvmFundDailyHistoryImportService history, CvmFundDocumentCatalogImportService documents) {
         this.catalogue = catalogue;
         this.history = history;
+        this.documents = documents;
     }
 
     @Scheduled(cron = "${app.market-data.cvm.catalog-cron:0 30 9 * * TUE-SAT}", zone = "America/Sao_Paulo")
@@ -37,6 +39,15 @@ public class CvmFundCatalogueScheduler {
             history.importRecentHistory("scheduled");
         } catch (RuntimeException exception) {
             log.error("CVM recent daily history refresh failed; other providers remain independent", exception);
+        }
+    }
+
+    @Scheduled(cron = "${app.market-data.cvm.documents-cron:0 0 10 * * TUE-SAT}", zone = "America/Sao_Paulo")
+    public void synchronizeDocumentResourceCatalogue() {
+        try {
+            documents.importResourceCatalog("scheduled");
+        } catch (RuntimeException exception) {
+            log.error("CVM document resource catalogue refresh failed; other providers remain independent", exception);
         }
     }
 }
