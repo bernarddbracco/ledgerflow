@@ -192,13 +192,12 @@ public class InstrumentService {
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
         boolean completingLegacyBond = instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && instrument.getMaturityDate() == null && data.maturityDate() != null
-                && data.assetClass() == AssetClass.FIXED_INCOME
-                && instrument.getNormalizedCode().equals(data.normalizedCode());
+                && data.assetClass() == AssetClass.FIXED_INCOME;
         if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && (data.assetClass() != AssetClass.FIXED_INCOME
                 || (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
                 && !completingLegacyBond))) {
-            throw new IllegalArgumentException("Bond code and maturity date are its identity and cannot be changed");
+            throw new IllegalArgumentException("Bond maturity date is part of its identity and cannot be changed");
         }
         if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
             throw new IllegalArgumentException("Fixed-income bonds require a maturity date");
