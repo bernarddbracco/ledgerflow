@@ -80,7 +80,7 @@ public class CvmFundDailyHistoryImportService {
                     if (zip == null || zip.length == 0) throw new IllegalStateException("Empty CVM ZIP: " + resource.url());
                     List<CvmDailyFundQuote> observations = parser.parseAllDays(zip);
                     received += observations.size();
-                    upsert(observations, resource);
+                    upsert(observations, resource, runId, insertedOrUpdated, received, failed);
                     insertedOrUpdated += observations.size();
                     importRuns.progress(runId, received, insertedOrUpdated, 0, 0, failed);
                     log.info("CVM daily history month imported: month={}, observations={}",
@@ -126,7 +126,8 @@ public class CvmFundDailyHistoryImportService {
         return result.stream().sorted(Comparator.comparing(CvmDailyResource::month)).toList();
     }
 
-    private void upsert(List<CvmDailyFundQuote> rows, CvmDailyResource resource) {
+    private void upsert(List<CvmDailyFundQuote> rows, CvmDailyResource resource,
+            UUID runId, long insertedBefore, long received, long failed) {
         String sql = """
                 INSERT INTO cvm_fund_daily_observations
                 (entity_type, entity_key, cnpj_fundo, cnpj_classe, id_subclasse, reference_date,
@@ -168,6 +169,7 @@ public class CvmFundDailyHistoryImportService {
                 }
                 @Override public int getBatchSize() { return chunk.size(); }
             });
+            importRuns.progress(runId, received, insertedBefore + Math.min(start + chunk.size(), rows.size()), 0, 0, failed);
         }
     }
 
