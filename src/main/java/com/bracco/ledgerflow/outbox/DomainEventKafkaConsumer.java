@@ -8,6 +8,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
+import com.bracco.ledgerflow.instrument.UnmappedMarketDataInstrumentException;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,18 +23,21 @@ public class DomainEventKafkaConsumer {
     private final InvestmentPositionProjectionService positionProjectionService;
     private final MarketPriceProjectionService marketPriceProjectionService;
     private final EconomicIndicatorProjectionService economicIndicatorProjectionService;
+    private final UnmatchedMarketPriceEventService unmatchedMarketPriceEventService;
 
     public DomainEventKafkaConsumer(
             JsonMapper jsonMapper,
             ProcessedDomainEventService processedEventService,
             InvestmentPositionProjectionService positionProjectionService,
             MarketPriceProjectionService marketPriceProjectionService,
-            EconomicIndicatorProjectionService economicIndicatorProjectionService) {
+            EconomicIndicatorProjectionService economicIndicatorProjectionService,
+            UnmatchedMarketPriceEventService unmatchedMarketPriceEventService) {
         this.jsonMapper = jsonMapper;
         this.processedEventService = processedEventService;
         this.positionProjectionService = positionProjectionService;
         this.marketPriceProjectionService = marketPriceProjectionService;
         this.economicIndicatorProjectionService = economicIndicatorProjectionService;
+        this.unmatchedMarketPriceEventService = unmatchedMarketPriceEventService;
     }
 
     @KafkaListener(
@@ -56,13 +60,22 @@ public class DomainEventKafkaConsumer {
                     () -> positionProjectionService.applyInvestmentTransactionCreated(event)
             );
         } else if ("market.price.updated".equals(eventType)) {
-            firstDelivery = processedEventService.processIfNew(
-                    eventId,
-                    eventType,
-                    aggregateId,
-                    payload,
-                    () -> marketPriceProjectionService.applyMarketPriceUpdated(event)
-            );
+            try {
+                firstDelivery = processedEventService.processIfNew(
+                        eventId,
+                        eventType,
+                        aggregateId,
+                        payload,
+                        () -> marketPriceProjectionService.applyMarketPriceUpdated(event)
+                );
+            } catch (UnmappedMarketDataInstrumentException exception) {
+                // The projection transaction has rolled back; persist quarantine separately, then ACK Kafka.
+                unmatchedMarketPriceEventService.record(eventId, eventType, aggregateId, payload, exception);
+                log.warn("Quarantined market price event {} for {}:{} ({})",
+                        eventId, exception.getProviderCode(), exception.getProviderIdentifier(),
+                        exception.getReasonCode());
+                return;
+            }
         } else if ("market.indicator.observation.updated".equals(eventType)) {
             firstDelivery = processedEventService.processIfNew(
                     eventId,

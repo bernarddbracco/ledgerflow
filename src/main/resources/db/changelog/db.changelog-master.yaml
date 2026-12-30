@@ -592,3 +592,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-051-unmatched-market-price-events
+      author: ledgerflow
+      comment: Persist unmatched provider price events for explicit replay after safe instrument onboarding.
+      changes:
+        - sqlFile:
+            path: sql/20261230-051-unmatched-market-price-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

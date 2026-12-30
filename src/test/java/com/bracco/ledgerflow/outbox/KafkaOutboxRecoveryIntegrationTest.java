@@ -60,6 +60,7 @@ class KafkaOutboxRecoveryIntegrationTest {
     @Autowired InvestmentPositionProjectionService positions;
     @Autowired MarketPriceProjectionService prices;
     @Autowired EconomicIndicatorProjectionService indicatorProjection;
+    @Autowired UnmatchedMarketPriceEventService unmatchedMarketPriceEventService;
     @Autowired JsonMapper json;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
@@ -86,7 +87,7 @@ class KafkaOutboxRecoveryIntegrationTest {
         producerConfig.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 1_000);
         producerConfig.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 5_000);
 
-        var handler = new DomainEventKafkaConsumer(json, processed, positions, prices, indicatorProjection);
+        var handler = new DomainEventKafkaConsumer(json, processed, positions, prices, indicatorProjection, unmatchedMarketPriceEventService);
         var delivered = new CountDownLatch(2);
         Map<String, Object> consumerConfig = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
