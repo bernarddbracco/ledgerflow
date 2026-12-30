@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.marketdata.provider.cvm;
 
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
+import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -225,7 +226,12 @@ public class CvmFundCatalogImportService {
                 throw new IllegalStateException("CVM catalogue download failed with HTTP "
                         + response.getStatusCode().value());
             }
-            InputStream body = response.getBody();
+            InputStream body;
+            try {
+                body = response.getBody();
+            } catch (IOException exception) {
+                throw new IllegalStateException("Unable to read CVM catalogue ZIP response", exception);
+            }
             if (body == null) throw new IllegalStateException("CVM catalogue ZIP response is empty");
             long parsed = parser.forEachRecord(body, filename, row -> {
                 batch.add(row);
