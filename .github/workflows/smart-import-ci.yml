@@ -23,8 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Avoid the synthetic pull/merge ref, which may be unavailable after a stacked-PR rebase.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Check out the PR source branch (or main for push events).
+          # A commit SHA is not a branch name in the checkout action's fetch refspec.
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
