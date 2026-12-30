@@ -1030,6 +1030,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Source document": "Documento de origem",
     "Extraction confidence": "Confiança da extração",
     "Review / edit": "Revisar / editar",
+    "Review status": "Status da revisão",
+    "Rejected": "Rejeitada",
 "Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
   },
   "fr-FR": {
@@ -2057,6 +2059,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Source document": "Document source",
     "Extraction confidence": "Fiabilité de l’extraction",
     "Review / edit": "Vérifier / modifier",
+    "Review status": "Statut de vérification",
+    "Rejected": "Rejetée",
 "Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
   }
 }
