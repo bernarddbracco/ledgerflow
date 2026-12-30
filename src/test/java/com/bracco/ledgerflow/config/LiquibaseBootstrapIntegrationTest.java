@@ -48,6 +48,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("investment_lot_terms_audit_logs"));
         assertTrue(tableExists("investment_transaction_audit_logs"));
         assertTrue(tableExists("portfolio_cash_ledger_entries"));
+        assertTrue(tableExists("smart_import_jobs"));
         assertTrue(tableExists("portfolio_position_snapshots"));
         assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(tableExists("reference_indices"));

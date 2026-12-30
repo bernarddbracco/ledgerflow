@@ -83,6 +83,7 @@ test('all application navigation labels have translations in every supported loc
     'Portfolios',
     'Market Data',
     'Assistant',
+    'Smart Import',
     'Transactions',
     'Settings',
   ]

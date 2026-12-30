@@ -116,6 +116,13 @@
             <version>2.12.78</version>
         </dependency>
 
+        <!-- Google Cloud Workload Identity Federation and ID-token generation -->
+        <dependency>
+            <groupId>com.google.auth</groupId>
+            <artifactId>google-auth-library-oauth2-http</artifactId>
+            <version>1.61.0</version>
+        </dependency>
+
         <!-- UUID generation -->
         <dependency>
             <groupId>com.github.f4b6a3</groupId>

@@ -22,7 +22,7 @@ LedgerFlow currently consists of three independently deployable services:
 
 1. **LedgerFlow Core** — Java 25 / Spring Boot application responsible for authentication, users, portfolios, transactions, accounting, valuation, and the financial assistant.
 2. **Market Data** — independent Java 25 / Spring Boot microservice with its own PostgreSQL database. It integrates external data providers and publishes market-data events consumed by Core through Kafka.
-3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini. The service is deployed privately on Google Cloud Run. Its complete authenticated Core integration and end-to-end portfolio-import workflow remain under development.
+3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini, deployed privately on Google Cloud Run. The feature branch adds the authenticated Core proxy, owner-scoped extraction drafts, and the initial upload/preview/history UI. The complete portfolio-import workflow is not yet implemented or released.
 
 Core and Market Data have separate data ownership. Market Data → Kafka → Core projection delivery has been tested successfully.
 
@@ -82,6 +82,15 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Market Data deployed on Google Cloud Run, with its dedicated Neon database and Liquibase migrations operational.
 - A Tesouro Direto import persisted 58 of 58 prices with zero failures; Market Data Outbox → Kafka → Core projection delivery has been tested successfully.
 
+**Smart Import — extraction drafts (feature branch)**
+- Accepts PDF, JPEG, PNG, WebP, CSV, and XLSX documents up to 15 MiB.
+- Browser sends the document only to the authenticated Core API; Core verifies portfolio ownership before invoking the private Cloud Run service.
+- Core uses Render-managed OIDC / Google Workload Identity Federation through Application Default Credentials, then obtains a short-lived Cloud Run ID token. A separate shared service token is sent server-to-server; neither credential is exposed to the browser.
+- Core verifies the SHA-256 reported by the extraction service against the uploaded bytes and stores extraction metadata, candidate counts, and the JSON extraction payload in the owner-scoped `smart_import_jobs` table.
+- The original uploaded file is not retained by Core. Extraction drafts are not financial records and do not create positions, investment transactions, or cash-ledger entries.
+- The current UI supports upload, extraction preview, and recent draft history. Deterministic normalization, instrument matching, duplicate detection, position/transaction reconciliation, correction/review, explicit confirmation, and transactional/idempotent financial persistence remain future work.
+- This feature-branch integration is not yet released to the production Core API. Use synthetic or anonymized fixtures only.
+
 **Event-driven architecture and transaction processing**
 - Apache Kafka producer and consumer integration.
 - PostgreSQL Transactional Outbox and Consumer Inbox with event-ID deduplication and payload-collision detection.
@@ -105,6 +114,7 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Responsive React and TypeScript frontend.
 - Financial dashboard, investor and portfolio workflows, account management, transfers, and transaction history.
 - Authenticated Market Data Import Center for supported providers and authorized B3 COTAHIST files.
+- Initial Smart Import upload, extraction preview, and owner-scoped draft history (feature branch; not yet released to production).
 - JUnit and Testcontainers unit and integration tests.
 - GitHub Actions CI for backend verification, frontend tests/build, and service-specific workflows.
 - Docker-based builds and deployments to Render, Google Cloud Run, Neon, and Cloudflare Workers.
@@ -120,23 +130,25 @@ React + TypeScript Frontend
           |
        HTTPS / REST
           |
-    LedgerFlow Core --------------------+
-    Java 25 / Spring Boot               |
-    - Users and portfolios              |
-    - Transactions and accounting       |
-    - Financial assistant (Spring AI)   |
-          |                             |
-    Core PostgreSQL              Smart Import
-          |                      Python / FastAPI
-      Core Outbox                       |
-          |                         Gemini
-          +---------- Kafka
-                     ^
-                     |
-             Market Data Service
-             Java 25 / Spring Boot
-                     |
-             Market Data PostgreSQL
+    LedgerFlow Core ---------------------> Private Smart Import
+    Java 25 / Spring Boot                  Python / FastAPI
+    - Auth and portfolios                  Cloud Run + Gemini
+    - Transactions/accounting              Extraction only
+    - Financial assistant
+          |
+    Core PostgreSQL
+          |
+      Core Outbox
+          |
+         Kafka
+          ^
+          |
+   Market Data Service
+   Java 25 / Spring Boot
+          |
+   Market Data PostgreSQL
+
+Core -> Smart Import: Cloud Run ID token + server-side shared token
 ```
 
 **Core owns**
@@ -152,7 +164,8 @@ React + TypeScript Frontend
 
 **Smart Import owns**
 - Document extraction and candidate-data generation only.
-- It does not own financial persistence or execute financial operations. Core remains responsible for authentication, authorization, validation, reconciliation, user review, and final persistence.
+- The feature-branch Core integration invokes the private service, verifies the uploaded-file SHA-256, and stores owner-scoped extraction drafts; original files are not retained by Core.
+- Extraction drafts are not financial records. Core remains responsible for deterministic validation, reconciliation, explicit user confirmation, and final transactional persistence.
 
 **Data ownership rules**
 - Each service owns its database; services do not share tables or schemas.
@@ -163,7 +176,7 @@ React + TypeScript Frontend
 
 ## Planned — Next Development Phases
 
-- Complete authenticated Core ↔ Smart Import integration and end-to-end portfolio-import workflow.
+- Complete Smart Import normalization, instrument matching, reconciliation, duplicate detection, review/confirmation, transactional/idempotent financial persistence, retention controls, malware scanning, and usage metering.
 - Expand document identification, preview, institution-specific statement adapters, reconciliation, and incremental synchronization.
 - Add richer portfolio analytics, including historical performance, benchmarks, volatility, drawdown, and scenario analysis.
 - Extend the financial assistant with richer reporting and analytical workflows, while keeping financial calculations deterministic and traceable.

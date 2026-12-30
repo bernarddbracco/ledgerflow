@@ -614,3 +614,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-053-smart-import-jobs
+      author: ledgerflow
+      comment: Persist owner-scoped Smart Import extraction drafts and provenance metadata.
+      changes:
+        - sqlFile:
+            path: sql/20261230-053-smart-import-jobs.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
