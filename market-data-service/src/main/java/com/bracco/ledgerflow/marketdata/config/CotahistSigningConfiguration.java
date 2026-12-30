@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import java.io.IOException;
 
 @Configuration
-@ConditionalOnExpression("'\${app.market-data.cotahist.async-enabled:false}' == 'true' and '\${app.market-data.cotahist.worker-enabled:false}' != 'true'")
+@ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' != 'true'")
 public class CotahistSigningConfiguration {
 
     @Bean(destroyMethod = "close")
@@ -22,7 +22,7 @@ public class CotahistSigningConfiguration {
     @Bean
     ServiceAccountSigner cotahistUrlSigner(
             IamCredentialsClient client,
-            @Value("\${app.market-data.cotahist.signer-service-account}") String signerServiceAccount) {
+            @Value("${app.market-data.cotahist.signer-service-account}") String signerServiceAccount) {
         if (signerServiceAccount == null || signerServiceAccount.isBlank()) {
             throw new IllegalStateException("MARKET_DATA_COTAHIST_SIGNER_SERVICE_ACCOUNT must be configured");
         }
