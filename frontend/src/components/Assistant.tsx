@@ -90,14 +90,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
       })
 
       if (!response.ok) {
-        let errorMessage = t('Unable to contact the assistant (HTTP {{status}}).', { status: response.status })
-        try {
-          const body = await response.json() as { message?: string; detail?: string }
-          if (body.message || body.detail) errorMessage = t(body.message || body.detail || errorMessage)
-        } catch {
-          // Keep the localized HTTP fallback message.
-        }
-        throw new Error(errorMessage)
+        throw new Error(t('Unable to contact the assistant (HTTP {{status}}).', { status: response.status }))
       }
 
       const result = await response.json() as { answer: string }
