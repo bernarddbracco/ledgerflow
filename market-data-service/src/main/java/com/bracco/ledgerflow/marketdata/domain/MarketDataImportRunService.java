@@ -39,17 +39,9 @@ public class MarketDataImportRunService {
         if (!provider.isEnabled()) {
             throw new IllegalStateException("Market-data provider is disabled: B3_COTAHIST");
         }
-        MarketDataImportRun run = new MarketDataImportRun("B3_COTAHIST", "AUTHORIZED_FILE_UPLOAD",
+        MarketDataImportRun run = new MarketDataImportRun(runId, "B3_COTAHIST", "AUTHORIZED_FILE_UPLOAD",
                 Map.of("format", fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? "ZIP" : "TXT"),
                 requestedBy, "UPLOADING");
-        // The generated identifier is supplied by the caller so it can also namespace the GCS object.
-        try {
-            var idField = MarketDataImportRun.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(run, runId);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to assign COTAHIST import run identifier", exception);
-        }
         run.configureUpload(bucket, objectName, fileName, contentType, sizeBytes);
         runs.save(run);
     }
