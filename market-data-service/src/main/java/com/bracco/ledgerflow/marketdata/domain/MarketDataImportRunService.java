@@ -49,7 +49,10 @@ public class MarketDataImportRunService {
         // inside the same transaction.
         runs.saveAndFlush(run);
         if (run.getErrorSummary() != null) {
-            runs.updateErrorSummary(runId, run.getErrorSummary());
+            int updated = runs.updateErrorSummary(runId, run.getErrorSummary());
+            if (updated != 1) {
+                throw new IllegalStateException("Could not persist import failure summary for run: " + runId);
+            }
         }
         outbox.record("market.data.import.completed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
