@@ -134,3 +134,4 @@ app:
       signer-service-account: ${MARKET_DATA_COTAHIST_SIGNER_SERVICE_ACCOUNT:}
       max-file-bytes: ${MARKET_DATA_COTAHIST_MAX_FILE_BYTES:209715200}
       upload-url-ttl-minutes: ${MARKET_DATA_COTAHIST_UPLOAD_URL_TTL_MINUTES:30}
+      upload-expiry-buffer-minutes: ${MARKET_DATA_COTAHIST_UPLOAD_EXPIRY_BUFFER_MINUTES:10}
