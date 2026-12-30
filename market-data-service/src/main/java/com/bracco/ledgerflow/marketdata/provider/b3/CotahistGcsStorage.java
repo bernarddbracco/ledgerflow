@@ -7,6 +7,8 @@ import com.google.cloud.storage.HttpMethod;
 import com.google.cloud.storage.Storage;
 import com.google.auth.ServiceAccountSigner;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import java.io.InputStream;
@@ -19,17 +21,21 @@ import java.util.concurrent.TimeUnit;
 public class CotahistGcsStorage {
 
     private final Storage storage;
-    private final ServiceAccountSigner signer;
+    private final ObjectProvider<ServiceAccountSigner> signerProvider;
 
-    public CotahistGcsStorage(Storage storage, ServiceAccountSigner signer) {
+    public CotahistGcsStorage(Storage storage, ObjectProvider<ServiceAccountSigner> signerProvider) {
         this.storage = storage;
-        this.signer = signer;
+        this.signerProvider = signerProvider;
     }
 
     public URL createSignedUploadUrl(String bucket, String objectName, String contentType, long ttlMinutes) {
         BlobInfo blobInfo = BlobInfo.newBuilder(bucket, objectName)
                 .setContentType(contentType)
                 .build();
+        ServiceAccountSigner signer = signerProvider.getIfAvailable();
+        if (signer == null) {
+            throw new IllegalStateException("Signed URL generation is available only on the Market Data API service");
+        }
         return storage.signUrl(blobInfo, ttlMinutes, TimeUnit.MINUTES,
                 Storage.SignUrlOption.withV4Signature(),
                 Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
