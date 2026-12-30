@@ -22,6 +22,9 @@ jobs:
         working-directory: smart-import-service
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Avoid the synthetic pull/merge ref, which may be unavailable after a stacked-PR rebase.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
