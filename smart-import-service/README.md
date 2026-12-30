@@ -14,7 +14,7 @@ Unauthenticated Cloud Run invocation is disabled. The dedicated `ledgerflow-core
 
 ## Integration status in LedgerFlow Core
 
-**Integration status:** the initial Core integration is implemented in `main`: authenticated upload, portfolio-ownership checks, private Cloud Run invocation, SHA-256 verification, owner-scoped extraction-draft persistence, extraction preview, and recent-draft history. Functional end-to-end validation in the deployed environment remains a separate milestone; a merge alone is not evidence that production validation has passed. The complete portfolio-import workflow remains under development.
+**Implementation status:** the initial Core integration is implemented in `main`: authenticated upload, portfolio-ownership checks, private Cloud Run invocation, SHA-256 verification, owner-scoped extraction-draft persistence, extraction preview, and recent-draft history. **Deployment validation status:** the browser-to-Core-to-private-Cloud-Run-to-Core flow still requires a successful end-to-end verification in the deployed environment. This is a finite verification milestone, not an indication that the initial integration remains under development; update this status after exercising the deployed flow successfully and recording the evidence. The complete portfolio-import workflow remains under development.
 
 - `POST /api/smart-import/analyze?portfolioId={uuid}` — authenticated multipart upload.
 - `GET /api/smart-import/jobs?portfolioId={uuid}` — list the latest 25 drafts for the authenticated owner and portfolio.
