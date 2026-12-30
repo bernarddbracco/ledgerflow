@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -56,7 +58,10 @@ public class SmartImportClient {
         }
 
         MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
-        parts.add("file", file);
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(contentType);
+        fileHeaders.setContentDispositionFormData("file", filename == null || filename.isBlank() ? "document" : filename);
+        parts.add("file", new HttpEntity<>(file, fileHeaders));
 
         try {
             return smartImportClient.post()
