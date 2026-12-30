@@ -229,6 +229,10 @@ public class FundAdministrationController {
         if (!Boolean.TRUE.equals(roleExists)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provider is not registered for the selected role");
         }
+        String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
+        if (!List.of("CVM", "MANUAL", "OTHER").contains(sourceType)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported provider source type");
+        }
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO investment_instrument_fund_providers
@@ -236,7 +240,7 @@ public class FundAdministrationController {
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, id, instrumentId, request.providerId(), request.role(),
                 request.effectiveFrom(), request.effectiveTo(),
-                request.sourceType() == null ? "MANUAL" : request.sourceType());
+                sourceType);
         return jdbc.queryForMap("""
                 SELECT link.id, link.instrument_id, link.provider_id, p.legal_name,
                        p.cnpj, link.role, link.effective_from, link.effective_to, link.source_type
@@ -328,7 +332,7 @@ public class FundAdministrationController {
             @Size(max = 30) String reviewStatus) {}
 
     public record FundServiceProviderRequest(
-            @Size(max = 14) String cnpj,
+            @Size(max = 18) String cnpj,
             @NotBlank @Size(max = 250) String legalName,
             @Size(max = 50) String cvmCode,
             @Pattern(regexp = "^[A-Za-z]{2}$") String countryCode,
