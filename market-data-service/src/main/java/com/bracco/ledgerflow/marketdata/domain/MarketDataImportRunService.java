@@ -49,8 +49,8 @@ public class MarketDataImportRunService {
         // inside the same transaction.
         runs.saveAndFlush(run);
         if (run.getErrorSummary() != null) {
-            int updated = runs.updateErrorSummary(runId, run.getErrorSummary());
-            if (updated != 1) {
+            int affectedRows = runs.updateErrorSummary(runId, run.getErrorSummary());
+            if (affectedRows != 1) {
                 throw new IllegalStateException("Could not persist import failure summary for run: " + runId);
             }
         }
