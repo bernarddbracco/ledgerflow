@@ -61,6 +61,9 @@ class InvestmentTransactionServiceTest {
     @Mock
     private OutboxEventService outboxEventService;
 
+    @Mock
+    private InvestmentTransactionCorrectionService correctionService;
+
     @InjectMocks
     private InvestmentTransactionService transactionService;
 

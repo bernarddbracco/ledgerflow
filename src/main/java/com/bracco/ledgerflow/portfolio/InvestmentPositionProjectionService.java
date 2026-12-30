@@ -96,6 +96,13 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        // A create event can still be pending when the transaction is cancelled.
+        // The cancellation flow has already reversed its cash impact and rebuilt
+        // positions, so a delayed create event must not project it again.
+        if (transaction.getStatus()
+                != com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED) {
+            return;
+        }
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
@@ -153,7 +160,7 @@ public class InvestmentPositionProjectionService {
 
         Instant baselineAt = jdbcTemplate.queryForObject("""
                 SELECT dateexecuted
-                FROM databasechangelog
+                FROM public.databasechangelog
                 WHERE id = '20261227-006-investment-lot-accounting'
                 ORDER BY orderexecuted
                 LIMIT 1
@@ -161,39 +168,69 @@ public class InvestmentPositionProjectionService {
         if (baselineAt == null) {
             throw new IllegalStateException("Investment lot accounting baseline could not be found");
         }
-        LocalDate lotAccountingBaselineDate = baselineAt
-                .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate();
-        if (fromTradeDate.isBefore(lotAccountingBaselineDate)) {
+        InvestmentTransaction targetTransaction = transactionRepository.findById(correctedTransactionId)
+                .orElseThrow(() -> new IllegalStateException("Investment transaction was not found"));
+        if (!targetTransaction.getCreatedAt().isAfter(baselineAt)) {
             throw new IllegalStateException(
-                    "This operation predates the FIFO lot-accounting baseline (" + lotAccountingBaselineDate
-                            + "). Its complete historical lot allocation cannot be reconstructed safely yet.");
+                    "This operation predates the FIFO lot-accounting baseline. Its complete historical lot allocation cannot be reconstructed safely yet.");
         }
 
         List<InvestmentTransaction> transactions = transactionRepository
                 .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
                         portfolioId, instrumentId, com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED,
                         baselineAt);
-        if (transactions.stream().noneMatch(transaction -> transaction.getId().equals(correctedTransactionId))) {
-            throw new IllegalStateException("Corrected transaction is outside the supported lot-accounting baseline");
+        boolean targetIncluded = transactions.stream()
+                .anyMatch(transaction -> transaction.getId().equals(correctedTransactionId));
+        boolean targetCancelled = targetTransaction.getStatus()
+                == com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CANCELLED;
+        if (!targetIncluded && !targetCancelled) {
+            throw new IllegalStateException("Corrected or cancelled transaction is outside the supported lot-accounting baseline");
         }
 
         PortfolioPosition position = positionRepository
                 .findByPortfolioIdAndInstrumentIdForUpdate(portfolioId, instrumentId)
                 .orElseGet(() -> new PortfolioPosition(portfolio, instrument, instrument.getCurrency()));
 
+        Integer targetAuditCount = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM investment_transaction_audit_logs
+                WHERE investment_transaction_id = ?
+                  AND revision = ?
+                """, Integer.class, correctedTransactionId, transactionRevision);
+        if (targetAuditCount == null || targetAuditCount != 1) {
+            throw new IllegalStateException(
+                    "The previous transaction values required for safe P&L reconstruction were not found");
+        }
+
+        // The target transaction has already been corrected or cancelled by the time
+        // this rebuild runs. Its current values must not be combined with its old FIFO
+        // allocations when calculating the P&L that is already included in the position.
+        // The audit row for this revision contains the exact pre-change values.
         BigDecimal oldPostBaselineRealizedPnl = jdbcTemplate.queryForObject("""
                 SELECT COALESCE(SUM(
                     CASE
-                        WHEN tx.side = 'SELL' THEN
-                            ROUND(tx.net_amount * COALESCE(alloc.long_quantity, 0) / tx.quantity, 8)
-                            - COALESCE(alloc.long_cost, 0)
-                        WHEN tx.side = 'BUY' THEN
+                        WHEN COALESCE(target_audit.before_values ->> 'side', tx.side) = 'SELL' THEN
+                            ROUND(
+                                COALESCE((target_audit.before_values ->> 'netAmount')::numeric, tx.net_amount)
+                                * COALESCE(alloc.long_quantity, 0)
+                                / COALESCE((target_audit.before_values ->> 'quantity')::numeric, tx.quantity),
+                                8
+                            ) - COALESCE(alloc.long_cost, 0)
+                        WHEN COALESCE(target_audit.before_values ->> 'side', tx.side) = 'BUY' THEN
                             COALESCE(alloc.short_proceeds, 0)
-                            - ROUND(tx.net_amount * COALESCE(alloc.cover_quantity, 0) / tx.quantity, 8)
+                            - ROUND(
+                                COALESCE((target_audit.before_values ->> 'netAmount')::numeric, tx.net_amount)
+                                * COALESCE(alloc.cover_quantity, 0)
+                                / COALESCE((target_audit.before_values ->> 'quantity')::numeric, tx.quantity),
+                                8
+                            )
                         ELSE 0
                     END
                 ), 0)
                 FROM investment_transactions tx
+                LEFT JOIN investment_transaction_audit_logs target_audit
+                    ON target_audit.investment_transaction_id = tx.id
+                   AND target_audit.revision = ?
                 LEFT JOIN (
                     SELECT
                         allocation.investment_transaction_id,
@@ -208,9 +245,10 @@ public class InvestmentPositionProjectionService {
                 ) alloc ON alloc.investment_transaction_id = tx.id
                 WHERE tx.portfolio_id = ?
                   AND tx.instrument_id = ?
-                  AND tx.status = 'CONFIRMED'
+                  AND (tx.status = 'CONFIRMED' OR tx.id = ?)
                   AND tx.created_at > ?
-                """, BigDecimal.class, portfolioId, instrumentId, baselineAt);
+                """, BigDecimal.class, transactionRevision, portfolioId, instrumentId,
+                correctedTransactionId, baselineAt);
         if (oldPostBaselineRealizedPnl == null) {
             oldPostBaselineRealizedPnl = BigDecimal.ZERO;
         }

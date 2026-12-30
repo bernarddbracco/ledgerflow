@@ -238,6 +238,26 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(com.bracco.ledgerflow.investment.DependentInvestmentTransactionsException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleDependentInvestmentTransactions(
+            com.bracco.ledgerflow.investment.DependentInvestmentTransactionsException exception,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of(
+                "timestamp", Instant.now(),
+                "status", HttpStatus.CONFLICT.value(),
+                "title", "Later investment operations require confirmation",
+                "message", exception.getMessage(),
+                "dependentTransactions", exception.getDependentTransactions(),
+                "path", request.getRequestURI()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiError> handleIllegalState(
+            IllegalStateException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler(InvestmentTransactionRevisionConflictException.class)
     public ResponseEntity<ApiError> handleInvestmentTransactionRevisionConflict(
             InvestmentTransactionRevisionConflictException exception,

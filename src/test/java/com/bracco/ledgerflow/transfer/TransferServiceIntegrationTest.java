@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
@@ -55,6 +57,11 @@ import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentLotAllocationRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
+import com.bracco.ledgerflow.investment.InvestmentTransactionCorrectionService;
+import com.bracco.ledgerflow.investment.DependentInvestmentTransactionsException;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.InvestmentTransactionStatus;
 import com.bracco.ledgerflow.portfolio.Portfolio;
@@ -78,6 +85,7 @@ import com.bracco.ledgerflow.user.UserRepository;
 
 @Testcontainers
 @SpringBootTest
+@TestMethodOrder(MethodOrderer.MethodName.class)
 class TransferServiceIntegrationTest {
 
     @Container
@@ -137,6 +145,9 @@ class TransferServiceIntegrationTest {
     private InvestmentTransactionService investmentTransactionService;
 
     @Autowired
+    private InvestmentTransactionCorrectionService investmentTransactionCorrectionService;
+
+    @Autowired
     private PortfolioPositionRepository portfolioPositionRepository;
 
     @Autowired
@@ -168,6 +179,22 @@ class TransferServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        // Some cached Spring test contexts reuse this isolated PostgreSQL container without
+        // re-running Liquibase. Keep the FIFO baseline marker available for projection tests.
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.databasechangelog (
+                    id varchar(255), dateexecuted timestamp, orderexecuted integer
+                )
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO public.databasechangelog (id, dateexecuted, orderexecuted)
+                SELECT '20261227-006-investment-lot-accounting',
+                       TIMESTAMP '2026-12-27 00:00:00', 6
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM public.databasechangelog
+                    WHERE id = '20261227-006-investment-lot-accounting'
+                )
+                """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
@@ -715,6 +742,121 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    void zzzzShouldRebuildRealizedPnlUsingAuditedValuesForSaleCorrectionAndCancellation() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "pnl-rebuild-buy");
+        InvestmentTransactionResult firstSale = createInvestmentTrade(
+                InvestmentTransactionSide.SELL, "4", "22.00", "pnl-rebuild-first-sale");
+        InvestmentTransactionResult secondSale = createInvestmentTrade(
+                InvestmentTransactionSide.SELL, "2", "24.00", "pnl-rebuild-second-sale");
+
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        PortfolioPosition before = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("4.00000000"), before.getQuantity());
+        assertEquals(new BigDecimal("16.00000000"), before.getRealizedPnl());
+
+        investmentTransactionCorrectionService.correct(
+                firstSale.transaction().getId(), testUser.getId(),
+                new CorrectInvestmentTransactionRequest(
+                        1, InvestmentTransactionSide.SELL,
+                        new BigDecimal("3.00000000"), new BigDecimal("25.00000000"),
+                        BigDecimal.ZERO, LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
+                        LotAllocationMethod.FIFO, "Corrected sale quantity and price", null));
+
+        PortfolioPosition afterCorrection = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("5.00000000"), afterCorrection.getQuantity());
+        assertEquals(new BigDecimal("23.00000000"), afterCorrection.getRealizedPnl());
+
+        investmentTransactionCorrectionService.cancel(
+                secondSale.transaction().getId(), testUser.getId(),
+                new CancelInvestmentTransactionRequest(1, "Sale was entered by mistake"));
+
+        PortfolioPosition afterCancellation = positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
+        assertEquals(new BigDecimal("7.00000000"), afterCancellation.getQuantity());
+        assertEquals(new BigDecimal("15.00000000"), afterCancellation.getRealizedPnl());
+    }
+
+    @Test
+    void zzzzzShouldRequireAndThenCascadeCancelLaterOperationsForCorrectionsAndNewTrades() {
+        InvestmentTransactionResult originalBuy = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.BUY, "10", "20.00", "cascade-original-buy",
+                LocalDate.of(2026, 12, 25));
+        InvestmentTransactionResult laterSale = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.SELL, "4", "22.00", "cascade-later-sale",
+                LocalDate.of(2026, 12, 27));
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        CorrectInvestmentTransactionRequest correction = new CorrectInvestmentTransactionRequest(
+                1, InvestmentTransactionSide.BUY, new BigDecimal("11.00000000"),
+                new BigDecimal("20.00000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 29),
+                null, "Corrected purchase quantity", null);
+        DependentInvestmentTransactionsException dependency = assertThrows(
+                DependentInvestmentTransactionsException.class,
+                () -> investmentTransactionCorrectionService.correct(
+                        originalBuy.transaction().getId(), testUser.getId(), correction));
+        assertEquals(1, dependency.getDependentTransactions().size());
+
+        investmentTransactionCorrectionService.correct(
+                originalBuy.transaction().getId(), testUser.getId(), correction,
+                true, "User authorized cancellation of later dependent operations");
+
+        assertEquals(InvestmentTransactionStatus.CANCELLED,
+                investmentTransactionRepository.findById(laterSale.transaction().getId()).orElseThrow().getStatus());
+        assertEquals(new BigDecimal("11.00000000"),
+                investmentTransactionRepository.findById(originalBuy.transaction().getId()).orElseThrow().getQuantity());
+        assertEquals(new BigDecimal("11.00000000"), positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0).getQuantity());
+    }
+
+    @Test
+    void zzzzzzShouldRequireAndThenCascadeCancelLaterOperationsWhenCreatingRetroactiveTrade() {
+        InvestmentTransactionResult originalBuy = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.BUY, "10", "20.00", "cascade-create-original-buy",
+                LocalDate.of(2026, 12, 25));
+        InvestmentTransactionResult laterSale = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.SELL, "4", "22.00", "cascade-create-later-sale",
+                LocalDate.of(2026, 12, 28));
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        assertThrows(DependentInvestmentTransactionsException.class, () ->
+                investmentTransactionService.create(
+                        testPortfolio.getId(), testInstrument.getId(), InvestmentTransactionSide.BUY,
+                        new BigDecimal("5.00000000"), new BigDecimal("21.00000000"), BigDecimal.ZERO,
+                        LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                        testUser, "cascade-create-retroactive"));
+
+        InvestmentTransactionResult retroactive = investmentTransactionService.create(
+                testPortfolio.getId(), testInstrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("5.00000000"), new BigDecimal("21.00000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                testUser, "cascade-create-retroactive-confirmed", null, null, null,
+                true, "User authorized cancellation before retroactive operation creation");
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .filter(event -> event.getPayload().contains(retroactive.transaction().getId().toString()))
+                .forEach(this::processOutboxEvent);
+
+        assertEquals(InvestmentTransactionStatus.CANCELLED,
+                investmentTransactionRepository.findById(laterSale.transaction().getId()).orElseThrow().getStatus());
+        assertEquals(InvestmentTransactionStatus.CONFIRMED, retroactive.transaction().getStatus());
+        assertEquals(new BigDecimal("15.00000000"), positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0).getQuantity());
+    }
+
+    @Test
     void shouldRollbackInboxClaimWhenPositionProjectionFails() {
         createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "position-rollback");
         OutboxEvent event = outboxEventRepository.findAll().get(0);
@@ -832,6 +974,15 @@ class TransferServiceIntegrationTest {
                     }
                 }
         );
+    }
+
+    private InvestmentTransactionResult createInvestmentTradeAtDate(
+            InvestmentTransactionSide side, String quantity, String unitPrice, String idempotencyKey,
+            LocalDate tradeDate) {
+        return investmentTransactionService.create(
+                testPortfolio.getId(), testInstrument.getId(), side,
+                new BigDecimal(quantity), new BigDecimal(unitPrice), BigDecimal.ZERO,
+                tradeDate, tradeDate.plusDays(2), testUser, idempotencyKey);
     }
 
     private InvestmentTransactionResult createInvestmentTrade(
