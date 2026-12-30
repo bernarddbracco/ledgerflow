@@ -84,6 +84,7 @@ import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS_AND_AFTER_CLASS)
 @Testcontainers
 @SpringBootTest
 @TestMethodOrder(MethodOrderer.MethodName.class)
