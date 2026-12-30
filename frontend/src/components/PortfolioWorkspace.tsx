@@ -390,6 +390,7 @@ export default function PortfolioWorkspace({
   const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
   const [transactionInstrumentId, setTransactionInstrumentId] = useState('')
   const [transactionInstrumentSearch, setTransactionInstrumentSearch] = useState('')
+  const [priceInstrumentSearch, setPriceInstrumentSearch] = useState('')
   const [transactionAccountId, setTransactionAccountId] = useState('')
   const [transactionQuantity, setTransactionQuantity] = useState('')
   const [transactionPrice, setTransactionPrice] = useState('')
@@ -622,6 +623,16 @@ export default function PortfolioWorkspace({
     }
   }, [cashCurrency, settlementAccounts, cashSourceAccountId, cashDestinationAccountId])
   const selectedInstrument = instruments.find(item => item.id === selectedInstrumentId)
+  const searchablePriceInstruments = instruments.filter(item => {
+    const query = priceInstrumentSearch.trim().toLocaleLowerCase()
+    if (!query) return true
+    return [item.code, item.name, item.personalName, item.isin, item.issuer]
+      .some(value => value?.toLocaleLowerCase().includes(query))
+  })
+  const priceInstrumentOptions = selectedInstrument
+    && !searchablePriceInstruments.some(item => item.id === selectedInstrument.id)
+    ? [selectedInstrument, ...searchablePriceInstruments]
+    : searchablePriceInstruments
   function instrumentDisplayName(instrumentId: string, officialName: string) {
     return instruments.find(item => item.id === instrumentId)?.personalName || officialName
   }
@@ -1892,7 +1903,11 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Market price history")} subtitle={t("One active price per instrument and market date. Corrections preserve the previous value in audit history.")} />
                 <div className="border-b border-slate-100 px-5 py-4">
-                  <Field label={t("Instrument")}><select className={`${inputClass} max-w-md`} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">{t("Select instrument")}</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}</option>)}</select></Field>
+                  <div className="max-w-xl space-y-2">
+                    <Field label={t("Search instrument")}><input type="search" className={inputClass} value={priceInstrumentSearch} onChange={event => setPriceInstrumentSearch(event.target.value)} placeholder={t("Search by code, name, ISIN or issuer")} /></Field>
+                    <Field label={t("Instrument")}><select className={inputClass} value={selectedInstrumentId} onChange={event => { setSelectedInstrumentId(event.target.value); setAuditPriceId(null); setPriceAuditEntries([]) }}><option value="">{t("Select instrument")}</option>{priceInstrumentOptions.map(item => <option key={item.id} value={item.id}>{item.code} — {item.personalName || item.name}{item.assetClass === 'FIXED_INCOME' && item.maturityDate ? ` · maturity ${dateOnly(item.maturityDate)}` : ''}</option>)}</select></Field>
+                    <p className="text-xs text-slate-500">{searchablePriceInstruments.length} {t("instruments found")}</p>
+                  </div>
                 </div>
                 {loadingPrices ? <EmptyState text="Loading price history..." /> : (
                   <>
@@ -1939,7 +1954,7 @@ export default function PortfolioWorkspace({
                 <h3 className="font-bold">{t("Record personal price")}</h3>
                 <p className="mt-1 text-xs text-slate-500">{t("Manual prices are saved for your user and can be selected when valuing positions.")}</p>
                 <form onSubmit={submitPrice} className="mt-4 space-y-4">
-                  <Field label={t("Instrument")}><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
+                  <Field label={t("Instrument")}><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{priceInstrumentOptions.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
                   <Field label={t("Price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
                   <Field label={t("Currency")}><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label={t("Reason for personal price")}><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder={t("Explain the origin or rationale for this price")} /></Field>

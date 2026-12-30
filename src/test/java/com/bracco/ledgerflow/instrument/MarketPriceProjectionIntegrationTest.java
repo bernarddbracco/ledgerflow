@@ -266,5 +266,65 @@ class MarketPriceProjectionIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select market_value from portfolio_positions where id = ?",
                 BigDecimal.class, position.getId())).isEqualByComparingTo("1012.50000000");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where instrument_id = ? and source = 'TESOURO_DIRETO'",
+                Long.class, instrument.getId())).isEqualTo(1L);
+    }
+
+    @Test
+    void storesSemiannualNtnbProviderPriceEvenWhenInstrumentHasNoPortfolioPosition() throws Exception {
+        InvestmentInstrument instrument = instruments.create(
+                "NTN-B", "Tesouro IPCA+ com Juros Semestrais 2035", AssetClass.FIXED_INCOME,
+                "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", LocalDate.of(2035, 5, 15));
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-29T12:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:TESOURO_DIRETO:IPCA-JS:20350515",
+                    "instrumentType": "FIXED_INCOME",
+                    "instrumentName": "Tesouro IPCA+ com Juros Semestrais 2035",
+                    "providerCode": "TESOURO_DIRETO",
+                    "providerIdentifier": "IPCA-JS:20350515",
+                    "identifierType": "TITLE_MATURITY",
+                    "price": 4125.75,
+                    "currency": "BRL",
+                    "priceType": "MARK_TO_MARKET",
+                    "effectiveAt": "2026-12-29T00:00:00Z",
+                    "observedAt": "2026-12-29T12:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        var revisedEvent = json.readTree(event.toString()
+                .replace(eventId.toString(), UUID.randomUUID().toString())
+                .replace("4125.75", "4130.00")
+                .replace("2026-12-29T12:00:00Z", "2026-12-29T12:05:00Z"));
+        projection.applyMarketPriceUpdated(revisedEvent);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where instrument_id = ? and source = 'TESOURO_DIRETO'",
+                Long.class, instrument.getId())).isEqualTo(2L);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where instrument_id = ? and status = 'ACTIVE'",
+                Long.class, instrument.getId())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select price from instrument_prices where instrument_id = ? and status = 'ACTIVE'",
+                BigDecimal.class, instrument.getId())).isEqualByComparingTo("4130.00000000");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_price_audit_logs where actor = 'SYSTEM_MARKET_DATA'",
+                Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from portfolio_positions where instrument_id = ?",
+                Long.class, instrument.getId())).isZero();
     }
 }

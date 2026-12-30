@@ -83,6 +83,7 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
+      # Scheduled imports are orchestrated by the external GitHub Actions cron; Cloud Run may scale to zero.
       - name: Deploy staging service to Cloud Run
         env:
           OTLP_TRACES_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT }}

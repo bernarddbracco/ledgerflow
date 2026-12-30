@@ -6,8 +6,8 @@ on:
     - cron: "15 12 * * 1-6"
     # BCB SGS: 09:30 America/Sao_Paulo (Mon-Fri).
     - cron: "30 12 * * 1-5"
-    # Tesouro Direto: 09:00 America/Sao_Paulo (Mon-Fri).
-    - cron: "0 12 * * 1-5"
+    # Tesouro Direto: 09:07 America/Sao_Paulo (Mon-Fri); avoid the GitHub Actions top-of-hour queue.
+    - cron: "7 12 * * 1-5"
     # BLS CPI-U: 13:00 America/New_York during standard time (Mon-Fri).
     - cron: "0 18 * * 1-5"
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           echo "Market Data import endpoint configured."
 
       - name: Import Tesouro Direto
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 12 * * 1-5'
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 12 * * 1-5'
         run: |
           set -euo pipefail
           BASE_URL="${MARKET_DATA_BASE_URL%/}"

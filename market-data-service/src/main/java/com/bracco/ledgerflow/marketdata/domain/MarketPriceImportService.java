@@ -48,7 +48,15 @@ public class MarketPriceImportService {
             boolean changed = stored.revise(price, currency, priceType, methodology,
                     effectiveAt, observedAt, providerReference);
             prices.save(stored);
-            if (!changed) return ImportOutcome.UNCHANGED;
+            if (!changed) {
+                // Treasury imports are deliberately replayable: Core may have moved an earlier
+                // event to its DLT before a consumer fix was deployed. Re-running the same
+                // daily import must be able to republish the unchanged latest quote.
+                if ("TESOURO_DIRETO".equals(providerCode)) {
+                    publishPriceEvent(instrument, stored, "REPLAYED");
+                }
+                return ImportOutcome.UNCHANGED;
+            }
             publishPriceEvent(instrument, stored, "UPDATED");
             return ImportOutcome.UPDATED;
         }

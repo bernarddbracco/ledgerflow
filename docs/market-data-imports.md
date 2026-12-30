@@ -13,6 +13,19 @@ Both schedulers are conditional on their respective `app.market-data.cvm.enabled
 and `app.market-data.treasury-direct.enabled` properties. Confirm deployment
 configuration and provider availability before enabling them.
 
+## Automatic Tesouro Direto schedule
+
+The production import is orchestrated by the GitHub Actions workflow
+`.github/workflows/market-data-imports.yml`, scheduled for 09:07
+America/Sao_Paulo on weekdays. It calls the Market Data service's authenticated
+`POST /api/imports/tesouro-direto` endpoint. The repository secrets
+`MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` must point to the
+intended production service and its matching import token.
+
+The in-process Market Data scheduler is intentionally disabled in the Cloud Run
+deployment because the service can scale to zero. Do not enable both scheduling
+mechanisms; the external workflow is the single production scheduler.
+
 Catalog scheduling is separately opt-in through
 `MARKET_DATA_CVM_CATALOG_ENABLED=true`. The default schedule is Tuesday through
 Saturday at 08:30 America/Sao_Paulo, configurable with `CVM_CATALOG_CRON`.

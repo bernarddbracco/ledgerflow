@@ -103,6 +103,110 @@ public class InstrumentPriceService {
                 providerReference.trim(), methodology, null, effectiveAt, observedAt);
     }
 
+    /**
+     * Persists a provider observation received through the Market Data event stream.
+     * Revisions from the same provider supersede the previous active snapshot while
+     * preserving the immutable audit trail. A manual or other-provider active price
+     * is never silently overwritten.
+     */
+    @Transactional
+    public InstrumentPrice projectProviderPrice(
+            UUID instrumentId,
+            BigDecimal price,
+            String currency,
+            String provider,
+            String providerReference,
+            PriceOrigin origin,
+            PriceType priceType,
+            String methodology,
+            Instant effectiveAt,
+            Instant observedAt) {
+        if (origin != PriceOrigin.OFFICIAL_PROVIDER && origin != PriceOrigin.LICENSED_PROVIDER) {
+            throw new IllegalArgumentException("Provider price origin must identify an official or licensed provider");
+        }
+        if (provider == null || provider.isBlank() || provider.trim().length() > 40) {
+            throw new IllegalArgumentException("Provider source is required and cannot exceed 40 characters");
+        }
+        if (providerReference == null || providerReference.isBlank()
+                || providerReference.trim().length() > 120) {
+            throw new IllegalArgumentException("Provider reference is required and cannot exceed 120 characters");
+        }
+        if (priceType == null || priceType == PriceType.MANUAL) {
+            throw new IllegalArgumentException("A provider price type is required");
+        }
+        if (price == null || price.signum() <= 0) {
+            throw new IllegalArgumentException("Market price must be greater than zero");
+        }
+        if (effectiveAt == null || observedAt == null) {
+            throw new IllegalArgumentException("Price effective and observation timestamps are required");
+        }
+        if (methodology != null && methodology.length() > 100) {
+            throw new IllegalArgumentException("Pricing methodology cannot exceed 100 characters");
+        }
+
+        BigDecimal normalizedPrice;
+        try {
+            normalizedPrice = price.setScale(SCALE, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("Market price cannot have more than 8 decimal places");
+        }
+
+        InvestmentInstrument instrument = instrumentRepository.findByIdForUpdate(instrumentId)
+                .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
+        String normalizedCurrency = currency == null || currency.isBlank()
+                ? instrument.getCurrency() : currency.trim().toUpperCase(Locale.ROOT);
+        if (!instrument.getCurrency().equals(normalizedCurrency)) {
+            throw new IllegalArgumentException("Price currency must match the instrument currency");
+        }
+
+        String normalizedProvider = provider.trim().toUpperCase(Locale.ROOT);
+        var current = priceRepository.findActiveForInstrumentAndMarketDateForUpdate(instrumentId, effectiveAt);
+        if (current.isPresent()) {
+            InstrumentPrice previous = current.get();
+            if (previous.getOrigin() == PriceOrigin.MANUAL
+                    || !previous.getSource().equalsIgnoreCase(normalizedProvider)) {
+                return previous;
+            }
+            if (previous.getPrice().compareTo(normalizedPrice) == 0
+                    && previous.getPriceType() == priceType
+                    && java.util.Objects.equals(previous.getProviderReference(), providerReference.trim())
+                    && java.util.Objects.equals(previous.getMethodology(), methodology)) {
+                return previous;
+            }
+
+            previous.markSuperseded();
+            priceRepository.saveAndFlush(previous);
+            InstrumentPrice replacement = priceRepository.saveAndFlush(new InstrumentPrice(
+                    instrument, normalizedPrice, normalizedCurrency, normalizedProvider,
+                    origin, priceType, providerReference.trim(), methodology, null,
+                    effectiveAt, observedAt));
+            previous.linkReplacement(replacement.getId());
+            priceRepository.saveAndFlush(previous);
+            jdbcTemplate.update("""
+                    INSERT INTO public.instrument_price_audit_logs (
+                        id, instrument_price_id, action, actor, reason, occurred_at,
+                        previous_price, new_price, previous_effective_at, new_effective_at,
+                        related_price_id, metadata
+                    ) VALUES (
+                        gen_random_uuid(), ?, 'CORRECTED', 'SYSTEM_MARKET_DATA',
+                        'Provider observation revised by an upstream market-data import',
+                        CURRENT_TIMESTAMP, ?, ?, ?, ?, ?,
+                        jsonb_build_object('provider', ?, 'projection', true)
+                    )
+                    """,
+                    previous.getId(), previous.getPrice(), replacement.getPrice(),
+                    java.sql.Timestamp.from(previous.getEffectiveAt()),
+                    java.sql.Timestamp.from(replacement.getEffectiveAt()), replacement.getId(),
+                    normalizedProvider);
+            return replacement;
+        }
+
+        return priceRepository.saveAndFlush(new InstrumentPrice(
+                instrument, normalizedPrice, normalizedCurrency, normalizedProvider,
+                origin, priceType, providerReference.trim(), methodology, null,
+                effectiveAt, observedAt));
+    }
+
     private InstrumentPrice persistPrice(
             UUID instrumentId,
             BigDecimal price,

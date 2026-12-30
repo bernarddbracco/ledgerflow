@@ -220,7 +220,55 @@ class TransferServiceIntegrationTest {
                 ON public.investment_transaction_audit_logs
                    (investment_transaction_id, occurred_at DESC)
                 """);
+        // The shared test container may already have the Liquibase baseline marker while
+        // later audit/reprocessing migrations were not applied by this test context.
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.investment_transaction_reprocessing_runs (
+                    id uuid PRIMARY KEY,
+                    investment_transaction_id uuid NOT NULL
+                        REFERENCES public.investment_transactions(id) ON DELETE RESTRICT,
+                    portfolio_id uuid NOT NULL REFERENCES public.portfolios(id) ON DELETE RESTRICT,
+                    instrument_id uuid NOT NULL REFERENCES public.investment_instruments(id) ON DELETE RESTRICT,
+                    transaction_revision integer NOT NULL CHECK (transaction_revision > 1),
+                    calculation_revision integer NOT NULL CHECK (calculation_revision > 1),
+                    status varchar(16) NOT NULL CHECK (status IN ('COMPLETED', 'FAILED')),
+                    from_trade_date date NOT NULL,
+                    completed_at timestamptz(6) NOT NULL,
+                    inconsistency_report jsonb NOT NULL DEFAULT '[]'::jsonb
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX IF NOT EXISTS idx_investment_transaction_reprocessing_history
+                ON public.investment_transaction_reprocessing_runs
+                   (investment_transaction_id, completed_at DESC)
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.instrument_price_audit_logs (
+                    id uuid PRIMARY KEY,
+                    instrument_price_id uuid NOT NULL
+                        REFERENCES public.instrument_prices(id) ON DELETE RESTRICT,
+                    action varchar(16) NOT NULL CHECK (action IN ('CREATED', 'CORRECTED', 'VOIDED')),
+                    actor varchar(150) NOT NULL,
+                    reason varchar(500) NOT NULL,
+                    occurred_at timestamptz(6) NOT NULL,
+                    previous_price numeric(24, 8),
+                    new_price numeric(24, 8),
+                    previous_effective_at timestamptz(6),
+                    new_effective_at timestamptz(6),
+                    related_price_id uuid REFERENCES public.instrument_prices(id) ON DELETE RESTRICT,
+                    metadata jsonb
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX IF NOT EXISTS idx_price_audit_price_occurred
+                ON public.instrument_price_audit_logs (instrument_price_id, occurred_at DESC)
+                """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
+        // Audit rows intentionally restrict deletion of their source records in production.
+        // Clear these dependent histories explicitly between isolated integration-test cases.
+        jdbcTemplate.update("DELETE FROM public.investment_transaction_audit_logs");
+        jdbcTemplate.update("DELETE FROM public.instrument_price_audit_logs");
+        jdbcTemplate.update("DELETE FROM public.investment_transaction_reprocessing_runs");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
