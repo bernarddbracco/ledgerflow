@@ -254,7 +254,7 @@ class MarketPriceProjectionIntegrationTest {
         Portfolio portfolio = portfolios.saveAndFlush(
                 new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user));
         InvestmentInstrument instrument = instruments.create(
-                "PETR4", "Petrobras PN", AssetClass.EQUITY,
+                "ZTEST4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
         PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
         position.apply(InvestmentTransactionSide.BUY, new BigDecimal("10"), new BigDecimal("30"),
@@ -272,11 +272,11 @@ class MarketPriceProjectionIntegrationTest {
                   "data": {
                     "instrumentId": "%s",
                     "marketDataInstrumentId": "%s",
-                    "canonicalKey": "BR:B3:PETR4",
+                    "canonicalKey": "BR:B3:ZTEST4",
                     "instrumentType": "EQUITY",
-                    "instrumentName": "Different security reusing PETR4",
+                    "instrumentName": "Different security reusing ZTEST4",
                     "providerCode": "B3_COTAHIST",
-                    "providerIdentifier": "PETR4",
+                    "providerIdentifier": "ZTEST4",
                     "isin": "BR0000000000",
                     "identifierType": "TICKER",
                     "price": "42.5000000000",
