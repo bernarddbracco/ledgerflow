@@ -2,6 +2,7 @@
 CREATE TABLE cvm_fund_daily_observations (
     id BIGSERIAL PRIMARY KEY,
     entity_type VARCHAR(20) NOT NULL,
+    entity_key VARCHAR(220) NOT NULL,
     cnpj_fundo VARCHAR(14),
     cnpj_classe VARCHAR(14),
     id_subclasse VARCHAR(100),
@@ -25,10 +26,7 @@ CREATE TABLE cvm_fund_daily_observations (
 );
 
 CREATE UNIQUE INDEX uq_cvm_fund_daily_observation
-    ON cvm_fund_daily_observations (
-        entity_type, COALESCE(cnpj_fundo, ''), COALESCE(cnpj_classe, ''),
-        COALESCE(id_subclasse, ''), reference_date
-    );
+    ON cvm_fund_daily_observations (entity_key, reference_date);
 
 CREATE INDEX ix_cvm_fund_daily_observations_date
     ON cvm_fund_daily_observations (reference_date DESC);
