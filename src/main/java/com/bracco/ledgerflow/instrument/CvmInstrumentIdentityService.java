@@ -76,7 +76,7 @@ public class CvmInstrumentIdentityService {
 
         String safeId = id.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9._+-]", "-");
         String code = codePrefix + safeId;
-        if (code.length() > 40) {
+        if (code.length() > 40 || !safeId.equals(id.toUpperCase(Locale.ROOT))) {
             String stableSuffix = java.util.UUID.nameUUIDFromBytes(
                     (type + ":" + id).getBytes(java.nio.charset.StandardCharsets.UTF_8))
                     .toString().replace("-", "");
