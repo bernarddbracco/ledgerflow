@@ -231,6 +231,7 @@ public class InvestmentPositionProjectionService {
                 LEFT JOIN investment_transaction_audit_logs target_audit
                     ON target_audit.investment_transaction_id = tx.id
                    AND target_audit.revision = ?
+                   AND tx.id = ?
                 LEFT JOIN (
                     SELECT
                         allocation.investment_transaction_id,
@@ -248,6 +249,7 @@ public class InvestmentPositionProjectionService {
                   AND (tx.status = 'CONFIRMED' OR tx.id = ?)
                   AND tx.created_at > ?
                 """, BigDecimal.class, transactionRevision, portfolioId, instrumentId,
+                correctedTransactionId, portfolioId, instrumentId,
                 correctedTransactionId, java.sql.Timestamp.from(baselineAt));
         if (oldPostBaselineRealizedPnl == null) {
             oldPostBaselineRealizedPnl = BigDecimal.ZERO;
