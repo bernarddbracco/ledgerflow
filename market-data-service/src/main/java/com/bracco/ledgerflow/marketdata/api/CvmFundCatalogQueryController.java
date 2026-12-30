@@ -39,7 +39,7 @@ public class CvmFundCatalogQueryController {
         }
         String term = q.trim();
         String cnpj = term.replaceAll("\\D", "");
-        String pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%";
+        String pattern = "%" + term + "%";
         int safeLimit = Math.max(1, Math.min(limit, 50));
         return jdbc.queryForList("""
                 SELECT entity_type AS "entityType", entity_id AS "entityId", cnpj,
