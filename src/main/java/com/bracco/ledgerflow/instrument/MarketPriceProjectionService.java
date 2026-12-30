@@ -19,6 +19,7 @@ public class MarketPriceProjectionService {
     private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
+    private final InstrumentIdentifierRepository identifierRepository;
     private final PortfolioPositionRepository positionRepository;
 
     public MarketPriceProjectionService(
