@@ -341,6 +341,7 @@ export default function PortfolioWorkspace({
   const [editingTransaction, setEditingTransaction] = useState<InvestmentTransaction | null>(null)
   const [cancellingTransaction, setCancellingTransaction] = useState<InvestmentTransaction | null>(null)
   const [cancellationReason, setCancellationReason] = useState('')
+  const [cascadeAuthorization, setCascadeAuthorization] = useState<{ action: 'CREATE' | 'CORRECT' | 'CANCEL'; reason: string } | null>(null)
   const [dependencyPrompt, setDependencyPrompt] = useState<{
     action: 'CREATE' | 'CORRECT' | 'CANCEL'
     items: Array<{ id: string; instrumentCode: string; tradeDate: string; side: TransactionSide; quantity: number; revision: number }>
@@ -935,6 +936,7 @@ export default function PortfolioWorkspace({
       }
       if (!response.ok) throw new Error(payload.message || ('Request failed: HTTP ' + response.status))
       setShortSaleConfirmation(null)
+      setCascadeAuthorization(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess(t("Investment transaction recorded successfully."))
@@ -952,7 +954,11 @@ export default function PortfolioWorkspace({
   }
 
   async function confirmShortSale() {
-    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+    if (shortSaleConfirmation) await saveInvestmentTransaction(
+      shortSaleConfirmation.shortQuantity,
+      cascadeAuthorization?.action === 'CREATE',
+      cascadeAuthorization?.reason,
+    )
   }
 
   function beginTransactionCorrection(item: InvestmentTransaction) {
@@ -1015,6 +1021,7 @@ export default function PortfolioWorkspace({
       setEditingTransaction(null)
       setCorrectionShortConfirmation(null)
       setCorrectionReason('')
+      setCascadeAuthorization(null)
       setAuditTransactionId(null)
       setTransactionAuditEntries([])
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
@@ -1080,6 +1087,7 @@ export default function PortfolioWorkspace({
       const result = await response.json() as { calculationRevision: number; report: string[] }
       setCancellingTransaction(null)
       setCancellationReason('')
+      setCascadeAuthorization(null)
       await Promise.all([loadTransactions(), loadPositions(), loadLots(), loadCashData()])
       const reportMessage = (result.report ?? []).join(' ')
       setLocalSuccess(t('Investment transaction cancelled. Calculation revision {{revision}}: {{report}}', {
@@ -1725,7 +1733,11 @@ export default function PortfolioWorkspace({
                         </dl>
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => setCorrectionShortConfirmation(null)}>{t("Cancel")}</button>
-                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(correctionShortConfirmation.shortQuantity)}>{t("Confirm correction and short position")}</button>
+                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(
+                            correctionShortConfirmation.shortQuantity,
+                            cascadeAuthorization?.action === 'CORRECT',
+                            cascadeAuthorization?.reason,
+                          )}>{t("Confirm correction and short position")}</button>
                         </div>
                       </div>
                     )}
@@ -2098,10 +2110,11 @@ export default function PortfolioWorkspace({
               <textarea rows={2} maxLength={400} className={inputClass} value={dependencyPrompt.reason} onChange={event => setDependencyPrompt(current => current ? { ...current, reason: event.target.value } : current)} />
             </Field>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" className={secondaryButtonClass} onClick={() => { setDependencyPrompt(null); setFormError(t("Cancel the later operations manually before retrying this operation.")) }}>{t("I'll cancel them manually")}</button>
+              <button type="button" className={secondaryButtonClass} onClick={() => { setDependencyPrompt(null); setCascadeAuthorization(null); setFormError(t("Cancel the later operations manually before retrying this operation.")) }}>{t("I'll cancel them manually")}</button>
               <button type="button" disabled={submitting || !dependencyPrompt.reason.trim()} className={buttonClass} onClick={() => {
                 const prompt = dependencyPrompt
                 if (!prompt || !prompt.reason.trim()) return
+                setCascadeAuthorization({ action: prompt.action, reason: prompt.reason })
                 setDependencyPrompt(null)
                 if (prompt.action === 'CREATE') void saveInvestmentTransaction(null, true, prompt.reason)
                 if (prompt.action === 'CORRECT') void saveTransactionCorrection(null, true, prompt.reason)
