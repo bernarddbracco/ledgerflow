@@ -19,14 +19,17 @@ public class MarketPriceProjectionService {
     private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
+    private final InstrumentPriceService priceService;
     private final InstrumentIdentifierRepository identifierRepository;
     private final PortfolioPositionRepository positionRepository;
 
     public MarketPriceProjectionService(
             InvestmentInstrumentRepository instrumentRepository,
+            InstrumentPriceService priceService,
             InstrumentIdentifierRepository identifierRepository,
             PortfolioPositionRepository positionRepository) {
         this.instrumentRepository = instrumentRepository;
+        this.priceService = priceService;
         this.identifierRepository = identifierRepository;
         this.positionRepository = positionRepository;
     }
@@ -55,6 +58,25 @@ public class MarketPriceProjectionService {
                 return;
             }
             instrument = mapped.get();
+            String providerCode = requiredText(data, "providerCode");
+            String providerReference = data.path("providerReference").asString("");
+            if (providerReference.isBlank()) {
+                providerReference = data.path("sourceRecordKey").asString("");
+            }
+            if (providerReference.isBlank()) {
+                providerReference = requiredText(data, "providerIdentifier") + ":" + effectiveAt;
+            }
+            String priceTypeValue = data.path("priceType").asString("MARK_TO_MARKET");
+            PriceType priceType = PriceType.valueOf(priceTypeValue);
+            PriceOrigin origin = "B3_COTAHIST".equals(providerCode)
+                    ? PriceOrigin.LICENSED_PROVIDER : PriceOrigin.OFFICIAL_PROVIDER;
+            String methodology = data.path("methodology").asString("");
+            InstrumentPrice projectedPrice = priceService.projectProviderPrice(
+                    instrument.getId(), price, currency, providerCode, providerReference,
+                    origin, priceType, methodology.isBlank() ? null : methodology,
+                    effectiveAt, Instant.parse(requiredText(data, "observedAt")));
+            price = projectedPrice.getPrice();
+            currency = projectedPrice.getCurrency();
         } else {
             instrument = instrumentRepository.findById(instrumentId)
                     .orElseThrow(() -> new InstrumentNotFoundException(instrumentId));
