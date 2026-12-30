@@ -96,6 +96,13 @@ public class InvestmentPositionProjectionService {
 
         InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerId(transactionId, ownerId)
                 .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        // A create event can still be pending when the transaction is cancelled.
+        // The cancellation flow has already reversed its cash impact and rebuilt
+        // positions, so a delayed create event must not project it again.
+        if (transaction.getStatus()
+                != com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED) {
+            return;
+        }
         jdbcTemplate.update("""
                 INSERT INTO public.portfolio_cash_ledger_entries (
                     id, owner_id, portfolio_id, currency, entry_type, effective_date,
