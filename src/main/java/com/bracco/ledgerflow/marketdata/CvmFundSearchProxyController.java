@@ -175,7 +175,7 @@ public class CvmFundSearchProxyController {
                     Object rawConfidence = rule.get("confidence");
                     BigDecimal confidence = rawConfidence instanceof Number number
                             ? new BigDecimal(number.toString()) : null;
-                    jdbc.update("""
+                    int inserted = jdbc.update("""
                             INSERT INTO fund_rules
                             (id, instrument_id, rule_code, value_numeric, value_text, unit,
                              effective_from, effective_to, is_essential, source_type,
@@ -190,7 +190,8 @@ public class CvmFundSearchProxyController {
                             sourceUrl, sourceHash, page,
                             Objects.toString(rule.get("evidenceText"), ""),
                             confidence);
-                    imported++;
+                    if (inserted > 0) imported++;
+                    else alreadyPresent++;
                 }
             }
             return Map.of("instrumentId", instrumentId, "cnpj", cnpj,
