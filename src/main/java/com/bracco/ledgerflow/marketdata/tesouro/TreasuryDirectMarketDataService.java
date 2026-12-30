@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 @Service
@@ -40,6 +41,7 @@ public class TreasuryDirectMarketDataService {
     private final InstrumentService instrumentService;
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InstrumentPriceService priceService;
+    private final JdbcTemplate jdbc;
     private final String metadataUrl;
 
     public TreasuryDirectMarketDataService(
@@ -47,6 +49,7 @@ public class TreasuryDirectMarketDataService {
             InstrumentService instrumentService,
             InvestmentInstrumentRepository instrumentRepository,
             InstrumentPriceService priceService,
+            JdbcTemplate jdbc,
             @Value("${app.market-data.treasury-direct.metadata-url:" + DEFAULT_METADATA_URL + "}") String metadataUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(10));
@@ -56,6 +59,7 @@ public class TreasuryDirectMarketDataService {
         this.instrumentService = instrumentService;
         this.instrumentRepository = instrumentRepository;
         this.priceService = priceService;
+        this.jdbc = jdbc;
         this.metadataUrl = metadataUrl;
     }
 
@@ -78,16 +82,16 @@ public class TreasuryDirectMarketDataService {
         int duplicates = 0;
         int skipped = 0;
         for (TreasuryDirectQuote quote : quotes) {
-            if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
-                skipped++;
-                continue;
-            }
             InvestmentInstrument instrument;
             try {
                 instrument = resolveInstrument(quote);
             } catch (IllegalArgumentException exception) {
                 skipped++;
                 log.warn("Skipping unsupported Tesouro Direto title '{}': {}", quote.title(), exception.getMessage());
+                continue;
+            }
+            if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
+                skipped++;
                 continue;
             }
             try {
@@ -140,24 +144,54 @@ public class TreasuryDirectMarketDataService {
 
     private InvestmentInstrument resolveInstrument(TreasuryDirectQuote quote) {
         String family = titleFamily(quote.title());
-        String code = "TD-" + family + "-" + quote.maturityDate().format(CODE_DATE);
+        String code = intuitiveCode(family);
         String normalizedCode = code.toLowerCase(Locale.ROOT);
-        return instrumentRepository.findByNormalizedCode(normalizedCode).orElseGet(() -> {
-            try {
-                return instrumentService.create(
-                        code,
-                        quote.title() + " - " + quote.maturityDate().getYear(),
-                        AssetClass.FIXED_INCOME,
-                        "BRL",
-                        null,
-                        "Tesouro Nacional",
-                        "TESOURO DIRETO",
-                        quote.maturityDate());
-            } catch (InstrumentAlreadyExistsException exception) {
-                return instrumentRepository.findByNormalizedCode(normalizedCode)
-                        .orElseThrow(() -> exception);
-            }
-        });
+        InvestmentInstrument instrument = instrumentRepository
+                .findByNormalizedCodeAndMaturityDate(normalizedCode, quote.maturityDate())
+                .orElseGet(() -> {
+                    String legacyCode = ("TD-" + family + "-" + quote.maturityDate().format(CODE_DATE))
+                            .toLowerCase(Locale.ROOT);
+                    return instrumentRepository.findByNormalizedCodeAndMaturityDate(legacyCode, quote.maturityDate())
+                            .orElseGet(() -> {
+                                try {
+                                    return instrumentService.create(
+                                            code, quote.title(), AssetClass.FIXED_INCOME, "BRL", null,
+                                            "Tesouro Direto", "TESOURO DIRETO", quote.maturityDate());
+                                } catch (InstrumentAlreadyExistsException exception) {
+                                    return instrumentRepository.findByNormalizedCodeAndMaturityDate(
+                                            normalizedCode, quote.maturityDate()).orElseThrow(() -> exception);
+                                }
+                            });
+                });
+
+        var issuerId = jdbc.queryForObject(
+                "SELECT id FROM public.issuers WHERE code = 'TESOURO_DIRETO'",
+                java.util.UUID.class);
+        jdbc.update("""
+                UPDATE public.investment_instruments
+                SET issuer_id = ?, issuer = 'Tesouro Direto'
+                WHERE id = ?
+                """, issuerId, instrument.getId());
+        jdbc.update("""
+                INSERT INTO public.bonds (code, maturity_date, instrument_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT (code, maturity_date) DO NOTHING
+                """, instrument.getCode(), quote.maturityDate(), instrument.getId());
+        return instrument;
+    }
+
+    private String intuitiveCode(String family) {
+        return switch (family) {
+            case "SELIC" -> "LFT";
+            case "IGPM-JS" -> "NTN-C";
+            case "EDUCA" -> "Educa+";
+            case "RENDA" -> "RendA+";
+            case "IPCA" -> "NTN-B-PRINCIPAL";
+            case "IPCA-JS" -> "NTN-B";
+            case "PREFIXADO" -> "LTN";
+            case "PREFIXADO-JS" -> "NTN-F";
+            default -> throw new IllegalArgumentException("Unsupported Tesouro Direto family: " + family);
+        };
     }
 
     private String titleFamily(String title) {
