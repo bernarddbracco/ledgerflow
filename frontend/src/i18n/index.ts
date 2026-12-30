@@ -5,6 +5,7 @@ const STORAGE_KEY = 'ledgerflow.locale'
 const listeners = new Set<() => void>()
 export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "pt-BR": {
+    "Lines registered": "linhas registradas",
     "If a verified account exists, a reset link has been sent.": "Se existir uma conta verificada, um link de redefinição foi enviado.",
     "Password successfully reset. You can now sign in.": "Senha redefinida com sucesso. Você já pode entrar.",
     "Unable to reset password.": "Não foi possível redefinir a senha.",
@@ -1038,6 +1039,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
 "Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
   },
   "fr-FR": {
+    "Lines registered": "lignes enregistrées",
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
     "Password successfully reset. You can now sign in.": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
     "Unable to reset password.": "Impossible de réinitialiser le mot de passe.",
