@@ -100,14 +100,14 @@ public class CvmDailyZipParser {
                             LocalDate referenceDate = parseDate(value(values, columns, "DT_COMPTC"));
                             if (latest != null && !latest.equals(referenceDate)) continue;
                             String classCnpj = columns.containsKey("CNPJ_FUNDO_CLASSE")
-                                    ? normalize(value(values, columns, "CNPJ_FUNDO_CLASSE")) : "";
+                                    ? normalizeCnpj(value(values, columns, "CNPJ_FUNDO_CLASSE")) : "";
                             String fundCnpj = columns.containsKey("CNPJ_FUNDO")
-                                    ? normalize(value(values, columns, "CNPJ_FUNDO")) : "";
+                                    ? normalizeCnpj(value(values, columns, "CNPJ_FUNDO")) : "";
                             boolean classLevel = !classCnpj.isBlank();
                             String cnpj = classLevel ? classCnpj : fundCnpj;
                             if (cnpj.isBlank()) continue;
                             String subclass = columns.containsKey("ID_SUBCLASSE")
-                                    ? normalize(value(values, columns, "ID_SUBCLASSE")) : "";
+                                    ? normalizeIdentifier(value(values, columns, "ID_SUBCLASSE")) : "";
                             BigDecimal nav = decimal(value(values, columns, "VL_QUOTA"));
                             BigDecimal netAssets = optionalDecimal(values, columns, "VL_PATRIM_LIQ");
                             BigDecimal subscriptions = optionalDecimal(values, columns, "CAPTC_DIA");
@@ -170,8 +170,12 @@ public class CvmDailyZipParser {
         catch (NumberFormatException exception) { return null; }
     }
 
-    private String normalize(String value) {
-        return value == null ? "" : value.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+    private String normalizeCnpj(String value) {
+        return value == null ? "" : value.replaceAll("\\D", "");
+    }
+
+    private String normalizeIdentifier(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private List<String> split(String line) {
