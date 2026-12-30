@@ -72,6 +72,13 @@ public class FundAdministrationController {
         if (request.valueNumeric() == null && (request.valueText() == null || request.valueText().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric or textual rule value is required");
         }
+        if (request.confidence() != null && (request.confidence().signum() < 0
+                || request.confidence().compareTo(BigDecimal.ONE) > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confidence must be between 0 and 1");
+        }
+        if (request.sourcePage() != null && request.sourcePage() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Source page must be positive");
+        }
         if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
         }
@@ -123,7 +130,7 @@ public class FundAdministrationController {
                   FROM fund_service_providers p
                   LEFT JOIN fund_service_provider_roles r ON r.provider_id = p.id
                  WHERE (? = '' OR p.legal_name ILIKE '%' || ? || '%' OR COALESCE(p.cnpj, '') LIKE '%' || ? || '%')
-                   AND (? IS NULL OR EXISTS (
+                   AND (? = '' OR EXISTS (
                        SELECT 1 FROM fund_service_provider_roles role_filter
                         WHERE role_filter.provider_id = p.id AND role_filter.role = ?))
                  GROUP BY p.id
@@ -137,7 +144,7 @@ public class FundAdministrationController {
                         "countryCode", rs.getString("country_code"),
                         "status", rs.getString("status"),
                         "roles", List.of((String[]) rs.getArray("roles").getArray())),
-                query, query, query, role, role);
+                query, query, query, role == null ? "" : role, role == null ? "" : role);
     }
 
     @PostMapping("/api/fund-service-providers")
@@ -148,6 +155,10 @@ public class FundAdministrationController {
         String cnpj = request.cnpj() == null ? null : request.cnpj().replaceAll("\\D", "");
         if (cnpj != null && !cnpj.isBlank() && !cnpj.matches("\\d{14}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CNPJ must contain 14 digits");
+        }
+        String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
+        if (!List.of("CVM", "MANUAL", "OTHER").contains(sourceType)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported provider source type");
         }
         List<String> roles = request.roles() == null || request.roles().isEmpty()
                 ? List.of() : request.roles().stream().distinct().toList();
@@ -169,7 +180,7 @@ public class FundAdministrationController {
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, id, blankToNull(cnpj), request.legalName().trim(), normalized,
                 request.cvmCode(), request.countryCode() == null ? "BR" : request.countryCode().toUpperCase(Locale.ROOT),
-                request.sourceType() == null ? "MANUAL" : request.sourceType());
+                sourceType);
         for (String providerRole : roles) {
             jdbc.update("INSERT INTO fund_service_provider_roles (provider_id, role) VALUES (?, ?)", id, providerRole);
         }
