@@ -70,7 +70,8 @@ public class CotahistUploadService {
         log.info("Created COTAHIST upload session: runId={}, fileName={}, sizeBytes={}", runId, fileName, sizeBytes);
         return new UploadSession(runId, uploadUrl.toString(), Map.of(
                 "Content-Type", contentType,
-                "x-goog-content-length-range", "1," + maxFileBytes),
+                "x-goog-content-length-range", "1," + maxFileBytes,
+                "x-goog-if-generation-match", "0"),
                 Instant.now().plusSeconds(uploadUrlTtlMinutes * 60));
     }
 
