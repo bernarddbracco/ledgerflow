@@ -17,6 +17,25 @@ import org.springframework.data.repository.query.Param;
 public interface InvestmentTransactionRepository extends JpaRepository<InvestmentTransaction, UUID> {
 
     boolean existsByInstrumentId(UUID instrumentId);
+    @Query("""
+            select count(distinct transaction.owner.id)
+            from InvestmentTransaction transaction
+            where transaction.instrument.id = :instrumentId
+              and transaction.owner.id <> :userId
+            """)
+    long countDistinctOwnersOtherThanInstrument(
+            @Param("instrumentId") UUID instrumentId, @Param("userId") UUID userId);
+
+    @Query("""
+            select distinct transaction.instrument.id
+            from InvestmentTransaction transaction
+            where transaction.instrument.id in :instrumentIds
+              and transaction.owner.id <> :userId
+            """)
+    java.util.Set<UUID> findInstrumentIdsUsedByOtherOwners(
+            @Param("instrumentIds") java.util.Collection<UUID> instrumentIds,
+            @Param("userId") UUID userId);
+
 
     @Query("""
             select distinct t.portfolio.id from InvestmentTransaction t
