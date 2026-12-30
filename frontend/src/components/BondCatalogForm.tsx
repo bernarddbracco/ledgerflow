@@ -301,17 +301,14 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!issueDate || !accrualStartDate) {
-      setError(t("Issue date and accrual start date are required."))
-      return
-    }
-    if (accrualStartDate < issueDate || accrualStartDate >= maturityDate || issueDate >= maturityDate) {
+    if ((issueDate && issueDate >= maturityDate)
+      || (accrualStartDate && accrualStartDate >= maturityDate)
+      || (issueDate && accrualStartDate && accrualStartDate < issueDate)) {
       setError(t("Issue date must be before maturity, and accrual start date must be on or after issue date and before maturity."))
       return
     }
     if (!amortizationValid) { setError(t("Amortization percentages must be between 0 and 100, and issue-value amortization cannot exceed 100% in total.")); return }
-    if (couponFrequency !== '' && coupons.length === 0
-      && (Number(couponFrequency) === 0 || Boolean(issueDate || accrualStartDate))) {
+    if (couponFrequency !== '' && coupons.length === 0 && issueDate && accrualStartDate) {
       setError(t("Generate and review the expected payment schedule before saving this Bond."))
       return
     }
@@ -428,8 +425,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">{t("Indexer")}<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
             <label className="text-xs font-medium text-slate-600">{t("Contracted rate")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
             <label className="text-xs font-medium text-slate-600">{t("Rate unit")}<select className={inputClass} value={contractedRateUnit} onChange={event => setContractedRateUnit(event.target.value)}><option value="">{t("Not informed")}</option><option value="PERCENTAGE_POINTS_PER_YEAR">{t("% points per year")}</option><option value="PERCENTAGE_OF_INDEX">{t("% of index")}</option></select></label>
-            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Issue date")}<span className="text-rose-600" aria-hidden="true">*</span><input required type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Required · contractual bond issuance date.")}</span></label>
-            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Accrual start date")}<span className="text-rose-600" aria-hidden="true">*</span><input required type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Required · first date from which yield accrual is calculated.")}</span></label>
+            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Issue date")}<span className="text-rose-600" aria-hidden="true">*</span><input type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Optional · enter only when supplied by an official source.")}</span></label>
+            <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Accrual start date")}<span className="text-rose-600" aria-hidden="true">*</span><input type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Optional · enter only when supplied by an official source.")}</span></label>
             <label className="text-xs font-medium text-slate-600">{t("Coupon payments per year")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={couponFrequency} onChange={event => setCouponFrequency(event.target.value)}><option value="">{t("Not informed")}</option><option value="0">{t("No coupons (bullet)")}</option><option value="1">{t("1 — Annual")}</option><option value="2">{t("2 — Semiannual")}</option><option value="4">{t("4 — Quarterly")}</option><option value="6">{t("6 — Every two months")}</option><option value="12">{t("12 — Monthly")}</option></select></label>
             {indexer === 'PREFIXED' && <label className="text-xs font-medium text-slate-600">{t("Pre-fixed rate (%)")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
             <label className="text-xs font-medium text-slate-600">{t("Yield day basis")}<select className={inputClass} value={yieldDayBasis} onChange={event => setYieldDayBasis(event.target.value)}><option value="">{t("Not informed")}</option><option value="BUSINESS_DAYS">{t("Business days")}</option><option value="CALENDAR_DAYS">{t("Calendar days")}</option></select></label>
