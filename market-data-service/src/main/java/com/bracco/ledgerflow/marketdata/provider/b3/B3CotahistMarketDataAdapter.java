@@ -136,19 +136,20 @@ public class B3CotahistMarketDataAdapter {
         try {
             long received = parser.parse(input, fileName, importer);
             importRuns.complete(runId, received, counters[0], counters[1], counters[2], counters[3]);
-            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "inserted").increment(counters[0]);
-            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "updated").increment(counters[1]);
-            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "skipped").increment(counters[2]);
-            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "failed").increment(counters[3]);
             log.info("B3 COTAHIST authorized file import completed: runId={}, file={}, received={}, inserted={}, updated={}, skipped={}, failed={}",
                     runId, fileName, received, counters[0], counters[1], counters[2], counters[3]);
             return new B3CotahistImportResult(runId, received, counters[0], counters[1], counters[2], counters[3]);
         } catch (Exception exception) {
+            meterRegistry.counter("ledgerflow.cotahist.processing.failures").increment();
             if (markFailedImmediately) {
                 importRuns.fail(runId, exception.getMessage());
             }
             throw new IllegalStateException("Unable to import authorized B3 COTAHIST file", exception);
         } finally {
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "inserted").increment(counters[0]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "updated").increment(counters[1]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "skipped").increment(counters[2]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "failed").increment(counters[3]);
             processingSample.stop(importProcessingTimer);
         }
     }
