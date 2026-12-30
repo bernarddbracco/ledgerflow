@@ -105,7 +105,7 @@ the selected billing tier before sending any personal or confidential financial 
 
 1. Add automated unit tests and representative synthetic document fixtures.
 2. Configure Render managed OIDC / Google Workload Identity Federation for the Core service and validate private Cloud Run invocation with the dedicated invoker service account.
-3. Add request correlation and durable import-job tracking.
+3. Add request correlation and audit-event tracking.
 4. Add extraction provenance (file hash, page/worksheet, model/version, timestamp).
 5. Implement deterministic normalization and validation in Java.
 6. Implement owner-scoped reconciliation and duplicate detection in Core.
