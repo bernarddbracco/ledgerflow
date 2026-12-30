@@ -173,8 +173,14 @@ public class InvestmentPositionProjectionService {
                 .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
                         portfolioId, instrumentId, com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CONFIRMED,
                         baselineAt);
-        if (transactions.stream().noneMatch(transaction -> transaction.getId().equals(correctedTransactionId))) {
-            throw new IllegalStateException("Corrected transaction is outside the supported lot-accounting baseline");
+        boolean targetIncluded = transactions.stream()
+                .anyMatch(transaction -> transaction.getId().equals(correctedTransactionId));
+        boolean targetCancelled = transactionRepository.findById(correctedTransactionId)
+                .map(transaction -> transaction.getStatus()
+                        == com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CANCELLED)
+                .orElse(false);
+        if (!targetIncluded && !targetCancelled) {
+            throw new IllegalStateException("Corrected or cancelled transaction is outside the supported lot-accounting baseline");
         }
 
         PortfolioPosition position = positionRepository
@@ -208,9 +214,9 @@ public class InvestmentPositionProjectionService {
                 ) alloc ON alloc.investment_transaction_id = tx.id
                 WHERE tx.portfolio_id = ?
                   AND tx.instrument_id = ?
-                  AND tx.status = 'CONFIRMED'
+                  AND (tx.status = 'CONFIRMED' OR tx.id = ?)
                   AND tx.created_at > ?
-                """, BigDecimal.class, portfolioId, instrumentId, baselineAt);
+                """, BigDecimal.class, portfolioId, instrumentId, correctedTransactionId, baselineAt);
         if (oldPostBaselineRealizedPnl == null) {
             oldPostBaselineRealizedPnl = BigDecimal.ZERO;
         }
