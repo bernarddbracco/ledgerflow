@@ -381,7 +381,7 @@ public class InstrumentService {
         return switch (kind) {
             case CODE -> repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME);
             case ISIN -> repository.findByIsin(value);
-            case SELIC_CODE -> java.util.Optional.empty();
+            case SELIC_CODE, MARKET_DATA -> java.util.Optional.empty();
         };
     }
 
