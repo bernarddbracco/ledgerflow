@@ -84,6 +84,7 @@ public class CotahistUploadService {
             throw new IllegalArgumentException("Uploaded COTAHIST object exceeds the configured size limit");
         }
         String actualContentType = blob.getContentType();
+        importRuns.queueUploaded(runId, blob.getGeneration(), blob.getCrc32c(), actualSize, actualContentType);
         if ("UPLOADING".equals(run.getStatus()) && run.getStartedAt() != null) {
             Timer.builder("ledgerflow.cotahist.upload.duration")
                     .description("Time between COTAHIST upload-session creation and upload completion")
@@ -93,7 +94,6 @@ public class CotahistUploadService {
             meterRegistry.summary("ledgerflow.cotahist.upload.bytes")
                     .record(actualSize);
         }
-        importRuns.queueUploaded(runId, blob.getGeneration(), blob.getCrc32c(), actualSize, actualContentType);
 
         CotahistImportEvent event = new CotahistImportEvent(1, runId.toString(),
                 run.getStorageBucket(), run.getStorageObjectName(), blob.getGeneration(),
