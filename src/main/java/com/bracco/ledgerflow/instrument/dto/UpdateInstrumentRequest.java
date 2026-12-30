@@ -38,6 +38,7 @@ public record UpdateInstrumentRequest(
         @jakarta.validation.constraints.DecimalMin("0.00000001")
         @jakarta.validation.constraints.Digits(integer = 16, fraction = 8)
         BigDecimal futuresPointValue,
-        FundType fundType
+        FundType fundType,
+        java.util.UUID issuerId
 ) {
 }
