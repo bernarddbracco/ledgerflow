@@ -44,7 +44,7 @@ public class UnmatchedMarketPriceEventService {
         }
         String status = "IDENTIFIER_MISMATCH".equals(reason.getReasonCode())
                 ? "NEEDS_REVIEW" : "WAITING_FOR_INSTRUMENT";
-        jdbc.update("""
+        int affected = jdbc.update("""
                 INSERT INTO public.unmatched_market_price_events
                     (event_id, event_type, aggregate_id, provider_code, provider_identifier,
                      canonical_key, reason_code, payload, status, delivery_count, first_seen_at, last_seen_at)
@@ -57,10 +57,16 @@ public class UnmatchedMarketPriceEventService {
                         THEN unmatched_market_price_events.status
                         ELSE EXCLUDED.status
                     END
+                WHERE unmatched_market_price_events.event_type = EXCLUDED.event_type
+                  AND unmatched_market_price_events.aggregate_id = EXCLUDED.aggregate_id
+                  AND unmatched_market_price_events.payload = EXCLUDED.payload
                 """,
                 eventId, eventType, aggregateId, reason.getProviderCode(), reason.getProviderIdentifier(),
                 blankToNull(reason.getCanonicalKey()), reason.getReasonCode(), payload, status,
                 Instant.now(), Instant.now());
+        if (affected != 1) {
+            throw new IllegalStateException("A market-price event ID was reused with a different payload");
+        }
     }
 
     /**
