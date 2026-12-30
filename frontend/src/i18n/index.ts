@@ -1032,6 +1032,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Review / edit": "Revisar / editar",
     "Review status": "Status da revisão",
     "Rejected": "Rejeitada",
+    "No CVM rules have been extracted for this CNPJ yet. Run the Lâmina extraction in Market Data Import Center, then retry.": "Ainda não há regras extraídas da CVM para este CNPJ. Execute a extração de Lâminas no Centro de Importação do Market Data e tente novamente.",
 "Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
   },
   "fr-FR": {
@@ -2061,6 +2062,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Review / edit": "Vérifier / modifier",
     "Review status": "Statut de vérification",
     "Rejected": "Rejetée",
+    "No CVM rules have been extracted for this CNPJ yet. Run the Lâmina extraction in Market Data Import Center, then retry.": "Aucune règle CVM n’a encore été extraite pour ce CNPJ. Lancez l’extraction des Lâminas dans le Centre d’importation Market Data, puis réessayez.",
 "Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
   }
 }
