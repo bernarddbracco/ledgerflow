@@ -208,12 +208,12 @@ public class CvmFundDocumentExtractionService {
                 (id, cvm_entity_type, cvm_entity_id, cnpj, rule_code, value_numeric, value_text, unit,
                  source_document_id, source_page, evidence_text, extraction_method, confidence,
                  review_status, extracted_at)
-                VALUES (?, 'FUND', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PDF_TEXT', ?, 'PENDING_REVIEW', CURRENT_TIMESTAMP)
+                VALUES (?, 'FUND', ?, ?, ?, ?, ?, ?, ?, ?, 'PDF_TEXT', ?, 'PENDING_REVIEW', CURRENT_TIMESTAMP)
                 ON CONFLICT (source_document_id, rule_code) WHERE source_document_id IS NOT NULL
                 DO UPDATE SET value_numeric=EXCLUDED.value_numeric, value_text=EXCLUDED.value_text,
                   unit=EXCLUDED.unit, source_page=EXCLUDED.source_page, evidence_text=EXCLUDED.evidence_text,
                   confidence=EXCLUDED.confidence, extracted_at=CURRENT_TIMESTAMP
-                """, UUID.randomUUID(), cnpj, cnpj, rule.ruleCode(), rule.valueNumeric(), rule.unit(),
+                """, UUID.randomUUID(), cnpj, cnpj, rule.ruleCode(), rule.valueNumeric(), rule.valueText(), rule.unit(),
                 documentId, pageRule.page(), rule.evidenceText(), rule.confidence());
     }
 
