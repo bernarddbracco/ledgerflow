@@ -126,6 +126,15 @@ public class MarketPriceProjectionService {
         if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
             mapped = instrumentRepository.findByNormalizedCode("b3-" + normalizedCode);
         }
+        if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
+            mapped = identifierRepository.findByKindAndNormalizedValue(
+                            InstrumentIdentifier.Kind.CODE, normalizedCode)
+                    .flatMap(identifier -> instrumentRepository.findById(identifier.getInstrumentId()));
+        }
+        if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
+            String providerIsin = data.path("isin").asString("");
+            if (!providerIsin.isBlank()) mapped = instrumentRepository.findByIsin(providerIsin);
+        }
         if (mapped.isPresent() && "B3_COTAHIST".equals(providerCode)) {
             String providerIsin = data.path("isin").asString("");
             String coreIsin = mapped.get().getIsin();
