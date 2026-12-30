@@ -1421,7 +1421,7 @@ export default function PortfolioWorkspace({
                                     </form>
                                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
+                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId} className={`${inputClass} ${editingInstrumentId ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
                                       <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                                     </div>
                                     <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={t("Petrobras PN")} /></Field>
