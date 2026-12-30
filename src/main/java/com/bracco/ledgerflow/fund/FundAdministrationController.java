@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -178,6 +179,21 @@ public class FundAdministrationController {
                 "status", "ACTIVE", "roles", roles);
     }
 
+    @PutMapping("/api/instruments/{instrumentId}/issuer")
+    @Transactional
+    public Map<String, Object> assignFundIssuer(@PathVariable UUID instrumentId,
+            @Valid @RequestBody FundIssuerAssignmentRequest request) {
+        requireFundInstrument(instrumentId);
+        List<Map<String, Object>> issuers = jdbc.queryForList(
+                "SELECT id, code, name FROM issuers WHERE id = ?", request.issuerId());
+        if (issuers.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Issuer not found");
+        Map<String, Object> issuer = issuers.getFirst();
+        jdbc.update("UPDATE investment_instruments SET issuer_id = ?, issuer = ? WHERE id = ?",
+                request.issuerId(), issuer.get("name"), instrumentId);
+        return Map.of("instrumentId", instrumentId, "issuerId", request.issuerId(),
+                "issuerCode", issuer.get("code"), "issuerName", issuer.get("name"));
+    }
+
     @PostMapping("/api/instruments/{instrumentId}/fund-providers")
     @Transactional
     @ResponseStatus(HttpStatus.CREATED)
@@ -308,7 +324,7 @@ public class FundAdministrationController {
             List<String> roles,
             @Size(max = 30) String sourceType) {}
 
-    public record FundProviderAssignmentRequest(
+    public record FundIssuerAssignmentRequest(@NotNull UUID issuerId) {}\n\n    public record FundProviderAssignmentRequest(
             @NotNull UUID providerId,
             @NotBlank String role,
             LocalDate effectiveFrom,
