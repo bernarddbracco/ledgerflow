@@ -79,7 +79,8 @@ public class FundAdministrationController {
         if (request.sourcePage() != null && request.sourcePage() < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Source page must be positive");
         }
-        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+        if (request.effectiveTo() != null && request.effectiveFrom() != null
+                && request.effectiveTo().isBefore(request.effectiveFrom())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
         }
         if (request.effectiveFrom() != null && hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo())) {
@@ -143,7 +144,7 @@ public class FundAdministrationController {
         String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
         String extractionMethod = request.extractionMethod() == null ? "MANUAL" : request.extractionMethod();
         String reviewStatus = request.reviewStatus() == null ? "PENDING_REVIEW" : request.reviewStatus();
-        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "MANUAL", "OTHER").contains(sourceType)
+        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "CVM_LAMINA", "MANUAL", "OTHER").contains(sourceType)
                 || !List.of("JAVA_RULE", "PDF_TEXT", "OCR", "MANUAL").contains(extractionMethod)
                 || !List.of("PENDING_REVIEW", "CONFIRMED", "REJECTED").contains(reviewStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported source, extraction or review status");
