@@ -9,6 +9,7 @@ on:
       - "render.yaml"
       - ".github/workflows/market-data-ci.yml"
       - ".github/workflows/market-data-cloud-run.yml"
+      - ".github/workflows/cotahist-*.yml"
   pull_request:
     branches:
       - main
