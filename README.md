@@ -240,6 +240,7 @@ The current deployment topology is:
 
 - **LedgerFlow Core:** Render.
 - **Market Data:** Google Cloud Run.
+- **Smart Import:** private Google Cloud Run service; called server-to-server by Core when integration is completed.
 - **Frontend:** Cloudflare Workers.
 - **PostgreSQL:** Neon, with separate databases/projects or isolated database ownership for Core and Market Data.
 - **Messaging:** shared Kafka cluster and the ledgerflow.domain-events topic.
@@ -407,8 +408,9 @@ Keep Smart Import private. The extraction service is deployed, but do not descri
 - Google Secret Manager — configured runtime secret storage for Market Data, with access granted to the dedicated runtime service account.
 - Cloudflare Workers — frontend hosting
 - Neon — PostgreSQL hosting
-- Apache Kafka — asynchronous service communication
-- GitHub Actions — CI/CD, including automatic Market Data Cloud Run deployment after successful CI on `main`
+- Apache Kafka — asynchronous service communication between Core and Market Data
+- Google GenAI SDK / Gemini — document extraction in Smart Import
+- GitHub Actions — CI/CD, including automatic Market Data Cloud Run deployment after successful CI on `main` and manual private Smart Import deployment
 - GitHub — source control
 
 ### Observability
@@ -893,6 +895,11 @@ All workflows are defined in `.github/workflows/`. The pipelines separate Core/f
 1. **Market Data CI:** on relevant changes to `market-data-service/` and its deployment workflows, configures Java 25 and runs `mvn verify -Dmarketdata.live=true`. This includes PostgreSQL/Testcontainers integration tests, live public-provider smoke tests, and a Docker image build.
 2. **Market Data CD:** a separate `workflow_run` workflow starts only when Market Data Service CI completes successfully on `main`. It checks out and verifies the exact SHA tested by CI, authenticates to GCP using GitHub OIDC / Workload Identity Federation, builds and pushes the image to Artifact Registry, deploys the Market Data service to Cloud Run, and polls `/actuator/health/liveness`. A failed or cancelled CI run does not deploy.
 3. **Verified deployment and runtime:** Cloud Run deployment, Neon connectivity, Liquibase migrations, manual Tesouro Direto import (58/58 prices), and Market Data Kafka delivery to Core projections have been verified. The Market Data Service CI run [#52562420588](https://github.com/bracco42/ledgerflow/actions/runs/52562420588) and Cloud Run deployment run [#52563579115](https://github.com/bracco42/ledgerflow/actions/runs/52563579115) completed successfully.
+
+### Smart Import — `smart-import-ci.yml` and `smart-import-cloud-run.yml`
+1. **Smart Import CI:** Python 3.12 compilation and API tests, plus Docker image build, run for relevant pull requests and pushes to `main`.
+2. **Smart Import CD:** manually triggered with `workflow_dispatch`; GitHub Actions authenticates to GCP using GitHub OIDC / Workload Identity Federation, builds and pushes the image to Artifact Registry, and deploys `ledgerflow-smart-import` to Cloud Run with unauthenticated access disabled. Runtime secrets are read from Secret Manager.
+3. **Invocation security:** Cloud Run IAM grants `roles/run.invoker` to the dedicated `ledgerflow-core-invoker` service account on this service only. The Python endpoint additionally validates `X-Smart-Import-Token`. The Core-side client and ID-token acquisition remain to be implemented.
 
 ### Scheduled provider imports — `market-data-imports.yml`
 - GitHub Actions runs the scheduled/manual import workflow using the configured `MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` secrets.
