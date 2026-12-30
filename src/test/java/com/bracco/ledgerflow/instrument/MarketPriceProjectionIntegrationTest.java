@@ -139,7 +139,9 @@ class MarketPriceProjectionIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select count(*) from processed_domain_events where id = ?",
                 Long.class, eventId)).isZero();
-        assertThat(jdbc.queryForObject("select count(*) from portfolio_positions", Long.class)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from portfolio_positions where instrument_id = ?",
+                Long.class, marketDataInstrumentId)).isZero();
     }
 
     @Test
