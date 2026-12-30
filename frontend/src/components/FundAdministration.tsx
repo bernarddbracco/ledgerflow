@@ -103,6 +103,7 @@ export default function FundAdministration({
   const [extractionMethod, setExtractionMethod] = useState('MANUAL')
   const [confidence, setConfidence] = useState('')
   const [sourceType, setSourceType] = useState('MANUAL')
+  const [reviewStatus, setReviewStatus] = useState('CONFIRMED')
   const [providerName, setProviderName] = useState('')
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
@@ -221,11 +222,11 @@ export default function FundAdministration({
           effectiveTo: effectiveTo || null, sourceType: editingRuleId ? sourceType : (sourceUrl ? 'CVM_REGULATION' : 'MANUAL'),
           sourceDocumentUrl: sourceUrl || null, sourceDocumentSha256: sourceHash || null,
           sourcePage: sourcePage ? Number(sourcePage) : null, evidenceText: evidenceText || null,
-          extractionMethod, confidence: confidence ? Number(confidence) : null, reviewStatus: 'CONFIRMED',
+          extractionMethod, confidence: confidence ? Number(confidence) : null, reviewStatus,
         }),
       })
       if (!response.ok) throw new Error(await response.text())
-      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourceHash(''); setSourcePage(''); setEvidenceText(''); setExtractionMethod('MANUAL'); setConfidence(''); setSourceType('MANUAL')
+      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourceHash(''); setSourcePage(''); setEvidenceText(''); setExtractionMethod('MANUAL'); setConfidence(''); setSourceType('MANUAL'); setReviewStatus('CONFIRMED')
       await loadRules(selectedFundId)
       setNotice(t('Fund rule saved with its validity period.'))
     } catch (reason) {
@@ -248,6 +249,7 @@ export default function FundAdministration({
     setExtractionMethod(rule.extractionMethod || 'MANUAL')
     setConfidence(rule.confidence === '' ? '' : String(rule.confidence))
     setSourceType(rule.sourceType || 'MANUAL')
+    setReviewStatus(rule.reviewStatus || 'PENDING_REVIEW')
     setError('')
     setNotice('')
   }
@@ -267,6 +269,7 @@ export default function FundAdministration({
     setExtractionMethod('MANUAL')
     setConfidence('')
     setSourceType('MANUAL')
+    setReviewStatus('CONFIRMED')
   }
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
@@ -371,7 +374,7 @@ export default function FundAdministration({
               <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Valid until')}<input type="date" className={inputClass} value={effectiveTo} onChange={event => setEffectiveTo(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source document URL')}<input className={inputClass} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label><label className="text-xs font-semibold text-slate-600">{t('Review status')}<select className={inputClass} value={reviewStatus} onChange={event => setReviewStatus(event.target.value)}><option value="PENDING_REVIEW">{t('Pending review')}</option><option value="CONFIRMED">{t('Confirmed')}</option><option value="REJECTED">{t('Rejected')}</option></select></label>
               <div className="flex gap-2 md:col-span-2 xl:col-span-4"><button className={buttonClass} disabled={busy || (!valueNumeric.trim() && !valueText.trim())}>{busy ? t('Saving...') : t(editingRuleId ? 'Update rule' : 'Save rule')}</button>{editingRuleId && <button type="button" className={secondaryButtonClass} onClick={cancelRuleEdit}>{t('Cancel edit')}</button>}</div>
             </form>
           </section>
