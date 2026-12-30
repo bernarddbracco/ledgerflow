@@ -31,7 +31,7 @@ public interface InvestmentInstrumentRepository extends JpaRepository<Investment
 
     Optional<InvestmentInstrument> findByIsin(String isin);
 
-    Optional<InvestmentInstrument> findByCvmCnpj(String cvmCnpj);
+    List<InvestmentInstrument> findAllByCvmCnpj(String cvmCnpj);
 
     List<InvestmentInstrument> findAllByStatusOrderByNameAsc(InstrumentStatus status);
 

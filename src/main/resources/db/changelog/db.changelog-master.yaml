@@ -603,3 +603,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-052-cvm-official-registration-identifiers
+      author: ledgerflow
+      comment: Persist CVM fund, class and subclass registration IDs as canonical instrument identities; keep CNPJ non-unique.
+      changes:
+        - sqlFile:
+            path: sql/20261230-052-cvm-official-registration-identifiers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

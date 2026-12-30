@@ -104,7 +104,10 @@ app:
     cvm:
       metadata-url: ${MARKET_DATA_CVM_METADATA_URL:https://dados.cvm.gov.br/api/3/action/package_show?id=fi-doc-inf_diario}
       enabled: ${MARKET_DATA_CVM_ENABLED:true}
-      cron: ${MARKET_DATA_CVM_CRON:0 15 9 * * MON-SAT}
+      catalog-cron: ${MARKET_DATA_CVM_CATALOG_CRON:0 30 9 * * TUE-SAT}
+      cron: ${MARKET_DATA_CVM_CRON:0 45 9 * * TUE-SAT}
+      history-cron: ${MARKET_DATA_CVM_HISTORY_CRON:0 15 10 * * TUE-SAT}
+      documents-cron: ${MARKET_DATA_CVM_DOCUMENTS_CRON:0 30 10 * * TUE-SAT}
     bcb-sgs:
       base-url: ${MARKET_DATA_BCB_SGS_BASE_URL:https://www3.bcb.gov.br/sgspub/rest/odata}
       series-code-field: ${MARKET_DATA_BCB_SERIES_CODE_FIELD:CodigoSerie}

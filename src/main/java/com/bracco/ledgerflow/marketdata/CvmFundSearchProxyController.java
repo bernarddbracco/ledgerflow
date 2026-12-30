@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.math.BigDecimal;
-import com.bracco.ledgerflow.instrument.InstrumentService;
+import com.bracco.ledgerflow.instrument.CvmInstrumentIdentityService;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
 import com.bracco.ledgerflow.outbox.UnmatchedMarketPriceEventReplayCoordinator;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,14 +33,14 @@ public class CvmFundSearchProxyController {
     private final RestClient client;
     private final String importToken;
     private final boolean configured;
-    private final InstrumentService instruments;
+    private final CvmInstrumentIdentityService cvmInstruments;
     private final JdbcTemplate jdbc;
     private final UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay;
 
     public CvmFundSearchProxyController(
             @Value("${app.market-data.base-url:}") String baseUrl,
             @Value("${app.market-data.import-token:}") String importToken,
-            InstrumentService instruments, JdbcTemplate jdbc,
+            CvmInstrumentIdentityService cvmInstruments, JdbcTemplate jdbc,
             UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
@@ -49,7 +49,7 @@ public class CvmFundSearchProxyController {
                 : RestClient.builder().baseUrl(baseUrl.trim()).requestFactory(factory).build();
         this.importToken = importToken == null ? "" : importToken.trim();
         this.configured = client != null && !this.importToken.isBlank();
-        this.instruments = instruments;
+        this.cvmInstruments = cvmInstruments;
         this.jdbc = jdbc;
         this.unmatchedPriceReplay = unmatchedPriceReplay;
     }
@@ -112,8 +112,14 @@ public class CvmFundSearchProxyController {
                         "Only active CVM records can be added to the Core catalogue.");
             }
             String name = Objects.toString(selected.get("name"), "");
-            var instrument = instruments.registerCvmFund(cnpj, name);
-            unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(cnpj, "CVM-" + cnpj, instrument.getCode(), instrument.getIsin()));
+            String parentId = Objects.toString(selected.get("parentId"), "");
+            String parentFundId = Objects.toString(selected.get("parentFundId"), "");
+            var instrument = cvmInstruments.onboard(request.entityType(), request.entityId(),
+                    parentId.isBlank() ? null : parentId,
+                    parentFundId.isBlank() ? null : parentFundId, cnpj, name);
+            unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(
+                    cnpj, "CVM-" + cnpj, instrument.getCode(), instrument.getIsin(),
+                    request.entityId()));
             return InstrumentResponse.from(instrument);
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(exception.getStatusCode(),

@@ -43,26 +43,27 @@ public class CvmFundCatalogQueryController {
         int safeLimit = Math.max(1, Math.min(limit, 50));
         return jdbc.queryForList("""
                 SELECT entity_type AS "entityType", entity_id AS "entityId", cnpj,
-                       name, status, official_code AS "officialCode", parent_id AS "parentId"
+                       name, status, official_code AS "officialCode", parent_id AS "parentId",
+                       parent_fund_id AS "parentFundId"
                 FROM (
                     SELECT 'FUND' AS entity_type, f.id_registro_fundo AS entity_id,
                            f.cnpj_fundo AS cnpj, f.denominacao_social AS name,
                            f.situacao AS status, f.codigo_cvm AS official_code,
-                           NULL::varchar AS parent_id
+                           NULL::varchar AS parent_id, NULL::varchar AS parent_fund_id
                     FROM cvm_funds f
                     WHERE f.cnpj_fundo = NULLIF(?, '')
                        OR f.denominacao_social ILIKE ?
                     UNION ALL
                     SELECT 'CLASS', c.id_registro_classe, c.cnpj_classe,
                            c.denominacao_social, c.situacao, c.codigo_cvm,
-                           c.id_registro_fundo
+                           c.id_registro_fundo, c.id_registro_fundo
                     FROM cvm_fund_classes c
                     WHERE c.cnpj_classe = NULLIF(?, '')
                        OR c.denominacao_social ILIKE ?
                     UNION ALL
                     SELECT 'SUBCLASS', s.id_subclasse, c.cnpj_classe,
                            s.denominacao_social, s.situacao, s.codigo_cvm,
-                           s.id_registro_classe
+                           s.id_registro_classe, c.id_registro_fundo
                     FROM cvm_fund_subclasses s
                     JOIN cvm_fund_classes c ON c.id_registro_classe = s.id_registro_classe
                     WHERE c.cnpj_classe = NULLIF(?, '')

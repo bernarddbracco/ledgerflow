@@ -45,6 +45,15 @@ public class InvestmentInstrument {
     @Column(name = "cvm_cnpj", length = 14)
     private String cvmCnpj;
 
+    @Column(name = "cvm_fund_registration_id", length = 100)
+    private String cvmFundRegistrationId;
+
+    @Column(name = "cvm_class_registration_id", length = 100)
+    private String cvmClassRegistrationId;
+
+    @Column(name = "cvm_subclass_id", length = 100)
+    private String cvmSubclassId;
+
     @Column(length = 150)
     private String issuer;
 
@@ -181,6 +190,14 @@ public class InvestmentInstrument {
     public String getIsin() { return isin; }
     public String getCvmCnpj() { return cvmCnpj; }
     public void assignCvmCnpj(String cnpj) { this.cvmCnpj = cnpj; }
+    public String getCvmFundRegistrationId() { return cvmFundRegistrationId; }
+    public String getCvmClassRegistrationId() { return cvmClassRegistrationId; }
+    public String getCvmSubclassId() { return cvmSubclassId; }
+    public void assignCvmIdentity(String fundRegistrationId, String classRegistrationId, String subclassId) {
+        this.cvmFundRegistrationId = fundRegistrationId;
+        this.cvmClassRegistrationId = classRegistrationId;
+        this.cvmSubclassId = subclassId;
+    }
     public String getIssuer() { return issuer; }
     public String getExchange() { return exchange; }
     public LocalDate getMaturityDate() { return maturityDate; }

@@ -101,6 +101,8 @@ public class MarketPrice {
     public MarketDataInstrument getInstrument() { return instrument; }
     public String getProviderCode() { return providerCode; }
     public String getSourceRecordKey() { return sourceRecordKey; }
+    public String getProviderReference() { return providerReference; }
+    public String getMethodology() { return methodology; }
     public BigDecimal getPrice() { return price; }
     public String getCurrency() { return currency; }
     public String getPriceType() { return priceType; }
