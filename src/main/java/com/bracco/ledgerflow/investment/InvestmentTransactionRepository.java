@@ -61,6 +61,7 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             @Param("id") UUID id,
             @Param("ownerId") UUID ownerId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     List<InvestmentTransaction> findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
             UUID portfolioId,
