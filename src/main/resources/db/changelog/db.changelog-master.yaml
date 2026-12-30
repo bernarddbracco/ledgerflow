@@ -482,3 +482,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-042-issuer-catalog
+      author: ledgerflow
+      comment: Add the issuer master catalog and seed the federal Tesouro Direto issuer.
+      changes:
+        - sqlFile:
+            path: sql/20261229-042-issuer-catalog.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
