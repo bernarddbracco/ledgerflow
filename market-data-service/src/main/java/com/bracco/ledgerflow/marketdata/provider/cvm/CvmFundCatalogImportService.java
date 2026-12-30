@@ -63,14 +63,15 @@ public class CvmFundCatalogImportService {
         Path archive = null;
         try {
             CvmArchiveResource resource = findCatalogResource();
-            archive = Files.createTempFile("ledgerflow-cvm-catalog-", ".zip");
+            Path archiveFile = Files.createTempFile("ledgerflow-cvm-catalog-", ".zip");
+            archive = archiveFile;
             client.get().uri(resource.url()).exchange((request, response) -> {
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     throw new IllegalStateException("CVM catalogue download failed with HTTP "
                             + response.getStatusCode().value());
                 }
                 try (InputStream body = response.getBody()) {
-                    Files.copy(body, archive, StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(body, archiveFile, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException exception) {
                     throw new UncheckedIOException("Unable to write downloaded CVM catalogue ZIP", exception);
                 }
