@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.marketdata.provider.cvm;
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,10 +64,18 @@ public class CvmFundCatalogImportService {
         try {
             CvmArchiveResource resource = findCatalogResource();
             archive = Files.createTempFile("ledgerflow-cvm-catalog-", ".zip");
-            try (InputStream response = client.get().uri(resource.url()).retrieve().body(InputStream.class)) {
-                if (response == null) throw new IllegalStateException("CVM fund catalogue ZIP response is empty");
-                Files.copy(response, archive, StandardCopyOption.REPLACE_EXISTING);
-            }
+            client.get().uri(resource.url()).exchange((request, response) -> {
+                if (!response.getStatusCode().is2xxSuccessful()) {
+                    throw new IllegalStateException("CVM catalogue download failed with HTTP "
+                            + response.getStatusCode().value());
+                }
+                try (InputStream body = response.getBody()) {
+                    Files.copy(body, archive, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException exception) {
+                    throw new UncheckedIOException("Unable to write downloaded CVM catalogue ZIP", exception);
+                }
+                return null;
+            });
             if (Files.size(archive) == 0) {
                 throw new IllegalStateException("CVM fund catalogue ZIP is empty");
             }
