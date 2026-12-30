@@ -275,7 +275,7 @@ public class InvestmentTransactionCorrectionService {
             UUID excludedTransactionId, boolean confirmed, String reason, String operation) {
         Instant baselineAt = jdbcTemplate.queryForObject("""
                 SELECT dateexecuted
-                FROM databasechangelog
+                FROM public.databasechangelog
                 WHERE id = '20261227-006-investment-lot-accounting'
                 ORDER BY orderexecuted
                 LIMIT 1
