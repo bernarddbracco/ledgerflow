@@ -83,6 +83,8 @@ public class MarketPriceImportService {
                         Map.entry("providerIdentifier", providerIdentifier.map(MarketDataInstrumentIdentifier::getExternalIdentifier).orElse("")),
                         Map.entry("identifierType", providerIdentifier.map(MarketDataInstrumentIdentifier::getIdentifierType).orElse("")),
                         Map.entry("sourceRecordKey", price.getSourceRecordKey()),
+                        Map.entry("providerReference", price.getProviderReference() == null ? "" : price.getProviderReference()),
+                        Map.entry("methodology", price.getMethodology() == null ? "" : price.getMethodology()),
                         Map.entry("price", price.getPrice()),
                         Map.entry("currency", price.getCurrency()),
                         Map.entry("priceType", price.getPriceType()),
