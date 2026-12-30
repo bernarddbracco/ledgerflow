@@ -125,7 +125,7 @@ public class CvmFundRuleTextExtractor {
         while (to < text.length() && text.charAt(to) != '.' && text.charAt(to) != ';'
                 && text.charAt(to) != '\\n') to++;
         if (to < text.length()) to++;
-        return text.substring(from, to).replaceAll("\\\\s+", " ").trim();
+        return text.substring(from, to).replaceAll("\\s+", " ").trim();
     }
 
     private String window(String text, int start, int end, int before, int after) {
