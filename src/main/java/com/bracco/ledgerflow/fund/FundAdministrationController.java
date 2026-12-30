@@ -128,7 +128,8 @@ public class FundAdministrationController {
         if (request.valueNumeric() == null && (request.valueText() == null || request.valueText().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric or textual rule value is required");
         }
-        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+        if (request.effectiveTo() != null && (request.effectiveFrom() == null
+                || request.effectiveTo().isBefore(request.effectiveFrom()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
         }
         Boolean exists = jdbc.queryForObject(
