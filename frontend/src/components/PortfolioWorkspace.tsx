@@ -758,6 +758,14 @@ export default function PortfolioWorkspace({
     } finally { setSubmitting(false) }
   }
 
+  useEffect(() => {
+    if (!editingInstrumentId || !instrumentIssuer || issuerSelectedId || issuerCatalog.length === 0) return
+    const selected = issuerCatalog.find(item => item.name.toLowerCase() === instrumentIssuer.toLowerCase())
+      ?? ((instrumentIssuer.toLowerCase().includes('tesouro nacional') || instrumentIssuer.toLowerCase().includes('tesouro direto'))
+        ? issuerCatalog.find(item => item.code === 'TESOURO_DIRETO') : undefined)
+    if (selected) setIssuerSelectedId(selected.id)
+  }, [issuerCatalog, editingInstrumentId, instrumentIssuer, issuerSelectedId])
+
   function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
     setEditingPersonalNameOnly(personalNameOnly)
