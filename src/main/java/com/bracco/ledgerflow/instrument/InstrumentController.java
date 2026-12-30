@@ -90,12 +90,9 @@ public class InstrumentController {
         var official = instrumentService.getById(id);
         if (official.getAssetClass() == AssetClass.FIXED_INCOME || request.assetClass() == AssetClass.FIXED_INCOME) throw new IllegalArgumentException("Manage fixed-income securities through the bond catalog endpoint");
         var updated = instrumentService.updateForUser(
-                id, request.code(), official.getName(), request.assetClass(), request.currency(),
+                id, request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType(), userId);
-        if (!request.name().trim().equals(official.getName())) {
-            personalNames.set(userId, id, request.name());
-        }
         return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null), true);
     }
 
