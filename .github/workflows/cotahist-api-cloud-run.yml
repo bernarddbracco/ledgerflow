@@ -54,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
+          git checkout --detach "$DEPLOY_SHA"
 
       - name: Authenticate to Google Cloud using Workload Identity Federation
         uses: google-github-actions/auth@v3
@@ -98,3 +99,5 @@ jobs:
           gcloud run services describe "$MARKET_DATA_SERVICE" \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
             --format="yaml(metadata.name,status.url,status.latestReadyRevisionName,status.conditions)"
+          SERVICE_URL="$(gcloud run services describe "$MARKET_DATA_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='value(status.url)')"
+          curl --fail --silent --show-error "$SERVICE_URL/actuator/health/liveness"
