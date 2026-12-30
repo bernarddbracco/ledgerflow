@@ -47,12 +47,12 @@ class InstrumentServiceTest {
     void shouldRejectCvmFundOnboardingWithoutAValidCnpj() {
         assertThrows(IllegalArgumentException.class,
                 () -> instrumentService.registerCvmFund("123", "Example Fund"));
-        verify(repository, never()).findByCvmCnpj(any());
+        verify(repository, never()).findAllByCvmCnpj(any());
     }
 
     @Test
     void shouldCreateCvmFundWithItsOfficialCnpj() {
-        when(repository.findByCvmCnpj("12345678000195")).thenReturn(Optional.empty());
+        when(repository.findAllByCvmCnpj("12345678000195")).thenReturn(List.of());
         when(repository.saveAndFlush(any(InvestmentInstrument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -71,10 +71,26 @@ class InstrumentServiceTest {
                 "CVM-12345678000195", "cvm-12345678000195", "Example CVM Fund",
                 AssetClass.INVESTMENT_FUND, "BRL", null, "CVM", null, null);
         existing.assignCvmCnpj("12345678000195");
-        when(repository.findByCvmCnpj("12345678000195")).thenReturn(Optional.of(existing));
+        when(repository.findAllByCvmCnpj("12345678000195")).thenReturn(List.of(existing));
 
         assertSame(existing, instrumentService.registerCvmFund(
                 "12.345.678/0001-95", "Different submitted name"));
+        verify(repository, never()).saveAndFlush(any(InvestmentInstrument.class));
+    }
+
+
+    @Test
+    void shouldRejectLegacyCvmOnboardingWhenCnpjIsSharedByMultipleRegistrations() {
+        InvestmentInstrument first = new InvestmentInstrument(
+                "CVM-F-1", "cvm-f-1", "Fund registration 1",
+                AssetClass.INVESTMENT_FUND, "BRL", null, "CVM", null, null, null, FundType.OTHER);
+        InvestmentInstrument second = new InvestmentInstrument(
+                "CVM-F-2", "cvm-f-2", "Fund registration 2",
+                AssetClass.INVESTMENT_FUND, "BRL", null, "CVM", null, null, null, FundType.OTHER);
+        when(repository.findAllByCvmCnpj("12345678000195")).thenReturn(List.of(first, second));
+
+        assertThrows(IllegalStateException.class, () -> instrumentService.registerCvmFund(
+                "12.345.678/0001-95", "Example CVM Fund"));
         verify(repository, never()).saveAndFlush(any(InvestmentInstrument.class));
     }
 
