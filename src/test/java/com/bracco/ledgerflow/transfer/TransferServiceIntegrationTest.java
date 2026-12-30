@@ -264,6 +264,10 @@ class TransferServiceIntegrationTest {
                 ON public.instrument_price_audit_logs (instrument_price_id, occurred_at DESC)
                 """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
+        // Audit rows intentionally restrict deletion of their source records in production.
+        // Clear these dependent histories explicitly between isolated integration-test cases.
+        jdbcTemplate.update("DELETE FROM public.investment_transaction_audit_logs");
+        jdbcTemplate.update("DELETE FROM public.instrument_price_audit_logs");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
