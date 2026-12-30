@@ -65,7 +65,7 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
     const trimmed = text.trim()
     if (!trimmed || loading) return
     if (!dataConsent) {
-      setError('Please confirm that you understand your question and aggregated financial context will be processed by Google Gemini.')
+      setError('Confirme que você entende que sua pergunta e o contexto financeiro agregado serão processados pelo Google Gemini.')
       return
     }
 
