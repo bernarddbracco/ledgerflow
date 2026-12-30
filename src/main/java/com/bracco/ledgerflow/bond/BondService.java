@@ -188,6 +188,11 @@ public class BondService {
 
     @Transactional(readOnly = true)
     public BondResponse get(String code, LocalDate maturityDate) {
+        return get(code, maturityDate, null);
+    }
+
+    @Transactional(readOnly = true)
+    public BondResponse get(String code, LocalDate maturityDate, UUID userId) {
         BondRow bond;
         try {
             bond = jdbc.queryForObject("""
@@ -210,7 +215,8 @@ public class BondService {
             throw new BondNotFoundException(code, maturityDate);
         }
         InvestmentInstrument instrument = instrumentService.getById(bond.instrumentId());
-        return new BondResponse(InstrumentResponse.from(instrument), bond.indexer(), bond.contractedRate(),
+        boolean editable = userId != null && instrumentService.isEditableByUser(instrument.getId(), userId);
+        return new BondResponse(InstrumentResponse.from(instrument, null, editable), bond.indexer(), bond.contractedRate(),
                 bond.contractedRateUnit(), bond.issueDate(), bond.accrualStartDate(), bond.maturityDate(),
                 bond.couponPaymentsPerYear(), bond.preFixedRatePercent(), bond.yieldDayBasis(),
                 bond.yieldRateConvention(), bond.dayCountConvention(), bond.amortizationType(), bond.amortizationBasis(),
