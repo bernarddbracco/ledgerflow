@@ -1,13 +1,8 @@
 package com.bracco.ledgerflow.marketdata.provider.cvm;
 
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,54 +55,22 @@ public class CvmFundCatalogImportService {
                 Map.of("dataset", "fi-cad", "scope", "all_funds_classes_subclasses",
                         "statuses", "active_and_inactive", "processing", "streaming", "batchSize", BATCH_SIZE),
                 requestedBy);
-        Path archive = null;
         try {
             CvmArchiveResource resource = findCatalogResource();
-            Path archiveFile = Files.createTempFile("ledgerflow-cvm-catalog-", ".zip");
-            archive = archiveFile;
-            client.get().uri(resource.url()).exchange((request, response) -> {
-                if (!response.getStatusCode().is2xxSuccessful()) {
-                    throw new IllegalStateException("CVM catalogue download failed with HTTP "
-                            + response.getStatusCode().value());
-                }
-                try (InputStream body = response.getBody()) {
-                    Files.copy(body, archiveFile, StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException exception) {
-                    throw new UncheckedIOException("Unable to write downloaded CVM catalogue ZIP", exception);
-                }
-                return null;
-            });
-            if (Files.size(archive) == 0) {
-                throw new IllegalStateException("CVM fund catalogue ZIP is empty");
-            }
-
-            CvmFundCatalogArchiveParser.CatalogCounts counts = parser.countRecords(archive);
-            long total = counts.total();
             ImportProgress progress = new ImportProgress();
-            importRuns.progress(runId, total, 0, 0, 0, 0);
+            importRuns.progress(runId, 0, 0, 0, 0, 0);
 
-            int funds = Math.toIntExact(importFunds(archive, resource, runId, total, progress));
-            int classes = Math.toIntExact(importClasses(archive, resource, runId, total, progress));
-            int subclasses = Math.toIntExact(importSubclasses(archive, resource, runId, total, progress));
+            int funds = Math.toIntExact(importFunds(resource, runId, progress));
+            int classes = Math.toIntExact(importClasses(resource, runId, progress));
+            int subclasses = Math.toIntExact(importSubclasses(resource, runId, progress));
 
             jdbc.execute("SELECT refresh_cvm_fund_operational_rules()");
             importRuns.complete(runId, progress.processed, progress.processed, 0, 0, 0);
             log.info("CVM full catalogue imported: funds={}, classes={}, subclasses={}", funds, classes, subclasses);
             return new CatalogImportResult(runId, funds, classes, subclasses);
-        } catch (IOException exception) {
-            importRuns.fail(runId, exception.getMessage());
-            throw new IllegalStateException("Unable to download or stage CVM catalogue archive", exception);
         } catch (RuntimeException exception) {
             importRuns.fail(runId, exception.getMessage());
             throw exception;
-        } finally {
-            if (archive != null) {
-                try {
-                    Files.deleteIfExists(archive);
-                } catch (IOException exception) {
-                    log.warn("Unable to delete temporary CVM catalogue archive {}", archive, exception);
-                }
-            }
         }
     }
 
@@ -140,8 +103,7 @@ public class CvmFundCatalogImportService {
         throw new IllegalStateException("CVM fi-cad ZIP resource containing registro_fundo.csv was not found");
     }
 
-    private long importFunds(Path archive, CvmArchiveResource resource, UUID runId, long total,
-            ImportProgress progress) {
+    private long importFunds(CvmArchiveResource resource, UUID runId, ImportProgress progress) {
         String sql = """
                 INSERT INTO cvm_funds
                 (id_registro_fundo, cnpj_fundo, codigo_cvm, denominacao_social, situacao,
@@ -156,7 +118,7 @@ public class CvmFundCatalogImportService {
                   source_data=EXCLUDED.source_data, source_resource_url=EXCLUDED.source_resource_url,
                   source_updated_at=EXCLUDED.source_updated_at, imported_at=CURRENT_TIMESTAMP
                 """;
-        return importCsv(archive, "registro_fundo.csv", resource, runId, total, progress, sql, (ps, row, r) -> {
+        return importCsv("registro_fundo.csv", resource, runId, progress, sql, (ps, row, r) -> {
             ps.setString(1, required(row, "ID_Registro_Fundo"));
             ps.setString(2, cnpj(row.get("CNPJ_Fundo")));
             ps.setString(3, row.get("Codigo_CVM"));
@@ -172,8 +134,7 @@ public class CvmFundCatalogImportService {
         });
     }
 
-    private long importClasses(Path archive, CvmArchiveResource resource, UUID runId, long total,
-            ImportProgress progress) {
+    private long importClasses(CvmArchiveResource resource, UUID runId, ImportProgress progress) {
         String sql = """
                 INSERT INTO cvm_fund_classes
                 (id_registro_classe, id_registro_fundo, cnpj_classe, codigo_cvm, denominacao_social,
@@ -193,7 +154,7 @@ public class CvmFundCatalogImportService {
                   source_data=EXCLUDED.source_data, source_resource_url=EXCLUDED.source_resource_url,
                   source_updated_at=EXCLUDED.source_updated_at, imported_at=CURRENT_TIMESTAMP
                 """;
-        return importCsv(archive, "registro_classe.csv", resource, runId, total, progress, sql, (ps, row, r) -> {
+        return importCsv("registro_classe.csv", resource, runId, progress, sql, (ps, row, r) -> {
             ps.setString(1, required(row, "ID_Registro_Classe"));
             ps.setString(2, required(row, "ID_Registro_Fundo"));
             ps.setString(3, cnpj(row.get("CNPJ_Classe")));
@@ -214,8 +175,7 @@ public class CvmFundCatalogImportService {
         });
     }
 
-    private long importSubclasses(Path archive, CvmArchiveResource resource, UUID runId, long total,
-            ImportProgress progress) {
+    private long importSubclasses(CvmArchiveResource resource, UUID runId, ImportProgress progress) {
         String sql = """
                 INSERT INTO cvm_fund_subclasses
                 (id_subclasse, id_registro_classe, codigo_cvm, denominacao_social, situacao,
@@ -235,7 +195,7 @@ public class CvmFundCatalogImportService {
                   source_resource_url=EXCLUDED.source_resource_url, source_updated_at=EXCLUDED.source_updated_at,
                   imported_at=CURRENT_TIMESTAMP
                 """;
-        return importCsv(archive, "registro_subclasse.csv", resource, runId, total, progress, sql,
+        return importCsv("registro_subclasse.csv", resource, runId, progress, sql,
                 (ps, row, r) -> {
                     ps.setString(1, required(row, "ID_Subclasse"));
                     ps.setString(2, required(row, "ID_Registro_Classe"));
@@ -257,21 +217,29 @@ public class CvmFundCatalogImportService {
                 });
     }
 
-    private long importCsv(Path archive, String filename, CvmArchiveResource resource, UUID runId, long total,
+    private long importCsv(String filename, CvmArchiveResource resource, UUID runId,
             ImportProgress progress, String sql, RowBinder binder) {
         List<Map<String, String>> batch = new ArrayList<>(BATCH_SIZE);
-        long parsed = parser.forEachRecord(archive, filename, row -> {
-            batch.add(row);
-            if (batch.size() == BATCH_SIZE) {
-                persistBatch(sql, batch, resource, binder, runId, total, progress);
+        return client.get().uri(resource.url()).exchange((request, response) -> {
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                throw new IllegalStateException("CVM catalogue download failed with HTTP "
+                        + response.getStatusCode().value());
             }
+            InputStream body = response.getBody();
+            if (body == null) throw new IllegalStateException("CVM catalogue ZIP response is empty");
+            long parsed = parser.forEachRecord(body, filename, row -> {
+                batch.add(row);
+                if (batch.size() == BATCH_SIZE) {
+                    persistBatch(sql, batch, resource, binder, runId, progress);
+                }
+            });
+            if (!batch.isEmpty()) persistBatch(sql, batch, resource, binder, runId, progress);
+            return parsed;
         });
-        if (!batch.isEmpty()) persistBatch(sql, batch, resource, binder, runId, total, progress);
-        return parsed;
     }
 
     private void persistBatch(String sql, List<Map<String, String>> rows, CvmArchiveResource resource,
-            RowBinder binder, UUID runId, long total, ImportProgress progress) {
+            RowBinder binder, UUID runId, ImportProgress progress) {
         List<Map<String, String>> chunk = List.copyOf(rows);
         jdbc.batchUpdate(sql, new BatchPreparedStatementSetter() {
             @Override
@@ -287,7 +255,7 @@ public class CvmFundCatalogImportService {
             @Override public int getBatchSize() { return chunk.size(); }
         });
         progress.processed += chunk.size();
-        importRuns.progress(runId, total, progress.processed, 0, 0, 0);
+        importRuns.progress(runId, progress.processed, progress.processed, 0, 0, 0);
         rows.clear();
     }
 
