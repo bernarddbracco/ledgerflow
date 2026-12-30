@@ -58,6 +58,7 @@ import com.bracco.ledgerflow.investment.InvestmentLotAllocationRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionCorrectionService;
+import com.bracco.ledgerflow.investment.DependentInvestmentTransactionsException;
 import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
 import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionRequest;
@@ -766,6 +767,79 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    void zzzzzShouldRequireAndThenCascadeCancelLaterOperationsForCorrectionsAndNewTrades() {
+        InvestmentTransactionResult originalBuy = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.BUY, "10", "20.00", "cascade-original-buy",
+                LocalDate.of(2026, 12, 25));
+        InvestmentTransactionResult laterSale = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.SELL, "4", "22.00", "cascade-later-sale",
+                LocalDate.of(2026, 12, 27));
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        CorrectInvestmentTransactionRequest correction = new CorrectInvestmentTransactionRequest(
+                1, InvestmentTransactionSide.BUY, new BigDecimal("11.00000000"),
+                new BigDecimal("20.00000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 29),
+                null, "Corrected purchase quantity", null);
+        DependentInvestmentTransactionsException dependency = assertThrows(
+                DependentInvestmentTransactionsException.class,
+                () -> investmentTransactionCorrectionService.correct(
+                        originalBuy.transaction().getId(), testUser.getId(), correction));
+        assertEquals(1, dependency.getDependentTransactions().size());
+
+        investmentTransactionCorrectionService.correct(
+                originalBuy.transaction().getId(), testUser.getId(), correction,
+                true, "User authorized cancellation of later dependent operations");
+
+        assertEquals(InvestmentTransactionStatus.CANCELLED,
+                investmentTransactionRepository.findById(laterSale.transaction().getId()).orElseThrow().getStatus());
+        assertEquals(new BigDecimal("11.00000000"),
+                investmentTransactionRepository.findById(originalBuy.transaction().getId()).orElseThrow().getQuantity());
+        assertEquals(new BigDecimal("11.00000000"), positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0).getQuantity());
+    }
+
+    @Test
+    void zzzzzzShouldRequireAndThenCascadeCancelLaterOperationsWhenCreatingRetroactiveTrade() {
+        InvestmentTransactionResult originalBuy = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.BUY, "10", "20.00", "cascade-create-original-buy",
+                LocalDate.of(2026, 12, 25));
+        InvestmentTransactionResult laterSale = createInvestmentTradeAtDate(
+                InvestmentTransactionSide.SELL, "4", "22.00", "cascade-create-later-sale",
+                LocalDate.of(2026, 12, 28));
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
+                .forEach(this::processOutboxEvent);
+
+        assertThrows(DependentInvestmentTransactionsException.class, () ->
+                investmentTransactionService.create(
+                        testPortfolio.getId(), testInstrument.getId(), InvestmentTransactionSide.BUY,
+                        new BigDecimal("5.00000000"), new BigDecimal("21.00000000"), BigDecimal.ZERO,
+                        LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                        testUser, "cascade-create-retroactive"));
+
+        InvestmentTransactionResult retroactive = investmentTransactionService.create(
+                testPortfolio.getId(), testInstrument.getId(), InvestmentTransactionSide.BUY,
+                new BigDecimal("5.00000000"), new BigDecimal("21.00000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
+                testUser, "cascade-create-retroactive-confirmed", null, null, null);
+        investmentTransactionCorrectionService.cancelLaterTransactionsForNewOperation(
+                testUser.getId(), testPortfolio.getId(), testInstrument.getId(),
+                LocalDate.of(2026, 12, 27), true,
+                "User authorized cancellation before retroactive operation creation");
+
+        assertEquals(InvestmentTransactionStatus.CANCELLED,
+                investmentTransactionRepository.findById(laterSale.transaction().getId()).orElseThrow().getStatus());
+        assertEquals(InvestmentTransactionStatus.CONFIRMED, retroactive.transaction().getStatus());
+        assertEquals(new BigDecimal("15.00000000"), positionProjectionService
+                .getPositions(testPortfolio.getId(), testUser.getId()).get(0).getQuantity());
+    }
+
+    @Test
     void shouldRollbackInboxClaimWhenPositionProjectionFails() {
         createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "position-rollback");
         OutboxEvent event = outboxEventRepository.findAll().get(0);
@@ -883,6 +957,15 @@ class TransferServiceIntegrationTest {
                     }
                 }
         );
+    }
+
+    private InvestmentTransactionResult createInvestmentTradeAtDate(
+            InvestmentTransactionSide side, String quantity, String unitPrice, String idempotencyKey,
+            LocalDate tradeDate) {
+        return investmentTransactionService.create(
+                testPortfolio.getId(), testInstrument.getId(), side,
+                new BigDecimal(quantity), new BigDecimal(unitPrice), BigDecimal.ZERO,
+                tradeDate, tradeDate.plusDays(2), testUser, idempotencyKey);
     }
 
     private InvestmentTransactionResult createInvestmentTrade(
