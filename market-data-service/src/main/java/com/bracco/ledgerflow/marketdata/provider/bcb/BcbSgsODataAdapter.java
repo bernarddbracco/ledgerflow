@@ -93,7 +93,11 @@ public class BcbSgsODataAdapter {
                 List<JsonNode> records = fetchSeries(series.code(), seriesFrom);
                 received += records.size();
                 Instant observedAt = Instant.now();
-                for (JsonNode record : records) {
+                for (int recordIndex = 0; recordIndex < records.size(); recordIndex++) {
+                    JsonNode record = records.get(recordIndex);
+                    if ((recordIndex + 1) % 250 == 0) {
+                        importRuns.progress(runId, received, inserted, updated, skipped, failed);
+                    }
                     try {
                         LocalDate referenceDate = parseDate(record.path(referenceDateField).asString(""));
                         if (referenceDate.isAfter(LocalDate.now())) {
@@ -119,6 +123,7 @@ public class BcbSgsODataAdapter {
                         log.warn("BCB SGS record failed: series={}, record={}", series.code(), record, exception);
                     }
                 }
+                importRuns.progress(runId, received, inserted, updated, skipped, failed);
                 log.info("BCB SGS series imported: code={}, records={}, from={}", series.code(), records.size(), seriesFrom);
             } catch (RuntimeException exception) {
                 failed++;
