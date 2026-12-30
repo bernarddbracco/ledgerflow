@@ -187,6 +187,23 @@ class MarketDataPersistenceIntegrationTest {
     }
 
     @Test
+    void preservesFirstFailureWhenUploadFailureIsReportedMoreThanOnce() {
+        UUID runId = importRuns.start("CVM", "FUND_NAV", Map.of(), "integration-test");
+        importRuns.fail(runId, "O arquivo enviado está vazio.");
+        importRuns.fail(runId, "Falha secundária ao reportar o upload.");
+
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject(
+                "select error_summary from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("O arquivo enviado está vazio.");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from market_data_outbox_events where aggregate_id = ?", Long.class, runId.toString()))
+                .isEqualTo(1L);
+    }
+
+    @Test
     void importsEconomicIndicatorObservationsIdempotentlyAndCorrectsRetroactiveValues() {
         var first = indicatorImports.importObservation(
                 "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
