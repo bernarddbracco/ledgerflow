@@ -410,4 +410,66 @@ class MarketPriceProjectionIntegrationTest {
                 "select count(*) from portfolio_positions where instrument_id = ?",
                 Long.class, instrument.getId())).isZero();
     }
+
+    @Test
+    void mapsCvmFundPriceByOfficialRegistrationIdAndUpdatesPortfolioPosition() throws Exception {
+        User user = users.saveAndFlush(new User("CVM Market Data Projection", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("CVM Projection", "cvm-projection-" + UUID.randomUUID(), null, "BRL", user));
+        InvestmentInstrument instrument = instruments.create(
+                "CVM-F-REG-2026-001", "Fundo CVM Teste", AssetClass.INVESTMENT_FUND,
+                "BRL", null, "CVM", null, null, null, FundType.OTHER);
+        instrument.assignCvmCnpj("12345678000195");
+        instrument.assignCvmIdentity("REG-2026-001", null, null);
+        instruments.registerOfficialIdentifier(instrument.getId(),
+                InstrumentIdentifier.Kind.CVM_FUND_REGISTRATION, "REG-2026-001");
+
+        PortfolioPosition position = new PortfolioPosition(portfolio, instrument, "BRL");
+        position.apply(InvestmentTransactionSide.BUY, new BigDecimal("100"), new BigDecimal("1.00"),
+                UUID.randomUUID(), Instant.parse("2026-12-28T17:00:00Z"));
+        positions.saveAndFlush(position);
+
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-29T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:CVM:FUND:REG-2026-001",
+                    "instrumentType": "FUND",
+                    "instrumentName": "Fundo CVM Teste",
+                    "providerCode": "CVM",
+                    "providerIdentifier": "REG-2026-001",
+                    "identifierType": "CVM_FUND_REGISTRATION",
+                    "sourceRecordKey": "CVM_FUND_REGISTRATION:REG-2026-001|2026-12-29|VL_QUOTA",
+                    "providerReference": "FUND|REG-2026-001|2026-12-29",
+                    "methodology": "CVM Informe Diário VL_QUOTA",
+                    "price": "1.2350000000",
+                    "currency": "BRL",
+                    "priceType": "NAV",
+                    "effectiveAt": "2026-12-29T00:00:00Z",
+                    "observedAt": "2026-12-29T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId,
+                marketDataInstrumentId, marketDataInstrumentId));
+
+        projection.applyMarketPriceUpdated(event);
+
+        assertThat(jdbc.queryForObject(
+                "select market_price from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("1.23500000");
+        assertThat(jdbc.queryForObject(
+                "select market_value from portfolio_positions where id = ?",
+                BigDecimal.class, position.getId())).isEqualByComparingTo("123.50000000");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where instrument_id = ? and source = 'CVM' and price_type = 'NAV'",
+                Long.class, instrument.getId())).isEqualTo(1L);
+    }
+
 }
