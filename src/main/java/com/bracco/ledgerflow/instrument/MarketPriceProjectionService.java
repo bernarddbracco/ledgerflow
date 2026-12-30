@@ -23,8 +23,10 @@ public class MarketPriceProjectionService {
 
     public MarketPriceProjectionService(
             InvestmentInstrumentRepository instrumentRepository,
+            InstrumentIdentifierRepository identifierRepository,
             PortfolioPositionRepository positionRepository) {
         this.instrumentRepository = instrumentRepository;
+        this.identifierRepository = identifierRepository;
         this.positionRepository = positionRepository;
     }
 
@@ -72,6 +74,13 @@ public class MarketPriceProjectionService {
     private Optional<InvestmentInstrument> resolveMarketDataInstrument(JsonNode data) {
         String providerCode = requiredText(data, "providerCode");
         String providerIdentifier = requiredText(data, "providerIdentifier");
+        if ("TESOURO_DIRETO".equals(providerCode)) {
+            Optional<InvestmentInstrument> byExternalIdentifier = identifierRepository
+                    .findByKindAndNormalizedValue(InstrumentIdentifier.Kind.MARKET_DATA,
+                            ("TESOURO_DIRETO:" + providerIdentifier).toUpperCase(Locale.ROOT))
+                    .flatMap(identifier -> instrumentRepository.findById(identifier.getInstrumentId()));
+            if (byExternalIdentifier.isPresent()) return byExternalIdentifier;
+        }
         String normalizedCode = switch (providerCode) {
             case "CVM" -> "cvm-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             case "TESOURO_DIRETO" -> "td-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
