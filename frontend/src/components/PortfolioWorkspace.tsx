@@ -190,6 +190,18 @@ type Page<T> = {
 
 type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
+const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
+  FIXED_INCOME: { code: 'LFT-2029', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
+  EQUITY: { code: 'PETR4', name: 'Petrobras PN', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
+  FUTURES: { code: 'WINF27', name: 'Mini-índice Ibovespa — Jan/2027', issuer: 'B3', exchange: 'B3' },
+  OPTIONS: { code: 'PETRA447', name: 'Opção de compra de PETR4 — strike R$ 40,69', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
+  INVESTMENT_FUND: { code: 'ASTRA-MM', name: 'Astra Investimentos Multimercado', issuer: 'Astra Investimentos', exchange: 'CVM' },
+  ETF: { code: 'BOVA11', name: 'iShares Ibovespa Fundo de Índice', issuer: 'BlackRock', exchange: 'B3' },
+  REAL_ESTATE_FUND: { code: 'MXRF11', name: 'Maxi Renda Fundo de Investimento Imobiliário', issuer: 'XP Vista Asset Management', exchange: 'B3' },
+  CASH: { code: 'BRL', name: 'Saldo em reais', issuer: '—', exchange: '—' },
+  OTHER: { code: 'BTC', name: 'Bitcoin', issuer: '—', exchange: 'Mercado de criptoativos' },
+}
+
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
   { value: 'EQUITY', label: 'Stocks / equity' },
@@ -1378,7 +1390,7 @@ export default function PortfolioWorkspace({
                       if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
                       if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
                     }}>
-                      {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                      {assetClasses.map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
                     </select>
                   </Field>
                 </div>}
@@ -1421,15 +1433,15 @@ export default function PortfolioWorkspace({
                                     </form>
                                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId} className={`${inputClass} ${editingInstrumentId ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
+                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId} className={`${inputClass} ${editingInstrumentId ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={instrumentExamples[instrumentClass].code} /></Field>
                                       <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                                     </div>
-                                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={t("Petrobras PN")} /></Field>
+                                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={instrumentExamples[instrumentClass].name} /></Field>
                                     <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                                     <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
-                                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
+                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} placeholder={instrumentExamples[instrumentClass].issuer} /></Field>
+                                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder={t("Monetary value per point")} /></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
