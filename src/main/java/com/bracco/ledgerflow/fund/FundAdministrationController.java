@@ -335,7 +335,9 @@ public class FundAdministrationController {
             List<String> roles,
             @Size(max = 30) String sourceType) {}
 
-    public record FundIssuerAssignmentRequest(@NotNull UUID issuerId) {}\n\n    public record FundProviderAssignmentRequest(
+    public record FundIssuerAssignmentRequest(@NotNull UUID issuerId) {}
+
+    public record FundProviderAssignmentRequest(
             @NotNull UUID providerId,
             @NotBlank String role,
             LocalDate effectiveFrom,
