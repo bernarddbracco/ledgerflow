@@ -87,6 +87,7 @@ export default function FundAdministration({
   const [providers, setProviders] = useState<FundProvider[]>([])
   const [selectedProviderId, setSelectedProviderId] = useState('')
   const [providerRole, setProviderRole] = useState('ADMINISTRATOR')
+  const [editingRuleId, setEditingRuleId] = useState('')
   const [ruleCode, setRuleCode] = useState('applicationSettlement')
   const [valueNumeric, setValueNumeric] = useState('')
   const [valueText, setValueText] = useState('')
@@ -186,7 +187,7 @@ export default function FundAdministration({
     if (!selectedFundId) return
     setBusy(true); setError(''); setNotice('')
     try {
-      const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/fund-rules`, {
+      const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/fund-rules${editingRuleId ? `/${editingRuleId}` : ''}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -198,12 +199,38 @@ export default function FundAdministration({
         }),
       })
       if (!response.ok) throw new Error(await response.text())
-      setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourcePage('')
+      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourcePage('')
       await loadRules(selectedFundId)
       setNotice(t('Fund rule saved with its validity period.'))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save fund rule.')
     } finally { setBusy(false) }
+  }
+
+  function editRule(rule: FundRule) {
+    setEditingRuleId(rule.id)
+    setRuleCode(rule.ruleCode)
+    setValueNumeric(rule.valueNumeric === '' ? '' : String(rule.valueNumeric))
+    setValueText(rule.valueText || '')
+    setUnit(rule.unit)
+    setEffectiveFrom(rule.effectiveFrom)
+    setEffectiveTo(rule.effectiveTo || '')
+    setSourceUrl(rule.sourceDocumentUrl || '')
+    setSourcePage(rule.sourcePage === '' ? '' : String(rule.sourcePage))
+    setError('')
+    setNotice('')
+  }
+
+  function cancelRuleEdit() {
+    setEditingRuleId('')
+    setRuleCode('applicationSettlement')
+    setValueNumeric('')
+    setValueText('')
+    setUnit('BUSINESS_DAYS')
+    setEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setEffectiveTo('')
+    setSourceUrl('')
+    setSourcePage('')
   }
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
@@ -278,7 +305,7 @@ export default function FundAdministration({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>
-                  <th className="px-4 py-3">{t('Rule')}</th><th className="px-4 py-3">{t('Value')}</th><th className="px-4 py-3">{t('Day basis / unit')}</th><th className="px-4 py-3">{t('Valid from')}</th><th className="px-4 py-3">{t('Valid until')}</th><th className="px-4 py-3">{t('Review')}</th>
+                  <th className="px-4 py-3">{t('Rule')}</th><th className="px-4 py-3">{t('Value')}</th><th className="px-4 py-3">{t('Day basis / unit')}</th><th className="px-4 py-3">{t('Valid from')}</th><th className="px-4 py-3">{t('Valid until')}</th><th className="px-4 py-3">{t('Review')}</th><th className="px-4 py-3">{t('Actions')}</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {rulesList.map(rule => <tr key={rule.id} className={rule.essential ? 'bg-blue-50/60' : ''}>
@@ -293,7 +320,7 @@ export default function FundAdministration({
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h3 className="font-bold">{t('Add fund rule')}</h3>
+            <h3 className="font-bold">{t(editingRuleId ? 'Edit fund rule' : 'Add fund rule')}</h3>
             <form onSubmit={event => void saveRule(event)} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <label className="text-xs font-semibold text-slate-600">{t('Rule')}<select className={inputClass} value={ruleCode} onChange={event => setRuleCode(event.target.value)}>{ruleOptions.map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</select></label>
               <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}<input type="number" step="any" className={inputClass} value={valueNumeric} onChange={event => setValueNumeric(event.target.value)} placeholder="e.g. 2" /></label>
@@ -303,7 +330,7 @@ export default function FundAdministration({
               <label className="text-xs font-semibold text-slate-600">{t('Valid until')}<input type="date" className={inputClass} value={effectiveTo} onChange={event => setEffectiveTo(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source document URL')}<input className={inputClass} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label>
-              <div className="md:col-span-2 xl:col-span-4"><button className={buttonClass} disabled={busy || (!valueNumeric.trim() && !valueText.trim())}>{busy ? t('Saving...') : t('Save rule')}</button></div>
+              <div className="flex gap-2 md:col-span-2 xl:col-span-4"><button className={buttonClass} disabled={busy || (!valueNumeric.trim() && !valueText.trim())}>{busy ? t('Saving...') : t(editingRuleId ? 'Update rule' : 'Save rule')}</button>{editingRuleId && <button type="button" className={secondaryButtonClass} onClick={cancelRuleEdit}>{t('Cancel edit')}</button>}</div>
             </form>
           </section>
 
