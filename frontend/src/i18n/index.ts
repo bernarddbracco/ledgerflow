@@ -1019,7 +1019,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "This CVM record does not have a valid CNPJ and cannot be added to the Core catalogue.": "Este registro da CVM não possui CNPJ válido e não pode ser incluído no catálogo do Core.",
     "Fund added to the LedgerFlow catalogue: {{name}}": "Fundo adicionado ao catálogo do LedgerFlow: {{name}}",
     "Unable to import the selected CVM fund.": "Não foi possível importar o fundo selecionado da CVM.",
-    "Select a CVM fund, class or subclass with a valid CNPJ.": "Selecione um fundo, classe ou subclasse da CVM com CNPJ válido."
+    "Select a CVM fund, class or subclass with a valid CNPJ.": "Selecione um fundo, classe ou subclasse da CVM com CNPJ válido.",
+    "Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
   },
   "fr-FR": {
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
@@ -2035,7 +2036,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "This CVM record does not have a valid CNPJ and cannot be added to the Core catalogue.": "Cet enregistrement CVM ne possède pas de CNPJ valide et ne peut pas être ajouté au catalogue Core.",
     "Fund added to the LedgerFlow catalogue: {{name}}": "Fonds ajouté au catalogue LedgerFlow : {{name}}",
     "Unable to import the selected CVM fund.": "Impossible d’importer le fonds CVM sélectionné.",
-    "Select a CVM fund, class or subclass with a valid CNPJ.": "Sélectionnez un fonds, une classe ou une sous-classe CVM avec un CNPJ valide."
+    "Select a CVM fund, class or subclass with a valid CNPJ.": "Sélectionnez un fonds, une classe ou une sous-classe CVM avec un CNPJ valide.",
+    "Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
   }
 }
 
