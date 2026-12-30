@@ -74,3 +74,21 @@ test('literal translation calls have entries in both catalogs', () => {
   }
   assert.deepEqual(missing, [])
 })
+
+test('all application navigation labels have translations in every supported locale', () => {
+  const navigationLabels = [
+    'Dashboard',
+    'Accounts',
+    'Transfers',
+    'Portfolios',
+    'Market Data',
+    'Assistant',
+    'Transactions',
+    'Settings',
+  ]
+  for (const locale of ['pt-BR', 'fr-FR']) {
+    for (const label of navigationLabels) {
+      assert.ok(messages[locale][label]?.trim(), locale + ': missing navigation translation for ' + label)
+    }
+  }
+})
