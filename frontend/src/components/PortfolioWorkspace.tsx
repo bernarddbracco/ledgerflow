@@ -79,6 +79,7 @@ type Instrument = {
   futuresPointValue: number | null
   fundType: FundType | null
   status: InstrumentStatus
+  editableByCurrentUser: boolean
 }
 
 type InvestmentTransaction = {
@@ -340,6 +341,7 @@ export default function PortfolioWorkspace({
   const [investorPhone, setInvestorPhone] = useState('')
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
+  const [editingPersonalNameOnly, setEditingPersonalNameOnly] = useState(false)
   const [bondFormVersion, setBondFormVersion] = useState(0)
   const [personalNameDraft, setPersonalNameDraft] = useState('')
   const [instrumentCode, setInstrumentCode] = useState('')
@@ -704,15 +706,29 @@ export default function PortfolioWorkspace({
     }
   }
 
-  function startEditingInstrument(instrument: Instrument) {
+  function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
+    setEditingPersonalNameOnly(personalNameOnly)
     setPersonalNameDraft(instrument.personalName ?? '')
+    if (!personalNameOnly) {
+      setInstrumentCode(instrument.code)
+      setInstrumentName(instrument.name)
+      setInstrumentClass(instrument.assetClass)
+      setInstrumentCurrency(instrument.currency)
+      setInstrumentIsin(instrument.isin ?? '')
+      setInstrumentIssuer(instrument.issuer ?? '')
+      setInstrumentExchange(instrument.exchange ?? '')
+      setInstrumentMaturity(instrument.maturityDate ?? '')
+      setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
+      setInstrumentFundType(instrument.fundType ?? '')
+    }
     setFormError(null)
     setLocalSuccess(null)
   }
 
   function resetInstrumentForm() {
     setEditingInstrumentId(null)
+    setEditingPersonalNameOnly(false)
     setPersonalNameDraft('')
     setInstrumentCode('')
     setInstrumentName('')
@@ -733,9 +749,9 @@ export default function PortfolioWorkspace({
     setFormError(null)
     try {
       const saved = await request<Instrument>(
-        '/api/instruments',
+        editingInstrumentId ? `/api/instruments/${editingInstrumentId}` : '/api/instruments',
         {
-        method: 'POST',
+        method: editingInstrumentId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: instrumentCode,
@@ -755,11 +771,13 @@ export default function PortfolioWorkspace({
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ personalName: personalNameDraft }),
         })
+      } else if (editingInstrumentId) {
+        await request<void>(portfolioRoute('personalName', { instrumentId: saved.id }), { method: 'DELETE' })
       }
       resetInstrumentForm()
       await loadInstruments()
       setSelectedInstrumentId(saved.id)
-      const message = 'Instrument added to the catalog.'
+      const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
       setLocalSuccess(message)
       onSuccess(message)
     } catch (submitError) {
@@ -1338,7 +1356,7 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.personalName || item.name}</p><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">{t("Maturity:")} {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
-                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>{t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item, !item.editableByCurrentUser) }} className={secondaryButtonClass}>{item.editableByCurrentUser ? t("Edit") : t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1392,8 +1410,8 @@ export default function PortfolioWorkspace({
                 )}
                               {instrumentClass !== 'FIXED_INCOME' && (
                                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? t("Personal name") : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
-                                  {editingInstrumentId ? (
+                                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? (editingPersonalNameOnly ? t("Personal name") : t("Edit instrument")) : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
+                                  {editingInstrumentId && editingPersonalNameOnly ? (
                                     <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
                                       <Field label={t("Code")}><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
                                       <Field label={t("Personal name")}><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
