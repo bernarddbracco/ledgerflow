@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.outbox;
 
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
+import com.bracco.ledgerflow.instrument.UnmappedMarketDataInstrumentException;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
