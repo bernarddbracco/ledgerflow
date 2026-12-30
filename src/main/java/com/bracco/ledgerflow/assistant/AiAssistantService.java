@@ -14,6 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AiAssistantService {
 
+    private static final Logger log = LoggerFactory.getLogger(AiAssistantService.class);
+
     private static final String SYSTEM_PROMPT = """
             Você é o Assistente Financeiro do LedgerFlow.
             Responda em português brasileiro, com clareza, objetividade e linguagem acessível.
@@ -90,5 +92,10 @@ public class AiAssistantService {
                     "Não foi possível consultar o provedor de IA neste momento. O erro foi registrado para diagnóstico.",
                     exception);
         }
+    }
+    private String safeMessage(RuntimeException exception) {
+        String message = exception.getMessage();
+        if (message == null || message.isBlank()) return "no provider error message";
+        return message.length() > 300 ? message.substring(0, 300) : message;
     }
 }
