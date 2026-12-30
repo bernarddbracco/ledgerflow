@@ -121,12 +121,13 @@ export default function MarketDataImportCenter() {
   }, [loadRuns])
 
   const hasRunningRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED')
+  const hasActiveRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED' || run.status === 'UPLOADING')
 
   useEffect(() => {
-    if (!hasRunningRuns) return
+    if (!hasActiveRuns) return
     const interval = window.setInterval(() => void loadRuns(true), 3000)
     return () => window.clearInterval(interval)
-  }, [hasRunningRuns, loadRuns])
+  }, [hasActiveRuns, loadRuns])
 
   const runImport = async (provider: ProviderKey) => {
     if (provider === 'b3-cotahist' && !selectedFile) {
