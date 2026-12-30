@@ -92,6 +92,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [issuer, setIssuer] = useState(initialInstrument?.issuer ?? initialValues?.issuer ?? '')
   const [issuers, setIssuers] = useState<Issuer[]>([])
   const [issuerId, setIssuerId] = useState('')
+  const [issuerSearch, setIssuerSearch] = useState('')
   const [creatingIssuer, setCreatingIssuer] = useState(false)
   const [newIssuerCode, setNewIssuerCode] = useState('')
   const [newIssuerName, setNewIssuerName] = useState('')
@@ -167,6 +168,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         if (!active) return
         setIssuers(data)
         const selected = data.find(item => item.name.toLowerCase() === issuer.toLowerCase())
+          ?? (issuer.toLowerCase().includes('tesouro nacional') || issuer.toLowerCase().includes('tesouro direto')
+            ? data.find(item => item.code === 'TESOURO_DIRETO') : undefined)
         if (selected) setIssuerId(selected.id)
       })
       .catch(loadError => { if (active) setIssuerError(loadError instanceof Error ? t(loadError.message) : 'Unable to load issuers.') })
@@ -416,11 +419,11 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">{t("Currency")}<select className={inputClass} value={currency} onChange={event => setCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></label>
             <label className="block min-w-0 text-xs font-medium text-slate-600">{t("ISIN")}<span className="font-normal text-slate-400">{t("(optional)")}</span><input maxLength={12} pattern="[A-Za-z0-9]{12}" title={t("ISIN must contain exactly 12 letters or numbers when provided.")} className={inputClass} value={isin} onChange={event => setIsin(event.target.value.toUpperCase())} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Leave blank if the security has no ISIN. If provided, enter all 12 characters.")}</span></label>
             <div className="text-xs font-medium text-slate-600">
-              <label>{t("Issuer")}<select disabled={readOnlyMode} className={inputClass} value={issuerId} onChange={event => {
+              <label>{t("Issuer")}<input disabled={readOnlyMode} className={inputClass} value={issuerSearch} onChange={event => setIssuerSearch(event.target.value)} placeholder={t("Search issuer by name or code")} /><select disabled={readOnlyMode} className={inputClass} value={issuerId} onChange={event => {
                 const selected = issuers.find(item => item.id === event.target.value)
                 setIssuerId(event.target.value)
                 setIssuer(selected?.name ?? '')
-              }}><option value="">{t("Select an issuer")}</option>{issuers.map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}</select></label>
+              }}><option value="">{t("Select an issuer")}</option>{issuers.filter(item => !issuerSearch || (item.name + ' ' + item.code).toLowerCase().includes(issuerSearch.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}</select></label>
               {!readOnlyMode && <button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => setCreatingIssuer(value => !value)}>{creatingIssuer ? t("Cancel new issuer") : t("Create new issuer")}</button>}
               {creatingIssuer && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3">
                 <label className="block">{t("Issuer code")}<input required maxLength={40} className={inputClass} value={newIssuerCode} onChange={event => setNewIssuerCode(event.target.value.toUpperCase())} placeholder="BNDES" /></label>
