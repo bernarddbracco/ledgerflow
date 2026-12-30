@@ -87,6 +87,7 @@ export default function FundAdministration({
   const { t } = useI18n()
   const funds = instruments.filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
   const [selectedFundId, setSelectedFundId] = useState('')
+  const [fundSearch, setFundSearch] = useState('')
   const [rulesList, setRulesList] = useState<FundRule[]>([])
   const [providers, setProviders] = useState<FundProvider[]>([])
   const [selectedProviderId, setSelectedProviderId] = useState('')
@@ -316,6 +317,7 @@ export default function FundAdministration({
   }
 
   const selectedFund = funds.find(item => item.id === selectedFundId)
+  const filteredFunds = funds.filter(item => `${item.name} ${item.code}`.toLocaleLowerCase().includes(fundSearch.trim().toLocaleLowerCase()))
   const fmtDate = (value: string) => value ? new Date(`${value}T12:00:00`).toLocaleDateString(getIntlLocale()) : '—'
 
   return (
@@ -323,11 +325,13 @@ export default function FundAdministration({
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h3 className="font-bold text-slate-900">{t('Fund rules and service providers')}</h3>
         <p className="mt-1 text-sm text-slate-500">{t('Maintain versioned operating terms, administrators, managers and custodians for each fund.')}</p>
-        <div className="mt-4 max-w-2xl">
+        <div className="mt-4 max-w-2xl space-y-2">
+          <label className="block text-xs font-semibold text-slate-600">{t('Search fund by name or code')}</label>
+          <input className={inputClass} value={fundSearch} onChange={event => setFundSearch(event.target.value)} placeholder={t('Type the fund name or ticker')} />
           <label className="mb-1.5 block text-xs font-semibold text-slate-600">{t('Select fund')}</label>
           <select className={inputClass} value={selectedFundId} onChange={event => setSelectedFundId(event.target.value)}>
             <option value="">{t('Choose a fund')}</option>
-            {funds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}
+            {filteredFunds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}
           </select>
           {selectedFund && <p className="mt-2 text-xs text-slate-500">{selectedFund.assetClass} · {selectedFund.code}{selectedFund.cvmCnpj ? ` · CNPJ ${selectedFund.cvmCnpj}` : ''}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-3">
