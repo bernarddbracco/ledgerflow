@@ -238,6 +238,13 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiError> handleIllegalState(
+            IllegalStateException exception,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler(InvestmentTransactionRevisionConflictException.class)
     public ResponseEntity<ApiError> handleInvestmentTransactionRevisionConflict(
             InvestmentTransactionRevisionConflictException exception,
