@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { apiFetch } from '../api'
+import UnmatchedMarketPriceEvents from './UnmatchedMarketPriceEvents'
 import { getIntlLocale, useI18n } from '../i18n'
 
 type ImportRun = {
@@ -210,6 +211,7 @@ export default function MarketDataImportCenter() {
 
   return (
     <div className="space-y-6">
+      <UnmatchedMarketPriceEvents />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

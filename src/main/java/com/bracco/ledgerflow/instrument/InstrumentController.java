@@ -4,6 +4,7 @@ import com.bracco.ledgerflow.instrument.dto.CreateInstrumentRequest;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
 import com.bracco.ledgerflow.instrument.dto.UpdateInstrumentRequest;
 import com.bracco.ledgerflow.user.CurrentUserService;
+import com.bracco.ledgerflow.outbox.UnmatchedMarketPriceEventReplayCoordinator;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -31,13 +32,16 @@ public class InstrumentController {
     private final PersonalInstrumentNameService personalNames;
     private final CurrentUserService currentUser;
     private final JdbcTemplate jdbc;
+    private final UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay;
 
     public InstrumentController(InstrumentService instrumentService, PersonalInstrumentNameService personalNames,
-            CurrentUserService currentUser, JdbcTemplate jdbc) {
+            CurrentUserService currentUser, JdbcTemplate jdbc,
+            UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay) {
         this.instrumentService = instrumentService;
         this.personalNames = personalNames;
         this.currentUser = currentUser;
         this.jdbc = jdbc;
+        this.unmatchedPriceReplay = unmatchedPriceReplay;
     }
 
     @PostMapping
@@ -50,6 +54,7 @@ public class InstrumentController {
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType());
         applyIssuer(request.issuerId(), created.getId());
+        unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));
         return InstrumentResponse.from(created, personalNames.get(userId, created.getId()).orElse(null),
                 instrumentService.isEditableByUser(created.getId(), userId));
     }
@@ -98,6 +103,7 @@ public class InstrumentController {
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType(), userId);
         applyIssuer(request.issuerId(), id);
+        unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));
         return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null), true);
     }
 

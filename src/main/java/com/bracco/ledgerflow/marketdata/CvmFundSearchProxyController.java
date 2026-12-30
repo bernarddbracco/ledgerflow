@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.math.BigDecimal;
 import com.bracco.ledgerflow.instrument.InstrumentService;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
+import com.bracco.ledgerflow.outbox.UnmatchedMarketPriceEventReplayCoordinator;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,11 +35,13 @@ public class CvmFundSearchProxyController {
     private final boolean configured;
     private final InstrumentService instruments;
     private final JdbcTemplate jdbc;
+    private final UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay;
 
     public CvmFundSearchProxyController(
             @Value("${app.market-data.base-url:}") String baseUrl,
             @Value("${app.market-data.import-token:}") String importToken,
-            InstrumentService instruments, JdbcTemplate jdbc) {
+            InstrumentService instruments, JdbcTemplate jdbc,
+            UnmatchedMarketPriceEventReplayCoordinator unmatchedPriceReplay) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(30));
@@ -48,6 +51,7 @@ public class CvmFundSearchProxyController {
         this.configured = client != null && !this.importToken.isBlank();
         this.instruments = instruments;
         this.jdbc = jdbc;
+        this.unmatchedPriceReplay = unmatchedPriceReplay;
     }
 
     @GetMapping
@@ -109,6 +113,7 @@ public class CvmFundSearchProxyController {
             }
             String name = Objects.toString(selected.get("name"), "");
             var instrument = instruments.registerCvmFund(cnpj, name);
+            unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(cnpj, "CVM-" + cnpj, instrument.getCode(), instrument.getIsin()));
             return InstrumentResponse.from(instrument);
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(exception.getStatusCode(),

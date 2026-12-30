@@ -75,8 +75,62 @@ public class UnmatchedMarketPriceEventService {
      * Replays one quarantined event after its provider identifier has been mapped to a Core instrument.
      * If mapping is still missing, the transaction rolls back and the event remains quarantined.
      */
+    @Transactional(readOnly = true)
+    public java.util.List<UnmatchedMarketPriceEventSummary> findPending() {
+        return jdbc.query("""
+                SELECT event_id, provider_code, provider_identifier, canonical_key,
+                       reason_code, status, delivery_count, first_seen_at, last_seen_at
+                FROM public.unmatched_market_price_events
+                WHERE status IN ('WAITING_FOR_INSTRUMENT', 'NEEDS_REVIEW')
+                ORDER BY first_seen_at ASC
+                LIMIT 500
+                """,
+                (rs, rowNum) -> new UnmatchedMarketPriceEventSummary(
+                        rs.getObject("event_id", UUID.class),
+                        rs.getString("provider_code"),
+                        rs.getString("provider_identifier"),
+                        rs.getString("canonical_key"),
+                        rs.getString("reason_code"),
+                        rs.getString("status"),
+                        rs.getInt("delivery_count"),
+                        rs.getTimestamp("first_seen_at").toInstant(),
+                        rs.getTimestamp("last_seen_at").toInstant()));
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<UUID> findWaitingEventIdsForIdentifiers(java.util.Collection<String> identifiers) {
+        var normalized = identifiers == null ? java.util.List.<String>of() : identifiers.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(value -> value.trim().toUpperCase(java.util.Locale.ROOT))
+                .distinct()
+                .toList();
+        if (normalized.isEmpty()) return java.util.List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(normalized.size(), "?"));
+        return jdbc.query(
+                "SELECT event_id FROM public.unmatched_market_price_events "
+                        + "WHERE status = 'WAITING_FOR_INSTRUMENT' "
+                        + "AND upper(provider_identifier) IN (" + placeholders + ") "
+                        + "ORDER BY first_seen_at",
+                (rs, rowNum) -> rs.getObject("event_id", UUID.class),
+                normalized.toArray());
+    }
+
+    @Transactional
+    public void markNeedsReview(UUID eventId, String reasonCode) {
+        jdbc.update("""
+                UPDATE public.unmatched_market_price_events
+                SET status = 'NEEDS_REVIEW', reason_code = ?, last_seen_at = CURRENT_TIMESTAMP
+                WHERE event_id = ? AND status = 'WAITING_FOR_INSTRUMENT'
+                """, reasonCode, eventId);
+    }
+
     @Transactional
     public void replay(UUID eventId) {
+        replay(eventId, false);
+    }
+
+    @Transactional
+    public void replay(UUID eventId, boolean confirmIdentifierMatch) {
         var rows = jdbc.query("""
                 SELECT event_type, aggregate_id, payload, status
                 FROM public.unmatched_market_price_events
@@ -94,6 +148,9 @@ public class UnmatchedMarketPriceEventService {
         }
         ReplayRow row = rows.getFirst();
         if ("REPLAYED".equals(row.status())) return;
+        if ("NEEDS_REVIEW".equals(row.status()) && !confirmIdentifierMatch) {
+            throw new IllegalStateException("This event requires identifier review before replay");
+        }
         JsonNode event = jsonMapper.readTree(row.payload());
         processedEventService.processIfNew(
                 eventId, row.eventType(), row.aggregateId(), row.payload(),
