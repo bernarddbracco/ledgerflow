@@ -20,7 +20,20 @@
 
     <properties>
         <java.version>25</java.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- Core application -->
@@ -43,6 +56,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jackson</artifactId>
+        </dependency>
+
+        <!-- Spring AI with Google Gemini (Gemini Developer API) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-google-genai</artifactId>
         </dependency>
 
         <!-- Observability: Micrometer tracing with OpenTelemetry OTLP -->
@@ -91,7 +110,12 @@
         </dependency>
 
         <!-- Financial market calendars and reference data -->
-        <dependency><groupId>com.opengamma.strata</groupId><artifactId>strata-basics</artifactId><version>2.12.78</version></dependency>
+        <dependency>
+            <groupId>com.opengamma.strata</groupId>
+            <artifactId>strata-basics</artifactId>
+            <version>2.12.78</version>
+        </dependency>
+
         <!-- UUID generation -->
         <dependency>
             <groupId>com.github.f4b6a3</groupId>

@@ -35,12 +35,14 @@ import {
   LogOut,
   BriefcaseBusiness,
   Database,
+  Sparkles,
   UserRound,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
 import MarketDataImportCenter from './components/MarketDataImportCenter'
+import Assistant from './components/Assistant'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -107,6 +109,7 @@ type Section =
   | 'Transfers'
   | 'Portfolios'
   | 'Market Data'
+  | 'Assistant'
   | 'Transactions'
   | 'Settings'
 
@@ -1002,6 +1005,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
     { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
     { label: 'Market Data', icon: <Database size={19} /> },
+    { label: 'Assistant', icon: <Sparkles size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
   ]
 
@@ -1011,6 +1015,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Transfers: 'Move funds securely between accounts.',
     Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
     'Market Data': 'Import official market data and review provider execution history.',
+    Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
   }
@@ -1550,6 +1555,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
       case 'Market Data':
         return <MarketDataImportCenter />
+
+      case 'Assistant':
+        return <Assistant apiBaseUrl={API_BASE_URL} />
 
       case 'Transactions':
         return renderTransactions()
