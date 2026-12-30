@@ -340,6 +340,14 @@ export default function PortfolioWorkspace({
   const [submitting, setSubmitting] = useState(false)
   const [shortSaleConfirmation, setShortSaleConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [editingTransaction, setEditingTransaction] = useState<InvestmentTransaction | null>(null)
+  const [cancellingTransaction, setCancellingTransaction] = useState<InvestmentTransaction | null>(null)
+  const [cancellationReason, setCancellationReason] = useState('')
+  const [cascadeAuthorization, setCascadeAuthorization] = useState<{ action: 'CREATE' | 'CORRECT' | 'CANCEL'; reason: string } | null>(null)
+  const [dependencyPrompt, setDependencyPrompt] = useState<{
+    action: 'CREATE' | 'CORRECT' | 'CANCEL'
+    items: Array<{ id: string; instrumentCode: string; tradeDate: string; side: TransactionSide; quantity: number; revision: number }>
+    reason: string
+  } | null>(null)
   const [correctionSide, setCorrectionSide] = useState<TransactionSide>('BUY')
   const [correctionQuantity, setCorrectionQuantity] = useState('')
   const [correctionUnitPrice, setCorrectionUnitPrice] = useState('')
@@ -634,7 +642,7 @@ export default function PortfolioWorkspace({
     if (transactionAssetGroup === 'FUNDS') {
       return ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
     }
-    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH', 'COMMODITY'].includes(item.assetClass)
+    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH'].includes(item.assetClass)
     return item.assetClass === transactionAssetGroup
   })
   const searchableTransactionInstruments = transactionInstruments.filter(item => {
@@ -898,11 +906,16 @@ export default function PortfolioWorkspace({
     }
   }
 
-  async function saveInvestmentTransaction(confirmedShortQuantity: string | null) {
+  async function saveInvestmentTransaction(confirmedShortQuantity: string | null, cancelLaterTransactions = false, cascadeCancellationReason?: string) {
     setSubmitting(true)
     setFormError(null)
     try {
-      const response = await apiFetch(apiBaseUrl + '/api/investment-transactions', {
+      const createParams = new URLSearchParams()
+      if (cancelLaterTransactions) {
+        createParams.set('cancelLaterTransactions', 'true')
+        createParams.set('cascadeCancellationReason', cascadeCancellationReason ?? '')
+      }
+      const response = await apiFetch(apiBaseUrl + '/api/investment-transactions' + (createParams.size ? '?' + createParams.toString() : ''), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
@@ -911,13 +924,20 @@ export default function PortfolioWorkspace({
           tradeDate, settlementDate, confirmedShortQuantity,
         }),
       })
-      const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & { message?: string }
+      const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & {
+        message?: string; dependentTransactions?: Array<{ id: string; instrumentCode: string; tradeDate: string; side: TransactionSide; quantity: number; revision: number }>
+      }
       if (response.status === 409 && 'shortQuantity' in payload) {
         setShortSaleConfirmation(payload as ShortSaleConfirmation)
         return
       }
+      if (response.status === 409 && payload.dependentTransactions?.length) {
+        setDependencyPrompt({ action: 'CREATE', items: payload.dependentTransactions, reason: '' })
+        return
+      }
       if (!response.ok) throw new Error(payload.message || ('Request failed: HTTP ' + response.status))
       setShortSaleConfirmation(null)
+      setCascadeAuthorization(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess(t("Investment transaction recorded successfully."))
@@ -935,10 +955,16 @@ export default function PortfolioWorkspace({
   }
 
   async function confirmShortSale() {
-    if (shortSaleConfirmation) await saveInvestmentTransaction(shortSaleConfirmation.shortQuantity)
+    if (shortSaleConfirmation) await saveInvestmentTransaction(
+      shortSaleConfirmation.shortQuantity,
+      cascadeAuthorization?.action === 'CREATE',
+      cascadeAuthorization?.reason,
+    )
   }
 
   function beginTransactionCorrection(item: InvestmentTransaction) {
+    setCancellingTransaction(null)
+    setCancellationReason('')
     setEditingTransaction(item)
     setCorrectionSide(item.side)
     setCorrectionQuantity(String(item.quantity))
@@ -951,12 +977,17 @@ export default function PortfolioWorkspace({
     setFormError(null)
   }
 
-  async function saveTransactionCorrection(confirmedShortQuantity: string | null) {
+  async function saveTransactionCorrection(confirmedShortQuantity: string | null, cancelLaterTransactions = false, cascadeCancellationReason?: string) {
     if (!editingTransaction) return
     setSubmitting(true)
     setFormError(null)
     try {
-      const response = await apiFetch(`${apiBaseUrl}/api/investment-transactions/${editingTransaction.id}/corrections`, {
+      const correctionParams = new URLSearchParams()
+      if (cancelLaterTransactions) {
+        correctionParams.set('cancelLaterTransactions', 'true')
+        correctionParams.set('cascadeCancellationReason', cascadeCancellationReason ?? '')
+      }
+      const response = await apiFetch(`${apiBaseUrl}/api/investment-transactions/${editingTransaction.id}/corrections${correctionParams.size ? '?' + correctionParams.toString() : ''}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -973,17 +1004,25 @@ export default function PortfolioWorkspace({
         }),
       })
       if (!response.ok) {
-        const body = await response.json().catch(() => ({})) as ShortSaleConfirmation & { message?: string }
+        const body = await response.json().catch(() => ({})) as ShortSaleConfirmation & {
+          message?: string; detail?: string; title?: string
+          dependentTransactions?: Array<{ id: string; instrumentCode: string; tradeDate: string; side: TransactionSide; quantity: number; revision: number }>
+        }
         if (response.status === 409 && body.shortQuantity !== undefined) {
           setCorrectionShortConfirmation(body)
           return
         }
-        throw new Error(body.message || 'Unable to correct investment transaction.')
+        if (response.status === 409 && body.dependentTransactions?.length) {
+          setDependencyPrompt({ action: 'CORRECT', items: body.dependentTransactions, reason: '' })
+          return
+        }
+        throw new Error(body.message || body.detail || body.title || 'Unable to correct investment transaction.')
       }
       const correctionResult = await response.json() as { reprocessingStatus: string; calculationRevision: number; report: string[] }
       setEditingTransaction(null)
       setCorrectionShortConfirmation(null)
       setCorrectionReason('')
+      setCascadeAuthorization(null)
       setAuditTransactionId(null)
       setTransactionAuditEntries([])
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
@@ -1004,6 +1043,68 @@ export default function PortfolioWorkspace({
       return
     }
     await saveTransactionCorrection(null)
+  }
+
+  function beginTransactionCancellation(item: InvestmentTransaction) {
+    setCancellingTransaction(item)
+    setCancellationReason('')
+    setEditingTransaction(null)
+    setFormError(null)
+  }
+
+  async function saveTransactionCancellation(cancelLaterTransactions = false, cascadeCancellationReason?: string) {
+    if (!cancellingTransaction || !cancellationReason.trim()) {
+      setFormError(t("A cancellation reason is required."))
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const cancellationParams = new URLSearchParams()
+      if (cancelLaterTransactions) {
+        cancellationParams.set('cancelLaterTransactions', 'true')
+        cancellationParams.set('cascadeCancellationReason', cascadeCancellationReason ?? '')
+      }
+      const response = await apiFetch(`${apiBaseUrl}/api/investment-transactions/${cancellingTransaction.id}/cancellations${cancellationParams.size ? '?' + cancellationParams.toString() : ''}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedRevision: cancellingTransaction.revision,
+          reason: cancellationReason,
+        }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as {
+          message?: string; detail?: string; title?: string
+          dependentTransactions?: Array<{ id: string; instrumentCode: string; tradeDate: string; side: TransactionSide; quantity: number; revision: number }>
+        }
+        if (response.status === 409 && body.dependentTransactions?.length) {
+          setDependencyPrompt({ action: 'CANCEL', items: body.dependentTransactions, reason: '' })
+          return
+        }
+        throw new Error(body.message || body.detail || body.title || 'Unable to cancel investment transaction.')
+      }
+      const result = await response.json() as { calculationRevision: number; report: string[] }
+      setCancellingTransaction(null)
+      setCancellationReason('')
+      setCascadeAuthorization(null)
+      await Promise.all([loadTransactions(), loadPositions(), loadLots(), loadCashData()])
+      const reportMessage = (result.report ?? []).join(' ')
+      setLocalSuccess(t('Investment transaction cancelled. Calculation revision {{revision}}: {{report}}', {
+        revision: result.calculationRevision,
+        report: reportMessage,
+      }))
+      onSuccess(t("Investment transaction cancelled and portfolio projections rebuilt."))
+    } catch (submitError) {
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to cancel investment transaction.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitTransactionCancellation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await saveTransactionCancellation()
   }
 
   async function showTransactionAudit(item: InvestmentTransaction) {
@@ -1610,7 +1711,7 @@ export default function PortfolioWorkspace({
                     <table className="w-full min-w-[1050px] text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Settlement account")}</th><th className="px-5 py-3">{t("Side")}</th><th className="px-5 py-3">{t("Quantity")}</th><th className="px-5 py-3">{t("Unit price")}</th><th className="px-5 py-3">{t("Net amount")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? t("Legacy / not informed")}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{t(item.side)}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{t(item.status)} · v{item.revision}</td><td className="px-5 py-4"><div className="flex gap-1"><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>{t("Correct")}</button><button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>{t("Audit")}</button></div></td></tr>)}
+                        {transactions.map(item => <tr key={item.id} className={item.status === 'CANCELLED' ? 'bg-slate-50/70 text-slate-500' : ''}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? t("Legacy / not informed")}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{t(item.side)}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status === 'CANCELLED' ? <span className="inline-flex items-center gap-1 font-semibold text-rose-700"><span aria-hidden="true">✕</span>{t("Cancelled")}</span> : <span>{t(item.status)} · v{item.revision}</span>}</td><td className="px-5 py-4"><div className="flex gap-1">{item.status === 'CONFIRMED' && <><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>{t("Correct")}</button><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCancellation(item)}>{t("Cancel operation")}</button></>}<button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>{t("Audit")}</button></div></td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
@@ -1642,12 +1743,30 @@ export default function PortfolioWorkspace({
                         </dl>
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={() => setCorrectionShortConfirmation(null)}>{t("Cancel")}</button>
-                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(correctionShortConfirmation.shortQuantity)}>{t("Confirm correction and short position")}</button>
+                          <button type="button" disabled={submitting} className={buttonClass} onClick={() => void saveTransactionCorrection(
+                            correctionShortConfirmation.shortQuantity,
+                            cascadeAuthorization?.action === 'CORRECT',
+                            cascadeAuthorization?.reason,
+                          )}>{t("Confirm correction and short position")}</button>
                         </div>
                       </div>
                     )}
                     <button disabled={submitting || !correctionReason.trim()} className={buttonClass}>{t("Save correction")}</button>
                     <p className="text-xs text-slate-500">{t("The original values, actor, reason and new revision are preserved. FIFO allocations and later positions are rebuilt; the cash ledger receives compensating entries rather than edits.")}</p>
+                  </form>
+                )}
+                {cancellingTransaction && (
+                  <form onSubmit={submitTransactionCancellation} className="space-y-4 border-t border-slate-100 bg-rose-50/50 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold text-slate-900">{t("Cancel investment operation")}</h3>
+                        <p className="text-xs text-slate-500">{cancellingTransaction.instrumentCode} · {dateOnly(cancellingTransaction.tradeDate)} · {quantity(cancellingTransaction.quantity)}</p>
+                      </div>
+                      <button type="button" className={secondaryButtonClass} onClick={() => { setCancellingTransaction(null); setCancellationReason('') }}>{t("Close")}</button>
+                    </div>
+                    <p className="text-sm text-slate-600">{t("The operation will remain in the history marked as cancelled, but will no longer affect portfolio positions, totals or cash balance.")}</p>
+                    <Field label={t("Reason for cancellation")}><textarea required maxLength={500} rows={3} className={inputClass} value={cancellationReason} onChange={event => setCancellationReason(event.target.value)} /></Field>
+                    <button disabled={submitting || !cancellationReason.trim()} className={buttonClass}>{t("Confirm cancellation")}</button>
                   </form>
                 )}
                 {auditTransactionId && (
@@ -1983,6 +2102,37 @@ export default function PortfolioWorkspace({
           )}
 
         </>
+      )}
+      {dependencyPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="dependent-operations-title">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="dependent-operations-title" className="text-lg font-bold text-slate-950">{t("Later operations depend on this date")}</h2>
+            <p className="mt-2 text-sm text-slate-600">{t("Changing the investment history may invalidate the following confirmed operations in this portfolio and asset. You can authorize LedgerFlow to cancel them in reverse chronological order, or cancel them manually. They will remain in the audit history.")}</p>
+            <div className="mt-4 max-h-56 overflow-y-auto rounded-xl border border-slate-200">
+              {dependencyPrompt.items.map(item => (
+                <div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
+                  <div><p className="font-semibold text-slate-800">{item.instrumentCode} · {t(item.side)} · {quantity(item.quantity)}</p><p className="text-xs text-slate-500">{dateOnly(item.tradeDate)}</p></div>
+                  <span className="text-xs text-slate-500">v{item.revision}</span>
+                </div>
+              ))}
+            </div>
+            <Field label={t("Reason for automatic cancellation")}>
+              <textarea rows={2} maxLength={400} className={inputClass} value={dependencyPrompt.reason} onChange={event => setDependencyPrompt(current => current ? { ...current, reason: event.target.value } : current)} />
+            </Field>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" className={secondaryButtonClass} onClick={() => { setDependencyPrompt(null); setCascadeAuthorization(null); setFormError(t("Cancel the later operations manually before retrying this operation.")) }}>{t("I'll cancel them manually")}</button>
+              <button type="button" disabled={submitting || !dependencyPrompt.reason.trim()} className={buttonClass} onClick={() => {
+                const prompt = dependencyPrompt
+                if (!prompt || !prompt.reason.trim()) return
+                setCascadeAuthorization({ action: prompt.action, reason: prompt.reason })
+                setDependencyPrompt(null)
+                if (prompt.action === 'CREATE') void saveInvestmentTransaction(null, true, prompt.reason)
+                if (prompt.action === 'CORRECT') void saveTransactionCorrection(null, true, prompt.reason)
+                if (prompt.action === 'CANCEL') void saveTransactionCancellation(true, prompt.reason)
+              }}>{t("Authorize automatic cancellation and continue")}</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
