@@ -77,7 +77,11 @@ public class TreasuryDirectMarketDataAdapter {
             long skipped = 0;
             long failed = 0;
 
-            for (TreasuryDirectQuote quote : quotes) {
+            for (int quoteIndex = 0; quoteIndex < quotes.size(); quoteIndex++) {
+                TreasuryDirectQuote quote = quotes.get(quoteIndex);
+                if ((quoteIndex + 1) % 50 == 0) {
+                    importRuns.progress(runId, quoteIndex + 1L, inserted, updated, skipped, failed);
+                }
                 final String family;
                 try {
                     family = titleFamily(quote.title());
