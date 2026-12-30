@@ -493,3 +493,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-043-instrument-issuer-link
+      author: ledgerflow
+      comment: Link instruments to the issuer catalog while retaining the historical issuer label.
+      changes:
+        - sqlFile:
+            path: sql/20261229-043-instrument-issuer-link.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
