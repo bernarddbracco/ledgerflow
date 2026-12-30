@@ -175,8 +175,8 @@ public class CvmFundDailyHistoryImportService {
 
     private String entityKey(CvmDailyFundQuote row) {
         return switch (row.entityType()) {
-            case "SUBCLASS" -> "BR:CVM:SUBCLASS:" + row.cnpj() + ":" + row.subclassId();
-            case "CLASS" -> "BR:CVM:CLASS:" + row.cnpj();
+            case "SUBCLASS" -> "BR:CVM:SUBCLASS:" + row.fundCnpj() + ":" + row.cnpj() + ":" + row.subclassId();
+            case "CLASS" -> "BR:CVM:CLASS:" + row.fundCnpj() + ":" + row.cnpj();
             default -> "BR:CVM:FUND:" + row.cnpj();
         };
     }
