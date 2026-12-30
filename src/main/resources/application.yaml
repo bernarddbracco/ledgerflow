@@ -60,8 +60,9 @@ jdbc:
 spring:
   servlet:
     multipart:
-      max-file-size: 15MB
-      max-request-size: 16MB
+      # Keep the shared limit for authorized B3 COTAHIST uploads; Smart Import enforces 15 MiB in its own controller.
+      max-file-size: 200MB
+      max-request-size: 200MB
   application:
     name: ledgerflow
   datasource:
