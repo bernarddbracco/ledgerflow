@@ -321,7 +321,7 @@ public class InstrumentService {
         }
 
         String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
-        if (!normalizedCode.matches("[A-Z0-9][A-Z0-9._-]{0,39}")) {
+        if (!normalizedCode.matches("[A-Z0-9][A-Z0-9._+-]{0,39}")) {
             throw new IllegalArgumentException("Instrument code contains unsupported characters");
         }
         String normalizedCurrency = currency == null || currency.isBlank()
