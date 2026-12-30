@@ -277,7 +277,7 @@ export default function MarketDataImportCenter() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
           <div>
             <h3 className="font-bold text-slate-900">{t('Import execution history')}</h3>
-            <p className="mt-1 text-sm text-slate-500">{t('Latest 25 import executions reported by Market Data. Running imports refresh automatically every 3 seconds.')}</p>
+            <p className="mt-1 text-sm text-slate-500">{t('Latest 25 import executions reported by Market Data.')}</p>
           </div>
           <button
             type="button"
