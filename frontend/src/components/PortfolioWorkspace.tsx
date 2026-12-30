@@ -940,6 +940,8 @@ export default function PortfolioWorkspace({
   }
 
   function beginTransactionCorrection(item: InvestmentTransaction) {
+    setCancellingTransaction(null)
+    setCancellationReason('')
     setEditingTransaction(item)
     setCorrectionSide(item.side)
     setCorrectionQuantity(String(item.quantity))
