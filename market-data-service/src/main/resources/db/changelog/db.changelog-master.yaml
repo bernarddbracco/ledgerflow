@@ -85,7 +85,7 @@ databaseChangeLog:
         - sqlFile:
             path: db/changelog/sql/20261230-009-cvm-operational-rules-pivot.sql
             relativeToChangelogFile: false
-            splitStatements: true
+            splitStatements: false
             stripComments: false
   - changeSet:
       id: 20261230-010-market-data-import-heartbeat
