@@ -87,14 +87,14 @@ public class MarketPriceProjectionService {
                 String familyCode = switch (parts[0]) {
                     case "SELIC" -> "LFT";
                     case "IPCA" -> "NTN-B";
-                    case "IPCA-JS" -> "NTN-B";
+                    case "IPCA-JS" -> "NTN-B-JS";
                     case "PREFIXADO" -> "LTN";
                     case "PREFIXADO-JS" -> "NTN-F";
                     default -> null;
                 };
                 if (familyCode != null) {
                     mapped = instrumentRepository.findByNormalizedCodeAndMaturityDate(
-                            (familyCode + "-" + parts[1]).toLowerCase(Locale.ROOT),
+                            familyCode.toLowerCase(Locale.ROOT),
                             java.time.LocalDate.parse(parts[1], java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
                 }
             }
