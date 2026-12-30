@@ -108,8 +108,8 @@ public record FixedIncomeContractTerms(
         if (couponPaymentsPerYear != null && !COUPON_FREQUENCIES.contains(couponPaymentsPerYear)) {
             throw new IllegalArgumentException("Coupon frequency must be 0, 1, 2, 4, 6 or 12 per year");
         }
-        if (preFixedRatePercent != null && !"PREFIXED".equalsIgnoreCase(indexer)) {
-            throw new IllegalArgumentException("Pre-fixed rate can only be provided for PREFIXED instruments");
+        if (preFixedRatePercent != null && (indexer == null || indexer.isBlank())) {
+            throw new IllegalArgumentException("Fixed rate or spread requires an indexer");
         }
         if ((yieldDayBasis == null) != (yieldRateConvention == null)) {
             throw new IllegalArgumentException("Yield day basis and rate convention must be provided together");
