@@ -280,7 +280,9 @@ public class TreasuryDirectMarketDataService {
         if (normalized.contains("IGP") || normalized.contains("NTN-C")) return "IGPM-JS";
         if (normalized.contains("EDUCA")) return "EDUCA";
         if (normalized.contains("RENDA")) return "RENDA";
+        if (normalized.contains("NTN-B") && normalized.contains("PRINC")) return "IPCA";
         if (normalized.contains("IPCA") && normalized.contains("JUROS")) return "IPCA-JS";
+        if (normalized.contains("NTN-B")) return "IPCA-JS";
         if (normalized.contains("IPCA")) return "IPCA";
         if (normalized.contains("PREFIXADO") && normalized.contains("JUROS") || normalized.contains("NTN-F")) return "PREFIXADO-JS";
         if (normalized.contains("PREFIXADO") || normalized.contains("LTN")) return "PREFIXADO";
