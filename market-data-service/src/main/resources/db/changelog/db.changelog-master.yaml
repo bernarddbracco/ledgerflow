@@ -66,3 +66,14 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261230-008-cvm-fund-rules
+      author: ledgerflow
+      comment: Store deterministic CVM rule extraction separately from Core-owned fund instruments.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-008-cvm-fund-rules.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
