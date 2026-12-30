@@ -43,7 +43,7 @@ public class MarketPriceProjectionService {
 
         UUID instrumentId = UUID.fromString(requiredText(data, "instrumentId"));
         UUID eventId = UUID.fromString(requiredText(event, "eventId"));
-        BigDecimal price = new BigDecimal(requiredText(data, "price"));
+        BigDecimal price = requiredDecimal(data, "price");
         String currency = requiredText(data, "currency");
         Instant effectiveAt = Instant.parse(requiredText(data, "effectiveAt"));
         Instant eventAt = Instant.parse(requiredText(event, "occurredAt"));
@@ -147,6 +147,18 @@ public class MarketPriceProjectionService {
             }
         }
         return mapped;
+    }
+
+    private BigDecimal requiredDecimal(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || (!value.isNumber() && !value.isString())) {
+            throw new IllegalArgumentException("Market price event field '" + field + "' must be numeric");
+        }
+        try {
+            return new BigDecimal(value.isString() ? value.asString() : value.toString());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Market price event field '" + field + "' must be numeric", exception);
+        }
     }
 
     private String requiredText(JsonNode node, String field) {
