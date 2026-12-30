@@ -5,12 +5,12 @@ import com.google.cloud.pubsub.v1.Publisher;
 import com.google.protobuf.ByteString;
 import com.google.pubsub.v1.PubsubMessage;
 import org.springframework.stereotype.Service;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 
 import java.util.concurrent.TimeUnit;
 
 @Service
-@ConditionalOnProperty(prefix = "app.market-data.cotahist", name = "async-enabled", havingValue = "true")
+@ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' != 'true'")
 public class CotahistPubSubPublisher {
 
     private final Publisher publisher;
