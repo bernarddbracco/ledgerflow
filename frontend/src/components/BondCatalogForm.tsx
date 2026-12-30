@@ -102,7 +102,6 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [exchange, setExchange] = useState(initialInstrument?.exchange ?? initialValues?.exchange ?? 'B3')
   const [indexer, setIndexer] = useState('')
   const [contractedRate, setContractedRate] = useState('')
-  const [contractedRateUnit, setContractedRateUnit] = useState('')
   const [issueDate, setIssueDate] = useState('')
   const [accrualStartDate, setAccrualStartDate] = useState('')
   const [maturityDate, setMaturityDate] = useState(initialInstrument?.maturityDate ?? '')
@@ -232,11 +231,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           setContractedRate((bond.contractedRateUnit === 'PERCENTAGE_OF_INDEX'
             ? (bond.contractedRate ?? 100)
             : 100).toString())
-          setContractedRateUnit('PERCENTAGE_OF_INDEX')
           setPreFixedRatePercent((bond.preFixedRatePercent ?? legacySpread)?.toString() ?? '')
         } else {
           setContractedRate('')
-          setContractedRateUnit('')
           setPreFixedRatePercent(bond.preFixedRatePercent?.toString() ?? '')
         }
         setIssueDate(bond.issueDate ?? '')
@@ -484,10 +481,8 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
               setIndexer(value)
               if (value && value !== 'PREFIXED') {
                 setContractedRate('100')
-                setContractedRateUnit('PERCENTAGE_OF_INDEX')
               } else {
                 setContractedRate('')
-                setContractedRateUnit('')
               }
             }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
             {indexer !== '' && indexer !== 'PREFIXED' && <label className="text-xs font-medium text-slate-600">{t("Index participation (% of index)") }<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Example: 100 means 100% of CDI or IPCA. The additional fixed annual spread is entered separately below.")}</span></label>}
