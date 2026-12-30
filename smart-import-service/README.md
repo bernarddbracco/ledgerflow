@@ -7,7 +7,7 @@ PDF, image, CSV, and XLSX documents with the Gemini Developer API.
 > It does not authenticate LedgerFlow users, persist data, reconcile holdings, or
 > write financial records. Keep Cloud Run IAM authentication enabled; the Core invoker
 > identity has service-level `roles/run.invoker`, and the endpoint also validates the
-> `X-Smart-Import-Token` header. The Core-side HTTP client is not yet integrated.
+> `X-Smart-Import-Token` header. The Core-side HTTP client is implemented in the feature branch and uses Google Workload Identity Federation to obtain a short-lived Cloud Run ID token, plus the shared service token.
 
 ## Deployment
 
@@ -104,11 +104,12 @@ the selected billing tier before sending any personal or confidential financial 
 ## Next steps
 
 1. Add automated unit tests and representative synthetic document fixtures.
-2. Complete the Core-side authenticated client (Google Cloud ID token plus shared service token) and request correlation.
-3. Add extraction provenance (file hash, page/worksheet, model/version, timestamp).
-4. Implement deterministic normalization and validation in Java.
-5. Implement owner-scoped reconciliation and duplicate detection in Core.
-6. Add review/confirmation UI and transactional, idempotent persistence.
-7. Add usage metering and billing entitlement checks in Core before provider calls.
+2. Configure Render managed OIDC / Google Workload Identity Federation for the Core service and validate private Cloud Run invocation with the dedicated invoker service account.
+3. Add request correlation and durable import-job tracking.
+4. Add extraction provenance (file hash, page/worksheet, model/version, timestamp).
+5. Implement deterministic normalization and validation in Java.
+6. Implement owner-scoped reconciliation and duplicate detection in Core.
+7. Extend the preview into a review/confirmation UI and transactional, idempotent persistence.
+8. Add usage metering and billing entitlement checks in Core before provider calls.
 8. Evaluate malware scanning, encrypted temporary storage, retention/deletion, and
    production observability.
