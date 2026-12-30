@@ -2038,7 +2038,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Add to Core": "Ajouter au Core",
     "No CVM records found for this search.": "Aucun enregistrement CVM trouvé.",
     "Unable to search the CVM catalogue.": "Impossible de rechercher dans le catalogue CVM.",
-    "This CVM record does not have a valid CNPJ et ne peut pas être ajouté au catalogue Core.",
+    "This CVM record does not have a valid CNPJ and cannot be added to the Core catalogue.": "Cet enregistrement CVM ne possède pas de CNPJ valide et ne peut pas être ajouté au catalogue Core.",
     "Fund added to the LedgerFlow catalogue: {{name}}": "Fonds ajouté au catalogue LedgerFlow : {{name}}",
     "Unable to import the selected CVM fund.": "Impossible d’importer le fonds CVM sélectionné.",
     "Select a CVM fund, class or subclass with a valid CNPJ.": "Sélectionnez un fonds, une classe ou une sous-classe CVM avec un CNPJ valide."
