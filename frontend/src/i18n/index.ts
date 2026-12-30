@@ -1122,6 +1122,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Pending events are retained until successfully replayed; no automatic expiry is applied.": "Os eventos pendentes são mantidos até o reprocessamento bem-sucedido; não há expiração automática.",
   },
   "fr-FR": {
+    "Privacy warning — do not upload sensitive documents": "Avertissement de confidentialité — ne téléversez pas de documents sensibles",
+    "This Smart Import configuration uses the free Gemini API tier. Do not upload real financial statements or files containing personal, banking or other sensitive information. Use synthetic or anonymized files only.": "Cette configuration de Smart Import utilise l’offre gratuite de l’API Gemini. Ne téléversez pas de relevés financiers réels ni de fichiers contenant des données personnelles, bancaires ou toute autre information sensible. Utilisez uniquement des fichiers fictifs ou anonymisés.",
     "Lines registered": "lignes enregistrées",
     "Search fund by name or code": "Rechercher un fonds par nom ou code",
     "Type the fund name or ticker": "Saisissez le nom du fonds ou son ticker",
