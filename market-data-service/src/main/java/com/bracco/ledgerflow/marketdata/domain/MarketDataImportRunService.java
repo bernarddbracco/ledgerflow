@@ -36,9 +36,8 @@ public class MarketDataImportRunService {
             String contentType, long sizeBytes, String requestedBy) {
         var provider = providers.findById("B3_COTAHIST")
                 .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: B3_COTAHIST"));
-        if (!provider.isEnabled()) {
-            throw new IllegalStateException("Market-data provider is disabled: B3_COTAHIST");
-        }
+        // B3_COTAHIST is intentionally disabled for automatic provider imports; an authorized file upload
+        // is a separate, explicitly requested flow protected by the Market Data import token.
         MarketDataImportRun run = new MarketDataImportRun(runId, "B3_COTAHIST", "AUTHORIZED_FILE_UPLOAD",
                 Map.of("format", fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? "ZIP" : "TXT"),
                 requestedBy, "UPLOADING");
