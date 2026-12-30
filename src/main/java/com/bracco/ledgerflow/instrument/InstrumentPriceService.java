@@ -195,7 +195,8 @@ public class InstrumentPriceService {
                     )
                     """,
                     previous.getId(), previous.getPrice(), replacement.getPrice(),
-                    previous.getEffectiveAt(), replacement.getEffectiveAt(), replacement.getId(),
+                    java.sql.Timestamp.from(previous.getEffectiveAt()),
+                    java.sql.Timestamp.from(replacement.getEffectiveAt()), replacement.getId(),
                     normalizedProvider);
             return replacement;
         }
