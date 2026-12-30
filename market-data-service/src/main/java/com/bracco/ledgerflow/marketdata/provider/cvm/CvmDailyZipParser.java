@@ -154,7 +154,7 @@ public class CvmDailyZipParser {
     private BigDecimal decimal(String value) {
         if (value == null || value.isBlank()) return null;
         String normalized = value.trim();
-        if (normalized.contains(",") && !normalized.contains(".")) normalized = normalized.replace(",", ".");
+        if (normalized.contains(",")) normalized = normalized.replace(".", "").replace(",", ".");
         return new BigDecimal(normalized);
     }
 
