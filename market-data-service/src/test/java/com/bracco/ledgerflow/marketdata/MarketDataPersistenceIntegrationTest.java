@@ -210,7 +210,7 @@ class MarketDataPersistenceIntegrationTest {
                 "cotahist/" + runId + "/COTAHIST_A2026.ZIP",
                 "COTAHIST_A2026.ZIP", "application/zip", 109_000_000L, "integration-test");
         jdbc.update("update market_data_import_runs set started_at = ? where id = ?",
-                Instant.now().minusSeconds(7_200), runId);
+                java.sql.Timestamp.from(Instant.now().minusSeconds(7_200)), runId);
 
         importRuns.expireStaleUploads(java.time.Duration.ofMinutes(40));
 
