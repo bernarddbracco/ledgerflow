@@ -5,6 +5,7 @@ import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
 import com.bracco.ledgerflow.marketdata.domain.MarketPriceImportService;
 import java.io.InputStream;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Map;
@@ -12,6 +13,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.dao.DataAccessException;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Timer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,13 +34,31 @@ public class B3CotahistMarketDataAdapter {
     private final MarketDataCatalogService catalog;
     private final MarketPriceImportService prices;
     private final MarketDataImportRunService importRuns;
+    private final MeterRegistry meterRegistry;
+    private final Timer recordPersistenceTimer;
+    private final Timer importProcessingTimer;
 
     public B3CotahistMarketDataAdapter(B3CotahistParser parser, MarketDataCatalogService catalog,
             MarketPriceImportService prices, MarketDataImportRunService importRuns) {
+        this(parser, catalog, prices, importRuns, Metrics.globalRegistry);
+    }
+
+    @Autowired
+    public B3CotahistMarketDataAdapter(B3CotahistParser parser, MarketDataCatalogService catalog,
+            MarketPriceImportService prices, MarketDataImportRunService importRuns, MeterRegistry meterRegistry) {
         this.parser = parser;
         this.catalog = catalog;
         this.prices = prices;
         this.importRuns = importRuns;
+        this.meterRegistry = meterRegistry;
+        this.recordPersistenceTimer = Timer.builder("ledgerflow.cotahist.record.persistence")
+                .description("Time spent resolving and persisting one accepted COTAHIST record")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
+        this.importProcessingTimer = Timer.builder("ledgerflow.cotahist.import.processing")
+                .description("Total COTAHIST parser and persistence execution time")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
     }
 
     public UUID startImport(String originalFileName, String requestedBy) {
@@ -63,6 +86,7 @@ public class B3CotahistMarketDataAdapter {
         long[] counters = new long[5]; // inserted, updated, skipped, failed, parsed
         Instant observedAt = Instant.now();
         Consumer<B3CotahistQuote> importer = quote -> {
+            Timer.Sample persistenceSample = Timer.start(meterRegistry);
             try {
                 if (quote.isin() == null || quote.isin().isBlank()) {
                     counters[2]++;
@@ -96,6 +120,7 @@ public class B3CotahistMarketDataAdapter {
                 log.warn("B3 COTAHIST record import failed: ticker={}, date={}",
                         quote.ticker(), quote.referenceDate(), exception);
             } finally {
+                persistenceSample.stop(recordPersistenceTimer);
                 counters[4]++;
                 if (counters[4] % 2000 == 0) {
                     try {
@@ -108,9 +133,14 @@ public class B3CotahistMarketDataAdapter {
             }
         };
 
+        Timer.Sample processingSample = Timer.start(meterRegistry);
         try {
             long received = parser.parse(input, fileName, importer);
             importRuns.complete(runId, received, counters[0], counters[1], counters[2], counters[3]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "inserted").increment(counters[0]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "updated").increment(counters[1]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "skipped").increment(counters[2]);
+            meterRegistry.counter("ledgerflow.cotahist.records", "outcome", "failed").increment(counters[3]);
             log.info("B3 COTAHIST authorized file import completed: runId={}, file={}, received={}, inserted={}, updated={}, skipped={}, failed={}",
                     runId, fileName, received, counters[0], counters[1], counters[2], counters[3]);
             return new B3CotahistImportResult(runId, received, counters[0], counters[1], counters[2], counters[3]);
@@ -119,6 +149,8 @@ public class B3CotahistMarketDataAdapter {
                 importRuns.fail(runId, exception.getMessage());
             }
             throw new IllegalStateException("Unable to import authorized B3 COTAHIST file", exception);
+        } finally {
+            processingSample.stop(importProcessingTimer);
         }
     }
 
