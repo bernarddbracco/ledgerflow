@@ -930,7 +930,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "IPCA+ semiannual": "IPCA+ com juros semestrais",
     "Prefixado": "Prefixado",
     "Prefixado semiannual": "Prefixado com juros semestrais",
-    "IGP-M+": "IGP-M+",,
+    "IGP-M+": "IGP-M+",
     "Issuer created.": "Emissor criado.",
     "Issuer linked to fund.": "Emissor vinculado ao fundo.",
     "Fund rule saved with its validity period.": "Regra do fundo salva com seu período de vigência.",
