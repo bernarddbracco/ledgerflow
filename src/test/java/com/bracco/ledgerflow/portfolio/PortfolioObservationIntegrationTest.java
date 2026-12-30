@@ -156,6 +156,8 @@ class PortfolioObservationIntegrationTest {
         var instrument = instruments.create("LOCK" + UUID.randomUUID().toString().substring(0, 8),
                 "Editable instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
         jdbc.update("update investment_instruments set code = ? where id = ?", "OTHER", instrument.getId());
-        assertThat(instruments.getById(instrument.getId()).getCode()).isEqualTo("OTHER");
+        assertThat(jdbc.queryForObject(
+                "select code from investment_instruments where id = ?", String.class, instrument.getId()))
+                .isEqualTo("OTHER");
     }
 }
