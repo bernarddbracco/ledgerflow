@@ -351,14 +351,14 @@ Set `GEMINI_API_KEY` as an environment variable or secret-manager value. Never c
 ### Not yet implemented
 
 - Configure Render managed OIDC for Google Cloud on the Core service, using the project Workload Identity Pool provider that trusts the Render workspace. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT_EMAIL=ledgerflow-core-invoker@ledgerflow-platform.iam.gserviceaccount.com`; grant the Render federated principal `roles/iam.workloadIdentityUser` on that service account and grant the service account `roles/iam.serviceAccountOpenIdTokenCreator` on itself. The Core service also needs `SMART_IMPORT_BASE_URL`, `SMART_IMPORT_INVOKER_SERVICE_ACCOUNT`, and `SMART_IMPORT_SERVICE_TOKEN` in its server-side environment. Render managed OIDC requires a Pro workspace or higher; see https://render.com/docs/oidc.
-- The Core endpoint currently returns a preview-only extraction result. No financial record is persisted until the deterministic normalization, reconciliation, review/confirmation, and transactional persistence stages are completed.
+- The Core stores a durable, owner-scoped extraction draft and returns it in the preview/history UI. It does not store the original uploaded file or create financial positions, transactions, or cash-ledger entries. Financial records remain untouched until deterministic normalization, reconciliation, review/confirmation, and transactional persistence are completed.
 - Durable file provenance/audit storage, malware scanning, encrypted temporary storage, retention/deletion controls, secret rotation, and production observability.
 - Deterministic Java normalization and validation.
 - Portfolio-scoped reconciliation and duplicate detection.
 - User review/confirmation UI and transactional persistence.
 - Usage metering, subscription/credit enforcement, and automated tests with representative fixtures.
 
-Keep Smart Import private. The Core bridge and extraction preview are the first integration slice, not a production-ready portfolio-import workflow. Do not persist any candidate before deterministic validation, reconciliation, explicit user confirmation, transactional/idempotent writes, usage metering, and operational controls are implemented and verified.
+Keep Smart Import private. The Core bridge, durable extraction drafts, and preview are the first integration slice, not a production-ready portfolio-import workflow. Do not persist any candidate before deterministic validation, reconciliation, explicit user confirmation, transactional/idempotent writes, usage metering, and operational controls are implemented and verified.
 
 ## Technology Stack
 
@@ -764,7 +764,8 @@ B3 COTAHIST ingestion is based on files obtained through authorized means. Autom
 - [x] Add the initial Smart Import upload and extraction-preview UI under the Intelligence navigation group; extraction results are not persisted.
 - [ ] Add representative synthetic document fixtures and extraction-quality/contract tests.
 - [ ] Add malware scanning and secure file-retention/deletion policies.
-- [ ] Persist import jobs, document provenance, and audit events in Core.
+- [x] Persist owner-scoped extraction drafts, file SHA-256 provenance, model metadata, and candidate counts in Core.
+- [ ] Add immutable audit events and retention/deletion controls for extraction payloads.
 - [ ] Normalize and validate extracted values deterministically in Java.
 - [ ] Match extracted instruments against the owner-scoped Core instrument catalog.
 - [ ] Reconcile position snapshots with existing positions and transactions without double counting.
@@ -850,7 +851,7 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and Market Data is deployed on Google Cloud Run with its Neon database and Kafka-to-Core event flow verified. Smart Import is deployed privately on Google Cloud Run. The Core bridge and initial upload/preview UI are implemented on the feature branch; deployment configuration and the remaining normalization, reconciliation, confirmation, persistence, and metering workflow still need completion.
+The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and Market Data is deployed on Google Cloud Run with its Neon database and Kafka-to-Core event flow verified. Smart Import is deployed privately on Google Cloud Run. The Core bridge, durable extraction drafts, and initial upload/history/preview UI are implemented on the feature branch; deployment configuration and the remaining normalization, reconciliation, confirmation, financial persistence, and metering workflow still need completion.
 
 | Component | Platform | Status |
 |---|---|---|
