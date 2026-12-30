@@ -55,6 +55,45 @@ public class MarketDataImportProxyController {
         }
     }
 
+    @PostMapping("/b3-cotahist/upload-session")
+    public ResponseEntity<?> createCotahistUploadSession(
+            @RequestParam("fileName") String fileName,
+            @RequestParam("sizeBytes") long sizeBytes) {
+        if (!configured) return notConfigured();
+        try {
+            Object response = restClient.post()
+                    .uri(uriBuilder -> uriBuilder.path("/api/imports/b3-cotahist/upload-session")
+                            .queryParam("fileName", fileName)
+                            .queryParam("sizeBytes", sizeBytes)
+                            .build())
+                    .header(TOKEN_HEADER, importToken)
+                    .retrieve()
+                    .body(Object.class);
+            return ResponseEntity.accepted().body(response);
+        } catch (RestClientResponseException exception) {
+            return upstreamError(exception);
+        } catch (ResourceAccessException exception) {
+            return unavailable();
+        }
+    }
+
+    @PostMapping("/b3-cotahist/{runId}/complete")
+    public ResponseEntity<?> completeCotahistUpload(@PathVariable java.util.UUID runId) {
+        if (!configured) return notConfigured();
+        try {
+            Object response = restClient.post()
+                    .uri("/api/imports/b3-cotahist/{runId}/complete", runId)
+                    .header(TOKEN_HEADER, importToken)
+                    .retrieve()
+                    .body(Object.class);
+            return ResponseEntity.accepted().body(response);
+        } catch (RestClientResponseException exception) {
+            return upstreamError(exception);
+        } catch (ResourceAccessException exception) {
+            return unavailable();
+        }
+    }
+
     @PostMapping("/b3-cotahist/start")
     public ResponseEntity<?> startCotahist(@RequestParam("fileName") String fileName) {
         if (!configured) return notConfigured();
