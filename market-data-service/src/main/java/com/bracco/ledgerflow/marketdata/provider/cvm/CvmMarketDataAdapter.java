@@ -38,13 +38,15 @@ public class CvmMarketDataAdapter {
     private final RestClient client;
     private final CvmDailyZipParser parser;
     private final MarketDataCatalogService catalog;
+    private final CvmDailyQuoteIdentityResolver identityResolver;
     private final MarketPriceImportService prices;
     private final MarketDataIndicatorImportService indicators;
     private final MarketDataImportRunService importRuns;
     private final String metadataUrl;
 
     public CvmMarketDataAdapter(CvmDailyZipParser parser, MarketDataCatalogService catalog,
-            MarketPriceImportService prices, MarketDataIndicatorImportService indicators,
+            CvmDailyQuoteIdentityResolver identityResolver, MarketPriceImportService prices,
+            MarketDataIndicatorImportService indicators,
             MarketDataImportRunService importRuns,
             @Value("${app.market-data.cvm.metadata-url:" + DEFAULT_METADATA_URL + "}") String metadataUrl) {
         var factory = new SimpleClientHttpRequestFactory();
@@ -53,6 +55,7 @@ public class CvmMarketDataAdapter {
         this.client = RestClient.builder().requestFactory(factory).build();
         this.parser = parser;
         this.catalog = catalog;
+        this.identityResolver = identityResolver;
         this.prices = prices;
         this.indicators = indicators;
         this.importRuns = importRuns;
@@ -76,21 +79,17 @@ public class CvmMarketDataAdapter {
                     long processedInResource = 0;
                     for (CvmDailyFundQuote quote : quotes) {
                         try {
-                            String externalId = quote.externalIdentifier();
-                            String instrumentType = quote.classLevel()
-                                    || (quote.subclassId() != null && !quote.subclassId().isBlank())
-                                    ? "FUND_CLASS" : "FUND";
-                            String canonicalKey = "BR:CVM:" + instrumentType + ":" + externalId;
+                            CvmDailyQuoteIdentityResolver.RegisteredIdentity identity =
+                                    identityResolver.resolve(quote);
+                            String externalId = identity.entityId();
                             var instrument = catalog.resolveInstrument(
-                                    canonicalKey, instrumentType,
-                                    "CVM " + instrumentType + " " + externalId,
-                                    "BRL", null, PROVIDER,
-                                    instrumentType.equals("FUND_CLASS") ? "CNPJ_FUND_CLASS" : "CNPJ_FUND",
-                                    externalId, null, null);
-                            String sourceKey = externalId + "|" + quote.referenceDate() + "|VL_QUOTA";
+                                    identity.canonicalKey(), identity.instrumentType(), identity.name(),
+                                    "BRL", null, PROVIDER, identity.identifierType(), externalId, null, null);
+                            String sourceKey = identity.identifierType() + ":" + externalId
+                                    + "|" + quote.referenceDate() + "|VL_QUOTA";
                             var outcome = prices.importPrice(
                                     instrument.getId(), PROVIDER, sourceKey,
-                                    externalId + "|" + quote.referenceDate(),
+                                    identity.entityType() + "|" + externalId + "|" + quote.referenceDate(),
                                     quote.nav(), "BRL", "NAV",
                                     "CVM Informe Diário VL_QUOTA",
                                     quote.referenceDate().atStartOfDay().toInstant(ZoneOffset.UTC),
@@ -103,8 +102,8 @@ public class CvmMarketDataAdapter {
                             if (quote.netAssets() != null && quote.netAssets().signum() > 0) {
                                 var netAssetsOutcome = indicators.importObservation(
                                         PROVIDER,
-                                        "BR:CVM:FUND_NET_ASSETS:" + externalId,
-                                        "Patrimônio líquido - CVM " + externalId,
+                                        "BR:CVM:FUND_NET_ASSETS:" + identity.entityType() + ":" + externalId,
+                                        "Patrimônio líquido - CVM " + identity.entityType() + " " + externalId,
                                         "BRL", "DAILY", externalId,
                                         quote.referenceDate(), quote.netAssets(),
                                         "CVM Informe Diário VL_PATRIM_LIQ",
@@ -115,8 +114,8 @@ public class CvmMarketDataAdapter {
                             }
                         } catch (RuntimeException exception) {
                             failed++;
-                            log.warn("CVM fund record import failed: cnpj={}, subclass={}, date={}",
-                                    quote.cnpj(), quote.subclassId(), quote.referenceDate(), exception);
+                            log.warn("CVM fund record import failed: entityType={}, cnpj={}, subclass={}, date={}",
+                                    quote.entityType(), quote.cnpj(), quote.subclassId(), quote.referenceDate(), exception);
                         }
                         processedInResource++;
                         if (processedInResource % 500 == 0) {
