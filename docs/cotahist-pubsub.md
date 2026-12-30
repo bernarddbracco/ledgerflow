@@ -23,6 +23,7 @@ The Pub/Sub message contains only the run ID and Cloud Storage object metadata. 
 - The source-record unique key in `market_prices` makes replay of a partially processed file idempotent.
 - Exhausted Pub/Sub deliveries go to a dead-letter topic/subscription. Its authenticated push endpoint marks the run `FAILED`.
 - The existing multipart endpoints remain available for compatibility and local/manual fallback. The frontend uses the signed-upload flow when async imports are enabled.
+- Upload sessions still in `UPLOADING` for more than 40 minutes are marked `FAILED` when import history is refreshed; this prevents abandoned sessions from polling forever.
 
 ## Required runtime configuration
 
@@ -171,7 +172,18 @@ The Market Data service already exports HTTP/JVM/JDBC metrics and OpenTelemetry 
 - `ledgerflow.cotahist.record.persistence`: per-record instrument resolution and database persistence duration.
 - `ledgerflow.cotahist.records`: inserted/updated/skipped/failed record counters.
 
-The difference between total processing time and accumulated per-record persistence time gives an approximation of parser/stream overhead. JDBC spans and database metrics help identify slow SQL, pool waits and Neon latency. Do not add `importRunId` as a metric label because it creates high-cardinality time series; use structured logs/traces for run-specific correlation.
+The difference between total processing time and accumulated per-record persistence time gives an approximation of parser/stream overhead. JDBC spans and database metrics help identify slow SQL, pool waits and Neon latency. Pub/Sub push subscriptions also expose delivery latency, oldest unacknowledged message age and undelivered-message count in Cloud Monitoring; these can be added to Grafana through a Cloud Monitoring data source/integration. Do not add `importRunId` as a metric label because it creates high-cardinality time series; use structured logs/traces for run-specific correlation.
+
+Prometheus-style queries (metric names as exported by Micrometer):
+
+```promql
+histogram_quantile(0.95, sum by (le) (rate(ledgerflow_cotahist_upload_duration_seconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le) (rate(ledgerflow_cotahist_import_processing_seconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le) (rate(ledgerflow_cotahist_record_persistence_seconds_bucket[5m])))
+sum by (outcome) (rate(ledgerflow_cotahist_records_total[5m]))
+```
+
+If total processing p95 is high but record-persistence p95 is low, investigate parser/stream and GCS download overhead. If record-persistence p95 is high, inspect JDBC spans, SQL plans, Neon latency and connection-pool saturation.
 
 ## Enablement and deployment sequence
 
