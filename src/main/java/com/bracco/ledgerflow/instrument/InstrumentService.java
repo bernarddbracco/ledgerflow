@@ -374,9 +374,11 @@ public class InstrumentService {
     private java.util.Optional<InvestmentInstrument> findIdentity(InstrumentIdentifier.Kind kind, String value) {
         var identifier = identifiers.findByKindAndNormalizedValue(kind, value);
         if (identifier.isPresent()) return repository.findById(identifier.get().getInstrumentId());
-        return kind == InstrumentIdentifier.Kind.CODE
-                ? repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME)
-                : repository.findByIsin(value);
+        return switch (kind) {
+            case CODE -> repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME);
+            case ISIN -> repository.findByIsin(value);
+            case SELIC_CODE -> java.util.Optional.empty();
+        };
     }
 
     private void checkIsinCompatible(InvestmentInstrument instrument, String isin) {
@@ -386,6 +388,15 @@ public class InstrumentService {
         if (known != null && !known.equalsIgnoreCase(isin)) {
             throw new InstrumentAlreadyExistsException(instrument.getCode());
         }
+    }
+
+    @Transactional
+    public void registerOfficialIdentifier(UUID instrumentId, InstrumentIdentifier.Kind kind, String value) {
+        if (kind == InstrumentIdentifier.Kind.CODE) {
+            throw new IllegalArgumentException("Use the instrument code field for CODE identifiers");
+        }
+        getById(instrumentId);
+        registerIdentifier(instrumentId, kind, value == null ? null : value.trim().toUpperCase(Locale.ROOT));
     }
 
     private void registerIdentifier(UUID id, InstrumentIdentifier.Kind kind, String value) {
