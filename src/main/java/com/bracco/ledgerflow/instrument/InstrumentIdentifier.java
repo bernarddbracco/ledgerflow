@@ -16,7 +16,7 @@ import java.util.UUID;
         name = "uk_instrument_identifier", columnNames = {"kind", "normalized_value"}))
 public class InstrumentIdentifier {
 
-    public enum Kind { CODE, ISIN, SELIC_CODE }
+    public enum Kind { CODE, ISIN, SELIC_CODE, MARKET_DATA }
 
     @Id
     private UUID id = UuidCreator.getTimeOrderedEpoch();
