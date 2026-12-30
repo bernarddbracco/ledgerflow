@@ -55,3 +55,14 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261230-007-cvm-fund-daily-history
+      author: ledgerflow
+      comment: Persist all CVM Informe Diário observations with class and subclass identifiers.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-007-cvm-fund-daily-history.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
