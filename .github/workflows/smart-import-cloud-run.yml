@@ -21,7 +21,7 @@ jobs:
       GCP_REGION: southamerica-east1
       GCP_ARTIFACT_REPOSITORY: ledgerflow
       GCP_SERVICE: ledgerflow-smart-import
-      GCP_RUNTIME_SERVICE_ACCOUNT: ledgerflow-smart-import-runtime@ledgerflow-platform.iam.gserviceaccount.com
+      GCP_RUNTIME_SERVICE_ACCOUNT: ledgerflow-smart-import-runtim@ledgerflow-platform.iam.gserviceaccount.com
     steps:
       - name: Validate deployment configuration
         env:
