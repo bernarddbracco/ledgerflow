@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { apiFetch } from '../api'
-import { useI18n } from '../i18n'
+import { getIntlLocale, useI18n } from '../i18n'
 
 type Portfolio = {
   id: string
@@ -89,7 +89,7 @@ const ACCEPTED_EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp,.csv,.xlsx'
 function formatDate(value: string | null) {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString()
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(getIntlLocale())
 }
 
 function Value({ value }: { value: string | null | undefined }) {
@@ -208,7 +208,9 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
         <form onSubmit={analyze} className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-800">{t('Financial document')}</label>
-            <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-7 text-center transition hover:border-violet-400 hover:bg-violet-50/40">
+            <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-7 text-center transition hover:border-violet-400 hover:bg-violet-50/40"
+              onDragOver={event => event.preventDefault()}
+              onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files?.[0] ?? null) }}>
               <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-violet-700 shadow-sm">
                 {selectedFile ? <FileSpreadsheet size={23} /> : <FileUp size={23} />}
               </span>
