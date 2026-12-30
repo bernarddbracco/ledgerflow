@@ -22,6 +22,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Authenticated Core-to-Market-Data proxy for demand-driven CVM fund discovery. */
 @RestController
@@ -120,6 +121,7 @@ public class CvmFundSearchProxyController {
 
 
     @PostMapping("/{instrumentId}/import-rules")
+    @Transactional
     public Map<String, Object> importFundRules(@org.springframework.web.bind.annotation.PathVariable UUID instrumentId) {
         if (!configured) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -181,6 +183,7 @@ public class CvmFundSearchProxyController {
                              evidence_text, extraction_method, confidence, review_status)
                             VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, 'CVM_LAMINA',
                                     ?, ?, ?, ?, 'PDF_TEXT', ?, 'PENDING_REVIEW')
+                            ON CONFLICT DO NOTHING
                             """, UUID.randomUUID(), instrumentId, ruleCode, numeric, valueText,
                             Objects.toString(rule.get("unit"), "TEXT"),
                             List.of("applicationSettlement", "redemptionQuotation", "redemptionSettlement").contains(ruleCode),
