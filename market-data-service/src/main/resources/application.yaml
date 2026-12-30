@@ -125,3 +125,11 @@ app:
       file-enabled: ${MARKET_DATA_B3_COTAHIST_FILE_ENABLED:false}
       file-path: ${MARKET_DATA_B3_COTAHIST_FILE_PATH:}
       cron: ${MARKET_DATA_B3_COTAHIST_CRON:0 30 19 * * MON-FRI}
+    cotahist:
+      async-enabled: ${MARKET_DATA_COTAHIST_ASYNC_ENABLED:false}
+      worker-enabled: ${MARKET_DATA_COTAHIST_WORKER_ENABLED:false}
+      project-id: ${GCP_PROJECT_ID:ledgerflow-platform}
+      bucket: ${MARKET_DATA_COTAHIST_BUCKET:}
+      topic-id: ${MARKET_DATA_COTAHIST_TOPIC:}
+      max-file-bytes: ${MARKET_DATA_COTAHIST_MAX_FILE_BYTES:209715200}
+      upload-url-ttl-minutes: ${MARKET_DATA_COTAHIST_UPLOAD_URL_TTL_MINUTES:30}
