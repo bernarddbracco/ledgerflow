@@ -437,7 +437,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
                 <p className="mt-1">{t("Use the intuitive family code below. Keep the maturity date in its own field; do not put the SELIC identifier in the asset code.")}</p>
                 <table className="mt-2 w-full text-left"><tbody>
                   <tr><td className="py-1 pr-3 font-semibold">LFT</td><td>{t("Tesouro Selic")}</td></tr>
-                  <tr><td className="py-1 pr-3 font-semibold">NTN-B Principal</td><td>{t("Tesouro IPCA+ without semiannual coupons")}</td></tr>
+                  <tr><td className="py-1 pr-3 font-semibold">NTN-B-PRINCIPAL</td><td>{t("Tesouro IPCA+ without semiannual coupons")}</td></tr>
                   <tr><td className="py-1 pr-3 font-semibold">NTN-B</td><td>{t("Tesouro IPCA+ with semiannual coupons")}</td></tr>
                   <tr><td className="py-1 pr-3 font-semibold">LTN</td><td>{t("Tesouro Prefixado")}</td></tr>
                   <tr><td className="py-1 pr-3 font-semibold">NTN-F</td><td>{t("Tesouro Prefixado with semiannual coupons")}</td></tr>
