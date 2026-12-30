@@ -97,6 +97,33 @@ public class UnmatchedMarketPriceEventService {
                         rs.getTimestamp("last_seen_at").toInstant()));
     }
 
+    @Transactional(readOnly = true)
+    public java.util.List<UUID> findWaitingEventIdsForIdentifiers(java.util.Collection<String> identifiers) {
+        var normalized = identifiers == null ? java.util.List.<String>of() : identifiers.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(value -> value.trim().toUpperCase(java.util.Locale.ROOT))
+                .distinct()
+                .toList();
+        if (normalized.isEmpty()) return java.util.List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(normalized.size(), "?"));
+        return jdbc.query(
+                "SELECT event_id FROM public.unmatched_market_price_events "
+                        + "WHERE status = 'WAITING_FOR_INSTRUMENT' "
+                        + "AND upper(provider_identifier) IN (" + placeholders + ") "
+                        + "ORDER BY first_seen_at",
+                (rs, rowNum) -> rs.getObject("event_id", UUID.class),
+                normalized.toArray());
+    }
+
+    @Transactional
+    public void markNeedsReview(UUID eventId, String reasonCode) {
+        jdbc.update("""
+                UPDATE public.unmatched_market_price_events
+                SET status = 'NEEDS_REVIEW', reason_code = ?, last_seen_at = CURRENT_TIMESTAMP
+                WHERE event_id = ? AND status = 'WAITING_FOR_INSTRUMENT'
+                """, reasonCode, eventId);
+    }
+
     @Transactional
     public void replay(UUID eventId) {
         replay(eventId, false);
