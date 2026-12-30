@@ -236,6 +236,8 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
         throw new Error(message)
       }
       setExtraction(await response.json() as ExtractionResult)
+      const historyResponse = await apiFetch(`${apiBaseUrl}/api/smart-import/jobs?portfolioId=${encodeURIComponent(portfolioId)}`)
+      if (historyResponse.ok) setRecentJobs(await historyResponse.json() as ImportJobSummary[])
     } catch (analyzeError) {
       setError(analyzeError instanceof Error ? t(analyzeError.message) : t('Unable to analyze document.'))
     } finally {
