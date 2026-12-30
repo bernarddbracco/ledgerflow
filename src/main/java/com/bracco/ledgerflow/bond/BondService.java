@@ -98,7 +98,9 @@ public class BondService {
 
         List<BondCouponInput> coupons = request.coupons();
         if (coupons == null || coupons.isEmpty()) {
-            coupons = generateDefaultSchedule(request);
+            coupons = request.issueDate() != null && request.accrualStartDate() != null
+                    && request.couponPaymentsPerYear() != null
+                    ? generateDefaultSchedule(request) : List.of();
         }
         coupons = normalizeSchedule(coupons, request.maturityDate(), request.amortizationBasis());
         validateSchedule(coupons, request.accrualStartDate() != null
@@ -163,7 +165,11 @@ public class BondService {
                 BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), updatedCode, maturityDate);
         if (current.coupons().isEmpty()) {
             List<BondCouponInput> coupons = request.coupons();
-            if (coupons == null || coupons.isEmpty()) coupons = generateDefaultSchedule(request);
+            if (coupons == null || coupons.isEmpty()) {
+                coupons = request.issueDate() != null && request.accrualStartDate() != null
+                        && request.couponPaymentsPerYear() != null
+                        ? generateDefaultSchedule(request) : List.of();
+            }
             coupons = normalizeSchedule(coupons, maturityDate, request.amortizationBasis());
             validateSchedule(coupons, request.accrualStartDate() != null
                     ? request.accrualStartDate() : request.issueDate(), maturityDate, request.amortizationBasis());
