@@ -1,0 +1,111 @@
+package com.bracco.ledgerflow.outbox;
+
+import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
+import com.bracco.ledgerflow.instrument.UnmappedMarketDataInstrumentException;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Durable quarantine for valid provider price events that cannot yet be mapped to a Core instrument.
+ * Events are acknowledged after persistence and are replayed only on explicit request.
+ */
+@Service
+public class UnmatchedMarketPriceEventService {
+    private final JdbcTemplate jdbc;
+    private final JsonMapper jsonMapper;
+    private final ProcessedDomainEventService processedEventService;
+    private final MarketPriceProjectionService marketPriceProjectionService;
+
+    public UnmatchedMarketPriceEventService(
+            JdbcTemplate jdbc,
+            JsonMapper jsonMapper,
+            ProcessedDomainEventService processedEventService,
+            MarketPriceProjectionService marketPriceProjectionService) {
+        this.jdbc = jdbc;
+        this.jsonMapper = jsonMapper;
+        this.processedEventService = processedEventService;
+        this.marketPriceProjectionService = marketPriceProjectionService;
+    }
+
+    @Transactional
+    public void record(
+            UUID eventId,
+            String eventType,
+            String aggregateId,
+            String payload,
+            UnmappedMarketDataInstrumentException reason) {
+        if (eventId == null || eventType == null || aggregateId == null || payload == null || reason == null) {
+            throw new IllegalArgumentException("A complete unmatched market-price event is required");
+        }
+        String status = "IDENTIFIER_MISMATCH".equals(reason.getReasonCode())
+                ? "NEEDS_REVIEW" : "WAITING_FOR_INSTRUMENT";
+        jdbc.update("""
+                INSERT INTO public.unmatched_market_price_events
+                    (event_id, event_type, aggregate_id, provider_code, provider_identifier,
+                     canonical_key, reason_code, payload, status, delivery_count, first_seen_at, last_seen_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                ON CONFLICT (event_id) DO UPDATE
+                SET delivery_count = unmatched_market_price_events.delivery_count + 1,
+                    last_seen_at = EXCLUDED.last_seen_at,
+                    status = CASE
+                        WHEN unmatched_market_price_events.status = 'REPLAYED'
+                        THEN unmatched_market_price_events.status
+                        ELSE EXCLUDED.status
+                    END
+                """,
+                eventId, eventType, aggregateId, reason.getProviderCode(), reason.getProviderIdentifier(),
+                blankToNull(reason.getCanonicalKey()), reason.getReasonCode(), payload, status,
+                Instant.now(), Instant.now());
+    }
+
+    /**
+     * Replays one quarantined event after its provider identifier has been mapped to a Core instrument.
+     * If mapping is still missing, the transaction rolls back and the event remains quarantined.
+     */
+    @Transactional
+    public void replay(UUID eventId) {
+        var rows = jdbc.query("""
+                SELECT event_type, aggregate_id, payload, status
+                FROM public.unmatched_market_price_events
+                WHERE event_id = ?
+                FOR UPDATE
+                """,
+                (rs, rowNum) -> new ReplayRow(
+                        rs.getString("event_type"),
+                        rs.getString("aggregate_id"),
+                        rs.getString("payload"),
+                        rs.getString("status")),
+                eventId);
+        if (rows.isEmpty()) {
+            throw new IllegalArgumentException("Unmatched market-price event was not found");
+        }
+        ReplayRow row = rows.getFirst();
+        if ("REPLAYED".equals(row.status())) return;
+        try {
+            JsonNode event = jsonMapper.readTree(row.payload());
+            processedEventService.processIfNew(
+                    eventId, row.eventType(), row.aggregateId(), row.payload(),
+                    () -> marketPriceProjectionService.applyMarketPriceUpdated(event));
+        } catch (UnmappedMarketDataInstrumentException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw exception;
+        }
+        jdbc.update("""
+                UPDATE public.unmatched_market_price_events
+                SET status = 'REPLAYED', replayed_at = CURRENT_TIMESTAMP, last_seen_at = CURRENT_TIMESTAMP
+                WHERE event_id = ?
+                """, eventId);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private record ReplayRow(String eventType, String aggregateId, String payload, String status) { }
+}
