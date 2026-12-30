@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface MarketDataImportRunRepository extends JpaRepository<MarketDataImportRun, UUID> {
     org.springframework.data.domain.Page<MarketDataImportRun> findAllByOrderByStartedAtDesc(Pageable pageable);
 
+    java.util.List<MarketDataImportRun> findAllByStatusAndStartedAtBefore(String status, Instant cutoff);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             update MarketDataImportRun run
