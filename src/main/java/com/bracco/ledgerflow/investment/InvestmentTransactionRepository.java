@@ -69,6 +69,14 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
             InvestmentTransactionStatus status,
             Instant createdAt);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
+    List<InvestmentTransaction> findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionStatus status,
+            java.time.LocalDate tradeDate);
+
 
     @EntityGraph(attributePaths = {"portfolio", "instrument", "settlementAccount", "settlementAccount.institution"})
     Page<InvestmentTransaction> findAllByOwnerIdOrderByTradeDateDescCreatedAtDesc(
