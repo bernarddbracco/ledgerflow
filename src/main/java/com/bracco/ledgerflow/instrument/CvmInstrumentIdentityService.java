@@ -47,12 +47,18 @@ public class CvmInstrumentIdentityService {
                 fundId = id;
             }
             case "CLASS" -> {
+                if (parentId == null || parentId.isBlank()) {
+                    throw new IllegalArgumentException("CVM class must reference its official fund registration ID");
+                }
                 kind = InstrumentIdentifier.Kind.CVM_CLASS_REGISTRATION;
                 codePrefix = "CVM-C-";
                 classId = id;
                 fundId = parentId;
             }
             case "SUBCLASS" -> {
+                if (parentId == null || parentId.isBlank() || parentFundId == null || parentFundId.isBlank()) {
+                    throw new IllegalArgumentException("CVM subclass must reference its official class and fund registration IDs");
+                }
                 kind = InstrumentIdentifier.Kind.CVM_SUBCLASS;
                 codePrefix = "CVM-S-";
                 subclassId = id;
