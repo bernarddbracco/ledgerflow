@@ -92,8 +92,8 @@ public class B3CotahistMarketDataAdapter {
                     firstFailure[0] = "Falha ao importar o registro " + quote.ticker()
                             + " em " + quote.referenceDate() + " — " + detail;
                 }
-                log.warn("B3 COTAHIST record import failed: ticker={}, date={}",
-                        quote.ticker(), quote.referenceDate(), exception);
+                log.warn("B3 COTAHIST record import failed: runId={}, ticker={}, date={}",
+                        runId, quote.ticker(), quote.referenceDate(), exception);
             } finally {
                 counters[4]++;
                 if (counters[4] % 2000 == 0) {
@@ -115,7 +115,8 @@ public class B3CotahistMarketDataAdapter {
                     runId, fileName, received, counters[0], counters[1], counters[2], counters[3]);
             return new B3CotahistImportResult(runId, received, counters[0], counters[1], counters[2], counters[3]);
         } catch (Exception exception) {
-            importRuns.fail(runId, exception.getMessage());
+            log.error("B3 COTAHIST file processing failed: runId={}, file={}", runId, fileName, exception);
+            importRuns.fail(runId, exception.getClass().getSimpleName() + ": " + exception.getMessage());
             throw new IllegalStateException("Unable to import authorized B3 COTAHIST file", exception);
         }
     }
