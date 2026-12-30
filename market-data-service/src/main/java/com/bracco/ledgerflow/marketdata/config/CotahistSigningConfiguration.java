@@ -14,7 +14,7 @@ import java.io.IOException;
 @ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' != 'true'")
 public class CotahistSigningConfiguration {
 
-    @Bean(destroyMethod = "close")
+    @Bean(destroyMethod = "shutdown")
     IamCredentialsClient cotahistIamCredentialsClient() throws IOException {
         return IamCredentialsClient.create();
     }
