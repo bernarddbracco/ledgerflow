@@ -204,6 +204,29 @@ class MarketDataPersistenceIntegrationTest {
     }
 
     @Test
+    void expiresAbandonedCOTAHISTUploadSessionsAndRecordsFailureEvent() {
+        UUID runId = UUID.randomUUID();
+        importRuns.startUpload(runId, "ledgerflow-cotahist-imports",
+                "cotahist/" + runId + "/COTAHIST_A2026.ZIP",
+                "COTAHIST_A2026.ZIP", "application/zip", 109_000_000L, "integration-test");
+        jdbc.update("update market_data_import_runs set started_at = ? where id = ?",
+                Instant.now().minusSeconds(7_200), runId);
+
+        importRuns.expireStaleUploads(java.time.Duration.ofMinutes(40));
+
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject(
+                "select error_summary from market_data_import_runs where id = ?", String.class, runId))
+                .contains("expired");
+        assertThat(jdbc.queryForObject(
+                "select event_type from market_data_outbox_events where aggregate_id = ?",
+                String.class, runId.toString()))
+                .isEqualTo("market.data.import.failed");
+    }
+
+    @Test
     void importsEconomicIndicatorObservationsIdempotentlyAndCorrectsRetroactiveValues() {
         var first = indicatorImports.importObservation(
                 "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
