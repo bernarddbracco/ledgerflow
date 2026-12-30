@@ -31,10 +31,14 @@ class CvmLiveIntegrationTest {
     private CvmMarketDataAdapter adapter;
 
     @Autowired
+    private CvmFundCatalogImportService catalogue;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Test
     void downloadsOfficialCvmZipAndPersistsLatestDailyNavAndNetAssets() {
+        catalogue.importComplete("github-actions-live-smoke");
         var result = adapter.importLatest("github-actions-live-smoke");
 
         assertThat(result.recordsReceived()).isPositive();
@@ -46,6 +50,6 @@ class CvmLiveIntegrationTest {
                 .isPositive();
         assertThat(jdbc.queryForObject(
                 "select count(*) from market_data_import_runs where provider_code = 'CVM'", Long.class))
-                .isEqualTo(1L);
+                .isEqualTo(2L);
     }
 }
