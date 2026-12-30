@@ -1,6 +1,6 @@
 package com.bracco.ledgerflow.marketdata.provider.b3;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.google.cloud.pubsub.v1.Publisher;
 import com.google.protobuf.ByteString;
 import com.google.pubsub.v1.PubsubMessage;
@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit;
 public class CotahistPubSubPublisher {
 
     private final Publisher publisher;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public CotahistPubSubPublisher(Publisher publisher, ObjectMapper objectMapper) {
+    public CotahistPubSubPublisher(Publisher publisher, JsonMapper objectMapper) {
         this.publisher = publisher;
         this.objectMapper = objectMapper;
     }
