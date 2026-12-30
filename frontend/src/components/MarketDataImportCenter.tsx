@@ -28,7 +28,7 @@ type ImportRun = {
   errorSummary: string | null
 }
 
-type ProviderKey = 'tesouro-direto' | 'cvm' | 'bcb-sgs' | 'bcb-sgs-history' | 'bls-cpi' | 'b3-cotahist'
+type ProviderKey = 'tesouro-direto' | 'cvm' | 'cvm-catalog' | 'bcb-sgs' | 'bcb-sgs-history' | 'bls-cpi' | 'b3-cotahist'
 
 const providers: {
   key: ProviderKey
@@ -44,9 +44,15 @@ const providers: {
   },
   {
     key: 'cvm',
-    title: 'CVM',
+    title: 'CVM daily NAV',
     description: 'Import daily investment-fund data from CVM public datasets.',
     label: 'Import latest data',
+  },
+  {
+    key: 'cvm-catalog',
+    title: 'CVM fund catalogue',
+    description: 'Import the complete official fi-cad catalogue of funds, classes and subclasses, including inactive registrations.',
+    label: 'Import complete catalogue',
   },
   {
     key: 'bcb-sgs',
@@ -122,10 +128,10 @@ export default function MarketDataImportCenter() {
   const hasRunningRuns = runs.some(run => run.status === 'RUNNING')
 
   useEffect(() => {
-    if (!hasRunningRuns) return
+    if (!hasRunningRuns && activeImport === null) return
     const interval = window.setInterval(() => void loadRuns(true), 3000)
     return () => window.clearInterval(interval)
-  }, [hasRunningRuns, loadRuns])
+  }, [hasRunningRuns, activeImport, loadRuns])
 
   const runImport = async (provider: ProviderKey) => {
     if (provider === 'b3-cotahist' && !selectedFile) {
@@ -176,6 +182,7 @@ export default function MarketDataImportCenter() {
   const providerCodes: Record<ProviderKey, string> = {
     'tesouro-direto': 'TESOURO_DIRETO',
     cvm: 'CVM',
+    'cvm-catalog': 'CVM',
     'bcb-sgs': 'BCB_SGS',
     'bcb-sgs-history': 'BCB_SGS',
     'bls-cpi': 'BLS_CPI',
@@ -348,6 +355,9 @@ export default function MarketDataImportCenter() {
                           : run.status === 'RUNNING' ? 'bg-amber-50 text-amber-700'
                             : 'bg-red-50 text-red-700'
                       }`}>{statusLabel(run.status, t)}</span>
+                      <p className="mt-2 text-xs font-semibold text-slate-700" aria-live="polite">
+                        {new Intl.NumberFormat(getIntlLocale()).format(run.recordsInserted + run.recordsUpdated)} {t('Lines registered')}
+                      </p>
                     </td>
                     <td className="px-5 py-4 text-right tabular-nums">{run.recordsReceived}</td>
                     <td className="px-5 py-4 text-right tabular-nums">{run.recordsInserted}</td>

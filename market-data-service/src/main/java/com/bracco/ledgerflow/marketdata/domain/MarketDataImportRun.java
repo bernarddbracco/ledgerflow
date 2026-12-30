@@ -33,6 +33,9 @@ public class MarketDataImportRun {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    @Column(name = "last_heartbeat_at", nullable = false)
+    private Instant lastHeartbeatAt;
+
     @Column(name = "records_received", nullable = false)
     private long recordsReceived;
 
@@ -72,6 +75,7 @@ public class MarketDataImportRun {
     @PrePersist
     void onCreate() {
         if (startedAt == null) startedAt = Instant.now();
+        if (lastHeartbeatAt == null) lastHeartbeatAt = startedAt;
     }
 
     public void complete(long received, long inserted, long updated, long skipped, long failed) {
@@ -99,6 +103,7 @@ public class MarketDataImportRun {
         this.recordsUpdated = updated;
         this.recordsSkipped = skipped;
         this.recordsFailed = failed;
+        this.lastHeartbeatAt = Instant.now();
     }
 
     public void fail(String summary) {
@@ -115,6 +120,7 @@ public class MarketDataImportRun {
     public String getStatus() { return status; }
     public Instant getStartedAt() { return startedAt; }
     public Instant getFinishedAt() { return finishedAt; }
+    public Instant getLastHeartbeatAt() { return lastHeartbeatAt; }
     public long getRecordsReceived() { return recordsReceived; }
     public long getRecordsInserted() { return recordsInserted; }
     public long getRecordsUpdated() { return recordsUpdated; }

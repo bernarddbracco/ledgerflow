@@ -59,10 +59,15 @@ public class CvmFundCatalogImportService {
                 throw new IllegalStateException("CVM fund catalogue ZIP is empty");
             }
             var catalog = parser.parse(archive);
-            int funds = importFunds(catalog.funds(), resource);
-            int classes = importClasses(catalog.classes(), resource);
-            int subclasses = importSubclasses(catalog.subclasses(), resource);
             long total = (long) catalog.funds().size() + catalog.classes().size() + catalog.subclasses().size();
+            importRuns.progress(runId, total, 0, 0, 0, 0);
+            int funds = importFunds(catalog.funds(), resource);
+            importRuns.progress(runId, total, funds, 0, 0, 0);
+            int classes = importClasses(catalog.classes(), resource);
+            importRuns.progress(runId, total, (long) funds + classes, 0, 0, 0);
+            int subclasses = importSubclasses(catalog.subclasses(), resource);
+            importRuns.progress(runId, total, total, 0, 0, 0);
+            jdbc.execute("SELECT refresh_cvm_fund_operational_rules()");
             importRuns.complete(runId, total, total, 0, 0, 0);
             log.info("CVM full catalogue imported: funds={}, classes={}, subclasses={}", funds, classes, subclasses);
             return new CatalogImportResult(runId, funds, classes, subclasses);

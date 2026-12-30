@@ -114,6 +114,7 @@ public class MarketDataImportProxyController {
         String path = switch (provider) {
             case "tesouro-direto" -> "/api/imports/tesouro-direto";
             case "cvm" -> "/api/imports/cvm";
+            case "cvm-catalog" -> "/api/imports/cvm/catalog";
             case "bcb-sgs" -> "/api/imports/bcb-sgs?lookbackDays=" + Math.max(1, Math.min(lookbackDays, 3650));
             case "bcb-sgs-history" -> "/api/imports/bcb-sgs/history";
             case "bls-cpi" -> "/api/imports/bls-cpi";

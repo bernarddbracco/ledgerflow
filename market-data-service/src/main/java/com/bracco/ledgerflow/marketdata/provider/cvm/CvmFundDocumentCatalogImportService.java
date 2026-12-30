@@ -89,6 +89,9 @@ public class CvmFundDocumentCatalogImportService {
                             title.length() > 500 ? title.substring(0, 500) : title,
                             url, format, resource.toString());
                     stored++;
+                    if (received % 50 == 0) {
+                        importRuns.progress(runId, received, stored, 0, 0, failed);
+                    }
                 }
             } catch (RuntimeException exception) {
                 failed++;

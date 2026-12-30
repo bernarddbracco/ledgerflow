@@ -95,6 +95,9 @@ public class CvmFundDocumentExtractionService {
                             failed++;
                             log.warn("Unable to extract CVM Lâmina PDF {} from {}", entry.getName(), archive.url(), exception);
                         }
+                        if (pdfs % 25 == 0) {
+                            importRuns.progress(runId, pdfs, extracted, rules, 0, failed);
+                        }
                     }
                 } catch (IOException exception) {
                     failed++;
@@ -102,6 +105,7 @@ public class CvmFundDocumentExtractionService {
                 }
                 importRuns.progress(runId, pdfs, extracted, rules, 0, failed);
             }
+            jdbc.execute("SELECT refresh_cvm_fund_operational_rules()");
             importRuns.complete(runId, pdfs, extracted, rules, 0, failed);
             return new ExtractionResult(runId, archives.size(), pdfs, extracted, rules, failed);
         } catch (RuntimeException exception) {
