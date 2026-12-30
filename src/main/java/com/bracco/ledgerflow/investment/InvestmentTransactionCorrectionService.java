@@ -62,6 +62,13 @@ public class InvestmentTransactionCorrectionService {
     @Transactional
     public CorrectInvestmentTransactionResponse correct(
             UUID transactionId, UUID ownerId, CorrectInvestmentTransactionRequest request) {
+        return correct(transactionId, ownerId, request, false, null);
+    }
+
+    @Transactional
+    public CorrectInvestmentTransactionResponse correct(
+            UUID transactionId, UUID ownerId, CorrectInvestmentTransactionRequest request,
+            boolean cancelLaterTransactions, String cascadeCancellationReason) {
         if (transactionId == null || ownerId == null || request == null) {
             throw new IllegalArgumentException("Transaction, owner and correction request are required");
         }
@@ -83,6 +90,9 @@ public class InvestmentTransactionCorrectionService {
             throw new InvestmentTransactionRevisionConflictException(
                     request.expectedRevision(), transaction.getRevision());
         }
+        cancelLaterTransactions(ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                request.tradeDate(), transactionId, cancelLaterTransactions, cascadeCancellationReason,
+                "correction");
         if (request.settlementDate().isBefore(request.tradeDate())) {
             throw new IllegalArgumentException("Settlement date cannot precede trade date");
         }
@@ -177,6 +187,13 @@ public class InvestmentTransactionCorrectionService {
     @Transactional
     public CancelInvestmentTransactionResponse cancel(
             UUID transactionId, UUID ownerId, CancelInvestmentTransactionRequest request) {
+        return cancel(transactionId, ownerId, request, false, null);
+    }
+
+    @Transactional
+    public CancelInvestmentTransactionResponse cancel(
+            UUID transactionId, UUID ownerId, CancelInvestmentTransactionRequest request,
+            boolean cancelLaterTransactions, String cascadeCancellationReason) {
         if (transactionId == null || ownerId == null || request == null) {
             throw new IllegalArgumentException("Transaction, owner and cancellation request are required");
         }
@@ -198,6 +215,9 @@ public class InvestmentTransactionCorrectionService {
             throw new InvestmentTransactionRevisionConflictException(
                     request.expectedRevision(), transaction.getRevision());
         }
+        cancelLaterTransactions(ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                transaction.getTradeDate(), transactionId, cancelLaterTransactions, cascadeCancellationReason,
+                "cancellation");
 
         String beforeValues = withStatus(valuesJson(transaction.getSide(), transaction.getQuantity(),
                 transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
@@ -240,6 +260,47 @@ public class InvestmentTransactionCorrectionService {
                 reprocessing.status(),
                 reprocessing.reprocessedFrom(),
                 reprocessing.report());
+    }
+
+    @Transactional
+    public void cancelLaterTransactionsForNewOperation(
+            UUID ownerId, UUID portfolioId, UUID instrumentId, java.time.LocalDate tradeDate,
+            boolean confirmed, String reason) {
+        cancelLaterTransactions(ownerId, portfolioId, instrumentId, tradeDate, null,
+                confirmed, reason, "new retroactive operation");
+    }
+
+    private void cancelLaterTransactions(
+            UUID ownerId, UUID portfolioId, UUID instrumentId, java.time.LocalDate tradeDate,
+            UUID excludedTransactionId, boolean confirmed, String reason, String operation) {
+        List<InvestmentTransaction> later = transactionRepository
+                .findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
+                        portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, tradeDate)
+                .stream()
+                .filter(item -> !item.getId().equals(excludedTransactionId))
+                .toList();
+        if (later.isEmpty()) {
+            return;
+        }
+        if (!confirmed) {
+            throw new DependentInvestmentTransactionsException(later.stream()
+                    .map(com.bracco.ledgerflow.investment.dto.DependentInvestmentTransactionResponse::from)
+                    .toList());
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reason is required to cancel later investment operations");
+        }
+        String cancellationReason = ("Automatically cancelled to preserve the investment history after "
+                + operation + ". " + reason.trim());
+        if (cancellationReason.length() > 500) {
+            cancellationReason = cancellationReason.substring(0, 500);
+        }
+        java.util.ArrayList<InvestmentTransaction> reverseChronological = new java.util.ArrayList<>(later);
+        java.util.Collections.reverse(reverseChronological);
+        for (InvestmentTransaction dependent : reverseChronological) {
+            cancel(dependent.getId(), ownerId,
+                    new CancelInvestmentTransactionRequest(dependent.getRevision(), cancellationReason));
+        }
     }
 
     private String withStatus(String values, InvestmentTransactionStatus status) {
