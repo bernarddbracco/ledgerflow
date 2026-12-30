@@ -191,19 +191,46 @@ public class InvestmentPositionProjectionService {
                 .findByPortfolioIdAndInstrumentIdForUpdate(portfolioId, instrumentId)
                 .orElseGet(() -> new PortfolioPosition(portfolio, instrument, instrument.getCurrency()));
 
+        Integer targetAuditCount = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM investment_transaction_audit_logs
+                WHERE investment_transaction_id = ?
+                  AND revision = ?
+                """, Integer.class, correctedTransactionId, transactionRevision);
+        if (targetAuditCount == null || targetAuditCount != 1) {
+            throw new IllegalStateException(
+                    "The previous transaction values required for safe P&L reconstruction were not found");
+        }
+
+        // The target transaction has already been corrected or cancelled by the time
+        // this rebuild runs. Its current values must not be combined with its old FIFO
+        // allocations when calculating the P&L that is already included in the position.
+        // The audit row for this revision contains the exact pre-change values.
         BigDecimal oldPostBaselineRealizedPnl = jdbcTemplate.queryForObject("""
                 SELECT COALESCE(SUM(
                     CASE
-                        WHEN tx.side = 'SELL' THEN
-                            ROUND(tx.net_amount * COALESCE(alloc.long_quantity, 0) / tx.quantity, 8)
-                            - COALESCE(alloc.long_cost, 0)
-                        WHEN tx.side = 'BUY' THEN
+                        WHEN COALESCE(target_audit.before_values ->> 'side', tx.side) = 'SELL' THEN
+                            ROUND(
+                                COALESCE((target_audit.before_values ->> 'netAmount')::numeric, tx.net_amount)
+                                * COALESCE(alloc.long_quantity, 0)
+                                / COALESCE((target_audit.before_values ->> 'quantity')::numeric, tx.quantity),
+                                8
+                            ) - COALESCE(alloc.long_cost, 0)
+                        WHEN COALESCE(target_audit.before_values ->> 'side', tx.side) = 'BUY' THEN
                             COALESCE(alloc.short_proceeds, 0)
-                            - ROUND(tx.net_amount * COALESCE(alloc.cover_quantity, 0) / tx.quantity, 8)
+                            - ROUND(
+                                COALESCE((target_audit.before_values ->> 'netAmount')::numeric, tx.net_amount)
+                                * COALESCE(alloc.cover_quantity, 0)
+                                / COALESCE((target_audit.before_values ->> 'quantity')::numeric, tx.quantity),
+                                8
+                            )
                         ELSE 0
                     END
                 ), 0)
                 FROM investment_transactions tx
+                LEFT JOIN investment_transaction_audit_logs target_audit
+                    ON target_audit.investment_transaction_id = tx.id
+                   AND target_audit.revision = ?
                 LEFT JOIN (
                     SELECT
                         allocation.investment_transaction_id,
@@ -220,7 +247,8 @@ public class InvestmentPositionProjectionService {
                   AND tx.instrument_id = ?
                   AND (tx.status = 'CONFIRMED' OR tx.id = ?)
                   AND tx.created_at > ?
-                """, BigDecimal.class, portfolioId, instrumentId, correctedTransactionId, baselineAt);
+                """, BigDecimal.class, transactionRevision, portfolioId, instrumentId,
+                correctedTransactionId, baselineAt);
         if (oldPostBaselineRealizedPnl == null) {
             oldPostBaselineRealizedPnl = BigDecimal.ZERO;
         }
