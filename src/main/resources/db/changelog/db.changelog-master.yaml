@@ -515,3 +515,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-045-treasury-direct-quote-snapshots
+      author: ledgerflow
+      comment: Persist all eight official daily Treasury Direct quote fields for each instrument and reference date.
+      changes:
+        - sqlFile:
+            path: sql/20261229-045-treasury-direct-quote-snapshots.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
