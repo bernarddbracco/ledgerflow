@@ -120,10 +120,10 @@ public class CvmFundRuleTextExtractor {
     private String sentenceWindow(String text, int start, int end) {
         int from = start;
         while (from > 0 && text.charAt(from - 1) != '.' && text.charAt(from - 1) != ';'
-                && text.charAt(from - 1) != '\\n') from--;
+                && text.charAt(from - 1) != '\n') from--;
         int to = end;
         while (to < text.length() && text.charAt(to) != '.' && text.charAt(to) != ';'
-                && text.charAt(to) != '\\n') to++;
+                && text.charAt(to) != '\n') to++;
         if (to < text.length()) to++;
         return text.substring(from, to).replaceAll("\\s+", " ").trim();
     }
