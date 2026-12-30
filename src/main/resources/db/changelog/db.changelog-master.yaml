@@ -537,3 +537,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261229-047-instrument-identifier-kinds
+      author: ledgerflow
+      comment: Extend instrument identifiers to support official SELIC codes and stable market-data provider identities.
+      changes:
+        - sqlFile:
+            path: sql/20261229-047-instrument-identifier-kinds.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
