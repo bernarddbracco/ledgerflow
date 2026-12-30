@@ -4,7 +4,7 @@ CREATE TABLE public.issuers (
     name VARCHAR(150) NOT NULL,
     normalized_name VARCHAR(150) NOT NULL,
     is_federal BOOLEAN NOT NULL DEFAULT FALSE,
-    country_code CHAR(2),
+    country_code VARCHAR(2),
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT uk_issuers_code UNIQUE (code),
