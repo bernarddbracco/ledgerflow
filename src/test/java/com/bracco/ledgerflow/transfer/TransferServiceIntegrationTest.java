@@ -268,6 +268,7 @@ class TransferServiceIntegrationTest {
         // Clear these dependent histories explicitly between isolated integration-test cases.
         jdbcTemplate.update("DELETE FROM public.investment_transaction_audit_logs");
         jdbcTemplate.update("DELETE FROM public.instrument_price_audit_logs");
+        jdbcTemplate.update("DELETE FROM public.investment_transaction_reprocessing_runs");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
         transferRepository.deleteAll();
