@@ -18,19 +18,19 @@ public interface InvestmentTransactionRepository extends JpaRepository<Investmen
 
     boolean existsByInstrumentId(UUID instrumentId);
     @Query("""
-            select count(distinct transaction.owner.id)
-            from InvestmentTransaction transaction
-            where transaction.instrument.id = :instrumentId
-              and transaction.owner.id <> :userId
+            select count(distinct tx.owner.id)
+            from InvestmentTransaction tx
+            where tx.instrument.id = :instrumentId
+              and tx.owner.id <> :userId
             """)
     long countDistinctOwnersOtherThanInstrument(
             @Param("instrumentId") UUID instrumentId, @Param("userId") UUID userId);
 
     @Query("""
-            select distinct transaction.instrument.id
-            from InvestmentTransaction transaction
-            where transaction.instrument.id in :instrumentIds
-              and transaction.owner.id <> :userId
+            select distinct tx.instrument.id
+            from InvestmentTransaction tx
+            where tx.instrument.id in :instrumentIds
+              and tx.owner.id <> :userId
             """)
     java.util.Set<UUID> findInstrumentIdsUsedByOtherOwners(
             @Param("instrumentIds") java.util.Collection<UUID> instrumentIds,
