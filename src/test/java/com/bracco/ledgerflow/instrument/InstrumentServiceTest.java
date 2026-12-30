@@ -44,6 +44,40 @@ class InstrumentServiceTest {
     private InstrumentService instrumentService;
 
     @Test
+    void shouldRejectCvmFundOnboardingWithoutAValidCnpj() {
+        assertThrows(IllegalArgumentException.class,
+                () -> instrumentService.registerCvmFund("123", "Example Fund"));
+        verify(repository, never()).findByCvmCnpj(any());
+    }
+
+    @Test
+    void shouldCreateCvmFundWithItsOfficialCnpj() {
+        when(repository.findByCvmCnpj("12345678000195")).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(InvestmentInstrument.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        InvestmentInstrument instrument = instrumentService.registerCvmFund(
+                "12.345.678/0001-95", "Example CVM Fund");
+
+        assertEquals("12345678000195", instrument.getCvmCnpj());
+        assertEquals("CVM-12345678000195", instrument.getCode());
+        assertEquals(AssetClass.INVESTMENT_FUND, instrument.getAssetClass());
+    }
+
+    @Test
+    void shouldReuseAnAlreadyOnboardedCvmFundByCnpj() {
+        InvestmentInstrument existing = new InvestmentInstrument(
+                "CVM-12345678000195", "cvm-12345678000195", "Example CVM Fund",
+                AssetClass.INVESTMENT_FUND, "BRL", null, "CVM", null, null);
+        existing.assignCvmCnpj("12345678000195");
+        when(repository.findByCvmCnpj("12345678000195")).thenReturn(Optional.of(existing));
+
+        assertSame(existing, instrumentService.registerCvmFund(
+                "12.345.678/0001-95", "Different submitted name"));
+        verify(repository, never()).saveAndFlush(any(InvestmentInstrument.class));
+    }
+
+    @Test
     void shouldCreateInstrumentWithBRLAndNormalizedCode() {
         when(repository.findByNormalizedCodeAndMaturityDate(
                 "tesouro.selic.2029", java.time.LocalDate.of(2029, 1, 1))).thenReturn(Optional.empty());
