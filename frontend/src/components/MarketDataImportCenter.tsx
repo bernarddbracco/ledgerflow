@@ -118,6 +118,14 @@ export default function MarketDataImportCenter() {
     void loadRuns()
   }, [loadRuns])
 
+  const hasRunningRuns = runs.some(run => run.status === 'RUNNING')
+
+  useEffect(() => {
+    if (!hasRunningRuns) return
+    const interval = window.setInterval(() => void loadRuns(true), 3000)
+    return () => window.clearInterval(interval)
+  }, [hasRunningRuns, loadRuns])
+
   const runImport = async (provider: ProviderKey) => {
     if (provider === 'b3-cotahist' && !selectedFile) {
       setError(t('Choose an authorized COTAHIST TXT or ZIP file first.'))
@@ -151,8 +159,18 @@ export default function MarketDataImportCenter() {
     }
   }
 
+  const providerCodes: Record<ProviderKey, string> = {
+    'tesouro-direto': 'TESOURO_DIRETO',
+    cvm: 'CVM',
+    'bcb-sgs': 'BCB_SGS',
+    'bcb-sgs-history': 'BCB_SGS',
+    'bls-cpi': 'BLS_CPI',
+    'b3-cotahist': 'B3_COTAHIST',
+  }
+
   const runCard = (provider: typeof providers[number]) => {
     const busy = activeImport === provider.key
+      || runs.some(run => run.providerCode === providerCodes[provider.key] && run.status === 'RUNNING')
     return (
       <article key={provider.key} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-start gap-3">
@@ -166,7 +184,7 @@ export default function MarketDataImportCenter() {
         </div>
         <button
           type="button"
-          disabled={activeImport !== null}
+          disabled={activeImport !== null || hasRunningRuns}
           onClick={() => void runImport(provider.key)}
           className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -240,7 +258,7 @@ export default function MarketDataImportCenter() {
           </label>
           <button
             type="button"
-            disabled={!selectedFile || activeImport !== null}
+            disabled={!selectedFile || activeImport !== null || hasRunningRuns}
             onClick={() => void runImport('b3-cotahist')}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -259,7 +277,7 @@ export default function MarketDataImportCenter() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
           <div>
             <h3 className="font-bold text-slate-900">{t('Import execution history')}</h3>
-            <p className="mt-1 text-sm text-slate-500">{t('Latest 25 import executions reported by Market Data.')}</p>
+            <p className="mt-1 text-sm text-slate-500">{t('Latest 25 import executions reported by Market Data. Running imports refresh automatically every 3 seconds.')}</p>
           </div>
           <button
             type="button"
