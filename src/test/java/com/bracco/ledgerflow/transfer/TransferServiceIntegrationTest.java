@@ -179,6 +179,22 @@ class TransferServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        // Some cached Spring test contexts reuse this isolated PostgreSQL container without
+        // re-running Liquibase. Keep the FIFO baseline marker available for projection tests.
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.databasechangelog (
+                    id varchar(255), dateexecuted timestamp, orderexecuted integer
+                )
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO public.databasechangelog (id, dateexecuted, orderexecuted)
+                SELECT '20261227-006-investment-lot-accounting',
+                       TIMESTAMP '2026-12-27 00:00:00', 6
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM public.databasechangelog
+                    WHERE id = '20261227-006-investment-lot-accounting'
+                )
+                """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
