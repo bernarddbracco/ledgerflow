@@ -633,7 +633,7 @@ export default function PortfolioWorkspace({
     if (transactionAssetGroup === 'FUNDS') {
       return ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
     }
-    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH'].includes(item.assetClass)
+    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH', 'COMMODITY'].includes(item.assetClass)
     return item.assetClass === transactionAssetGroup
   })
   const searchableTransactionInstruments = transactionInstruments.filter(item => {
