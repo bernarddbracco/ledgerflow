@@ -181,6 +181,7 @@ export default function MarketDataImportCenter() {
       } else {
         const response = await apiFetch(`/api/market-data/imports/${provider}`, {
           method: 'POST',
+          body: new FormData(),
         })
         const body = await response.json().catch(() => ({})) as { message?: string }
         if (!response.ok) throw new Error(body.message || t('The Market Data import failed.'))
