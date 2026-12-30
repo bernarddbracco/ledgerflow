@@ -35,3 +35,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261230-005-cotahist-pubsub
+      author: ledgerflow
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-005-cotahist-pubsub.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
