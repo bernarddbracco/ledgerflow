@@ -44,7 +44,7 @@ Worker Cloud Run service uses the same image and database, with:
 
 - `MARKET_DATA_COTAHIST_ASYNC_ENABLED=true`
 - `MARKET_DATA_COTAHIST_WORKER_ENABLED=true`
-- the same project, bucket, topic and signer service-account values
+- the same project and bucket values; the worker does not need the Pub/Sub publisher topic or signed-URL signer identity
 - `MARKET_DATA_SCHEDULING_ENABLED=false`
 - `MARKET_DATA_KAFKA_ENABLED=false` (the worker writes the Outbox row; the existing Market Data service publishes it)
 - Cloud Run request timeout of 3600 seconds and concurrency 1
@@ -150,14 +150,14 @@ gcloud pubsub topics create "${DLQ_TOPIC}" --project="${PROJECT_ID}"
 gcloud pubsub subscriptions create ledgerflow-cotahist-imports-push \
   --project="${PROJECT_ID}" --topic="${TOPIC}" \
   --push-endpoint="${WORKER_URL}/api/internal/pubsub/cotahist" \
-  --push-auth-service-account="${PUSH_SA}" \
+  --push-auth-service-account="${PUSH_SA}" --push-auth-token-audience="${WORKER_URL}" \
   --ack-deadline=600 --min-retry-delay=10s --max-retry-delay=600s \
   --dead-letter-topic="${DLQ_TOPIC}" --max-delivery-attempts=10
 
 gcloud pubsub subscriptions create ledgerflow-cotahist-imports-dlq-push \
   --project="${PROJECT_ID}" --topic="${DLQ_TOPIC}" \
   --push-endpoint="${WORKER_URL}/api/internal/pubsub/cotahist/dead-letter" \
-  --push-auth-service-account="${PUSH_SA}" --ack-deadline=30
+  --push-auth-service-account="${PUSH_SA}" --push-auth-token-audience="${WORKER_URL}" --ack-deadline=30
 ```
 
 Before creating the push subscriptions, grant the Pub/Sub service agent token-creator access on the push service account and grant the push service account `roles/run.invoker` on the worker service. Also grant the API runtime and worker runtime only the bucket/topic permissions listed above.
