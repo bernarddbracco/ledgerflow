@@ -6,33 +6,28 @@ import test from 'node:test'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const assistantSource = await readFile(path.join(root, 'src/components/Assistant.tsx'), 'utf8')
+const translations = await readFile(path.join(root, 'src/i18n/index.ts'), 'utf8')
+const service = await readFile(path.join(root, '../src/main/java/com/bracco/ledgerflow/assistant/AiAssistantService.java'), 'utf8')
+const request = await readFile(path.join(root, '../src/main/java/com/bracco/ledgerflow/assistant/dto/AssistantChatRequest.java'), 'utf8')
 
-test('Assistant interface stays in Brazilian Portuguese regardless of application locale', () => {
-  assert.doesNotMatch(assistantSource, /useI18n|\bt\(/)
-  for (const text of [
-    'Assistente Financeiro do LedgerFlow',
-    'Como posso ajudar com seus investimentos?',
-    'Analisando sua pergunta...',
-    'Digite sua pergunta...',
-    'Contexto da carteira',
-    'Dados e segurança',
-    'Iniciar nova conversa',
-    'Inteligência de mercado',
-    'Confirme que você entende que sua pergunta e o contexto financeiro agregado serão processados pelo Google Gemini.',
-  ]) {
-    assert.ok(assistantSource.includes(text), `Assistant is missing Portuguese text: ${text}`)
-  }
-  for (const text of [
-    'LedgerFlow Financial Assistant',
-    'How can I help with your investments?',
-    'Analyzing your question...',
-    'Write your question...',
-    'Portfolio context',
-    'Data and security',
-    'Start a new conversation',
-    'Market Intelligence',
-    'Please confirm that you understand your question and aggregated financial context will be processed by Google Gemini.',
-  ]) {
-    assert.ok(!assistantSource.includes(text), `Assistant still contains English UI text: ${text}`)
-  }
+test('Assistant interface uses the selected application locale', () => {
+  assert.match(assistantSource, /useI18n/)
+  assert.match(assistantSource, /locale,/)
+  assert.match(assistantSource, /t\('LedgerFlow Financial Assistant'\)/)
+  assert.match(assistantSource, /t\('Portfolio context'\)/)
+  assert.match(assistantSource, /t\('Data and security'\)/)
+  assert.match(assistantSource, /t\('Start a new conversation'\)/)
+  assert.match(assistantSource, /locale,/)
+  assert.match(translations, /"Risk and concentration": "Risco e concentração"/)
+  assert.match(translations, /"Risk and concentration": "Risque et concentration"/)
+  assert.match(translations, /"Market intelligence": "Inteligência de mercado"/)
+  assert.match(translations, /"Market intelligence": "Intelligence de marché"/)
+})
+
+test('Assistant response language follows the selected locale and defaults to Brazilian Portuguese', () => {
+  assert.match(request, /@Pattern\(regexp = "en\|pt-BR\|fr-FR"/)
+  assert.match(request, /locale = "pt-BR"/)
+  assert.match(service, /case "en" -> "Respond exclusively in English/)
+  assert.match(service, /case "fr-FR" -> "Répondez exclusivement en français/)
+  assert.match(service, /Responda sempre e exclusivamente em português brasileiro/)
 })
