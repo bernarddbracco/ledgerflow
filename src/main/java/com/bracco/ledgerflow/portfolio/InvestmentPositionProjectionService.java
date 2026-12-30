@@ -161,12 +161,11 @@ public class InvestmentPositionProjectionService {
         if (baselineAt == null) {
             throw new IllegalStateException("Investment lot accounting baseline could not be found");
         }
-        LocalDate lotAccountingBaselineDate = baselineAt
-                .atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate();
-        if (fromTradeDate.isBefore(lotAccountingBaselineDate)) {
+        InvestmentTransaction targetTransaction = transactionRepository.findById(correctedTransactionId)
+                .orElseThrow(() -> new IllegalStateException("Investment transaction was not found"));
+        if (!targetTransaction.getCreatedAt().isAfter(baselineAt)) {
             throw new IllegalStateException(
-                    "This operation predates the FIFO lot-accounting baseline (" + lotAccountingBaselineDate
-                            + "). Its complete historical lot allocation cannot be reconstructed safely yet.");
+                    "This operation predates the FIFO lot-accounting baseline. Its complete historical lot allocation cannot be reconstructed safely yet.");
         }
 
         List<InvestmentTransaction> transactions = transactionRepository
@@ -175,10 +174,8 @@ public class InvestmentPositionProjectionService {
                         baselineAt);
         boolean targetIncluded = transactions.stream()
                 .anyMatch(transaction -> transaction.getId().equals(correctedTransactionId));
-        boolean targetCancelled = transactionRepository.findById(correctedTransactionId)
-                .map(transaction -> transaction.getStatus()
-                        == com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CANCELLED)
-                .orElse(false);
+        boolean targetCancelled = targetTransaction.getStatus()
+                == com.bracco.ledgerflow.investment.InvestmentTransactionStatus.CANCELLED;
         if (!targetIncluded && !targetCancelled) {
             throw new IllegalStateException("Corrected or cancelled transaction is outside the supported lot-accounting baseline");
         }
