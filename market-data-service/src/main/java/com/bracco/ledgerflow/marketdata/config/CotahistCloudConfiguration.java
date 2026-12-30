@@ -32,6 +32,9 @@ public class CotahistCloudConfiguration {
     ServiceAccountSigner cotahistUrlSigner(
             IamCredentialsClient client,
             @Value("${app.market-data.cotahist.signer-service-account}") String signerServiceAccount) {
+        if (signerServiceAccount == null || signerServiceAccount.isBlank()) {
+            throw new IllegalStateException("MARKET_DATA_COTAHIST_SIGNER_SERVICE_ACCOUNT must be configured");
+        }
         return new IamCredentialsUrlSigner(client, signerServiceAccount);
     }
 
