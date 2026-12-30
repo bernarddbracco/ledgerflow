@@ -30,7 +30,6 @@ import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -84,7 +83,6 @@ import com.bracco.ledgerflow.transfer.dto.TransferResponse;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 
-@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS_AND_AFTER_CLASS)
 @Testcontainers
 @SpringBootTest
 @TestMethodOrder(MethodOrderer.MethodName.class)
@@ -221,6 +219,31 @@ class TransferServiceIntegrationTest {
                 CREATE INDEX IF NOT EXISTS idx_investment_transaction_audit_history
                 ON public.investment_transaction_audit_logs
                    (investment_transaction_id, occurred_at DESC)
+                """);
+        // Liquibase is disabled in the general test profile and Hibernate does not
+        // manage this JDBC-only table. Recreate the migration-owned schema explicitly
+        // for this integration test before exercising correction/reprocessing flows.
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.investment_transaction_reprocessing_runs (
+                    id uuid PRIMARY KEY,
+                    investment_transaction_id uuid NOT NULL
+                        REFERENCES public.investment_transactions(id) ON DELETE RESTRICT,
+                    portfolio_id uuid NOT NULL
+                        REFERENCES public.portfolios(id) ON DELETE RESTRICT,
+                    instrument_id uuid NOT NULL
+                        REFERENCES public.investment_instruments(id) ON DELETE RESTRICT,
+                    transaction_revision integer NOT NULL CHECK (transaction_revision > 1),
+                    calculation_revision integer NOT NULL CHECK (calculation_revision > 1),
+                    status varchar(16) NOT NULL CHECK (status IN ('COMPLETED', 'FAILED')),
+                    from_trade_date date NOT NULL,
+                    completed_at timestamptz(6) NOT NULL,
+                    inconsistency_report jsonb NOT NULL DEFAULT '[]'::jsonb
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX IF NOT EXISTS idx_investment_transaction_reprocessing_history
+                ON public.investment_transaction_reprocessing_runs
+                   (investment_transaction_id, completed_at DESC)
                 """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         processedDomainEventRepository.deleteAll();
