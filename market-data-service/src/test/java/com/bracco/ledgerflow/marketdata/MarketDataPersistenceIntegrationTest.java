@@ -125,8 +125,8 @@ class MarketDataPersistenceIntegrationTest {
                 "select claim_token from market_data_outbox_events where id = ?", UUID.class, eventId))
                 .isEqualTo(claimed.getFirst().claimToken());
         assertThat(jdbc.queryForObject(
-                "select claimed_until from market_data_outbox_events where id = ?", Instant.class, eventId))
-                .isNotNull();
+                "select claimed_until is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isTrue();
         assertThat(outboxTransactions.claimNextBatch(10)).isEmpty();
 
         outboxTransactions.markFailed(eventId, claimed.getFirst().claimToken(),
@@ -148,14 +148,14 @@ class MarketDataPersistenceIntegrationTest {
         outboxTransactions.markPublished(eventId, claimed.claimToken());
 
         assertThat(jdbc.queryForObject(
-                "select published_at from market_data_outbox_events where id = ?", Instant.class, eventId))
-                .isNotNull();
+                "select published_at is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isTrue();
         assertThat(jdbc.queryForObject(
                 "select claim_token from market_data_outbox_events where id = ?", UUID.class, eventId))
                 .isNull();
         assertThat(jdbc.queryForObject(
-                "select claimed_until from market_data_outbox_events where id = ?", Instant.class, eventId))
-                .isNull();
+                "select claimed_until is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isFalse();
     }
 
     @Test
