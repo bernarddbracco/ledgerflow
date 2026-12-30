@@ -73,6 +73,32 @@ public class CvmFundCatalogQueryController {
                 """, cnpj, pattern, cnpj, pattern, cnpj, pattern, cnpj, safeLimit);
     }
 
+
+    @GetMapping("/rules")
+    public List<Map<String, Object>> rules(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @RequestParam String cnpj) {
+        authorize(providedToken);
+        String normalized = cnpj == null ? "" : cnpj.replaceAll("\\D", "");
+        if (!normalized.matches("[0-9]{14}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid 14-digit CNPJ is required.");
+        }
+        return jdbc.queryForList("""
+                SELECT r.id AS "sourceRuleId", r.cnpj, r.rule_code AS "ruleCode",
+                       r.value_numeric AS "valueNumeric", r.value_text AS "valueText",
+                       r.unit, d.original_url AS "sourceDocumentUrl",
+                       d.content_sha256 AS "sourceDocumentSha256",
+                       r.source_page AS "sourcePage", r.evidence_text AS "evidenceText",
+                       r.extraction_method AS "extractionMethod", r.confidence,
+                       r.review_status AS "reviewStatus", d.document_title AS "documentTitle"
+                  FROM cvm_fund_rules r
+                  LEFT JOIN cvm_fund_documents d ON d.id = r.source_document_id
+                 WHERE r.cnpj = ?
+                   AND r.review_status <> 'REJECTED'
+                 ORDER BY r.extracted_at DESC, r.rule_code
+                """, normalized);
+    }
+
     private void authorize(String providedToken) {
         if (importToken.isBlank() || providedToken == null || !constantTimeEquals(importToken, providedToken.trim())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid Market Data token.");

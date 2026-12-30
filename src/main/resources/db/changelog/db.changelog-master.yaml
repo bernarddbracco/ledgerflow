@@ -581,3 +581,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-050-cvm-fund-rule-import
+      author: ledgerflow
+      comment: Preserve imported CVM Lâmina provenance and allow rules with no verified effective date.
+      changes:
+        - sqlFile:
+            path: sql/20261230-050-cvm-fund-rule-import.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

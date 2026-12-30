@@ -7,6 +7,7 @@ type FundInstrument = {
   code: string
   name: string
   assetClass: string
+  cvmCnpj?: string | null
 }
 
 type FundRule = {
@@ -21,6 +22,7 @@ type FundRule = {
   essential: boolean
   sourceType: string
   sourceDocumentUrl: string
+  sourceDocumentSha256: string
   sourcePage: number | string
   evidenceText: string
   extractionMethod: string
@@ -95,7 +97,13 @@ export default function FundAdministration({
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
   const [effectiveTo, setEffectiveTo] = useState('')
   const [sourceUrl, setSourceUrl] = useState('')
+  const [sourceHash, setSourceHash] = useState('')
   const [sourcePage, setSourcePage] = useState('')
+  const [evidenceText, setEvidenceText] = useState('')
+  const [extractionMethod, setExtractionMethod] = useState('MANUAL')
+  const [confidence, setConfidence] = useState('')
+  const [sourceType, setSourceType] = useState('MANUAL')
+  const [reviewStatus, setReviewStatus] = useState('CONFIRMED')
   const [providerName, setProviderName] = useState('')
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
@@ -107,6 +115,7 @@ export default function FundAdministration({
   const [issuerCode, setIssuerCode] = useState('')
   const [issuerName, setIssuerName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [importingRules, setImportingRules] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -145,6 +154,25 @@ export default function FundAdministration({
     const response = await apiFetch(`${apiBaseUrl}/api/issuers?${params.toString()}`)
     if (!response.ok) throw new Error(await response.text())
     setIssuers(await response.json() as Issuer[])
+  }
+
+
+  async function importCvmRules() {
+    if (!selectedFundId) return
+    setImportingRules(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/market-data/cvm/funds/${selectedFundId}/import-rules`, {
+        method: 'POST',
+      })
+      if (!response.ok) throw new Error(await response.text())
+      const result = await response.json() as { imported: number; alreadyPresent: number; totalAvailable: number }
+      await loadRules(selectedFundId)
+      setNotice(result.totalAvailable === 0
+        ? t('No CVM rules have been extracted for this CNPJ yet. Run the Lâmina extraction in Market Data Import Center, then retry.')
+        : `${t('CVM import completed')}: ${result.imported} ${t('new rules')}, ${result.alreadyPresent} ${t('already imported')}.`)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to import CVM fund rules.')
+    } finally { setImportingRules(false) }
   }
 
   async function createIssuer(event: FormEvent<HTMLFormElement>) {
@@ -192,14 +220,15 @@ export default function FundAdministration({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ruleCode, valueNumeric: valueNumeric.trim() ? Number(valueNumeric) : null,
-          valueText: valueText.trim() || null, unit, effectiveFrom,
-          effectiveTo: effectiveTo || null, sourceType: sourceUrl ? 'CVM_REGULATION' : 'MANUAL',
-          sourceDocumentUrl: sourceUrl || null, sourcePage: sourcePage ? Number(sourcePage) : null,
-          extractionMethod: 'MANUAL', reviewStatus: 'CONFIRMED',
+          valueText: valueText.trim() || null, unit, effectiveFrom: effectiveFrom || null,
+          effectiveTo: effectiveTo || null, sourceType: editingRuleId ? sourceType : (sourceUrl ? 'CVM_REGULATION' : 'MANUAL'),
+          sourceDocumentUrl: sourceUrl || null, sourceDocumentSha256: sourceHash || null,
+          sourcePage: sourcePage ? Number(sourcePage) : null, evidenceText: evidenceText || null,
+          extractionMethod, confidence: confidence ? Number(confidence) : null, reviewStatus,
         }),
       })
       if (!response.ok) throw new Error(await response.text())
-      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourcePage('')
+      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourceHash(''); setSourcePage(''); setEvidenceText(''); setExtractionMethod('MANUAL'); setConfidence(''); setSourceType('MANUAL'); setReviewStatus('CONFIRMED')
       await loadRules(selectedFundId)
       setNotice(t('Fund rule saved with its validity period.'))
     } catch (reason) {
@@ -213,10 +242,16 @@ export default function FundAdministration({
     setValueNumeric(rule.valueNumeric === '' ? '' : String(rule.valueNumeric))
     setValueText(rule.valueText || '')
     setUnit(rule.unit)
-    setEffectiveFrom(rule.effectiveFrom)
+    setEffectiveFrom(rule.effectiveFrom || '')
     setEffectiveTo(rule.effectiveTo || '')
     setSourceUrl(rule.sourceDocumentUrl || '')
+    setSourceHash(rule.sourceDocumentSha256 || '')
     setSourcePage(rule.sourcePage === '' ? '' : String(rule.sourcePage))
+    setEvidenceText(rule.evidenceText || '')
+    setExtractionMethod(rule.extractionMethod || 'MANUAL')
+    setConfidence(rule.confidence === '' ? '' : String(rule.confidence))
+    setSourceType(rule.sourceType || 'MANUAL')
+    setReviewStatus(rule.reviewStatus || 'PENDING_REVIEW')
     setError('')
     setNotice('')
   }
@@ -230,7 +265,13 @@ export default function FundAdministration({
     setEffectiveFrom(new Date().toISOString().slice(0, 10))
     setEffectiveTo('')
     setSourceUrl('')
+    setSourceHash('')
     setSourcePage('')
+    setEvidenceText('')
+    setExtractionMethod('MANUAL')
+    setConfidence('')
+    setSourceType('MANUAL')
+    setReviewStatus('CONFIRMED')
   }
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
@@ -286,7 +327,13 @@ export default function FundAdministration({
             <option value="">{t('Choose a fund')}</option>
             {funds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}
           </select>
-          {selectedFund && <p className="mt-2 text-xs text-slate-500">{selectedFund.assetClass} · {selectedFund.code}</p>}
+          {selectedFund && <p className="mt-2 text-xs text-slate-500">{selectedFund.assetClass} · {selectedFund.code}{selectedFund.cvmCnpj ? ` · CNPJ ${selectedFund.cvmCnpj}` : ''}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" className={buttonClass} disabled={importingRules || !selectedFund?.cvmCnpj} onClick={() => void importCvmRules()}>
+              {importingRules ? t('Importing CVM rules...') : t('Import rules from Market Data')}
+            </button>
+            <span className="text-xs text-slate-500">{t('Find a fund by CNPJ or name in the CVM catalogue above, add it to Core, then import its extracted rules here.')}</span>
+          </div>
         </div>
       </section>
 
@@ -305,13 +352,13 @@ export default function FundAdministration({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>
-                  <th className="px-4 py-3">{t('Rule')}</th><th className="px-4 py-3">{t('Value')}</th><th className="px-4 py-3">{t('Day basis / unit')}</th><th className="px-4 py-3">{t('Valid from')}</th><th className="px-4 py-3">{t('Valid until')}</th><th className="px-4 py-3">{t('Review')}</th><th className="px-4 py-3">{t('Actions')}</th>
+                  <th className="px-4 py-3">{t('Rule')}</th><th className="px-4 py-3">{t('Value')}</th><th className="px-4 py-3">{t('Day basis / unit')}</th><th className="px-4 py-3">{t('Valid from')}</th><th className="px-4 py-3">{t('Valid until')}</th><th className="px-4 py-3">{t('Review')}</th><th className="px-4 py-3">{t('Source / evidence')}</th><th className="px-4 py-3">{t('Actions')}</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {rulesList.map(rule => <tr key={rule.id} className={rule.essential ? 'bg-blue-50/60' : ''}>
                     <td className="px-4 py-3 font-semibold">{t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)} {rule.essential && <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{t('ESSENTIAL')}</span>}</td>
                     <td className="px-4 py-3">{rule.valueNumeric !== '' && rule.valueNumeric != null ? rule.valueNumeric : rule.valueText || '—'}</td>
-                    <td className="px-4 py-3">{t(rule.unit === 'BUSINESS_DAYS' ? 'Business days' : rule.unit === 'CALENDAR_DAYS' ? 'Calendar days' : rule.unit)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveFrom)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveTo)}</td><td className="px-4 py-3">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td><td className="px-4 py-3"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Edit')}</button></td>
+                    <td className="px-4 py-3">{t(rule.unit === 'BUSINESS_DAYS' ? 'Business days' : rule.unit === 'CALENDAR_DAYS' ? 'Calendar days' : rule.unit)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveFrom)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveTo)}</td><td className="px-4 py-3">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td><td className="max-w-sm px-4 py-3 text-xs text-slate-500">{rule.sourceDocumentUrl && <a className="font-semibold text-blue-600 hover:underline" href={rule.sourceDocumentUrl} target="_blank" rel="noreferrer">{t('Source document')}{rule.sourcePage ? ` · p. ${rule.sourcePage}` : ''}</a>}{rule.evidenceText && <p className="mt-1 line-clamp-3">{rule.evidenceText}</p>}{rule.confidence !== '' && rule.confidence != null && <p className="mt-1">{t('Extraction confidence')}: {Math.round(Number(rule.confidence) * 100)}%</p>}</td><td className="px-4 py-3"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Review / edit')}</button></td>
                   </tr>)}
                 </tbody>
               </table>
@@ -326,10 +373,10 @@ export default function FundAdministration({
               <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}<input type="number" step="any" className={inputClass} value={valueNumeric} onChange={event => setValueNumeric(event.target.value)} placeholder="e.g. 2" /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Text value')}<input className={inputClass} value={valueText} onChange={event => setValueText(event.target.value)} placeholder={t('Optional description')} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Unit / day basis')}<select className={inputClass} value={unit} onChange={event => setUnit(event.target.value)}><option value="BUSINESS_DAYS">{t('Business days')}</option><option value="CALENDAR_DAYS">{t('Calendar days')}</option><option value="PERCENTAGE">{t('Percentage')}</option><option value="CURRENCY">{t('Currency')}</option><option value="AMOUNT">{t('Amount')}</option><option value="TEXT">{t('Text')}</option><option value="BOOLEAN">{t('Yes / no')}</option><option value="MONTHS">{t('Months')}</option></select></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input required type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Valid until')}<input type="date" className={inputClass} value={effectiveTo} onChange={event => setEffectiveTo(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source document URL')}<input className={inputClass} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label><label className="text-xs font-semibold text-slate-600">{t('Review status')}<select className={inputClass} value={reviewStatus} onChange={event => setReviewStatus(event.target.value)}><option value="PENDING_REVIEW">{t('Pending review')}</option><option value="CONFIRMED">{t('Confirmed')}</option><option value="REJECTED">{t('Rejected')}</option></select></label>
               <div className="flex gap-2 md:col-span-2 xl:col-span-4"><button className={buttonClass} disabled={busy || (!valueNumeric.trim() && !valueText.trim())}>{busy ? t('Saving...') : t(editingRuleId ? 'Update rule' : 'Save rule')}</button>{editingRuleId && <button type="button" className={secondaryButtonClass} onClick={cancelRuleEdit}>{t('Cancel edit')}</button>}</div>
             </form>
           </section>

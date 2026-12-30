@@ -79,17 +79,18 @@ public class FundAdministrationController {
         if (request.sourcePage() != null && request.sourcePage() < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Source page must be positive");
         }
-        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+        if (request.effectiveTo() != null && request.effectiveFrom() != null
+                && request.effectiveTo().isBefore(request.effectiveFrom())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
         }
-        if (hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo())) {
+        if (request.effectiveFrom() != null && hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This rule already has a record with an overlapping validity period");
         }
         String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
         String extractionMethod = request.extractionMethod() == null ? "MANUAL" : request.extractionMethod();
         String reviewStatus = request.reviewStatus() == null ? "PENDING_REVIEW" : request.reviewStatus();
-        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "MANUAL", "OTHER").contains(sourceType)
+        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "CVM_LAMINA", "MANUAL", "OTHER").contains(sourceType)
                 || !List.of("JAVA_RULE", "PDF_TEXT", "OCR", "MANUAL").contains(extractionMethod)
                 || !List.of("PENDING_REVIEW", "CONFIRMED", "REJECTED").contains(reviewStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported source, extraction or review status");
@@ -127,7 +128,8 @@ public class FundAdministrationController {
         if (request.valueNumeric() == null && (request.valueText() == null || request.valueText().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric or textual rule value is required");
         }
-        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+        if (request.effectiveTo() != null && (request.effectiveFrom() == null
+                || request.effectiveTo().isBefore(request.effectiveFrom()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
         }
         Boolean exists = jdbc.queryForObject(
@@ -136,14 +138,14 @@ public class FundAdministrationController {
         if (!Boolean.TRUE.equals(exists)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund rule not found");
         }
-        if (hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo(), ruleId)) {
+        if (request.effectiveFrom() != null && hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo(), ruleId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This rule already has a record with an overlapping validity period");
         }
         String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
         String extractionMethod = request.extractionMethod() == null ? "MANUAL" : request.extractionMethod();
         String reviewStatus = request.reviewStatus() == null ? "PENDING_REVIEW" : request.reviewStatus();
-        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "MANUAL", "OTHER").contains(sourceType)
+        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "CVM_LAMINA", "MANUAL", "OTHER").contains(sourceType)
                 || !List.of("JAVA_RULE", "PDF_TEXT", "OCR", "MANUAL").contains(extractionMethod)
                 || !List.of("PENDING_REVIEW", "CONFIRMED", "REJECTED").contains(reviewStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported source, extraction or review status");
@@ -349,7 +351,7 @@ public class FundAdministrationController {
                 Map.entry("valueNumeric", rs.getBigDecimal("value_numeric") == null ? "" : rs.getBigDecimal("value_numeric")),
                 Map.entry("valueText", nullable(rs, "value_text")),
                 Map.entry("unit", rs.getString("unit")),
-                Map.entry("effectiveFrom", rs.getDate("effective_from").toLocalDate()),
+                Map.entry("effectiveFrom", rs.getDate("effective_from") == null ? "" : rs.getDate("effective_from").toLocalDate()),
                 Map.entry("effectiveTo", rs.getDate("effective_to") == null ? "" : rs.getDate("effective_to").toLocalDate()),
                 Map.entry("essential", rs.getBoolean("is_essential")),
                 Map.entry("sourceType", rs.getString("source_type")),
@@ -378,7 +380,7 @@ public class FundAdministrationController {
             BigDecimal valueNumeric,
             @Size(max = 2000) String valueText,
             @NotBlank String unit,
-            @NotNull LocalDate effectiveFrom,
+            LocalDate effectiveFrom,
             LocalDate effectiveTo,
             @Size(max = 40) String sourceType,
             @Size(max = 1500) String sourceDocumentUrl,

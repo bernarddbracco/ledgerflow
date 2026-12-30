@@ -1517,6 +1517,7 @@ export default function PortfolioWorkspace({
               apiBaseUrl={apiBaseUrl}
               instruments={instruments.map(item => ({
                 id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                cvmCnpj: item.cvmCnpj,
               }))}
             />
             </>
