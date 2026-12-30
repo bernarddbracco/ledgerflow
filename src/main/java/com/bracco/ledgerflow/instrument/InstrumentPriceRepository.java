@@ -35,6 +35,21 @@ public interface InstrumentPriceRepository extends JpaRepository<InstrumentPrice
     boolean existsByInstrumentIdAndSourceStartingWithAndEffectiveAtAndPrice(
             UUID instrumentId, String sourcePrefix, Instant effectiveAt, java.math.BigDecimal price);
 
+    @Query(value = """
+            SELECT *
+            FROM public.instrument_prices
+            WHERE instrument_id = :instrumentId
+              AND status = 'ACTIVE'
+              AND (effective_at AT TIME ZONE 'America/Sao_Paulo')::date =
+                  ((CAST(:effectiveAt AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date)
+            ORDER BY recorded_at DESC, id DESC
+            LIMIT 1
+            FOR UPDATE
+            """, nativeQuery = true)
+    Optional<InstrumentPrice> findActiveForInstrumentAndMarketDateForUpdate(
+            @Param("instrumentId") UUID instrumentId,
+            @Param("effectiveAt") Instant effectiveAt);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "instrument")
     @Query("""
