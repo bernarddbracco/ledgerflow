@@ -17,6 +17,7 @@ import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
+import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
 
 type AssetClass =
@@ -76,6 +77,7 @@ type Instrument = {
   assetClass: AssetClass
   currency: string
   isin: string | null
+  cvmCnpj?: string | null
   issuer: string | null
   exchange: string | null
   maturityDate: string | null
@@ -1509,12 +1511,15 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'funds' && (
+            <>
+            <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
             <FundAdministration
               apiBaseUrl={apiBaseUrl}
               instruments={instruments.map(item => ({
                 id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
               }))}
             />
+            </>
           )}
 
           {tab === 'instruments' && (

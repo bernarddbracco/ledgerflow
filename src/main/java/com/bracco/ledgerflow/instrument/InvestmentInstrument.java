@@ -42,6 +42,9 @@ public class InvestmentInstrument {
     @Column(length = 12)
     private String isin;
 
+    @Column(name = "cvm_cnpj", length = 14)
+    private String cvmCnpj;
+
     @Column(length = 150)
     private String issuer;
 
@@ -176,6 +179,8 @@ public class InvestmentInstrument {
     public AssetClass getAssetClass() { return assetClass; }
     public String getCurrency() { return currency; }
     public String getIsin() { return isin; }
+    public String getCvmCnpj() { return cvmCnpj; }
+    public void assignCvmCnpj(String cnpj) { this.cvmCnpj = cnpj; }
     public String getIssuer() { return issuer; }
     public String getExchange() { return exchange; }
     public LocalDate getMaturityDate() { return maturityDate; }

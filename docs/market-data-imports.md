@@ -2,16 +2,16 @@
 
 ## Existing providers
 
-The CVM NAV scheduler imports fund NAVs for registered instruments whose codes
-match the CVM class CNPJ and, when present, subclass identifier. A separate catalog
-scheduler creates missing active classes and subclasses from the public CVM
-registration archive. Existing instrument metadata is left unchanged. Legacy
-fund-only records are outside this initial catalog importer. The Treasury scheduler resolves titles from the
-Treasury Transparency dataset and imports their mark-to-market prices.
+The CVM NAV scheduler imports observations for registered instruments. The full
+CVM fund/class/subclass registration archive is stored in the Market Data service;
+it is not bulk-created as Core instruments. The Core catalog receives a fund only
+when a user searches the CVM catalogue and explicitly selects an active record with
+a valid CNPJ. The Treasury scheduler resolves titles from the Treasury Transparency
+dataset and imports their mark-to-market prices.
 
-Both schedulers are conditional on their respective `app.market-data.cvm.enabled`
-and `app.market-data.treasury-direct.enabled` properties. Confirm deployment
-configuration and provider availability before enabling them.
+The legacy Core bulk-catalog scheduler is disabled by default and must remain
+disabled. Market Data catalogue synchronization and Core instrument onboarding
+are separate operations.
 
 ## Automatic Tesouro Direto schedule
 
@@ -59,3 +59,27 @@ feed or file distribution before connecting a scheduled importer.
 The parser follows the [COTAHIST layout](https://www.b3.com.br/data/files/33/67/B9/50/D84057102C784E47AC094EA8/SeriesHistoricas_Layout.pdf).
 Its last-price field represents the last trade and is not a guaranteed closing
 auction price. Instrument identity resolution and persistence remain separate steps.
+
+
+## CVM catalogue search and on-demand onboarding
+
+Market Data exposes an authenticated search endpoint:
+
+- `GET /api/catalog/cvm/funds?q={name-or-cnpj}&limit=30`
+- Header: `X-Market-Data-Import-Token`
+
+The Core API proxies this endpoint to the authenticated frontend at
+`GET /api/market-data/cvm/funds?q={name-or-cnpj}`. The integration token stays
+server-side and is never sent to the browser.
+
+When a user selects a result, the frontend calls
+`POST /api/market-data/cvm/funds/onboard` with the selected CNPJ, record type,
+and official CVM record identifier. Core rechecks the selection against Market
+Data, rejects inactive records and records without a valid 14-digit CNPJ, and
+creates or reuses the instrument by CNPJ. A unique database index prevents
+duplicate onboarding. The full CVM catalogue remains exclusively in Market Data;
+the Core catalogue contains only records selected by users.
+
+The Core migration `20261230-049-cvm-fund-instrument-cnpj` adds the official CNPJ
+field to instruments. Apply it through the normal Liquibase deployment process;
+do not execute it manually in production.

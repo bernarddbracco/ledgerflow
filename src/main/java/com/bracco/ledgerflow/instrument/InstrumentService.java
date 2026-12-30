@@ -110,6 +110,31 @@ public class InstrumentService {
         }
     }
 
+    @Transactional
+    public InvestmentInstrument registerCvmFund(String cnpj, String name) {
+        String normalizedCnpj = cnpj == null ? "" : cnpj.replaceAll("\\D", "");
+        if (!normalizedCnpj.matches("[0-9]{14}")) {
+            throw new IllegalArgumentException("A valid 14-digit CNPJ is required for CVM fund onboarding");
+        }
+        if (name == null || name.isBlank() || name.trim().length() > 150) {
+            throw new IllegalArgumentException("The CVM fund name must contain between 1 and 150 characters");
+        }
+        var existing = repository.findByCvmCnpj(normalizedCnpj);
+        if (existing.isPresent()) return existing.get();
+
+        String code = "CVM-" + normalizedCnpj;
+        // CVM catalogue search does not yet provide a normalized economic fund type.
+        // Keep the required classification explicit as OTHER rather than guessing.
+        InvestmentInstrument instrument = create(code, name.trim(), AssetClass.INVESTMENT_FUND,
+                "BRL", null, null, "CVM", null, null, FundType.OTHER);
+        instrument.assignCvmCnpj(normalizedCnpj);
+        try {
+            return repository.saveAndFlush(instrument);
+        } catch (DataIntegrityViolationException exception) {
+            return repository.findByCvmCnpj(normalizedCnpj).orElseThrow(() -> exception);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<InvestmentInstrument> search(String query, AssetClass assetClass, InstrumentStatus status) {
         String normalizedSearch = query == null || query.isBlank() ? null : query.trim();

@@ -570,3 +570,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261230-049-cvm-fund-instrument-cnpj
+      author: ledgerflow
+      comment: Store the official CNPJ on demand-imported CVM fund instruments and prevent duplicate onboarding.
+      changes:
+        - sqlFile:
+            path: sql/20261230-049-cvm-fund-instrument-cnpj.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
