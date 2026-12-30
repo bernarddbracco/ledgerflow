@@ -1001,7 +1001,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Edit fund rule": "Editar regra do fundo",
     "Update rule": "Atualizar regra",
     "Confirmed": "Confirmada",
-    "Pending review": "Pendente de revisão",  }
+    "Pending review": "Pendente de revisão"
   },
   "fr-FR": {
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
