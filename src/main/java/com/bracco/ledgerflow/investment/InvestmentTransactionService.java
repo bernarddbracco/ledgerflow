@@ -39,6 +39,7 @@ public class InvestmentTransactionService {
     private final InvestmentTransactionRepository transactionRepository;
     private final InvestmentLotRepository lotRepository;
     private final OutboxEventService outboxEventService;
+    private final InvestmentTransactionCorrectionService correctionService;
 
     public InvestmentTransactionService(
             UserRepository userRepository,
@@ -47,7 +48,8 @@ public class InvestmentTransactionService {
             InvestmentInstrumentRepository instrumentRepository,
             InvestmentTransactionRepository transactionRepository,
             InvestmentLotRepository lotRepository,
-            OutboxEventService outboxEventService) {
+            OutboxEventService outboxEventService,
+            InvestmentTransactionCorrectionService correctionService) {
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
         this.portfolioRepository = portfolioRepository;
@@ -55,6 +57,7 @@ public class InvestmentTransactionService {
         this.transactionRepository = transactionRepository;
         this.lotRepository = lotRepository;
         this.outboxEventService = outboxEventService;
+        this.correctionService = correctionService;
     }
 
     @Transactional
@@ -126,7 +129,7 @@ public class InvestmentTransactionService {
             BigDecimal confirmedShortQuantity) {
         return createInternal(portfolioId, instrumentId, side, quantity, unitPrice, fees,
                 tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
-                fixedIncomeTerms, confirmedShortQuantity, null, false);
+                fixedIncomeTerms, confirmedShortQuantity, null, false, false, null);
     }
 
     @Transactional
@@ -145,9 +148,33 @@ public class InvestmentTransactionService {
             FixedIncomeContractTerms fixedIncomeTerms,
             BigDecimal confirmedShortQuantity,
             UUID accountId) {
+        return createWithAccount(portfolioId, instrumentId, side, quantity, unitPrice, fees,
+                tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
+                fixedIncomeTerms, confirmedShortQuantity, accountId, false, null);
+    }
+
+    @Transactional
+    public InvestmentTransactionResult createWithAccount(
+            UUID portfolioId,
+            UUID instrumentId,
+            InvestmentTransactionSide side,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal fees,
+            LocalDate tradeDate,
+            LocalDate settlementDate,
+            User owner,
+            String idempotencyKey,
+            LotAllocationMethod allocationMethodOverride,
+            FixedIncomeContractTerms fixedIncomeTerms,
+            BigDecimal confirmedShortQuantity,
+            UUID accountId,
+            boolean cancelLaterTransactions,
+            String cascadeCancellationReason) {
         return createInternal(portfolioId, instrumentId, side, quantity, unitPrice, fees,
                 tradeDate, settlementDate, owner, idempotencyKey, allocationMethodOverride,
-                fixedIncomeTerms, confirmedShortQuantity, accountId, true);
+                fixedIncomeTerms, confirmedShortQuantity, accountId, true,
+                cancelLaterTransactions, cascadeCancellationReason);
     }
 
     private InvestmentTransactionResult createInternal(
@@ -165,7 +192,9 @@ public class InvestmentTransactionService {
             FixedIncomeContractTerms fixedIncomeTerms,
             BigDecimal confirmedShortQuantity,
             UUID accountId,
-            boolean requireAccount) {
+            boolean requireAccount,
+            boolean cancelLaterTransactions,
+            String cascadeCancellationReason) {
 
         requireOwner(owner);
         if (requireAccount && accountId == null) {
@@ -240,6 +269,10 @@ public class InvestmentTransactionService {
         if (fixedIncomeTerms != null && instrument.getAssetClass() != com.bracco.ledgerflow.instrument.AssetClass.FIXED_INCOME) {
             throw new IllegalArgumentException("Contract terms can only be supplied for fixed-income instruments");
         }
+
+        correctionService.cancelLaterTransactionsForNewOperation(
+                lockedOwner.getId(), portfolioId, instrumentId, tradeDate,
+                cancelLaterTransactions, cascadeCancellationReason);
 
         BigDecimal grossAmount = normalizedQuantity.multiply(normalizedUnitPrice)
                 .setScale(DECIMAL_SCALE, RoundingMode.HALF_UP);
