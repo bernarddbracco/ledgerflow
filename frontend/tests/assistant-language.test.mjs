@@ -18,6 +18,7 @@ test('Assistant interface stays in Brazilian Portuguese regardless of applicatio
     'Dados e segurança',
     'Iniciar nova conversa',
     'Inteligência de mercado',
+    'Confirme que você entende que sua pergunta e o contexto financeiro agregado serão processados pelo Google Gemini.',
   ]) {
     assert.ok(assistantSource.includes(text), `Assistant is missing Portuguese text: ${text}`)
   }
@@ -30,6 +31,7 @@ test('Assistant interface stays in Brazilian Portuguese regardless of applicatio
     'Data and security',
     'Start a new conversation',
     'Market Intelligence',
+    'Please confirm that you understand your question and aggregated financial context will be processed by Google Gemini.',
   ]) {
     assert.ok(!assistantSource.includes(text), `Assistant still contains English UI text: ${text}`)
   }
