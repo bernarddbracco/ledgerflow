@@ -73,6 +73,7 @@ public class CvmMarketDataAdapter {
                     }
                     List<CvmDailyFundQuote> quotes = parser.parseLatestDay(zip);
                     received += quotes.size();
+                    long processedInResource = 0;
                     for (CvmDailyFundQuote quote : quotes) {
                         try {
                             String externalId = quote.externalIdentifier();
@@ -117,7 +118,12 @@ public class CvmMarketDataAdapter {
                             log.warn("CVM fund record import failed: cnpj={}, subclass={}, date={}",
                                     quote.cnpj(), quote.subclassId(), quote.referenceDate(), exception);
                         }
+                        processedInResource++;
+                        if (processedInResource % 500 == 0) {
+                            importRuns.progress(runId, received, inserted, updated, skipped, failed);
+                        }
                     }
+                    importRuns.progress(runId, received, inserted, updated, skipped, failed);
                     log.info("CVM daily NAV resource imported: month={}, observations={}",
                             resource.month(), quotes.size());
                 } catch (RuntimeException exception) {
