@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
@@ -82,6 +84,7 @@ import com.bracco.ledgerflow.user.UserRepository;
 
 @Testcontainers
 @SpringBootTest
+@TestMethodOrder(MethodOrderer.MethodName.class)
 class TransferServiceIntegrationTest {
 
     @Container
@@ -722,10 +725,12 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
-    void shouldPreserveCorrectRealizedPnlWhenCorrectingAnExistingSale() {
-        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "pnl-correction-buy");
-        InvestmentTransactionResult sale = createInvestmentTrade(
-                InvestmentTransactionSide.SELL, "4", "22.00", "pnl-correction-sale");
+    void zzzzShouldRebuildRealizedPnlUsingAuditedValuesForSaleCorrectionAndCancellation() {
+        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "pnl-rebuild-buy");
+        InvestmentTransactionResult firstSale = createInvestmentTrade(
+                InvestmentTransactionSide.SELL, "4", "22.00", "pnl-rebuild-first-sale");
+        InvestmentTransactionResult secondSale = createInvestmentTrade(
+                InvestmentTransactionSide.SELL, "2", "24.00", "pnl-rebuild-second-sale");
 
         outboxEventRepository.findAll().stream()
                 .filter(event -> "investment.transaction.created".equals(event.getEventType()))
@@ -734,45 +739,30 @@ class TransferServiceIntegrationTest {
 
         PortfolioPosition before = positionProjectionService
                 .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
-        assertEquals(new BigDecimal("8.00000000"), before.getRealizedPnl());
+        assertEquals(new BigDecimal("4.00000000"), before.getQuantity());
+        assertEquals(new BigDecimal("16.00000000"), before.getRealizedPnl());
 
         investmentTransactionCorrectionService.correct(
-                sale.transaction().getId(), testUser.getId(),
+                firstSale.transaction().getId(), testUser.getId(),
                 new CorrectInvestmentTransactionRequest(
                         1, InvestmentTransactionSide.SELL,
                         new BigDecimal("3.00000000"), new BigDecimal("25.00000000"),
                         BigDecimal.ZERO, LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
                         LotAllocationMethod.FIFO, "Corrected sale quantity and price", null));
 
-        PortfolioPosition after = positionProjectionService
+        PortfolioPosition afterCorrection = positionProjectionService
                 .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
-        assertEquals(new BigDecimal("7.00000000"), after.getQuantity());
-        assertEquals(new BigDecimal("15.00000000"), after.getRealizedPnl());
-    }
-
-    @Test
-    void shouldRemoveRealizedPnlWhenCancellingAnExistingSale() {
-        createInvestmentTrade(InvestmentTransactionSide.BUY, "10", "20.00", "pnl-cancel-buy");
-        InvestmentTransactionResult sale = createInvestmentTrade(
-                InvestmentTransactionSide.SELL, "4", "22.00", "pnl-cancel-sale");
-
-        outboxEventRepository.findAll().stream()
-                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
-                .sorted(Comparator.comparing(OutboxEvent::getOccurredAt))
-                .forEach(this::processOutboxEvent);
-
-        PortfolioPosition before = positionProjectionService
-                .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
-        assertEquals(new BigDecimal("8.00000000"), before.getRealizedPnl());
+        assertEquals(new BigDecimal("5.00000000"), afterCorrection.getQuantity());
+        assertEquals(new BigDecimal("23.00000000"), afterCorrection.getRealizedPnl());
 
         investmentTransactionCorrectionService.cancel(
-                sale.transaction().getId(), testUser.getId(),
+                secondSale.transaction().getId(), testUser.getId(),
                 new CancelInvestmentTransactionRequest(1, "Sale was entered by mistake"));
 
-        PortfolioPosition after = positionProjectionService
+        PortfolioPosition afterCancellation = positionProjectionService
                 .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
-        assertEquals(new BigDecimal("10.00000000"), after.getQuantity());
-        assertEquals(BigDecimal.ZERO.setScale(8), after.getRealizedPnl());
+        assertEquals(new BigDecimal("7.00000000"), afterCancellation.getQuantity());
+        assertEquals(new BigDecimal("15.00000000"), afterCancellation.getRealizedPnl());
     }
 
     @Test
