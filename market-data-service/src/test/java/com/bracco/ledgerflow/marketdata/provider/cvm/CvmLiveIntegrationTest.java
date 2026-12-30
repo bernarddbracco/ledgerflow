@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -37,11 +41,27 @@ class CvmLiveIntegrationTest {
     @MockitoBean
     private CvmDailyQuoteIdentityResolver identityResolver;
 
+    @MockitoBean
+    private CvmDailyZipParser parser;
+
     @Autowired
     private JdbcTemplate jdbc;
 
     @BeforeEach
     void configureOfficialIdentityResolutionFixture() {
+        when(parser.parseLatestDay(any(byte[].class))).thenReturn(List.of(
+                new CvmDailyFundQuote("12345678000195", "12345678000195", "",
+                        LocalDate.of(2026, 12, 29), new BigDecimal("1.23450000"),
+                        new BigDecimal("1000000.00"), new BigDecimal("100.00"),
+                        new BigDecimal("50.00"), 120L, false),
+                new CvmDailyFundQuote("12345678000270", "12345678000195", "",
+                        LocalDate.of(2026, 12, 29), new BigDecimal("2.34560000"),
+                        new BigDecimal("2000000.00"), new BigDecimal("200.00"),
+                        new BigDecimal("75.00"), 80L, true),
+                new CvmDailyFundQuote("12345678000270", "12345678000195", "SUB-1",
+                        LocalDate.of(2026, 12, 29), new BigDecimal("3.45670000"),
+                        new BigDecimal("3000000.00"), new BigDecimal("300.00"),
+                        new BigDecimal("90.00"), 40L, true)));
         when(identityResolver.resolve(any(CvmDailyFundQuote.class))).thenAnswer(invocation -> {
             CvmDailyFundQuote quote = invocation.getArgument(0);
             String fundId = "LIVE-F-" + quote.fundCnpj();
