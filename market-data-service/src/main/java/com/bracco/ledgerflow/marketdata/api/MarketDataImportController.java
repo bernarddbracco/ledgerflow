@@ -137,14 +137,17 @@ public class MarketDataImportController {
     public ResponseEntity<?> uploadB3Cotahist(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
             @PathVariable UUID runId,
-            @RequestParam("file") MultipartFile file) throws IOException {
+            @RequestParam(value = "file", required = false) MultipartFile file) throws IOException {
         authorize(providedToken);
-        if (file.isEmpty()) {
-            b3Cotahist.failImport(runId, "O arquivo COTAHIST enviado está vazio.");
+        if (file == null || file.isEmpty()) {
+            b3Cotahist.failImport(runId, "O arquivo COTAHIST enviado está vazio ou ausente.");
             throw new IllegalArgumentException("An authorized COTAHIST TXT or ZIP file is required");
         }
         try (var input = file.getInputStream()) {
             return ResponseEntity.ok(b3Cotahist.importFile(input, file.getOriginalFilename(), runId));
+        } catch (IOException exception) {
+            b3Cotahist.failImport(runId, "Não foi possível ler o arquivo COTAHIST: " + exception.getMessage());
+            throw exception;
         }
     }
 
