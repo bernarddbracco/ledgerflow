@@ -14,7 +14,7 @@ Unauthenticated Cloud Run invocation is disabled. The dedicated `ledgerflow-core
 
 ## Integration status in LedgerFlow Core
 
-The feature branch `feat/smart-import-core-ui` adds the initial Core integration; it is not yet released to the production Core API.
+The initial Core integration from `feat/smart-import-core-ui` has been merged into `main`. This merge does not independently confirm production deployment or readiness; the complete portfolio-import workflow remains under development.
 
 - `POST /api/smart-import/analyze?portfolioId={uuid}` — authenticated multipart upload.
 - `GET /api/smart-import/jobs?portfolioId={uuid}` — list the latest 25 drafts for the authenticated owner and portfolio.
