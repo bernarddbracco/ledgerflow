@@ -96,6 +96,11 @@ public class CvmFundSearchProxyController {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "The selected CVM record was not found in the official catalogue. Search again.");
             }
+            String status = Objects.toString(selected.get("status"), "");
+            if (!"Em Funcionamento Normal".equalsIgnoreCase(status)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Only active CVM records can be added to the Core catalogue.");
+            }
             String name = Objects.toString(selected.get("name"), "");
             var instrument = instruments.registerCvmFund(cnpj, name);
             return InstrumentResponse.from(instrument);
