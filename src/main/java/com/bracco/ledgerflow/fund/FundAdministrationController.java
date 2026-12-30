@@ -116,6 +116,59 @@ public class FundAdministrationController {
                 """, this::ruleRow, id);
     }
 
+    @PutMapping("/api/instruments/{instrumentId}/fund-rules/{ruleId}")
+    @Transactional
+    public Map<String, Object> updateFundRule(@PathVariable UUID instrumentId, @PathVariable UUID ruleId,
+            @Valid @RequestBody FundRuleRequest request) {
+        requireFundInstrument(instrumentId);
+        if (!RULE_UNITS.contains(request.unit())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported fund-rule unit");
+        }
+        if (request.valueNumeric() == null && (request.valueText() == null || request.valueText().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric or textual rule value is required");
+        }
+        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rule end date cannot precede start date");
+        }
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM fund_rules WHERE id = ? AND instrument_id = ?)",
+                Boolean.class, ruleId, instrumentId);
+        if (!Boolean.TRUE.equals(exists)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund rule not found");
+        }
+        if (hasOverlappingRule(instrumentId, request.ruleCode(), request.effectiveFrom(), request.effectiveTo(), ruleId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This rule already has a record with an overlapping validity period");
+        }
+        String sourceType = request.sourceType() == null ? "MANUAL" : request.sourceType();
+        String extractionMethod = request.extractionMethod() == null ? "MANUAL" : request.extractionMethod();
+        String reviewStatus = request.reviewStatus() == null ? "PENDING_REVIEW" : request.reviewStatus();
+        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "MANUAL", "OTHER").contains(sourceType)
+                || !List.of("JAVA_RULE", "PDF_TEXT", "OCR", "MANUAL").contains(extractionMethod)
+                || !List.of("PENDING_REVIEW", "CONFIRMED", "REJECTED").contains(reviewStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported source, extraction or review status");
+        }
+        jdbc.update("""
+                UPDATE fund_rules SET rule_code = ?, value_numeric = ?, value_text = ?, unit = ?,
+                    effective_from = ?, effective_to = ?, is_essential = ?, source_type = ?,
+                    source_document_url = ?, source_document_sha256 = ?, source_page = ?,
+                    evidence_text = ?, extraction_method = ?, confidence = ?, review_status = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND instrument_id = ?
+                """, request.ruleCode(), request.valueNumeric(), request.valueText(), request.unit(),
+                request.effectiveFrom(), request.effectiveTo(), ESSENTIAL_RULES.contains(request.ruleCode()),
+                sourceType, request.sourceDocumentUrl(), request.sourceDocumentSha256(), request.sourcePage(),
+                request.evidenceText(), extractionMethod, request.confidence(), reviewStatus, ruleId, instrumentId);
+        return jdbc.queryForObject("""
+                SELECT id, instrument_id, rule_code, value_numeric, value_text, unit,
+                       effective_from, effective_to, is_essential, source_type,
+                       source_document_url, source_document_sha256, source_page,
+                       evidence_text, extraction_method, confidence, review_status,
+                       created_at, updated_at
+                  FROM fund_rules WHERE id = ?
+                """, this::ruleRow, ruleId);
+    }
+
     @GetMapping("/api/fund-service-providers")
     public List<Map<String, Object>> searchFundServiceProviders(
             @RequestParam(required = false) String q,
@@ -274,12 +327,17 @@ public class FundAdministrationController {
     }
 
     private boolean hasOverlappingRule(UUID instrumentId, String code, LocalDate from, LocalDate to) {
-        Boolean overlap = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM fund_rules
-                 WHERE instrument_id = ? AND rule_code = ?
-                   AND effective_from <= COALESCE(?, DATE '9999-12-31')
-                   AND COALESCE(effective_to, DATE '9999-12-31') >= ?)
-                """, Boolean.class, instrumentId, code, to, from);
+        return hasOverlappingRule(instrumentId, code, from, to, null);
+    }
+
+    private boolean hasOverlappingRule(UUID instrumentId, String code, LocalDate from, LocalDate to, UUID excludeId) {
+        String sql = "SELECT EXISTS (SELECT 1 FROM fund_rules WHERE instrument_id = ? AND rule_code = ? "
+                + "AND effective_from <= COALESCE(?, DATE '9999-12-31') "
+                + "AND COALESCE(effective_to, DATE '9999-12-31') >= ?"
+                + (excludeId == null ? "" : " AND id <> ?") + ")";
+        Boolean overlap = excludeId == null
+                ? jdbc.queryForObject(sql, Boolean.class, instrumentId, code, to, from)
+                : jdbc.queryForObject(sql, Boolean.class, instrumentId, code, to, from, excludeId);
         return Boolean.TRUE.equals(overlap);
     }
 
