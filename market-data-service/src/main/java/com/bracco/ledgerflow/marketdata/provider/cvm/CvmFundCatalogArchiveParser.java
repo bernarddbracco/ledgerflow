@@ -98,10 +98,21 @@ public class CvmFundCatalogArchiveParser {
     }
 
     private boolean quoteState(String line, boolean quoted) {
+        boolean fieldStart = !quoted;
         for (int i = 0; i < line.length(); i++) {
-            if (line.charAt(i) == '"') {
-                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') i++;
-                else quoted = !quoted;
+            char ch = line.charAt(i);
+            if (quoted) {
+                if (ch == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') i++;
+                    else quoted = false;
+                }
+            } else if (ch == ';') {
+                fieldStart = true;
+            } else if (ch == '"' && fieldStart) {
+                quoted = true;
+                fieldStart = false;
+            } else if (!Character.isWhitespace(ch)) {
+                fieldStart = false;
             }
         }
         return quoted;
@@ -111,18 +122,30 @@ public class CvmFundCatalogArchiveParser {
         List<String> result = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean quoted = false;
+        boolean fieldStart = true;
         for (int i = 0; i < line.length(); i++) {
             char ch = line.charAt(i);
-            if (ch == '"') {
-                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    field.append('"');
-                    i++;
-                } else quoted = !quoted;
-            } else if (ch == ';' && !quoted) {
+            if (quoted) {
+                if (ch == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        field.append('"');
+                        i++;
+                    } else {
+                        quoted = false;
+                    }
+                } else {
+                    field.append(ch);
+                }
+            } else if (ch == ';') {
                 result.add(field.toString().trim());
                 field.setLength(0);
+                fieldStart = true;
+            } else if (ch == '"' && fieldStart) {
+                quoted = true;
+                fieldStart = false;
             } else {
                 field.append(ch);
+                if (!Character.isWhitespace(ch)) fieldStart = false;
             }
         }
         if (quoted) throw new IllegalArgumentException("Unclosed quoted field in CVM CSV");
