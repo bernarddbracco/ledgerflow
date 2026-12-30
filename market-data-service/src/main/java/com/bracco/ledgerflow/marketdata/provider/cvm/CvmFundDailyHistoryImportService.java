@@ -52,14 +52,27 @@ public class CvmFundDailyHistoryImportService {
     }
 
     public HistoryImportResult importFullHistory(String requestedBy) {
-        UUID runId = importRuns.start("CVM", "FUND_DAILY_HISTORY",
-                Map.of("dataset", "fi-doc-inf_diario", "scope", "all_available_monthly_resources"),
+        return importHistory(requestedBy, true);
+    }
+
+    public HistoryImportResult importRecentHistory(String requestedBy) {
+        return importHistory(requestedBy, false);
+    }
+
+    private HistoryImportResult importHistory(String requestedBy, boolean allAvailable) {
+        UUID runId = importRuns.start("CVM", allAvailable ? "FUND_DAILY_HISTORY" : "FUND_DAILY_HISTORY_RECENT",
+                Map.of("dataset", "fi-doc-inf_diario",
+                        "scope", allAvailable ? "all_available_monthly_resources" : "latest_two_months"),
                 requestedBy);
         long received = 0;
         long insertedOrUpdated = 0;
         long failed = 0;
         try {
             List<CvmDailyResource> resources = allResources();
+            if (!allAvailable) {
+                resources = resources.stream().sorted(Comparator.comparing(CvmDailyResource::month).reversed())
+                        .limit(2).sorted(Comparator.comparing(CvmDailyResource::month)).toList();
+            }
             if (resources.isEmpty()) throw new IllegalStateException("CVM has no monthly Informe Diário ZIP resources");
             for (CvmDailyResource resource : resources) {
                 try {
