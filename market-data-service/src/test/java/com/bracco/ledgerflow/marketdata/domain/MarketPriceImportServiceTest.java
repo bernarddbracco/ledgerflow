@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxService;
 import org.junit.jupiter.api.Test;
@@ -82,4 +83,35 @@ class MarketPriceImportServiceTest {
                 eq(instrument.getId().toString()),
                 anyMap());
     }
+
+    @Test
+    void publishesCvmPriceWithOfficialRegistrationIdentifierAndProvenance() {
+        MarketDataInstrument instrument = new MarketDataInstrument(
+                "BR:CVM:FUND:REG-2026-001", "FUND", "Fundo CVM Teste", "BRL", null);
+        MarketDataProvider provider = mock(MarketDataProvider.class);
+        when(provider.isEnabled()).thenReturn(true);
+        when(providers.findById("CVM")).thenReturn(Optional.of(provider));
+        when(instruments.findById(instrument.getId())).thenReturn(Optional.of(instrument));
+        String sourceKey = "CVM_FUND_REGISTRATION:REG-2026-001|2026-12-29|VL_QUOTA";
+        when(prices.findByProviderCodeAndSourceRecordKey("CVM", sourceKey)).thenReturn(Optional.empty());
+        when(prices.save(any(MarketPrice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(identifiers.findFirstByInstrument_IdAndProviderCode(instrument.getId(), "CVM"))
+                .thenReturn(Optional.of(new MarketDataInstrumentIdentifier(
+                        instrument, "CVM", "CVM_FUND_REGISTRATION", "REG-2026-001", null, null)));
+
+        service.importPrice(instrument.getId(), "CVM", sourceKey,
+                "FUND|REG-2026-001|2026-12-29", new BigDecimal("1.2350000000"),
+                "BRL", "NAV", "CVM Informe Diário VL_QUOTA",
+                Instant.parse("2026-12-29T00:00:00Z"), Instant.parse("2026-12-30T08:00:00Z"));
+
+        ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.forClass(Map.class);
+        verify(outbox).record(eq("market.price.updated"), eq("MarketDataInstrument"),
+                eq(instrument.getId().toString()), payload.capture());
+        assertThat(payload.getValue())
+                .containsEntry("identifierType", "CVM_FUND_REGISTRATION")
+                .containsEntry("providerIdentifier", "REG-2026-001")
+                .containsEntry("providerReference", "FUND|REG-2026-001|2026-12-29")
+                .containsEntry("methodology", "CVM Informe Diário VL_QUOTA");
+    }
+
 }
