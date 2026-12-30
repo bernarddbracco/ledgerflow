@@ -189,7 +189,7 @@ class MarketPriceProjectionIntegrationTest {
                 "select status from unmatched_market_price_events where event_id = ?",
                 String.class, eventId)).isEqualTo("REPLAYED");
         assertThat(jdbc.queryForObject(
-                "select count(*) from instrument_prices where provider_code = 'B3_COTAHIST' and instrument_id = (select id from investment_instruments where normalized_code = 'replay1')",
+                "select count(*) from instrument_prices where source = 'B3_COTAHIST' and instrument_id = (select id from investment_instruments where normalized_code = 'replay1')",
                 Long.class)).isEqualTo(1L);
     }
 
