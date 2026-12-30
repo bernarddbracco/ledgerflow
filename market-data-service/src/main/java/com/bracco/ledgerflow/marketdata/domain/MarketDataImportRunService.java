@@ -44,16 +44,7 @@ public class MarketDataImportRunService {
             String failureSummary) {
         MarketDataImportRun run = requireRun(runId);
         run.complete(received, inserted, updated, skipped, failed, failureSummary);
-        // Flush the terminal import state before writing its audit event. This makes
-        // the persisted error summary observable immediately and keeps both writes
-        // inside the same transaction.
         runs.saveAndFlush(run);
-        if (run.getErrorSummary() != null) {
-            int affectedRows = runs.updateErrorSummary(runId, run.getErrorSummary());
-            if (affectedRows != 1) {
-                throw new IllegalStateException("Could not persist import failure summary for run: " + runId);
-            }
-        }
         outbox.record("market.data.import.completed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
                 "importType", run.getImportType(),
