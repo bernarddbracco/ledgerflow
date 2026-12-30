@@ -87,15 +87,18 @@ public class CvmFundCatalogImportService {
         for (JsonNode resource : resources) {
             String url = resource.path("url").asString("");
             String format = resource.path("format").asString("");
-            String name = resource.path("name").asString("").toLowerCase(Locale.ROOT);
             if (url.isBlank() || !"ZIP".equalsIgnoreCase(format)) continue;
             java.net.URI uri = java.net.URI.create(url);
             if (!"https".equalsIgnoreCase(uri.getScheme())
                     || !"dados.cvm.gov.br".equalsIgnoreCase(uri.getHost())) {
                 throw new IllegalStateException("Unexpected host in CVM catalogue resource URL");
             }
-            String filename = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-            if (filename.contains("registro_fundo_classe") || name.contains("informação cadastral")) {
+            String filename = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1)
+                    .toLowerCase(Locale.ROOT);
+            // The fi-cad package also exposes ZIP dictionaries. Never select a resource by its
+            // display name: only the data archive has one of these exact filenames.
+            if (filename.equals("registro_fundo_classe.zip")
+                    || filename.equals("registro_fundo_classe_.zip")) {
                 String modified = resource.path("last_modified").asString("");
                 return new CvmArchiveResource(url, modified.isBlank() ? Instant.now() : parseTimestamp(modified));
             }
