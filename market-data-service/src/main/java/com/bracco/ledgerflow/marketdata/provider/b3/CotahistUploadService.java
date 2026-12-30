@@ -6,6 +6,8 @@ import com.google.cloud.storage.Blob;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
@@ -19,6 +21,8 @@ import java.util.UUID;
 @Service
 @ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' != 'true'")
 public class CotahistUploadService {
+
+    private static final Logger log = LoggerFactory.getLogger(CotahistUploadService.class);
 
     private final CotahistGcsStorage storage;
     private final CotahistPubSubPublisher publisher;
@@ -63,6 +67,7 @@ public class CotahistUploadService {
         String objectName = "cotahist/" + runId + "/" + fileName;
         URL uploadUrl = storage.createSignedUploadUrl(bucket, objectName, contentType, uploadUrlTtlMinutes);
         importRuns.startUpload(runId, bucket, objectName, fileName, contentType, sizeBytes, requestedBy);
+        log.info("Created COTAHIST upload session: runId={}, fileName={}, sizeBytes={}", runId, fileName, sizeBytes);
         return new UploadSession(runId, uploadUrl.toString(), Map.of("Content-Type", contentType),
                 Instant.now().plusSeconds(uploadUrlTtlMinutes * 60));
     }
@@ -100,6 +105,8 @@ public class CotahistUploadService {
                 blob.getCrc32c(), run.getFileName(), actualContentType, actualSize);
         // A repeated completion request may publish a duplicate. The worker claims runs atomically and is idempotent.
         publisher.publish(event);
+        log.info("Queued COTAHIST import in Pub/Sub: runId={}, generation={}, sizeBytes={}",
+                runId, blob.getGeneration(), actualSize);
         return new CompletionResult(runId, "QUEUED");
     }
 
