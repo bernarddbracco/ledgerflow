@@ -36,6 +36,7 @@ import {
   BriefcaseBusiness,
   Database,
   Sparkles,
+  FileUp,
   UserRound,
 } from 'lucide-react'
 
@@ -43,6 +44,7 @@ import Transfers from './components/Transfers'
 import PortfolioWorkspace from './components/PortfolioWorkspace'
 import MarketDataImportCenter from './components/MarketDataImportCenter'
 import Assistant from './components/Assistant'
+import SmartImport from './components/SmartImport'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -110,6 +112,7 @@ type Section =
   | 'Portfolios'
   | 'Market Data'
   | 'Assistant'
+  | 'Smart Import'
   | 'Transactions'
   | 'Settings'
 
@@ -1005,8 +1008,12 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
     { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
     { label: 'Market Data', icon: <Database size={19} /> },
-    { label: 'Assistant', icon: <Sparkles size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
+  ]
+
+  const intelligenceItems: { label: 'Assistant' | 'Smart Import'; icon: ReactNode }[] = [
+    { label: 'Assistant', icon: <Sparkles size={19} /> },
+    { label: 'Smart Import', icon: <FileUp size={19} /> },
   ]
 
   const pageDescriptions: Record<Section, string> = {
@@ -1016,6 +1023,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
     'Market Data': 'Import official market data and review provider execution history.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
+    'Smart Import': 'Extract and review financial data from statements and documents.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
   }
@@ -1559,6 +1567,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       case 'Assistant':
         return <Assistant apiBaseUrl={API_BASE_URL} />
 
+      case 'Smart Import':
+        return <SmartImport apiBaseUrl={API_BASE_URL} />
+
       case 'Transactions':
         return renderTransactions()
 
@@ -1612,6 +1623,24 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           <div className="space-y-2">
             {navigationItems.map(item => (
+              <button
+                key={item.label}
+                onClick={() => navigateTo(item.label)}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
+                  activeSection === item.label
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {item.icon}
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
+
+          <p className="mb-3 mt-8 px-3 text-xs uppercase tracking-wider text-slate-500">{t("Intelligence")}</p>
+          <div className="space-y-2">
+            {intelligenceItems.map(item => (
               <button
                 key={item.label}
                 onClick={() => navigateTo(item.label)}
