@@ -11,7 +11,7 @@ The browser no longer sends the large COTAHIST file through Core or the Market D
 5. A private Cloud Run worker receives the authenticated Pub/Sub push request, verifies the event against the persisted run/object reference, claims the run with a database lease, downloads the exact object generation, and processes it using the existing streaming parser.
 6. Progress and terminal state remain in the Market Data database and are polled by the frontend. Completion/failure events continue through the existing Market Data Outbox → Kafka → Core flow.
 
-The Pub/Sub message contains only the run ID and Cloud Storage object metadata. File bytes never go through Pub/Sub. Kafka remains responsible for Market Data → Core domain events; Pub/Sub is only the long-running import dispatcher.
+The Pub/Sub message contains only the run ID and Cloud Storage object metadata. File bytes never go through Pub/Sub. Kafka remains responsible for Market Data → Core domain events; Pub/Sub is only the long-running import dispatcher. The B3 COTAHIST provider can remain disabled for automatic provider synchronization: explicitly authorized file uploads use a separate import type and remain protected by the server-side import token.
 
 ## Reliability behavior
 
