@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @RestController
 @RequestMapping("/api/instruments")
@@ -29,12 +30,14 @@ public class InstrumentController {
     private final InstrumentService instrumentService;
     private final PersonalInstrumentNameService personalNames;
     private final CurrentUserService currentUser;
+    private final JdbcTemplate jdbc;
 
     public InstrumentController(InstrumentService instrumentService, PersonalInstrumentNameService personalNames,
-            CurrentUserService currentUser) {
+            CurrentUserService currentUser, JdbcTemplate jdbc) {
         this.instrumentService = instrumentService;
         this.personalNames = personalNames;
         this.currentUser = currentUser;
+        this.jdbc = jdbc;
     }
 
     @PostMapping
@@ -46,6 +49,7 @@ public class InstrumentController {
                 request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType());
+        applyIssuer(request.issuerId(), created.getId());
         return InstrumentResponse.from(created, personalNames.get(userId, created.getId()).orElse(null),
                 instrumentService.isEditableByUser(created.getId(), userId));
     }
@@ -93,7 +97,18 @@ public class InstrumentController {
                 id, request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType(), userId);
+        applyIssuer(request.issuerId(), id);
         return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null), true);
+    }
+
+    private void applyIssuer(UUID issuerId, UUID instrumentId) {
+        if (issuerId == null) {
+            jdbc.update("UPDATE public.investment_instruments SET issuer_id = NULL WHERE id = ?", instrumentId);
+            return;
+        }
+        String issuerName = jdbc.queryForObject("SELECT name FROM public.issuers WHERE id = ?", String.class, issuerId);
+        jdbc.update("UPDATE public.investment_instruments SET issuer_id = ?, issuer = ? WHERE id = ?",
+                issuerId, issuerName, instrumentId);
     }
 
     @PatchMapping("/{id}/deactivate")
