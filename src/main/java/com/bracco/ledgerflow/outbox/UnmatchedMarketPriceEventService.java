@@ -77,24 +77,24 @@ public class UnmatchedMarketPriceEventService {
      */
     @Transactional(readOnly = true)
     public java.util.List<UnmatchedMarketPriceEventSummary> findPending() {
-        return jdbc.query(\"\"\"
+        return jdbc.query("""
                 SELECT event_id, provider_code, provider_identifier, canonical_key,
                        reason_code, status, delivery_count, first_seen_at, last_seen_at
                 FROM public.unmatched_market_price_events
                 WHERE status IN ('WAITING_FOR_INSTRUMENT', 'NEEDS_REVIEW')
                 ORDER BY first_seen_at ASC
                 LIMIT 500
-                \"\"\",
+                """,
                 (rs, rowNum) -> new UnmatchedMarketPriceEventSummary(
-                        rs.getObject(\"event_id\", UUID.class),
-                        rs.getString(\"provider_code\"),
-                        rs.getString(\"provider_identifier\"),
-                        rs.getString(\"canonical_key\"),
-                        rs.getString(\"reason_code\"),
-                        rs.getString(\"status\"),
-                        rs.getInt(\"delivery_count\"),
-                        rs.getTimestamp(\"first_seen_at\").toInstant(),
-                        rs.getTimestamp(\"last_seen_at\").toInstant()));
+                        rs.getObject("event_id", UUID.class),
+                        rs.getString("provider_code"),
+                        rs.getString("provider_identifier"),
+                        rs.getString("canonical_key"),
+                        rs.getString("reason_code"),
+                        rs.getString("status"),
+                        rs.getInt("delivery_count"),
+                        rs.getTimestamp("first_seen_at").toInstant(),
+                        rs.getTimestamp("last_seen_at").toInstant()));
     }
 
     @Transactional
@@ -121,6 +121,9 @@ public class UnmatchedMarketPriceEventService {
         }
         ReplayRow row = rows.getFirst();
         if ("REPLAYED".equals(row.status())) return;
+        if ("NEEDS_REVIEW".equals(row.status()) && !confirmIdentifierMatch) {
+            throw new IllegalStateException("This event requires identifier review before replay");
+        }
         JsonNode event = jsonMapper.readTree(row.payload());
         processedEventService.processIfNew(
                 eventId, row.eventType(), row.aggregateId(), row.payload(),
