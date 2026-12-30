@@ -6,8 +6,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,8 +13,6 @@ import tools.jackson.databind.JsonNode;
 
 @Service
 public class MarketPriceProjectionService {
-
-    private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
     private final InstrumentPriceService priceService;
@@ -50,14 +46,7 @@ public class MarketPriceProjectionService {
 
         InvestmentInstrument instrument;
         if (data.has("marketDataInstrumentId")) {
-            Optional<InvestmentInstrument> mapped = resolveMarketDataInstrument(data);
-            if (mapped.isEmpty()) {
-                log.debug("Ignoring market price event for provider instrument not yet onboarded in Core: {}:{}",
-                        data.path("providerCode").asString("unknown"),
-                        data.path("providerIdentifier").asString("unknown"));
-                return;
-            }
-            instrument = mapped.get();
+            instrument = resolveMarketDataInstrument(data).orElseThrow();
             String providerCode = requiredText(data, "providerCode");
             String providerReference = data.path("providerReference").asString("");
             if (providerReference.isBlank()) {
@@ -141,10 +130,15 @@ public class MarketPriceProjectionService {
             String providerIsin = data.path("isin").asString("");
             String coreIsin = mapped.get().getIsin();
             if (providerIsin.isBlank() || coreIsin == null || !coreIsin.equalsIgnoreCase(providerIsin)) {
-                log.debug("Ignoring B3 market price with missing or mismatched ISIN: ticker={}, providerIsin={}",
-                        providerIdentifier, providerIsin);
-                return Optional.empty();
+                throw new UnmappedMarketDataInstrumentException(
+                        providerCode, providerIdentifier, data.path("canonicalKey").asString(""),
+                        "IDENTIFIER_MISMATCH");
             }
+        }
+        if (mapped.isEmpty()) {
+            throw new UnmappedMarketDataInstrumentException(
+                    providerCode, providerIdentifier, data.path("canonicalKey").asString(""),
+                    "INSTRUMENT_NOT_ONBOARDED");
         }
         return mapped;
     }
