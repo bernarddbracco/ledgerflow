@@ -110,7 +110,7 @@ public class BondService {
             UUID couponId = insertCoupon(code, request.maturityDate(), number++, coupon);
             recordCouponCreated(code, request.maturityDate(), couponId, actor, coupon);
         }
-        return get(code, request.maturityDate());
+        return get(code, request.maturityDate(), actor.getId());
     }
 
     @Transactional
@@ -179,7 +179,7 @@ public class BondService {
                 recordCouponCreated(updatedCode, maturityDate, couponId, actor, coupon);
             }
         }
-        return get(updatedCode, maturityDate);
+        return get(updatedCode, maturityDate, actor.getId());
     }
 
     @Transactional(readOnly = true)
