@@ -6,11 +6,13 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -45,7 +47,11 @@ public class SmartImportClient {
         this.serviceUrl = serviceUrl == null ? "" : serviceUrl.trim().replaceAll("/+$", "");
         this.serviceAccountEmail = serviceAccountEmail == null ? "" : serviceAccountEmail.trim();
         this.serviceToken = serviceToken == null ? "" : serviceToken.trim();
-        this.smartImportClient = this.serviceUrl.isBlank() ? null : RestClient.create(this.serviceUrl);
+        var requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(300));
+        this.smartImportClient = this.serviceUrl.isBlank() ? null
+                : RestClient.builder().baseUrl(this.serviceUrl).requestFactory(requestFactory).build();
     }
 
     public boolean isConfigured() {
