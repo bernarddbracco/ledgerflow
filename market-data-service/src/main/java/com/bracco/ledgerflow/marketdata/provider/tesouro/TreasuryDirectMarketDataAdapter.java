@@ -169,14 +169,16 @@ public class TreasuryDirectMarketDataAdapter {
 
     private String titleFamily(String title) {
         String normalized = title.toUpperCase(Locale.ROOT);
-        if (normalized.contains("SELIC")) return "SELIC";
-        if (normalized.contains("IGP")) return "IGPM-JS";
+        if (normalized.contains("SELIC") || normalized.contains("LFT")) return "SELIC";
+        if (normalized.contains("IGP") || normalized.contains("NTN-C")) return "IGPM-JS";
         if (normalized.contains("EDUCA")) return "EDUCA";
         if (normalized.contains("RENDA")) return "RENDA";
+        if (normalized.contains("NTN-B") && normalized.contains("PRINC")) return "IPCA";
         if (normalized.contains("IPCA") && normalized.contains("JUROS")) return "IPCA-JS";
+        if (normalized.contains("NTN-B")) return "IPCA-JS";
         if (normalized.contains("IPCA")) return "IPCA";
-        if (normalized.contains("PREFIXADO") && normalized.contains("JUROS")) return "PREFIXADO-JS";
-        if (normalized.contains("PREFIXADO")) return "PREFIXADO";
+        if (normalized.contains("PREFIXADO") && normalized.contains("JUROS") || normalized.contains("NTN-F")) return "PREFIXADO-JS";
+        if (normalized.contains("PREFIXADO") || normalized.contains("LTN")) return "PREFIXADO";
         throw new IllegalArgumentException("Unsupported Tesouro Direto title: " + title);
     }
 
