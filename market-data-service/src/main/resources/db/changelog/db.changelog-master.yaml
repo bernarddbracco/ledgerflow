@@ -44,3 +44,14 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261230-006-cvm-fund-catalog-and-documents
+      author: ledgerflow
+      comment: Persist the complete CVM fund, class, subclass catalogue and document metadata with lossless source payloads.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-006-cvm-fund-catalog-and-documents.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
