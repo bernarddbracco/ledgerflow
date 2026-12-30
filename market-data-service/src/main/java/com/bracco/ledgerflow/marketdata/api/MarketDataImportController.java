@@ -140,6 +140,7 @@ public class MarketDataImportController {
             @RequestParam("file") MultipartFile file) throws IOException {
         authorize(providedToken);
         if (file.isEmpty()) {
+            b3Cotahist.failImport(runId, "O arquivo COTAHIST enviado está vazio.");
             throw new IllegalArgumentException("An authorized COTAHIST TXT or ZIP file is required");
         }
         try (var input = file.getInputStream()) {
