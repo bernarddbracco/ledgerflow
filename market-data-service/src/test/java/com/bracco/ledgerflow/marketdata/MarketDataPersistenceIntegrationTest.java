@@ -165,6 +165,28 @@ class MarketDataPersistenceIntegrationTest {
 
 
     @Test
+    void preservesRecordFailureCauseWhenAnImportRunFinishesAsFailed() {
+        UUID runId = importRuns.start("CVM", "FUND_NAV", Map.of("month", "2026-12"), "integration-test");
+        String failure = "Falha ao importar o registro ABCD3 — DataIntegrityViolationException: duplicate key";
+
+        importRuns.complete(runId, 5, 0, 0, 0, 5, failure);
+
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject(
+                "select error_summary from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo(failure);
+        assertThat(jdbc.queryForObject(
+                "select records_failed from market_data_import_runs where id = ?", Long.class, runId))
+                .isEqualTo(5L);
+        assertThat(jdbc.queryForObject(
+                "select payload ->> 'errorSummary' from market_data_outbox_events where aggregate_id = ?",
+                String.class, runId.toString()))
+                .isEqualTo(failure);
+    }
+
+    @Test
     void importsEconomicIndicatorObservationsIdempotentlyAndCorrectsRetroactiveValues() {
         var first = indicatorImports.importObservation(
                 "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
