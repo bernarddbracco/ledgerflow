@@ -21,6 +21,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_investment_instruments_cvm_subclass
 
 -- The original inline CHECK has PostgreSQL's generated name.
 ALTER TABLE public.instrument_identifiers
+    DROP CONSTRAINT IF EXISTS ck_instrument_identifiers_kind;
+ALTER TABLE public.instrument_identifiers
     DROP CONSTRAINT IF EXISTS instrument_identifiers_kind_check;
 ALTER TABLE public.instrument_identifiers
     ALTER COLUMN kind TYPE varchar(30),
