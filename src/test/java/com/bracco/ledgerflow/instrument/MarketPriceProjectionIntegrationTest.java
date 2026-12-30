@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
+import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.portfolio.PortfolioRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import com.bracco.ledgerflow.outbox.DomainEventKafkaConsumer;
+import com.bracco.ledgerflow.outbox.ProcessedDomainEventService;
 import com.bracco.ledgerflow.outbox.UnmatchedMarketPriceEventService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -49,7 +51,8 @@ class MarketPriceProjectionIntegrationTest {
     @Autowired private PortfolioPositionRepository positions;
     @Autowired private InstrumentService instruments;
     @Autowired private MarketPriceProjectionService projection;
-    @Autowired private DomainEventKafkaConsumer domainEventConsumer;
+    @Autowired private ProcessedDomainEventService processedEventService;
+    @Autowired private InvestmentPositionProjectionService positionProjection;
     @Autowired private UnmatchedMarketPriceEventService unmatchedMarketPriceEventService;
     @Autowired private EconomicIndicatorProjectionService indicatorProjection;
     @Autowired private JsonMapper json;
@@ -127,7 +130,8 @@ class MarketPriceProjectionIntegrationTest {
         assertThatThrownBy(() -> projection.applyMarketPriceUpdated(event))
                 .isInstanceOf(UnmappedMarketDataInstrumentException.class);
 
-        domainEventConsumer.consume(event.toString());
+        new DomainEventKafkaConsumer(json, processedEventService, positionProjection, projection,
+                indicatorProjection, unmatchedMarketPriceEventService).consume(event.toString());
 
         assertThat(jdbc.queryForObject(
                 "select count(*) from unmatched_market_price_events where event_id = ? and status = 'WAITING_FOR_INSTRUMENT'",
