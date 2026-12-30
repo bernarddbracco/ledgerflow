@@ -90,7 +90,10 @@ public class CvmFundCatalogArchiveParser {
         boolean quoted = quoteState(first, false);
         while (quoted) {
             String next = reader.readLine();
-            if (next == null) throw new IllegalArgumentException("Unclosed quoted field in CVM CSV");
+            if (next == null) {
+                String preview = record.substring(0, Math.min(record.length(), 240)).replace("\\n", " ");
+                throw new IllegalArgumentException("Unclosed quoted field in CVM CSV record: " + preview);
+            }
             record.append('\n').append(next);
             quoted = quoteState(next, quoted);
         }
