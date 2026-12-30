@@ -181,7 +181,7 @@ class MarketDataPersistenceIntegrationTest {
                 "select records_failed from market_data_import_runs where id = ?", Long.class, runId))
                 .isEqualTo(5L);
         assertThat(jdbc.queryForObject(
-                "select payload ->> 'errorSummary' from market_data_outbox_events where aggregate_id = ?",
+                "select payload::jsonb ->> 'errorSummary' from market_data_outbox_events where aggregate_id = ?",
                 String.class, runId.toString()))
                 .isEqualTo(failure);
     }
