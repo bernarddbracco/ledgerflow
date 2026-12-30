@@ -87,7 +87,6 @@ public class CvmFundCatalogImportService {
         for (JsonNode resource : resources) {
             String url = resource.path("url").asString("");
             String format = resource.path("format").asString("");
-            String name = resource.path("name").asString("").toLowerCase(Locale.ROOT);
             if (url.isBlank() || !"ZIP".equalsIgnoreCase(format)) continue;
             java.net.URI uri = java.net.URI.create(url);
             if (!"https".equalsIgnoreCase(uri.getScheme())
