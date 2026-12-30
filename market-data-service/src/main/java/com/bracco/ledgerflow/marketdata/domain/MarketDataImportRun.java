@@ -91,7 +91,12 @@ public class MarketDataImportRun {
 
     public MarketDataImportRun(String providerCode, String importType, Map<String, Object> parameters,
             String requestedBy, String initialStatus) {
-        this.id = UUID.randomUUID();
+        this(UUID.randomUUID(), providerCode, importType, parameters, requestedBy, initialStatus);
+    }
+
+    public MarketDataImportRun(UUID id, String providerCode, String importType, Map<String, Object> parameters,
+            String requestedBy, String initialStatus) {
+        this.id = id;
         this.providerCode = providerCode;
         this.importType = importType;
         this.parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
