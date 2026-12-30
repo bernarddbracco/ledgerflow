@@ -229,7 +229,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
           const legacySpread = bond.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR'
             ? bond.contractedRate
             : null
-          setContractedRate('100')
+          setContractedRate((bond.contractedRateUnit === 'PERCENTAGE_OF_INDEX'
+            ? (bond.contractedRate ?? 100)
+            : 100).toString())
           setContractedRateUnit('PERCENTAGE_OF_INDEX')
           setPreFixedRatePercent((bond.preFixedRatePercent ?? legacySpread)?.toString() ?? '')
         } else {
