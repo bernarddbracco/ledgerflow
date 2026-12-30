@@ -258,8 +258,14 @@ public class CvmFundCatalogImportService {
 
     private void decimal(java.sql.PreparedStatement ps, int index, String value) throws java.sql.SQLException {
         if (value == null || value.isBlank()) { ps.setNull(index, java.sql.Types.NUMERIC); return; }
-        try { ps.setBigDecimal(index, new BigDecimal(value.trim().replace(",", "."))); }
+        try { ps.setBigDecimal(index, new BigDecimal(normalizeDecimal(value))); }
         catch (NumberFormatException exception) { ps.setNull(index, java.sql.Types.NUMERIC); }
+    }
+
+    private String normalizeDecimal(String value) {
+        String normalized = value.trim();
+        if (normalized.contains(",")) normalized = normalized.replace(".", "").replace(",", ".");
+        return normalized;
     }
 
     private void bool(java.sql.PreparedStatement ps, int index, String value) throws java.sql.SQLException {
