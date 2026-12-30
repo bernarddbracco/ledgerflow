@@ -51,6 +51,7 @@ public class B3CotahistMarketDataAdapter {
     public B3CotahistImportResult importFile(InputStream input, String originalFileName, UUID runId) {
         String fileName = safeFileName(originalFileName);
         long[] counters = new long[5]; // inserted, updated, skipped, failed, parsed
+        String[] firstFailure = new String[1];
         Instant observedAt = Instant.now();
         Consumer<B3CotahistQuote> importer = quote -> {
             try {
