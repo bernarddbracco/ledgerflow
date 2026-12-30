@@ -6,6 +6,8 @@ const listeners = new Set<() => void>()
 export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "pt-BR": {
     "Lines registered": "linhas registradas",
+    "Search fund by name or code": "Pesquisar fundo por nome ou código",
+    "Type the fund name or ticker": "Digite o nome do fundo ou ticker",
     "If a verified account exists, a reset link has been sent.": "Se existir uma conta verificada, um link de redefinição foi enviado.",
     "Password successfully reset. You can now sign in.": "Senha redefinida com sucesso. Você já pode entrar.",
     "Unable to reset password.": "Não foi possível redefinir a senha.",
@@ -1040,6 +1042,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   },
   "fr-FR": {
     "Lines registered": "lignes enregistrées",
+    "Search fund by name or code": "Rechercher un fonds par nom ou code",
+    "Type the fund name or ticker": "Saisissez le nom du fonds ou son ticker",
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
     "Password successfully reset. You can now sign in.": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
     "Unable to reset password.": "Impossible de réinitialiser le mot de passe.",
