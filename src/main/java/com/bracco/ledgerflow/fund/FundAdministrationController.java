@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FundAdministrationController {
 
     private static final List<String> ESSENTIAL_RULES = List.of(
-            "applicationSettlement", "redemptionQuotation", "redemptionSettlement");
+            "applicationQuotation", "applicationSettlement", "redemptionQuotation", "redemptionSettlement");
     private static final List<String> RULE_UNITS = List.of(
             "BUSINESS_DAYS", "CALENDAR_DAYS", "PERCENTAGE", "CURRENCY",
             "AMOUNT", "TEXT", "BOOLEAN", "MONTHS");
