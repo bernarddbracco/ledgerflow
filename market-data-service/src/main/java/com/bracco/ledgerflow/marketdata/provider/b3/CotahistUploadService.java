@@ -75,15 +75,6 @@ public class CotahistUploadService {
         if (!"UPLOADING".equals(run.getStatus()) && !"QUEUED".equals(run.getStatus())) {
             throw new IllegalStateException("COTAHIST import run cannot be completed from status " + run.getStatus());
         }
-        if ("UPLOADING".equals(run.getStatus()) && run.getStartedAt() != null) {
-            Timer.builder("ledgerflow.cotahist.upload.duration")
-                    .description("Time between COTAHIST upload-session creation and upload completion")
-                    .publishPercentileHistogram()
-                    .register(meterRegistry)
-                    .record(Duration.between(run.getStartedAt(), Instant.now()));
-            meterRegistry.summary("ledgerflow.cotahist.upload.bytes")
-                    .record(run.getFileSizeBytes() == null ? 0 : run.getFileSizeBytes());
-        }
         Blob blob = storage.find(run.getStorageBucket(), run.getStorageObjectName());
         if (blob == null || blob.getGeneration() == null || blob.getCrc32c() == null) {
             throw new IllegalStateException("Uploaded COTAHIST object is not available or lacks integrity metadata");
@@ -93,6 +84,15 @@ public class CotahistUploadService {
             throw new IllegalArgumentException("Uploaded COTAHIST object exceeds the configured size limit");
         }
         String actualContentType = blob.getContentType();
+        if ("UPLOADING".equals(run.getStatus()) && run.getStartedAt() != null) {
+            Timer.builder("ledgerflow.cotahist.upload.duration")
+                    .description("Time between COTAHIST upload-session creation and upload completion")
+                    .publishPercentileHistogram()
+                    .register(meterRegistry)
+                    .record(Duration.between(run.getStartedAt(), Instant.now()));
+            meterRegistry.summary("ledgerflow.cotahist.upload.bytes")
+                    .record(run.getFileSizeBytes() == null ? 0 : run.getFileSizeBytes());
+        }
         importRuns.queueUploaded(runId, blob.getGeneration(), blob.getCrc32c(), actualSize, actualContentType);
 
         CotahistImportEvent event = new CotahistImportEvent(1, runId.toString(),
