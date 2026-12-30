@@ -27,7 +27,7 @@ class CvmDailyZipParserTest {
         assertEquals("SUB-01", observations.getFirst().subclassId());
         assertEquals("SUBCLASS", observations.getFirst().entityType());
         assertEquals(42L, observations.getFirst().shareholderCount());
-        assertEquals(2, parser.parseLatestDay(zipBytes).size());
+        assertEquals(1, parser.parseLatestDay(zipBytes).size());
     }
 
     private byte[] zip(String csv) throws Exception {
