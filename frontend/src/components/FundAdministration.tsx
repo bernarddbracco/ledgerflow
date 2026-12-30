@@ -28,7 +28,9 @@ type FundRule = {
   reviewStatus: string
 }
 
-type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }\n\ntype FundProvider = {
+type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
+
+type FundProvider = {
   id: string
   cnpj: string
   legalName: string
@@ -97,7 +99,12 @@ export default function FundAdministration({
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
   const [providerCreateRole, setProviderCreateRole] = useState('ADMINISTRATOR')
-  const [providerSearch, setProviderSearch] = useState('')\n  const [issuers, setIssuers] = useState<Issuer[]>([])\n  const [issuerSearch, setIssuerSearch] = useState('')\n  const [selectedIssuerId, setSelectedIssuerId] = useState('')\n  const [issuerCode, setIssuerCode] = useState('')\n  const [issuerName, setIssuerName] = useState('')
+  const [providerSearch, setProviderSearch] = useState('')
+  const [issuers, setIssuers] = useState<Issuer[]>([])
+  const [issuerSearch, setIssuerSearch] = useState('')
+  const [selectedIssuerId, setSelectedIssuerId] = useState('')
+  const [issuerCode, setIssuerCode] = useState('')
+  const [issuerName, setIssuerName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -172,7 +179,8 @@ export default function FundAdministration({
       setError(reason instanceof Error ? reason.message : 'Unable to link issuer.')
     } finally { setBusy(false) }
   }
-\n  async function saveRule(event: FormEvent<HTMLFormElement>) {
+
+  async function saveRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedFundId) return
     setBusy(true); setError(''); setNotice('')
