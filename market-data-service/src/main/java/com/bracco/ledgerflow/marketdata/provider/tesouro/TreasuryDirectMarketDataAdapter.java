@@ -78,10 +78,6 @@ public class TreasuryDirectMarketDataAdapter {
             long failed = 0;
 
             for (TreasuryDirectQuote quote : quotes) {
-                if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
-                    skipped++;
-                    continue;
-                }
                 final String family;
                 try {
                     family = titleFamily(quote.title());
@@ -98,7 +94,7 @@ public class TreasuryDirectMarketDataAdapter {
                     var instrument = catalog.resolveInstrument(
                             canonicalKey,
                             "FIXED_INCOME",
-                            quote.title() + " - " + quote.maturityDate().getYear(),
+                            quote.title(),
                             "BRL",
                             null,
                             PROVIDER,
@@ -106,6 +102,11 @@ public class TreasuryDirectMarketDataAdapter {
                             externalIdentifier,
                             null,
                             null);
+
+                    if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
+                        skipped++;
+                        continue;
+                    }
 
                     String sourceRecordKey = externalIdentifier + "|" + quote.referenceDate() + "|PU_BASE_MANHA";
                     var outcome = prices.importPrice(
