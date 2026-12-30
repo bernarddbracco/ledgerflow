@@ -195,6 +195,31 @@ class TransferServiceIntegrationTest {
                     WHERE id = '20261227-006-investment-lot-accounting'
                 )
                 """);
+        // The integration suite can reuse a PostgreSQL context whose Liquibase history
+        // was initialized by a different test configuration. Ensure the audit table exists
+        // in that isolated test database before exercising correction/cancellation flows.
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.investment_transaction_audit_logs (
+                    id uuid PRIMARY KEY,
+                    investment_transaction_id uuid NOT NULL
+                        REFERENCES public.investment_transactions(id) ON DELETE RESTRICT,
+                    revision integer NOT NULL,
+                    action varchar(16) NOT NULL
+                        CHECK (action IN ('CREATED', 'CORRECTED', 'REPROCESSED', 'VOIDED')),
+                    actor varchar(150) NOT NULL,
+                    reason varchar(500) NOT NULL,
+                    occurred_at timestamptz(6) NOT NULL,
+                    before_values jsonb NULL,
+                    after_values jsonb NOT NULL,
+                    CONSTRAINT uk_investment_transaction_audit_revision
+                        UNIQUE (investment_transaction_id, revision)
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX IF NOT EXISTS idx_investment_transaction_audit_history
+                ON public.investment_transaction_audit_logs
+                   (investment_transaction_id, occurred_at DESC)
+                """);
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         processedDomainEventRepository.deleteAll();
         outboxEventRepository.deleteAll();
