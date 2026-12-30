@@ -30,6 +30,7 @@ type AssetClass =
   | 'COMMODITY'
   | 'OTHER'
 
+type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
 type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; institutionName: string; currency: string; accountType: string }
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
@@ -281,6 +282,12 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [issuerCatalog, setIssuerCatalog] = useState<Issuer[]>([])
+  const [issuerSelectedId, setIssuerSelectedId] = useState('')
+  const [creatingIssuer, setCreatingIssuer] = useState(false)
+  const [newIssuerCode, setNewIssuerCode] = useState('')
+  const [newIssuerName, setNewIssuerName] = useState('')
+  const [newIssuerFederal, setNewIssuerFederal] = useState(false)
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
@@ -397,6 +404,14 @@ export default function PortfolioWorkspace({
     if (response.status === 204) return undefined as T
     return response.json() as Promise<T>
   }, [apiBaseUrl])
+
+  useEffect(() => {
+    let active = true
+    request<Issuer[]>('/api/issuers')
+      .then(data => { if (active) setIssuerCatalog(data) })
+      .catch(loadError => { if (active) setFormError(loadError instanceof Error ? loadError.message : 'Unable to load issuers.') })
+    return () => { active = false }
+  }, [request])
 
   const loadPortfolios = useCallback(async () => {
     const data = await request<Portfolio[]>('/api/portfolios')
@@ -721,6 +736,27 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function createCatalogIssuer() {
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Issuer>('/api/issuers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: newIssuerCode, name: newIssuerName, federal: newIssuerFederal, countryCode: 'BR' }),
+      })
+      setIssuerCatalog(current => [...current.filter(item => item.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)))
+      setIssuerSelectedId(created.id)
+      setInstrumentIssuer(created.name)
+      setCreatingIssuer(false)
+      setNewIssuerCode('')
+      setNewIssuerName('')
+      setNewIssuerFederal(false)
+    } catch (createError) {
+      setFormError(createError instanceof Error ? createError.message : 'Unable to create issuer.')
+    } finally { setSubmitting(false) }
+  }
+
   function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
     setEditingPersonalNameOnly(personalNameOnly)
@@ -733,6 +769,7 @@ export default function PortfolioWorkspace({
       setInstrumentCurrency(instrument.currency)
       setInstrumentIsin(instrument.isin ?? '')
       setInstrumentIssuer(instrument.issuer ?? '')
+    setIssuerSelectedId(issuerCatalog.find(item => item.name.toLowerCase() === (instrument.issuer ?? '').toLowerCase())?.id ?? '')
       setInstrumentExchange(instrument.exchange ?? '')
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
@@ -752,6 +789,7 @@ export default function PortfolioWorkspace({
     setInstrumentCurrency('BRL')
     setInstrumentIsin('')
     setInstrumentIssuer('')
+    setIssuerSelectedId('')
     setInstrumentExchange('')
     setInstrumentMaturity('')
     setInstrumentFuturesPointValue('')
@@ -776,6 +814,7 @@ export default function PortfolioWorkspace({
           currency: instrumentCurrency,
           isin: instrumentIsin || null,
           issuer: instrumentIssuer || null,
+          issuerId: issuerSelectedId || null,
           exchange: instrumentExchange || null,
           maturityDate: instrumentMaturity || null,
           futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
@@ -1443,7 +1482,23 @@ export default function PortfolioWorkspace({
                                     <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                                     <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} placeholder={instrumentExamples[instrumentClass].issuer} /></Field>
+                                      <Field label={t("Issuer")}>
+                                        <select className={inputClass} value={issuerSelectedId} onChange={event => {
+                                          const selected = issuerCatalog.find(item => item.id === event.target.value)
+                                          setIssuerSelectedId(event.target.value)
+                                          setInstrumentIssuer(selected?.name ?? '')
+                                        }}>
+                                          <option value="">{t("Select an issuer")}</option>
+                                          {issuerCatalog.map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}
+                                        </select>
+                                        <button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => setCreatingIssuer(value => !value)}>{creatingIssuer ? t("Cancel new issuer") : t("Create new issuer")}</button>
+                                        {creatingIssuer && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3">
+                                          <input required maxLength={40} className={inputClass} value={newIssuerCode} onChange={event => setNewIssuerCode(event.target.value.toUpperCase())} placeholder={t("Issuer code")} />
+                                          <input required maxLength={150} className={inputClass} value={newIssuerName} onChange={event => setNewIssuerName(event.target.value)} placeholder={t("Issuer name")} />
+                                          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={newIssuerFederal} onChange={event => setNewIssuerFederal(event.target.checked)} />{t("Federal issuer")}</label>
+                                          <button type="button" disabled={submitting || !newIssuerCode.trim() || !newIssuerName.trim()} onClick={() => void createCatalogIssuer()} className={secondaryButtonClass}>{t("Save issuer")}</button>
+                                        </div>}
+                                      </Field>
                                       <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="0.20" /></Field>}
