@@ -5,6 +5,8 @@ const STORAGE_KEY = 'ledgerflow.locale'
 const listeners = new Set<() => void>()
 export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "pt-BR": {
+    "Privacy warning — do not upload sensitive documents": "Aviso de privacidade — não envie documentos sensíveis",
+    "This Smart Import configuration uses the free Gemini API tier. Do not upload real financial statements or files containing personal, banking or other sensitive information. Use synthetic or anonymized files only.": "Esta configuração do Smart Import utiliza a modalidade gratuita da API Gemini. Não envie extratos financeiros reais nem arquivos com dados pessoais, bancários ou outras informações sensíveis. Utilize somente arquivos fictícios ou anonimizados.",
     "Lines registered": "linhas registradas",
     "Search fund by name or code": "Pesquisar fundo por nome ou código",
     "Type the fund name or ticker": "Digite o nome do fundo ou ticker",
