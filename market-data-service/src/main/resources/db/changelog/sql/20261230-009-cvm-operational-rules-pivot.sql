@@ -60,15 +60,15 @@ BEGIN
    FROM cvm_fund_subclasses s JOIN cvm_fund_classes c ON c.id_registro_classe=s.id_registro_classe
  ), agg AS (
   SELECT e.entity_type,e.entity_id,
-   max(r.value_numeric) FILTER(WHERE r.rule_code='applicationQuotation' AND r.review_status='CONFIRMED')::integer aq,
+   (max(r.value_numeric) FILTER(WHERE r.rule_code='applicationQuotation' AND r.review_status='CONFIRMED'))::integer aq,
    max(r.unit) FILTER(WHERE r.rule_code='applicationQuotation' AND r.review_status='CONFIRMED') aqb,
-   max(r.value_numeric) FILTER(WHERE r.rule_code='applicationSettlement' AND r.review_status='CONFIRMED')::integer als,
+   (max(r.value_numeric) FILTER(WHERE r.rule_code='applicationSettlement' AND r.review_status='CONFIRMED'))::integer als,
    max(r.unit) FILTER(WHERE r.rule_code='applicationSettlement' AND r.review_status='CONFIRMED') alsb,
-   max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionQuotation' AND r.review_status='CONFIRMED')::integer rq,
+   (max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionQuotation' AND r.review_status='CONFIRMED'))::integer rq,
    max(r.unit) FILTER(WHERE r.rule_code='redemptionQuotation' AND r.review_status='CONFIRMED') rqb,
-   max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionSettlement' AND r.review_status='CONFIRMED')::integer rs,
+   (max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionSettlement' AND r.review_status='CONFIRMED'))::integer rs,
    max(r.unit) FILTER(WHERE r.rule_code='redemptionSettlement' AND r.review_status='CONFIRMED') rsb,
-   max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionGracePeriod' AND r.review_status='CONFIRMED')::integer grace,
+   (max(r.value_numeric) FILTER(WHERE r.rule_code='redemptionGracePeriod' AND r.review_status='CONFIRMED'))::integer grace,
    max(r.unit) FILTER(WHERE r.rule_code='redemptionGracePeriod' AND r.review_status='CONFIRMED') graceb,
    max(r.value_text) FILTER(WHERE r.rule_code='applicationCutoffTime' AND r.review_status='CONFIRMED') appcut,
    max(r.value_text) FILTER(WHERE r.rule_code='redemptionCutoffTime' AND r.review_status='CONFIRMED') redcut,
@@ -77,7 +77,7 @@ BEGIN
         WHEN bool_or(r.review_status='PENDING_REVIEW') THEN 'PENDING_REVIEW'
         WHEN bool_or(r.id IS NOT NULL) THEN 'REJECTED' ELSE 'NO_RULES' END rev
    FROM entities e LEFT JOIN cvm_fund_rules r
-    ON r.cvm_entity_type=e.entity_type AND r.cvm_entity_id=e.entity_id
+    ON r.cvm_entity_type=e.entity_type AND (r.cvm_entity_id=e.entity_id OR (e.entity_type='FUND' AND r.cnpj=e.cnpj))
    GROUP BY e.entity_type,e.entity_id
  )
  SELECT e.entity_type,e.entity_id,e.parent_id,e.cnpj,e.name,e.official_code,e.status,
