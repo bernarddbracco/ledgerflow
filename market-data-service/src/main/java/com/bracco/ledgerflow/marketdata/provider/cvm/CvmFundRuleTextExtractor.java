@@ -88,7 +88,7 @@ public class CvmFundRuleTextExtractor {
         for (NumericAnchor anchor : NUMERIC_ANCHORS) {
             Matcher matcher = anchor.pattern().matcher(text);
             if (!matcher.find()) continue;
-            String raw = matcher.group(1).replace(".", "").replace(",", ".");
+            String raw = matcher.group(1);\n            if (raw.contains(",")) raw = raw.replace(".", "").replace(",", ".");
             try {
                 String unit = anchor.ruleCode().endsWith("Fee") ? "PERCENTAGE" : "AMOUNT";
                 String evidence = window(text, matcher.start(), matcher.end(), 100, 100);
