@@ -62,6 +62,7 @@ class InstrumentServiceTest {
         assertEquals("12345678000195", instrument.getCvmCnpj());
         assertEquals("CVM-12345678000195", instrument.getCode());
         assertEquals(AssetClass.INVESTMENT_FUND, instrument.getAssetClass());
+        assertEquals(FundType.OTHER, instrument.getFundType());
     }
 
     @Test
