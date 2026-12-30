@@ -2,8 +2,8 @@ package com.bracco.ledgerflow.marketdata.api;
 
 import com.bracco.ledgerflow.marketdata.provider.b3.CotahistImportEvent;
 import com.bracco.ledgerflow.marketdata.provider.b3.CotahistImportWorker;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -24,9 +24,9 @@ public class CotahistPubSubPushController {
     private static final Logger log = LoggerFactory.getLogger(CotahistPubSubPushController.class);
 
     private final CotahistImportWorker worker;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public CotahistPubSubPushController(CotahistImportWorker worker, ObjectMapper objectMapper) {
+    public CotahistPubSubPushController(CotahistImportWorker worker, JsonMapper objectMapper) {
         this.worker = worker;
         this.objectMapper = objectMapper;
     }
