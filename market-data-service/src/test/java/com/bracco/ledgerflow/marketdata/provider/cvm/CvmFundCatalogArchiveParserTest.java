@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
@@ -21,7 +23,7 @@ class CvmFundCatalogArchiveParserTest {
     Path tempDir;
 
     @Test
-    void countsAndStreamsFundClassAndSubclassRecordsIncludingInactiveOnes() throws Exception {
+    void streamsAllCatalogueFilesAndKeepsInactiveRecords() throws Exception {
         Path archive = writeArchive(
                 "registro_fundo.csv",
                 "ID_Registro_Fundo;CNPJ_Fundo;Denominacao_Social;Situacao\n"
@@ -34,16 +36,15 @@ class CvmFundCatalogArchiveParserTest {
                 "ID_Registro_Classe;ID_Subclasse;Denominacao_Social;Situacao\n"
                         + "C-1;S-1;Subclasse A;Em Funcionamento Normal\n");
 
-        var counts = parser.countRecords(archive);
-        var funds = new ArrayList<java.util.Map<String, String>>();
-        long streamed = parser.forEachRecord(archive, "registro_fundo.csv", funds::add);
+        var funds = read(archive, "registro_fundo.csv");
+        var classes = read(archive, "registro_classe.csv");
+        var subclasses = read(archive, "registro_subclasse.csv");
 
-        assertEquals(2, counts.funds());
-        assertEquals(1, counts.classes());
-        assertEquals(1, counts.subclasses());
-        assertEquals(4, counts.total());
-        assertEquals(2, streamed);
+        assertEquals(2, funds.size());
+        assertEquals(1, classes.size());
+        assertEquals(1, subclasses.size());
         assertEquals("Cancelada", funds.get(1).get("Situacao"));
+        assertEquals("S-1", subclasses.getFirst().get("ID_Subclasse"));
         assertTrue(funds.getFirst().containsKey("CNPJ_Fundo"));
     }
 
@@ -55,8 +56,7 @@ class CvmFundCatalogArchiveParserTest {
                 "registro_classe.csv", "ID_Registro_Classe\nC-1\n",
                 "registro_subclasse.csv", "ID_Subclasse\nS-1\n");
 
-        var funds = new ArrayList<java.util.Map<String, String>>();
-        parser.forEachRecord(archive, "registro_fundo.csv", funds::add);
+        var funds = read(archive, "registro_fundo.csv");
 
         assertEquals("Fundo \"Especial\"\ncom duas linhas", funds.getFirst().get("Denominacao_Social"));
     }
@@ -67,7 +67,16 @@ class CvmFundCatalogArchiveParserTest {
                 "registro_fundo.csv", "ID_Registro_Fundo\nF-1\n",
                 "registro_classe.csv", "ID_Registro_Classe\nC-1\n");
 
-        assertThrows(IllegalArgumentException.class, () -> parser.countRecords(archive));
+        assertThrows(IllegalArgumentException.class, () -> read(archive, "registro_fundo.csv"));
+    }
+
+    private ArrayList<Map<String, String>> read(Path archive, String filename) throws Exception {
+        var rows = new ArrayList<Map<String, String>>();
+        try (InputStream input = Files.newInputStream(archive)) {
+            long count = parser.forEachRecord(input, filename, rows::add);
+            assertEquals(rows.size(), count);
+        }
+        return rows;
     }
 
     private Path writeArchive(String... files) throws Exception {
