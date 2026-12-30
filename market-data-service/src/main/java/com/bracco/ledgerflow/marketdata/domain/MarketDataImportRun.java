@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.Map;
 
@@ -58,20 +59,74 @@ public class MarketDataImportRun {
     @Column(name = "requested_by", length = 150)
     private String requestedBy;
 
+    @Column(name = "storage_bucket", length = 100)
+    private String storageBucket;
+
+    @Column(name = "storage_object_name", length = 500)
+    private String storageObjectName;
+
+    @Column(name = "storage_generation")
+    private Long storageGeneration;
+
+    @Column(name = "storage_crc32c", length = 100)
+    private String storageCrc32c;
+
+    @Column(name = "file_name", length = 255)
+    private String fileName;
+
+    @Column(name = "file_content_type", length = 100)
+    private String fileContentType;
+
+    @Column(name = "file_size_bytes")
+    private Long fileSizeBytes;
+
+    @Column(name = "processing_lease_until")
+    private Instant processingLeaseUntil;
+
     protected MarketDataImportRun() {}
 
     public MarketDataImportRun(String providerCode, String importType, Map<String, Object> parameters, String requestedBy) {
+        this(providerCode, importType, parameters, requestedBy, "RUNNING");
+    }
+
+    public MarketDataImportRun(String providerCode, String importType, Map<String, Object> parameters,
+            String requestedBy, String initialStatus) {
         this.id = UUID.randomUUID();
         this.providerCode = providerCode;
         this.importType = importType;
         this.parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
         this.requestedBy = requestedBy;
-        this.status = "RUNNING";
+        this.status = initialStatus;
     }
 
     @PrePersist
     void onCreate() {
         if (startedAt == null) startedAt = Instant.now();
+    }
+
+    public void configureUpload(String bucket, String objectName, String originalFileName,
+            String contentType, long sizeBytes) {
+        this.storageBucket = bucket;
+        this.storageObjectName = objectName;
+        this.fileName = originalFileName;
+        this.fileContentType = contentType;
+        this.fileSizeBytes = sizeBytes;
+    }
+
+    public void markQueued(long generation, String crc32c, long actualSize, String actualContentType) {
+        if (!"UPLOADING".equals(status) && !"QUEUED".equals(status)) {
+            throw new IllegalStateException("COTAHIST import run is not awaiting upload completion");
+        }
+        if (this.fileSizeBytes != null && this.fileSizeBytes != actualSize) {
+            throw new IllegalArgumentException("Uploaded COTAHIST file size does not match the upload request");
+        }
+        if (this.fileContentType != null && !this.fileContentType.equals(actualContentType)) {
+            throw new IllegalArgumentException("Uploaded COTAHIST content type does not match the upload request");
+        }
+        this.storageGeneration = generation;
+        this.storageCrc32c = crc32c;
+        this.fileSizeBytes = actualSize;
+        this.status = "QUEUED";
     }
 
     public void complete(long received, long inserted, long updated, long skipped, long failed) {
@@ -81,6 +136,7 @@ public class MarketDataImportRun {
         this.recordsSkipped = skipped;
         this.recordsFailed = failed;
         this.finishedAt = Instant.now();
+        this.processingLeaseUntil = null;
         this.status = failed > 0 ? (inserted + updated > 0 ? "PARTIAL" : "FAILED") : "SUCCEEDED";
     }
 
@@ -91,13 +147,20 @@ public class MarketDataImportRun {
         this.recordsUpdated = updated;
         this.recordsSkipped = skipped;
         this.recordsFailed = failed;
+        this.processingLeaseUntil = Instant.now().plus(Duration.ofMinutes(20));
     }
 
     public void fail(String summary) {
         this.errorSummary = summary == null ? "Unknown import failure"
                 : summary.substring(0, Math.min(summary.length(), 2000));
         this.finishedAt = Instant.now();
+        this.processingLeaseUntil = null;
         this.status = "FAILED";
+    }
+
+    public boolean isTerminal() {
+        return "SUCCEEDED".equals(status) || "PARTIAL".equals(status)
+                || "FAILED".equals(status) || "CANCELLED".equals(status);
     }
 
     public UUID getId() { return id; }
@@ -112,4 +175,12 @@ public class MarketDataImportRun {
     public long getRecordsSkipped() { return recordsSkipped; }
     public long getRecordsFailed() { return recordsFailed; }
     public String getErrorSummary() { return errorSummary; }
+    public String getStorageBucket() { return storageBucket; }
+    public String getStorageObjectName() { return storageObjectName; }
+    public Long getStorageGeneration() { return storageGeneration; }
+    public String getStorageCrc32c() { return storageCrc32c; }
+    public String getFileName() { return fileName; }
+    public String getFileContentType() { return fileContentType; }
+    public Long getFileSizeBytes() { return fileSizeBytes; }
+    public Instant getProcessingLeaseUntil() { return processingLeaseUntil; }
 }
