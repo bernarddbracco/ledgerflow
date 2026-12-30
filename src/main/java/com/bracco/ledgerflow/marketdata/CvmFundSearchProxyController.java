@@ -113,7 +113,7 @@ public class CvmFundSearchProxyController {
             }
             String name = Objects.toString(selected.get("name"), "");
             var instrument = instruments.registerCvmFund(cnpj, name);
-            unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(cnpj, \"CVM-\" + cnpj, instrument.getCode(), instrument.getIsin()));
+            unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(cnpj, "CVM-" + cnpj, instrument.getCode(), instrument.getIsin()));
             return InstrumentResponse.from(instrument);
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(exception.getStatusCode(),
