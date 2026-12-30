@@ -997,7 +997,11 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Tax treatment": "Tratamento tributário",
     "Derivatives allowed": "Permite derivativos",
     "Leverage allowed": "Permite alavancagem",
-  },
+
+    "Edit fund rule": "Editar regra do fundo",
+    "Update rule": "Atualizar regra",
+    "Confirmed": "Confirmada",
+    "Pending review": "Pendente de revisão",  },
   "fr-FR": {
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
     "Password successfully reset. You can now sign in.": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
@@ -1991,6 +1995,10 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Tax treatment": "Régime fiscal",
     "Derivatives allowed": "Dérivés autorisés",
     "Leverage allowed": "Effet de levier autorisé",
+    "Edit fund rule": "Modifier la règle du fonds",
+    "Update rule": "Mettre à jour la règle",
+    "Confirmed": "Confirmée",
+    "Pending review": "En attente de vérification",
   }
 }
 
