@@ -36,8 +36,21 @@ public class MarketDataImportRunService {
 
     @Transactional
     public void complete(UUID runId, long received, long inserted, long updated, long skipped, long failed) {
+        complete(runId, received, inserted, updated, skipped, failed, null);
+    }
+
+    @Transactional
+    public void complete(UUID runId, long received, long inserted, long updated, long skipped, long failed,
+            String failureSummary) {
         MarketDataImportRun run = requireRun(runId);
-        run.complete(received, inserted, updated, skipped, failed);
+        run.complete(received, inserted, updated, skipped, failed, failureSummary);
+        // Flush the terminal import state before writing its audit event. This makes
+        // the persisted error summary observable immediately and keeps both writes
+        // inside the same transaction.
+        runs.saveAndFlush(run);
+        if (run.getErrorSummary() != null) {
+            runs.updateErrorSummary(runId, run.getErrorSummary());
+        }
         outbox.record("market.data.import.completed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
                 "importType", run.getImportType(),
@@ -46,13 +59,16 @@ public class MarketDataImportRunService {
                 "recordsInserted", run.getRecordsInserted(),
                 "recordsUpdated", run.getRecordsUpdated(),
                 "recordsSkipped", run.getRecordsSkipped(),
-                "recordsFailed", run.getRecordsFailed()));
+                "recordsFailed", run.getRecordsFailed(),
+                "errorSummary", run.getErrorSummary() == null ? "" : run.getErrorSummary()));
     }
 
     @Transactional
     public void fail(UUID runId, String errorSummary) {
         MarketDataImportRun run = requireRun(runId);
+        if (!"RUNNING".equals(run.getStatus())) return;
         run.fail(errorSummary);
+        runs.saveAndFlush(run);
         outbox.record("market.data.import.failed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
                 "importType", run.getImportType(),

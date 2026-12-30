@@ -121,17 +121,33 @@ public class MarketDataImportController {
         return ResponseEntity.accepted().body(Map.of("runId", runId));
     }
 
+    @PostMapping("/b3-cotahist/{runId}/fail")
+    public ResponseEntity<?> failB3Cotahist(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @PathVariable UUID runId,
+            @org.springframework.web.bind.annotation.RequestBody ImportFailureRequest request) {
+        authorize(providedToken);
+        b3Cotahist.failImport(runId, request.errorSummary());
+        return ResponseEntity.accepted().build();
+    }
+
+    public record ImportFailureRequest(String errorSummary) {}
+
     @PostMapping(value = "/b3-cotahist/{runId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadB3Cotahist(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
             @PathVariable UUID runId,
-            @RequestParam("file") MultipartFile file) throws IOException {
+            @RequestParam(value = "file", required = false) MultipartFile file) throws IOException {
         authorize(providedToken);
-        if (file.isEmpty()) {
+        if (file == null || file.isEmpty()) {
+            b3Cotahist.failImport(runId, "O arquivo COTAHIST enviado está vazio ou ausente.");
             throw new IllegalArgumentException("An authorized COTAHIST TXT or ZIP file is required");
         }
         try (var input = file.getInputStream()) {
             return ResponseEntity.ok(b3Cotahist.importFile(input, file.getOriginalFilename(), runId));
+        } catch (IOException exception) {
+            b3Cotahist.failImport(runId, "Não foi possível ler o arquivo COTAHIST: " + exception.getMessage());
+            throw exception;
         }
     }
 

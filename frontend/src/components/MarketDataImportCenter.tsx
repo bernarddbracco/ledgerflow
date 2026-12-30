@@ -332,7 +332,12 @@ export default function MarketDataImportCenter() {
                     <td className="px-5 py-4">
                       <p className="font-semibold text-slate-800">{run.providerCode}</p>
                       <p className="mt-1 text-xs text-slate-400">{run.importType}</p>
-                      {run.errorSummary && <p className="mt-2 max-w-xs text-xs text-red-600">{run.errorSummary}</p>}
+                      <p className="mt-1 break-all text-[10px] text-slate-400">ID: {run.id}</p>
+                      {run.errorSummary && (
+                        <p className="mt-2 max-w-xs whitespace-pre-wrap text-xs text-red-600">
+                          <strong>Detalhes da falha:</strong> {run.errorSummary}
+                        </p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatDate(run.startedAt)}</td>
                     <td className="px-5 py-4">
