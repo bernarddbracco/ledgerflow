@@ -43,11 +43,11 @@ public class InvestmentLot {
     private InvestmentInstrument instrument;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "purchase_transaction_id", unique = true, updatable = false)
+    @JoinColumn(name = "purchase_transaction_id", updatable = false)
     private InvestmentTransaction purchaseTransaction;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "short_opening_transaction_id", unique = true, updatable = false)
+    @JoinColumn(name = "short_opening_transaction_id", updatable = false)
     private InvestmentTransaction shortOpeningTransaction;
 
     @Enumerated(EnumType.STRING)
