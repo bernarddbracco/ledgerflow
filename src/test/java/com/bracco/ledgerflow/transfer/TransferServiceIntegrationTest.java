@@ -826,11 +826,12 @@ class TransferServiceIntegrationTest {
                 testPortfolio.getId(), testInstrument.getId(), InvestmentTransactionSide.BUY,
                 new BigDecimal("5.00000000"), new BigDecimal("21.00000000"), BigDecimal.ZERO,
                 LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 29),
-                testUser, "cascade-create-retroactive-confirmed", null, null, null);
-        investmentTransactionCorrectionService.cancelLaterTransactionsForNewOperation(
-                testUser.getId(), testPortfolio.getId(), testInstrument.getId(),
-                LocalDate.of(2026, 12, 27), true,
-                "User authorized cancellation before retroactive operation creation");
+                testUser, "cascade-create-retroactive-confirmed", null, null, null,
+                true, "User authorized cancellation before retroactive operation creation");
+        outboxEventRepository.findAll().stream()
+                .filter(event -> "investment.transaction.created".equals(event.getEventType()))
+                .filter(event -> event.getPayload().contains(retroactive.transaction().getId().toString()))
+                .forEach(this::processOutboxEvent);
 
         assertEquals(InvestmentTransactionStatus.CANCELLED,
                 investmentTransactionRepository.findById(laterSale.transaction().getId()).orElseThrow().getStatus());
