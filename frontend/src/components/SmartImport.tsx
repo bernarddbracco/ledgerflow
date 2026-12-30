@@ -73,6 +73,20 @@ type ExtractionResult = {
   cash_movements: CashMovementCandidate[]
   warnings: string[]
   uncertain_fields: string[]
+  job_id?: string
+  job_status?: string
+  job_created_at?: string
+}
+
+type ImportJobSummary = {
+  id: string
+  originalFilename: string
+  documentType: string
+  status: string
+  positionCount: number
+  transactionCount: number
+  cashMovementCount: number
+  createdAt: string
 }
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024
@@ -123,6 +137,8 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
   const [analyzing, setAnalyzing] = useState(false)
   const [error, setError] = useState('')
   const [extraction, setExtraction] = useState<ExtractionResult | null>(null)
+  const [recentJobs, setRecentJobs] = useState<ImportJobSummary[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -144,6 +160,33 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
     return () => { active = false }
   }, [apiBaseUrl, t])
 
+  useEffect(() => {
+    if (!portfolioId) { setRecentJobs([]); return }
+    let active = true
+    setHistoryLoading(true)
+    apiFetch(`${apiBaseUrl}/api/smart-import/jobs?portfolioId=${encodeURIComponent(portfolioId)}`)
+      .then(async response => {
+        if (!response.ok) throw new Error(t('Unable to load import history.'))
+        return await response.json() as ImportJobSummary[]
+      })
+      .then(data => { if (active) setRecentJobs(data) })
+      .catch(() => { if (active) setRecentJobs([]) })
+      .finally(() => { if (active) setHistoryLoading(false) })
+    return () => { active = false }
+  }, [apiBaseUrl, portfolioId, t])
+
+  async function openJob(jobId: string) {
+    setError('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/smart-import/jobs/${jobId}`)
+      if (!response.ok) throw new Error(t('Unable to open this import.'))
+      setExtraction(await response.json() as ExtractionResult)
+      const historyResponse = await apiFetch(`${apiBaseUrl}/api/smart-import/jobs?portfolioId=${encodeURIComponent(portfolioId)}`)
+      if (historyResponse.ok) setRecentJobs(await historyResponse.json() as ImportJobSummary[])
+    } catch (openError) {
+      setError(openError instanceof Error ? openError.message : t('Unable to open this import.'))
+    }
+  }
   function chooseFile(file: File | null) {
     setError('')
     setExtraction(null)
@@ -289,6 +332,35 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
         </div>
       )}
 
+      {portfolioId && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div><h3 className="font-semibold text-slate-900">{t('Recent imports')}</h3><p className="mt-1 text-xs text-slate-500">{t('Saved extraction drafts for this portfolio.')}</p></div>
+            {historyLoading && <LoaderCircle size={17} className="animate-spin text-slate-400" />}
+          </div>
+          {recentJobs.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">{t('No imports yet.')}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>
+                  <th className="px-4 py-3">{t('File')}</th><th className="px-4 py-3">{t('Type')}</th><th className="px-4 py-3">{t('Status')}</th><th className="px-4 py-3">{t('Candidates')}</th><th className="px-4 py-3">{t('Created')}</th><th className="px-4 py-3"></th>
+                </tr></thead>
+                <tbody className="divide-y divide-slate-100">{recentJobs.map(job => (
+                  <tr key={job.id} className="hover:bg-slate-50/70">
+                    <td className="max-w-[240px] truncate px-4 py-3 font-medium text-slate-800">{job.originalFilename}</td>
+                    <td className="px-4 py-3 text-slate-600">{job.documentType}</td>
+                    <td className="px-4 py-3"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{t(job.status)}</span></td>
+                    <td className="px-4 py-3 text-slate-600">{job.positionCount + job.transactionCount + job.cashMovementCount}</td>
+                    <td className="px-4 py-3 text-slate-600">{formatDate(job.createdAt)}</td>
+                    <td className="px-4 py-3 text-right"><button type="button" onClick={() => openJob(job.id)} className="font-semibold text-violet-700 hover:text-violet-900">{t('Open')}</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {extraction && (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -356,7 +428,7 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
               <div>
                 <p className="text-sm font-semibold text-slate-900">{t('No financial records have been saved.')}</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{t('This is an extraction preview only. LedgerFlow must normalize values, match instruments and reconcile existing positions and transactions before you can review and confirm the import.')}</p>
-                <p className="mt-3 break-all text-xs text-slate-500">{t('Extraction ID')}: {extraction.extraction_id} · SHA-256: {extraction.source_file_sha256}</p>
+                <p className="mt-3 break-all text-xs text-slate-500">{t('Import job')}: {extraction.job_id || '—'} · {t('Extraction ID')}: {extraction.extraction_id} · SHA-256: {extraction.source_file_sha256}</p>
               </div>
             </div>
           </div>
