@@ -41,8 +41,8 @@ public class CotahistGcsStorage {
                 Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
                 Storage.SignUrlOption.withContentType(),
                 Storage.SignUrlOption.withExtHeaders(java.util.Map.of(
-                        "x-goog-content-length-range", "1," + maxFileBytes)),
-                Storage.SignUrlOption.withQueryParams(java.util.Map.of("ifGenerationMatch", "0")),
+                        "x-goog-content-length-range", "1," + maxFileBytes,
+                        "x-goog-if-generation-match", "0")),
                 Storage.SignUrlOption.signWith(signer));
     }
 
