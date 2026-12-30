@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import org.springframework.web.bind.annotation.PathVariable;
 import com.bracco.ledgerflow.marketdata.provider.b3.B3CotahistMarketDataAdapter;
 import java.io.IOException;
 import org.springframework.http.MediaType;
@@ -101,6 +103,36 @@ public class MarketDataImportController {
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
         authorize(providedToken);
         return ResponseEntity.ok(blsCpi.importLatestTenYears("manual-api"));
+    }
+
+    @PostMapping("/b3-cotahist/start")
+    public ResponseEntity<?> startB3Cotahist(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @RequestParam("fileName") String fileName) {
+        authorize(providedToken);
+        if (fileName == null || fileName.isBlank()) {
+            throw new IllegalArgumentException("A COTAHIST file name is required");
+        }
+        String normalized = java.nio.file.Path.of(fileName).getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.endsWith(".txt") && !normalized.endsWith(".zip")) {
+            throw new IllegalArgumentException("Only COTAHIST TXT or ZIP files are supported");
+        }
+        UUID runId = b3Cotahist.startImport(fileName, "manual-api");
+        return ResponseEntity.accepted().body(Map.of("runId", runId));
+    }
+
+    @PostMapping(value = "/b3-cotahist/{runId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadB3Cotahist(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @PathVariable UUID runId,
+            @RequestParam("file") MultipartFile file) throws IOException {
+        authorize(providedToken);
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("An authorized COTAHIST TXT or ZIP file is required");
+        }
+        try (var input = file.getInputStream()) {
+            return ResponseEntity.ok(b3Cotahist.importFile(input, file.getOriginalFilename(), runId));
+        }
     }
 
     @PostMapping(value = "/b3-cotahist", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

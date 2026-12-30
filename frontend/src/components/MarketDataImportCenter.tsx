@@ -142,7 +142,20 @@ export default function MarketDataImportCenter() {
     try {
       const form = new FormData()
       if (provider === 'b3-cotahist' && selectedFile) form.append('file', selectedFile)
-      const response = await apiFetch(`/api/market-data/imports/${provider}`, {
+      let importUrl = `/api/market-data/imports/${provider}`
+      if (provider === 'b3-cotahist' && selectedFile) {
+        const startResponse = await apiFetch(
+          `/api/market-data/imports/b3-cotahist/start?fileName=${encodeURIComponent(selectedFile.name)}`,
+          { method: 'POST' },
+        )
+        const startBody = await startResponse.json().catch(() => ({})) as { message?: string; runId?: string }
+        if (!startResponse.ok || !startBody.runId) {
+          throw new Error(startBody.message || t('Unable to start the COTAHIST import.'))
+        }
+        importUrl = `/api/market-data/imports/b3-cotahist/${startBody.runId}`
+        await loadRuns(true)
+      }
+      const response = await apiFetch(importUrl, {
         method: 'POST',
         body: form,
       })
