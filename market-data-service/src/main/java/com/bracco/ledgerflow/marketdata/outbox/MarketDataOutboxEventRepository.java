@@ -13,6 +13,7 @@ public interface MarketDataOutboxEventRepository extends JpaRepository<MarketDat
             from market_data_outbox_events
             where published_at is null
               and next_attempt_at <= now()
+              and (claimed_until is null or claimed_until <= now())
             order by occurred_at asc
             limit :batchSize
             for update skip locked
