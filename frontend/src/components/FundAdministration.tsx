@@ -188,7 +188,7 @@ export default function FundAdministration({
     setBusy(true); setError(''); setNotice('')
     try {
       const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/fund-rules${editingRuleId ? `/${editingRuleId}` : ''}`, {
-        method: 'POST',
+        method: editingRuleId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ruleCode, valueNumeric: valueNumeric.trim() ? Number(valueNumeric) : null,
