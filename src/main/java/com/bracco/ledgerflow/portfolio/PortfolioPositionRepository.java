@@ -36,6 +36,28 @@ public interface PortfolioPositionRepository extends JpaRepository<PortfolioPosi
     List<PortfolioPosition> findAllByInstrumentIdForUpdate(@Param("instrumentId") UUID instrumentId);
 
     @Query("""
+            select count(distinct position.portfolio.owner.id)
+            from PortfolioPosition position
+            where position.instrument.id = :instrumentId
+              and position.portfolio.owner.id <> :userId
+            """)
+    long countDistinctOwnersOtherThan(
+            @Param("instrumentId") UUID instrumentId,
+            @Param("userId") UUID userId
+    );
+
+    @Query("""
+            select distinct position.instrument.id
+            from PortfolioPosition position
+            where position.instrument.id in :instrumentIds
+              and position.portfolio.owner.id <> :userId
+            """)
+    java.util.Set<UUID> findInstrumentIdsUsedByOtherOwners(
+            @Param("instrumentIds") java.util.Collection<UUID> instrumentIds,
+            @Param("userId") UUID userId
+    );
+
+    @Query("""
             select position
             from PortfolioPosition position
             join fetch position.instrument instrument
