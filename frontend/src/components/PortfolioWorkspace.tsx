@@ -1052,7 +1052,6 @@ export default function PortfolioWorkspace({
   }
 
   async function saveTransactionCancellation(cancelLaterTransactions = false, cascadeCancellationReason?: string) {
-    event.preventDefault()
     if (!cancellingTransaction || !cancellationReason.trim()) {
       setFormError(t("A cancellation reason is required."))
       return
