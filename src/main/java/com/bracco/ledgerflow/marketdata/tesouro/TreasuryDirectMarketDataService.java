@@ -209,6 +209,10 @@ public class TreasuryDirectMarketDataService {
                             });
                 });
 
+        instrumentService.registerOfficialIdentifier(
+                instrument.getId(), com.bracco.ledgerflow.instrument.InstrumentIdentifier.Kind.MARKET_DATA,
+                "TESOURO_DIRETO:" + family + ":" + quote.maturityDate().format(CODE_DATE));
+
         var issuerId = jdbc.queryForObject(
                 "SELECT id FROM public.issuers WHERE code = 'TESOURO_DIRETO'",
                 java.util.UUID.class);
