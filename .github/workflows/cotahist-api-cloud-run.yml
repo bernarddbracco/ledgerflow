@@ -1,0 +1,100 @@
+name: Deploy COTAHIST API Integration to Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cotahist-api-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Enable async COTAHIST on Market Data API
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ledgerflow-platform
+      GCP_REGION: southamerica-east1
+      GCP_ARTIFACT_REPOSITORY: ledgerflow
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Validate deployment configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          MARKET_DATA_SERVICE: ${{ vars.GCP_MARKET_DATA_SERVICE_NAME }}
+          RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_MARKET_DATA_RUNTIME_SERVICE_ACCOUNT }}
+          IMPORT_BUCKET: ${{ vars.GCP_COTAHIST_IMPORT_BUCKET }}
+          IMPORT_TOPIC: ${{ vars.GCP_COTAHIST_IMPORT_TOPIC }}
+          SIGNER_SERVICE_ACCOUNT: ${{ vars.GCP_COTAHIST_SIGNER_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "Missing GCP_WORKLOAD_IDENTITY_PROVIDER"; exit 1; }
+          test -n "$DEPLOY_SERVICE_ACCOUNT" || { echo "Missing GCP_DEPLOY_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$MARKET_DATA_SERVICE" || { echo "Missing GCP_MARKET_DATA_SERVICE_NAME"; exit 1; }
+          test -n "$RUNTIME_SERVICE_ACCOUNT" || { echo "Missing GCP_MARKET_DATA_RUNTIME_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$IMPORT_BUCKET" || { echo "Missing GCP_COTAHIST_IMPORT_BUCKET"; exit 1; }
+          test -n "$IMPORT_TOPIC" || { echo "Missing GCP_COTAHIST_IMPORT_TOPIC"; exit 1; }
+          test -n "$SIGNER_SERVICE_ACCOUNT" || { echo "Missing GCP_COTAHIST_SIGNER_SERVICE_ACCOUNT"; exit 1; }
+
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out the validated main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify requested deployment commit is on main
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
+
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push Market Data image
+        run: |
+          set -euo pipefail
+          IMAGE="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$GCP_ARTIFACT_REPOSITORY/ledgerflow-market-data:$DEPLOY_SHA"
+          docker build --pull --file market-data-service/Dockerfile --tag "$IMAGE" market-data-service
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Update existing Market Data API service
+        env:
+          MARKET_DATA_SERVICE: ${{ vars.GCP_MARKET_DATA_SERVICE_NAME }}
+          RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_MARKET_DATA_RUNTIME_SERVICE_ACCOUNT }}
+          IMPORT_BUCKET: ${{ vars.GCP_COTAHIST_IMPORT_BUCKET }}
+          IMPORT_TOPIC: ${{ vars.GCP_COTAHIST_IMPORT_TOPIC }}
+          SIGNER_SERVICE_ACCOUNT: ${{ vars.GCP_COTAHIST_SIGNER_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$MARKET_DATA_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --platform managed \
+            --image "$IMAGE" --service-account "$RUNTIME_SERVICE_ACCOUNT" \
+            --update-env-vars "GCP_PROJECT_ID=$GCP_PROJECT_ID,MARKET_DATA_COTAHIST_ASYNC_ENABLED=true,MARKET_DATA_COTAHIST_WORKER_ENABLED=false,MARKET_DATA_COTAHIST_BUCKET=$IMPORT_BUCKET,MARKET_DATA_COTAHIST_TOPIC=$IMPORT_TOPIC,MARKET_DATA_COTAHIST_SIGNER_SERVICE_ACCOUNT=$SIGNER_SERVICE_ACCOUNT"
+
+      - name: Verify Market Data API revision
+        env:
+          MARKET_DATA_SERVICE: ${{ vars.GCP_MARKET_DATA_SERVICE_NAME }}
+        run: |
+          set -euo pipefail
+          gcloud run services describe "$MARKET_DATA_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --format="yaml(metadata.name,status.url,status.latestReadyRevisionName,status.conditions)"
