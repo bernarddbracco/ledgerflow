@@ -90,4 +90,16 @@ class CvmFundCatalogArchiveParserTest {
         }
         return archive;
     }
+
+    @Test
+    void preservesQuoteCharactersInsideUnquotedFields() throws Exception {
+        byte[] archive = zip("registro_fundo.csv", "ID;NOME;ATIVO\n1;Fundo \"Especial\";Sim\n");
+        List<Map<String, String>> rows = new ArrayList<>();
+
+        parser.forEachRecord(new ByteArrayInputStream(archive), "registro_fundo.csv", rows::add);
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.getFirst().get("NOME")).isEqualTo("Fundo \"Especial\"");
+    }
+
 }
