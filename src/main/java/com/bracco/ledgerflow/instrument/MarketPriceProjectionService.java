@@ -86,6 +86,24 @@ public class MarketPriceProjectionService {
     private Optional<InvestmentInstrument> resolveMarketDataInstrument(JsonNode data) {
         String providerCode = requiredText(data, "providerCode");
         String providerIdentifier = requiredText(data, "providerIdentifier");
+        if ("CVM".equals(providerCode)) {
+            String identifierType = data.path("identifierType").asString("");
+            InstrumentIdentifier.Kind cvmKind = switch (identifierType) {
+                case "CVM_FUND_REGISTRATION", "ID_REGISTRO_FUNDO" ->
+                        InstrumentIdentifier.Kind.CVM_FUND_REGISTRATION;
+                case "CVM_CLASS_REGISTRATION", "ID_REGISTRO_CLASSE" ->
+                        InstrumentIdentifier.Kind.CVM_CLASS_REGISTRATION;
+                case "CVM_SUBCLASS", "ID_SUBCLASSE" ->
+                        InstrumentIdentifier.Kind.CVM_SUBCLASS;
+                default -> null;
+            };
+            if (cvmKind != null) {
+                Optional<InvestmentInstrument> byCvmRegistration = identifierRepository
+                        .findByKindAndNormalizedValue(cvmKind, providerIdentifier.toUpperCase(Locale.ROOT))
+                        .flatMap(identifier -> instrumentRepository.findById(identifier.getInstrumentId()));
+                if (byCvmRegistration.isPresent()) return byCvmRegistration;
+            }
+        }
         if ("TESOURO_DIRETO".equals(providerCode)) {
             Optional<InvestmentInstrument> byExternalIdentifier = identifierRepository
                     .findByKindAndNormalizedValue(InstrumentIdentifier.Kind.MARKET_DATA,
@@ -94,7 +112,16 @@ public class MarketPriceProjectionService {
             if (byExternalIdentifier.isPresent()) return byExternalIdentifier;
         }
         String normalizedCode = switch (providerCode) {
-            case "CVM" -> "cvm-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            case "CVM" -> {
+                String identifierType = data.path("identifierType").asString("");
+                String prefix = switch (identifierType) {
+                    case "CVM_FUND_REGISTRATION", "ID_REGISTRO_FUNDO" -> "cvm-f-";
+                    case "CVM_CLASS_REGISTRATION", "ID_REGISTRO_CLASSE" -> "cvm-c-";
+                    case "CVM_SUBCLASS", "ID_SUBCLASSE" -> "cvm-s-";
+                    default -> "cvm-";
+                };
+                yield prefix + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
+            }
             case "TESOURO_DIRETO" -> "td-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             case "B3_COTAHIST" -> providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             default -> requiredText(data, "canonicalKey").replace(':', '-').toLowerCase(Locale.ROOT);
