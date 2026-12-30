@@ -69,7 +69,7 @@ public class CotahistUploadService {
 
     public CompletionResult complete(UUID runId) {
         MarketDataImportRun run = importRuns.get(runId);
-        if (run.isTerminal()) {
+        if (run.isTerminal() || "RUNNING".equals(run.getStatus())) {
             return new CompletionResult(runId, run.getStatus());
         }
         if (!"UPLOADING".equals(run.getStatus()) && !"QUEUED".equals(run.getStatus())) {
@@ -91,7 +91,7 @@ public class CotahistUploadService {
                     .register(meterRegistry)
                     .record(Duration.between(run.getStartedAt(), Instant.now()));
             meterRegistry.summary("ledgerflow.cotahist.upload.bytes")
-                    .record(run.getFileSizeBytes() == null ? 0 : run.getFileSizeBytes());
+                    .record(actualSize);
         }
         importRuns.queueUploaded(runId, blob.getGeneration(), blob.getCrc32c(), actualSize, actualContentType);
 
