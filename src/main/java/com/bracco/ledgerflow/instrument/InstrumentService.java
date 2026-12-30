@@ -123,8 +123,10 @@ public class InstrumentService {
         if (existing.isPresent()) return existing.get();
 
         String code = "CVM-" + normalizedCnpj;
+        // CVM catalogue search does not yet provide a normalized economic fund type.
+        // Keep the required classification explicit as OTHER rather than guessing.
         InvestmentInstrument instrument = create(code, name.trim(), AssetClass.INVESTMENT_FUND,
-                "BRL", null, null, "CVM", null);
+                "BRL", null, null, "CVM", null, null, FundType.OTHER);
         instrument.assignCvmCnpj(normalizedCnpj);
         try {
             return repository.saveAndFlush(instrument);
