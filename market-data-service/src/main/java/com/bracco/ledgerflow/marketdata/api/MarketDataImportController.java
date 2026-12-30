@@ -47,6 +47,7 @@ public class MarketDataImportController {
     private final B3CotahistMarketDataAdapter b3Cotahist;
     private final String importToken;
     private final ObjectProvider<CotahistUploadService> cotahistUploads;
+    private final long uploadSessionExpiryMinutes;
 
     public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
             CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
@@ -54,7 +55,9 @@ public class MarketDataImportController {
             MarketDataImportRunRepository importRuns,
             MarketDataImportRunService importRunService,
             ObjectProvider<CotahistUploadService> cotahistUploads,
-            @Value("${app.market-data.import-token:}") String importToken) {
+            @Value("${app.market-data.import-token:}") String importToken,
+            @Value("${app.market-data.cotahist.upload-url-ttl-minutes:30}") long uploadUrlTtlMinutes,
+            @Value("${app.market-data.cotahist.upload-expiry-buffer-minutes:10}") long uploadExpiryBufferMinutes) {
         this.importRuns = importRuns;
         this.importRunService = importRunService;
         this.treasuryDirect = treasuryDirect;
@@ -64,6 +67,7 @@ public class MarketDataImportController {
         this.b3Cotahist = b3Cotahist;
         this.importToken = importToken == null ? "" : importToken.trim();
         this.cotahistUploads = cotahistUploads;
+        this.uploadSessionExpiryMinutes = uploadUrlTtlMinutes + uploadExpiryBufferMinutes;
     }
 
     @GetMapping("/runs")
@@ -71,7 +75,7 @@ public class MarketDataImportController {
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
             @RequestParam(defaultValue = "25") int limit) {
         authorize(providedToken);
-        importRunService.expireStaleUploads(Duration.ofMinutes(40));
+        importRunService.expireStaleUploads(Duration.ofMinutes(uploadSessionExpiryMinutes));
         int pageSize = Math.max(1, Math.min(limit, 100));
         return importRuns.findAllByOrderByStartedAtDesc(
                 PageRequest.of(0, pageSize, Sort.by(Sort.Direction.DESC, "startedAt")))
@@ -122,7 +126,7 @@ public class MarketDataImportController {
             @RequestParam("fileName") String fileName,
             @RequestParam("sizeBytes") long sizeBytes) {
         authorize(providedToken);
-        importRunService.expireStaleUploads(Duration.ofMinutes(40));
+        importRunService.expireStaleUploads(Duration.ofMinutes(uploadSessionExpiryMinutes));
         CotahistUploadService service = cotahistUploads.getIfAvailable();
         if (service == null) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
