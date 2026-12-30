@@ -73,6 +73,7 @@ public class BondService {
                     request.currency(), request.isin(), request.issuer(), request.exchange(),
                     request.maturityDate(), null, null);
         }
+        applyIssuer(request.issuerId(), instrument.getId());
         String code = instrument.getCode();
         Integer exists = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",
@@ -140,6 +141,7 @@ public class BondService {
         terms.validate(maturityDate);
         instrumentService.updateForUser(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
                 request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null, actor.getId());
+        applyIssuer(request.issuerId(), current.instrument().id());
         jdbc.update("""
                 UPDATE public.bonds
                 SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
@@ -326,6 +328,14 @@ public class BondService {
                 rs.getString("action"), rs.getObject("changed_by_user_id", UUID.class), rs.getString("previous_values"),
                 rs.getString("new_values"), rs.getTimestamp("changed_at").toInstant()),
                 code, maturityDate, couponId);
+    }
+
+    private void applyIssuer(UUID issuerId, UUID instrumentId) {
+        if (issuerId == null) return;
+        String issuerName = jdbc.queryForObject(
+                "SELECT name FROM public.issuers WHERE id = ?", String.class, issuerId);
+        jdbc.update("UPDATE public.investment_instruments SET issuer_id = ?, issuer = ? WHERE id = ?",
+                issuerId, issuerName, instrumentId);
     }
 
     private List<BondCouponInput> generateDefaultSchedule(CreateBondRequest request) {
