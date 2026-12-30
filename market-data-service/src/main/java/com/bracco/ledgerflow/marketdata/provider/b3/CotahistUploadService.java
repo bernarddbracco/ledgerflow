@@ -4,7 +4,7 @@ import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRun;
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
 import com.google.cloud.storage.Blob;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-@ConditionalOnProperty(prefix = "app.market-data.cotahist", name = "async-enabled", havingValue = "true")
+@ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' != 'true'")
 public class CotahistUploadService {
 
     private final CotahistGcsStorage storage;
