@@ -127,6 +127,39 @@ public class InstrumentService {
         return repository.findById(id).orElseThrow(() -> new InstrumentNotFoundException(id));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isEditableByUser(UUID instrumentId, UUID userId) {
+        return positions.countDistinctOwnersOtherThan(instrumentId, userId) == 0;
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> findSharedInstrumentIds(java.util.Collection<UUID> instrumentIds, UUID userId) {
+        if (instrumentIds.isEmpty()) return java.util.Set.of();
+        return positions.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId);
+    }
+
+    @Transactional
+    public InvestmentInstrument updateForUser(
+            UUID id,
+            String code,
+            String name,
+            AssetClass assetClass,
+            String currency,
+            String isin,
+            String issuer,
+            String exchange,
+            java.time.LocalDate maturityDate,
+            BigDecimal futuresPointValue,
+            FundType fundType,
+            UUID userId) {
+        repository.findByIdForUpdate(id).orElseThrow(() -> new InstrumentNotFoundException(id));
+        if (!isEditableByUser(id, userId)) {
+            throw new InstrumentSharedException();
+        }
+        return update(id, code, name, assetClass, currency, isin, issuer, exchange,
+                maturityDate, futuresPointValue, fundType);
+    }
+
     @Transactional
     public InvestmentInstrument update(
             UUID id,

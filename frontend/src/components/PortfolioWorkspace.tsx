@@ -27,6 +27,7 @@ type AssetClass =
   | 'ETF'
   | 'REAL_ESTATE_FUND'
   | 'CASH'
+  | 'COMMODITY'
   | 'OTHER'
 
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
@@ -79,6 +80,7 @@ type Instrument = {
   futuresPointValue: number | null
   fundType: FundType | null
   status: InstrumentStatus
+  editableByCurrentUser: boolean
 }
 
 type InvestmentTransaction = {
@@ -189,6 +191,19 @@ type Page<T> = {
 
 type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
+const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
+  FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
+  EQUITY: { code: 'PETR4', name: 'Petrobras PN', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
+  FUTURES: { code: 'WING27', name: 'Mini-índice Ibovespa — Fev/2027', issuer: 'B3', exchange: 'B3' },
+  OPTIONS: { code: 'PETRA447', name: 'Opção de compra de PETR4 — strike R$ 40,69', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
+  INVESTMENT_FUND: { code: 'ASTRA-MM', name: 'Astra Investimentos Multimercado', issuer: 'Astra Investimentos', exchange: 'CVM' },
+  ETF: { code: 'BOVA11', name: 'iShares Ibovespa Fundo de Índice', issuer: 'BlackRock', exchange: 'B3' },
+  REAL_ESTATE_FUND: { code: 'MXRF11', name: 'Maxi Renda Fundo de Investimento Imobiliário', issuer: 'XP Vista Asset Management', exchange: 'B3' },
+  CASH: { code: 'BRL', name: 'Saldo em reais', issuer: '—', exchange: '—' },
+  COMMODITY: { code: 'XAU', name: 'Ouro', issuer: '—', exchange: 'Mercado à vista' },
+  OTHER: { code: 'BTC', name: 'Bitcoin', issuer: '—', exchange: 'Mercado de criptoativos' },
+}
+
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'FIXED_INCOME', label: 'Fixed income' },
   { value: 'EQUITY', label: 'Stocks / equity' },
@@ -198,6 +213,7 @@ const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'ETF', label: 'ETF' },
   { value: 'REAL_ESTATE_FUND', label: 'Real estate fund (FII)' },
   { value: 'CASH', label: 'Cash' },
+  { value: 'COMMODITY', label: 'Commodity' },
   { value: 'OTHER', label: 'Other' },
 ]
 
@@ -340,6 +356,7 @@ export default function PortfolioWorkspace({
   const [investorPhone, setInvestorPhone] = useState('')
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
+  const [editingPersonalNameOnly, setEditingPersonalNameOnly] = useState(false)
   const [bondFormVersion, setBondFormVersion] = useState(0)
   const [personalNameDraft, setPersonalNameDraft] = useState('')
   const [instrumentCode, setInstrumentCode] = useState('')
@@ -704,15 +721,30 @@ export default function PortfolioWorkspace({
     }
   }
 
-  function startEditingInstrument(instrument: Instrument) {
+  function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
+    setEditingPersonalNameOnly(personalNameOnly)
+    setInstrumentClass(personalNameOnly ? 'EQUITY' : instrument.assetClass)
     setPersonalNameDraft(instrument.personalName ?? '')
+    if (!personalNameOnly) {
+      setInstrumentCode(instrument.code)
+      setInstrumentName(instrument.name)
+      setInstrumentClass(instrument.assetClass)
+      setInstrumentCurrency(instrument.currency)
+      setInstrumentIsin(instrument.isin ?? '')
+      setInstrumentIssuer(instrument.issuer ?? '')
+      setInstrumentExchange(instrument.exchange ?? '')
+      setInstrumentMaturity(instrument.maturityDate ?? '')
+      setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
+      setInstrumentFundType(instrument.fundType ?? '')
+    }
     setFormError(null)
     setLocalSuccess(null)
   }
 
   function resetInstrumentForm() {
     setEditingInstrumentId(null)
+    setEditingPersonalNameOnly(false)
     setPersonalNameDraft('')
     setInstrumentCode('')
     setInstrumentName('')
@@ -733,9 +765,9 @@ export default function PortfolioWorkspace({
     setFormError(null)
     try {
       const saved = await request<Instrument>(
-        '/api/instruments',
+        editingInstrumentId ? `/api/instruments/${editingInstrumentId}` : '/api/instruments',
         {
-        method: 'POST',
+        method: editingInstrumentId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: instrumentCode,
@@ -755,11 +787,13 @@ export default function PortfolioWorkspace({
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ personalName: personalNameDraft }),
         })
+      } else if (editingInstrumentId) {
+        await request<void>(portfolioRoute('personalName', { instrumentId: saved.id }), { method: 'DELETE' })
       }
       resetInstrumentForm()
       await loadInstruments()
       setSelectedInstrumentId(saved.id)
-      const message = 'Instrument added to the catalog.'
+      const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
       setLocalSuccess(message)
       onSuccess(message)
     } catch (submitError) {
@@ -1338,7 +1372,7 @@ export default function PortfolioWorkspace({
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.personalName || item.name}</p><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">{t("Maturity:")} {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
-                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item) }} className={secondaryButtonClass}>{t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item, !item.editableByCurrentUser) }} className={secondaryButtonClass}>{item.editableByCurrentUser ? t("Edit") : t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1351,7 +1385,7 @@ export default function PortfolioWorkspace({
                   <h3 className="font-bold">{t("Instrument registration")}</h3>
                   <p className="mt-1 text-xs text-slate-500">{t("Register an instrument independently of browsing the catalog. Choose the asset type below to display the appropriate registration fields.")}</p>
                 </div>
-                <div className="mt-4">
+                {!editingPersonalNameOnly && <div className="mt-4">
                   <Field label="Asset type">
                     <select className={inputClass} value={instrumentClass} onChange={event => {
                       const next = event.target.value as AssetClass
@@ -1359,11 +1393,11 @@ export default function PortfolioWorkspace({
                       if (next !== 'FUTURES') setInstrumentFuturesPointValue('')
                       if (!['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(next)) setInstrumentFundType('')
                     }}>
-                      {assetClasses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                      {assetClasses.map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
                     </select>
                   </Field>
-                </div>
-                {instrumentClass === 'FIXED_INCOME' && (
+                </div>}
+                {instrumentClass === 'FIXED_INCOME' && !editingPersonalNameOnly && (
                   <BondCatalogForm
                     key={`${editingInstrumentId ?? 'new'}-${bondFormVersion}`}
                     apiBaseUrl={apiBaseUrl}
@@ -1392,8 +1426,8 @@ export default function PortfolioWorkspace({
                 )}
                               {instrumentClass !== 'FIXED_INCOME' && (
                                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? t("Personal name") : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
-                                  {editingInstrumentId ? (
+                                  <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{editingInstrumentId ? (editingPersonalNameOnly ? t("Personal name") : t("Edit instrument")) : t("Add instrument")}</h3>{editingInstrumentId && <button type="button" onClick={resetInstrumentForm} className={secondaryButtonClass}>{t("Cancel")}</button>}</div>
+                                  {editingInstrumentId && editingPersonalNameOnly ? (
                                     <form onSubmit={event => { event.preventDefault(); void savePersonalName() }} className="mt-4 space-y-3">
                                       <Field label={t("Code")}><input readOnly className={`${inputClass} bg-slate-50`} value={instruments.find(item => item.id === editingInstrumentId)?.code ?? ''} /></Field>
                                       <Field label={t("Personal name")}><input required maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
@@ -1402,17 +1436,17 @@ export default function PortfolioWorkspace({
                                     </form>
                                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} className={inputClass} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={t("PETR4")} /></Field>
+                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId} className={`${inputClass} ${editingInstrumentId ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={instrumentExamples[instrumentClass].code} /></Field>
                                       <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                                     </div>
-                                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={t("Petrobras PN")} /></Field>
+                                    <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={instrumentExamples[instrumentClass].name} /></Field>
                                     <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                                     <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} /></Field>
-                                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder="B3" /></Field>
+                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} placeholder={instrumentExamples[instrumentClass].issuer} /></Field>
+                                      <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
-                                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder={t("Monetary value per point")} /></Field>}
+                                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="0.20" /></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
                                     {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
                                     <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>

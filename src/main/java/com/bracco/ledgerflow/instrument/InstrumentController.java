@@ -39,12 +39,15 @@ public class InstrumentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public InstrumentResponse create(@Valid @RequestBody CreateInstrumentRequest request) {
+    public InstrumentResponse create(@Valid @RequestBody CreateInstrumentRequest request, @AuthenticationPrincipal Object principal) {
         if (request.assetClass() == AssetClass.FIXED_INCOME) throw new IllegalArgumentException("Register fixed-income securities through the bond catalog endpoint");
-        return InstrumentResponse.from(instrumentService.create(
+        UUID userId = currentUser.getAuthenticatedUser(principal).getId();
+        var created = instrumentService.create(
                 request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
-                request.futuresPointValue(), request.fundType()));
+                request.futuresPointValue(), request.fundType());
+        return InstrumentResponse.from(created, personalNames.get(userId, created.getId()).orElse(null),
+                instrumentService.isEditableByUser(created.getId(), userId));
     }
 
     @GetMapping
@@ -66,13 +69,16 @@ public class InstrumentController {
             }
         }
         var names = personalNames.forInstruments(userId, results.keySet());
-        return results.values().stream().map(item -> InstrumentResponse.from(item, names.get(item.getId()))).toList();
+        var sharedIds = instrumentService.findSharedInstrumentIds(results.keySet(), userId);
+        return results.values().stream().map(item -> InstrumentResponse.from(
+                item, names.get(item.getId()), !sharedIds.contains(item.getId()))).toList();
     }
 
     @GetMapping("/{id}")
     public InstrumentResponse getById(@PathVariable UUID id, @AuthenticationPrincipal Object principal) {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
-        return InstrumentResponse.from(instrumentService.getById(id), personalNames.get(userId, id).orElse(null));
+        return InstrumentResponse.from(instrumentService.getById(id), personalNames.get(userId, id).orElse(null),
+                instrumentService.isEditableByUser(id, userId));
     }
 
     @PutMapping("/{id}")
@@ -83,14 +89,11 @@ public class InstrumentController {
         UUID userId = currentUser.getAuthenticatedUser(principal).getId();
         var official = instrumentService.getById(id);
         if (official.getAssetClass() == AssetClass.FIXED_INCOME || request.assetClass() == AssetClass.FIXED_INCOME) throw new IllegalArgumentException("Manage fixed-income securities through the bond catalog endpoint");
-        var updated = instrumentService.update(
-                id, request.code(), official.getName(), request.assetClass(), request.currency(),
+        var updated = instrumentService.updateForUser(
+                id, request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
-                request.futuresPointValue(), request.fundType());
-        if (!request.name().trim().equals(official.getName())) {
-            personalNames.set(userId, id, request.name());
-        }
-        return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null));
+                request.futuresPointValue(), request.fundType(), userId);
+        return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null), true);
     }
 
     @PatchMapping("/{id}/deactivate")

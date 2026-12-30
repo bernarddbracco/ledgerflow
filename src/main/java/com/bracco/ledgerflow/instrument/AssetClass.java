@@ -9,5 +9,6 @@ public enum AssetClass {
     ETF,
     REAL_ESTATE_FUND,
     CASH,
+    COMMODITY,
     OTHER
 }

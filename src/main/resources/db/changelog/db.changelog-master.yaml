@@ -471,3 +471,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-041-add-commodity-asset-class
+      author: ledgerflow
+      comment: Allow commodity instruments in the investment instrument catalog.
+      changes:
+        - sqlFile:
+            path: sql/20261229-041-add-commodity-asset-class.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

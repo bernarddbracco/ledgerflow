@@ -192,6 +192,31 @@ class InstrumentServiceTest {
     }
 
     @Test
+    void shouldRejectEditingInstrumentUsedByAnotherUsersPortfolio() {
+        InvestmentInstrument existing = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+        var userId = java.util.UUID.randomUUID();
+        when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        when(positions.countDistinctOwnersOtherThan(existing.getId(), userId)).thenReturn(1L);
+
+        assertThrows(InstrumentSharedException.class, () -> instrumentService.updateForUser(
+                existing.getId(), "PETR4", "Petrobras PN Updated", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null, null, null, userId));
+
+        verify(repository, never()).saveAndFlush(any(InvestmentInstrument.class));
+    }
+
+    @Test
+    void shouldMarkInstrumentEditableWhenNoOtherUserHasEverHeldIt() {
+        var instrumentId = java.util.UUID.randomUUID();
+        var userId = java.util.UUID.randomUUID();
+        when(positions.countDistinctOwnersOtherThan(instrumentId, userId)).thenReturn(0L);
+
+        org.junit.jupiter.api.Assertions.assertTrue(instrumentService.isEditableByUser(instrumentId, userId));
+    }
+
+    @Test
     void shouldPreventCurrencyChangesAfterPriceHistoryExists() {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,

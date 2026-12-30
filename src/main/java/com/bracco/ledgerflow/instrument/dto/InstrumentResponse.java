@@ -24,14 +24,19 @@ public record InstrumentResponse(
         InstrumentStatus status,
         Instant createdAt,
         Instant updatedAt,
-        String personalName
+        String personalName,
+        boolean editableByCurrentUser
 ) {
 
     public static InstrumentResponse from(InvestmentInstrument instrument) {
-        return from(instrument, null);
+        return from(instrument, null, false);
     }
 
     public static InstrumentResponse from(InvestmentInstrument instrument, String personalName) {
+        return from(instrument, personalName, false);
+    }
+
+    public static InstrumentResponse from(InvestmentInstrument instrument, String personalName, boolean editableByCurrentUser) {
         return new InstrumentResponse(
                 instrument.getId(),
                 instrument.getCode(),
@@ -47,7 +52,8 @@ public record InstrumentResponse(
                 instrument.getStatus(),
                 instrument.getCreatedAt(),
                 instrument.getUpdatedAt(),
-                personalName
+                personalName,
+                editableByCurrentUser
         );
     }
 }
