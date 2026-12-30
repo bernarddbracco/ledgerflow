@@ -3,10 +3,20 @@
 Python/FastAPI service for extracting candidate financial data from user-supplied
 PDF, image, CSV, and XLSX documents with the Gemini Developer API.
 
-> This is an initial extraction service, not a complete portfolio-import workflow.
+> This is a deployed private extraction service, not a complete portfolio-import workflow.
 > It does not authenticate LedgerFlow users, persist data, reconcile holdings, or
-> write financial records. Do not expose it publicly until the Core-to-service
-> authentication boundary is implemented.
+> write financial records. Keep Cloud Run IAM authentication enabled; the Core invoker
+> identity has service-level `roles/run.invoker`, and the endpoint also validates the
+> `X-Smart-Import-Token` header. The Core-side HTTP client is not yet integrated.
+
+## Deployment
+
+The service is deployed privately to Google Cloud Run in `southamerica-east1` at
+`https://ledgerflow-smart-import-881765401322.southamerica-east1.run.app`.
+Public/unauthenticated invocation is disabled. Runtime secrets are supplied by
+Google Secret Manager. The dedicated `ledgerflow-core-invoker` service account is
+allowed to invoke this service; Core must obtain a Google Cloud ID token for this
+service audience and send the shared `X-Smart-Import-Token` header.
 
 ## Local setup
 
@@ -82,8 +92,9 @@ the selected billing tier before sending any personal or confidential financial 
   against existing positions and transactions to prevent duplicate accounting.
 - The service never writes to LedgerFlow databases and cannot execute operations.
 - The authenticated Core must own user/portfolio authorization and only call this
-  service server-to-server. Add service authentication, request correlation,
-  idempotency, malware scanning, and retention controls before production use.
+  service server-to-server. Cloud Run IAM and the shared service-token check are
+  implemented; request correlation, idempotency, malware scanning, and retention
+  controls remain required before the complete import workflow is production-ready.
 - Treat extracted text and model output as untrusted. The Core must validate all
   fields deterministically and require explicit user review/confirmation before
   persistence.
@@ -93,7 +104,7 @@ the selected billing tier before sending any personal or confidential financial 
 ## Next steps
 
 1. Add automated unit tests and representative synthetic document fixtures.
-2. Add authenticated Core-to-service communication and request correlation.
+2. Complete the Core-side authenticated client (Google Cloud ID token plus shared service token) and request correlation.
 3. Add extraction provenance (file hash, page/worksheet, model/version, timestamp).
 4. Implement deterministic normalization and validation in Java.
 5. Implement owner-scoped reconciliation and duplicate detection in Core.
