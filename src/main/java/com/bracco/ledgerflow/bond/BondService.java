@@ -169,11 +169,11 @@ public class BondService {
                     ? request.accrualStartDate() : request.issueDate(), maturityDate, request.amortizationBasis());
             int number = 1;
             for (BondCouponInput coupon : coupons) {
-                UUID couponId = insertCoupon(code, maturityDate, number++, coupon);
-                recordCouponCreated(code, maturityDate, couponId, actor, coupon);
+                UUID couponId = insertCoupon(updatedCode, maturityDate, number++, coupon);
+                recordCouponCreated(updatedCode, maturityDate, couponId, actor, coupon);
             }
         }
-        return get(code, maturityDate);
+        return get(updatedCode, maturityDate);
     }
 
     @Transactional(readOnly = true)
