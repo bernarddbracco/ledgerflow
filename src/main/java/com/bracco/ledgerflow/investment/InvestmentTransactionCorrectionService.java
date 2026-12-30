@@ -241,7 +241,7 @@ public class InvestmentTransactionCorrectionService {
     }
 
     private String withStatus(String values, InvestmentTransactionStatus status) {
-        return values.substring(0, values.length() - 1) + ",\\"status\\":\\"" + status.name() + "\\"}";
+        return values.substring(0, values.length() - 1) + ",\"status\":\"" + status.name() + "\"}";
     }
 
     @Transactional(readOnly = true)
