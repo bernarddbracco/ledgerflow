@@ -17,6 +17,8 @@ import java.time.format.DateTimeFormatter;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import com.github.f4b6a3.uuid.UuidCreator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -90,6 +92,7 @@ public class TreasuryDirectMarketDataService {
                 log.warn("Skipping unsupported Tesouro Direto title '{}': {}", quote.title(), exception.getMessage());
                 continue;
             }
+            persistQuoteSnapshot(instrument, quote, observedAt);
             if (quote.markToMarketPrice() == null || quote.markToMarketPrice().signum() <= 0) {
                 skipped++;
                 continue;
@@ -118,6 +121,48 @@ public class TreasuryDirectMarketDataService {
         log.info("Tesouro Direto sync completed: referenceDate={}, rows={}, imported={}, duplicates={}, skipped={}",
                 result.referenceDate(), result.rowsFound(), result.imported(), result.duplicates(), result.skipped());
         return result;
+    }
+
+    private void persistQuoteSnapshot(InvestmentInstrument instrument, TreasuryDirectQuote quote, Instant importedAt) {
+        jdbc.update("""
+                INSERT INTO public.treasury_direct_quotes
+                    (id, instrument_id, official_title, reference_date, purchase_rate, redemption_rate,
+                     purchase_price, redemption_price, mark_to_market_price, source, imported_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'TESOURO_TRANSPARENTE', ?)
+                ON CONFLICT (instrument_id, reference_date) DO UPDATE SET
+                    official_title = EXCLUDED.official_title,
+                    purchase_rate = EXCLUDED.purchase_rate,
+                    redemption_rate = EXCLUDED.redemption_rate,
+                    purchase_price = EXCLUDED.purchase_price,
+                    redemption_price = EXCLUDED.redemption_price,
+                    mark_to_market_price = EXCLUDED.mark_to_market_price,
+                    imported_at = EXCLUDED.imported_at
+                """,
+                UuidCreator.getTimeOrderedEpoch(), instrument.getId(), quote.title(), quote.referenceDate(),
+                quote.purchaseRate(), quote.redemptionRate(), quote.purchasePrice(), quote.redemptionPrice(),
+                quote.markToMarketPrice(), importedAt);
+    }
+
+    public TreasuryDirectQuoteSnapshotResponse latestQuote(String code, java.time.LocalDate maturityDate) {
+        return jdbc.query("""
+                SELECT q.official_title, q.reference_date, q.purchase_rate, q.redemption_rate,
+                       q.purchase_price, q.redemption_price, q.mark_to_market_price, q.source, q.imported_at
+                FROM public.treasury_direct_quotes q
+                JOIN public.bonds b ON b.instrument_id = q.instrument_id
+                WHERE b.code = ? AND b.maturity_date = ?
+                ORDER BY q.reference_date DESC
+                LIMIT 1
+                """, (rs, row) -> new TreasuryDirectQuoteSnapshotResponse(
+                rs.getString("official_title"),
+                rs.getObject("reference_date", java.time.LocalDate.class),
+                rs.getBigDecimal("purchase_rate"),
+                rs.getBigDecimal("redemption_rate"),
+                rs.getBigDecimal("purchase_price"),
+                rs.getBigDecimal("redemption_price"),
+                rs.getBigDecimal("mark_to_market_price"),
+                rs.getString("source"),
+                rs.getTimestamp("imported_at").toInstant()), code, maturityDate)
+                .stream().findFirst().orElse(null);
     }
 
     private String findCsvUrl(JsonNode resources) {
