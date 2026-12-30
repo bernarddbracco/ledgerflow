@@ -87,3 +87,13 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261230-010-market-data-import-heartbeat
+      author: ledgerflow
+      comment: Track import heartbeats and automatically fail abandoned RUNNING executions.
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/20261230-010-market-data-import-heartbeat.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
