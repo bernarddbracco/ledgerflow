@@ -88,7 +88,7 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Core uses Render-managed OIDC / Google Workload Identity Federation through Application Default Credentials, then obtains a short-lived Cloud Run ID token. A separate shared service token is sent server-to-server; neither credential is exposed to the browser.
 - Core verifies the SHA-256 reported by the extraction service against the uploaded bytes and stores extraction metadata, candidate counts, and the JSON extraction payload in the owner-scoped `smart_import_jobs` table.
 - The original uploaded file is not retained by Core. Extraction drafts are not financial records and do not create positions, investment transactions, or cash-ledger entries.
-- **Integration status:** the initial Core integration is implemented in `main`: authenticated upload, portfolio-ownership checks, private Cloud Run invocation, SHA-256 verification, owner-scoped extraction-draft persistence, extraction preview, and recent-draft history. Functional end-to-end validation in the deployed environment is a separate verification milestone; a merge alone is not evidence that production validation has passed.
+- **Implementation status:** the initial Core integration is implemented in `main`: authenticated upload, portfolio-ownership checks, private Cloud Run invocation, SHA-256 verification, owner-scoped extraction-draft persistence, extraction preview, and recent-draft history. **Deployment validation status:** the complete browser-to-Core-to-Cloud-Run-to-Core flow still requires a successful end-to-end verification in the deployed environment. This is a finite verification milestone, not an indication that implementation is still being developed; update this status once the deployed flow has been exercised successfully and its evidence recorded.
 - The complete portfolio-import workflow is still under development. Deterministic normalization, instrument matching, duplicate detection, position/transaction reconciliation, correction/review, explicit confirmation, and transactional/idempotent financial persistence remain outstanding.
 - **Privacy restriction:** the current Smart Import configuration uses the Gemini Developer API free tier. Do not submit real financial statements or documents containing personal, banking, or other sensitive information. Use synthetic or anonymized fixtures only until the Gemini plan and data-protection controls have been reviewed and approved.
 
@@ -115,7 +115,7 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Responsive React and TypeScript frontend.
 - Financial dashboard, investor and portfolio workflows, account management, transfers, and transaction history.
 - Authenticated Market Data Import Center for supported providers and authorized B3 COTAHIST files.
-- Initial Smart Import upload, extraction preview, and owner-scoped draft history (Core integration merged into `main`; deployment status must be verified separately).
+- Smart Import initial integration: authenticated upload, extraction preview, and owner-scoped draft history are implemented in `main`; deployed end-to-end verification remains an explicit release-check milestone.
 - JUnit and Testcontainers unit and integration tests.
 - GitHub Actions CI for backend verification, frontend tests/build, and service-specific workflows.
 - Docker-based builds and deployments to Render, Google Cloud Run, Neon, and Cloudflare Workers.
@@ -165,7 +165,7 @@ Core -> Smart Import: Cloud Run ID token + server-side shared token
 
 **Smart Import owns**
 - Document extraction and candidate-data generation only.
-- The feature-branch Core integration invokes the private service, verifies the uploaded-file SHA-256, and stores owner-scoped extraction drafts; original files are not retained by Core.
+- The Core integration in `main` invokes the private service, verifies the uploaded-file SHA-256, and stores owner-scoped extraction drafts; original files are not retained by Core. The deployed end-to-end flow must be verified before describing the integration as deployment-validated.
 - Extraction drafts are not financial records. Core remains responsible for deterministic validation, reconciliation, explicit user confirmation, and final transactional persistence.
 
 **Data ownership rules**
