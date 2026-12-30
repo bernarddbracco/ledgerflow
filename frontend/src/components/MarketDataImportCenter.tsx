@@ -127,10 +127,10 @@ export default function MarketDataImportCenter() {
   const hasRunningRuns = runs.some(run => run.status === 'RUNNING')
 
   useEffect(() => {
-    if (!hasRunningRuns) return
+    if (!hasRunningRuns && activeImport === null) return
     const interval = window.setInterval(() => void loadRuns(true), 3000)
     return () => window.clearInterval(interval)
-  }, [hasRunningRuns, loadRuns])
+  }, [hasRunningRuns, activeImport, loadRuns])
 
   const runImport = async (provider: ProviderKey) => {
     if (provider === 'b3-cotahist' && !selectedFile) {
