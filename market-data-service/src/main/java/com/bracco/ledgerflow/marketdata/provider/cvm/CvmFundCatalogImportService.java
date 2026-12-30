@@ -274,7 +274,7 @@ public class CvmFundCatalogImportService {
         for (var entry : row.entrySet()) {
             if (!first) out.append(',');
             first = false;
-            out.append('"').append(escape(entry.getKey())).append("":");
+            out.append('"').append(escape(entry.getKey())).append("\":");
             if (entry.getValue() == null) out.append("null");
             else out.append('"').append(escape(entry.getValue())).append('"');
         }
@@ -282,8 +282,22 @@ public class CvmFundCatalogImportService {
     }
 
     private String escape(String value) {
-        return value.replace("\\", "\\\\").replace(""", "\\"")
-                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            switch (ch) {
+                case '"' -> escaped.append("\\\"");
+                case '\\' -> escaped.append("\\\\");
+                case '\n' -> escaped.append("\\n");
+                case '\r' -> escaped.append("\\r");
+                case '\t' -> escaped.append("\\t");
+                default -> {
+                    if (ch < 0x20) escaped.append(String.format("\\u%04x", (int) ch));
+                    else escaped.append(ch);
+                }
+            }
+        }
+        return escaped.toString();
     }
 
     private Instant parseTimestamp(String value) {
