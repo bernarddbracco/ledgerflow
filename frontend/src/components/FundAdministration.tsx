@@ -22,6 +22,7 @@ type FundRule = {
   essential: boolean
   sourceType: string
   sourceDocumentUrl: string
+  sourceDocumentSha256: string
   sourcePage: number | string
   evidenceText: string
   extractionMethod: string
@@ -96,7 +97,12 @@ export default function FundAdministration({
   const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
   const [effectiveTo, setEffectiveTo] = useState('')
   const [sourceUrl, setSourceUrl] = useState('')
+  const [sourceHash, setSourceHash] = useState('')
   const [sourcePage, setSourcePage] = useState('')
+  const [evidenceText, setEvidenceText] = useState('')
+  const [extractionMethod, setExtractionMethod] = useState('MANUAL')
+  const [confidence, setConfidence] = useState('')
+  const [sourceType, setSourceType] = useState('MANUAL')
   const [providerName, setProviderName] = useState('')
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
@@ -211,14 +217,15 @@ export default function FundAdministration({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ruleCode, valueNumeric: valueNumeric.trim() ? Number(valueNumeric) : null,
-          valueText: valueText.trim() || null, unit, effectiveFrom,
-          effectiveTo: effectiveTo || null, sourceType: sourceUrl ? 'CVM_REGULATION' : 'MANUAL',
-          sourceDocumentUrl: sourceUrl || null, sourcePage: sourcePage ? Number(sourcePage) : null,
-          extractionMethod: 'MANUAL', reviewStatus: 'CONFIRMED',
+          valueText: valueText.trim() || null, unit, effectiveFrom: effectiveFrom || null,
+          effectiveTo: effectiveTo || null, sourceType: editingRuleId ? sourceType : (sourceUrl ? 'CVM_REGULATION' : 'MANUAL'),
+          sourceDocumentUrl: sourceUrl || null, sourceDocumentSha256: sourceHash || null,
+          sourcePage: sourcePage ? Number(sourcePage) : null, evidenceText: evidenceText || null,
+          extractionMethod, confidence: confidence ? Number(confidence) : null, reviewStatus: 'CONFIRMED',
         }),
       })
       if (!response.ok) throw new Error(await response.text())
-      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourcePage('')
+      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourceHash(''); setSourcePage(''); setEvidenceText(''); setExtractionMethod('MANUAL'); setConfidence(''); setSourceType('MANUAL')
       await loadRules(selectedFundId)
       setNotice(t('Fund rule saved with its validity period.'))
     } catch (reason) {
@@ -232,10 +239,15 @@ export default function FundAdministration({
     setValueNumeric(rule.valueNumeric === '' ? '' : String(rule.valueNumeric))
     setValueText(rule.valueText || '')
     setUnit(rule.unit)
-    setEffectiveFrom(rule.effectiveFrom || new Date().toISOString().slice(0, 10))
+    setEffectiveFrom(rule.effectiveFrom || '')
     setEffectiveTo(rule.effectiveTo || '')
     setSourceUrl(rule.sourceDocumentUrl || '')
+    setSourceHash(rule.sourceDocumentSha256 || '')
     setSourcePage(rule.sourcePage === '' ? '' : String(rule.sourcePage))
+    setEvidenceText(rule.evidenceText || '')
+    setExtractionMethod(rule.extractionMethod || 'MANUAL')
+    setConfidence(rule.confidence === '' ? '' : String(rule.confidence))
+    setSourceType(rule.sourceType || 'MANUAL')
     setError('')
     setNotice('')
   }
@@ -249,7 +261,12 @@ export default function FundAdministration({
     setEffectiveFrom(new Date().toISOString().slice(0, 10))
     setEffectiveTo('')
     setSourceUrl('')
+    setSourceHash('')
     setSourcePage('')
+    setEvidenceText('')
+    setExtractionMethod('MANUAL')
+    setConfidence('')
+    setSourceType('MANUAL')
   }
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
@@ -351,7 +368,7 @@ export default function FundAdministration({
               <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}<input type="number" step="any" className={inputClass} value={valueNumeric} onChange={event => setValueNumeric(event.target.value)} placeholder="e.g. 2" /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Text value')}<input className={inputClass} value={valueText} onChange={event => setValueText(event.target.value)} placeholder={t('Optional description')} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Unit / day basis')}<select className={inputClass} value={unit} onChange={event => setUnit(event.target.value)}><option value="BUSINESS_DAYS">{t('Business days')}</option><option value="CALENDAR_DAYS">{t('Calendar days')}</option><option value="PERCENTAGE">{t('Percentage')}</option><option value="CURRENCY">{t('Currency')}</option><option value="AMOUNT">{t('Amount')}</option><option value="TEXT">{t('Text')}</option><option value="BOOLEAN">{t('Yes / no')}</option><option value="MONTHS">{t('Months')}</option></select></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input required type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Valid until')}<input type="date" className={inputClass} value={effectiveTo} onChange={event => setEffectiveTo(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source document URL')}<input className={inputClass} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /></label>
               <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label>
