@@ -28,7 +28,7 @@ type FundRule = {
   reviewStatus: string
 }
 
-type FundProvider = {
+type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }\n\ntype FundProvider = {
   id: string
   cnpj: string
   legalName: string
@@ -97,7 +97,7 @@ export default function FundAdministration({
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
   const [providerCreateRole, setProviderCreateRole] = useState('ADMINISTRATOR')
-  const [providerSearch, setProviderSearch] = useState('')
+  const [providerSearch, setProviderSearch] = useState('')\n  const [issuers, setIssuers] = useState<Issuer[]>([])\n  const [issuerSearch, setIssuerSearch] = useState('')\n  const [selectedIssuerId, setSelectedIssuerId] = useState('')\n  const [issuerCode, setIssuerCode] = useState('')\n  const [issuerName, setIssuerName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -129,7 +129,50 @@ export default function FundAdministration({
     void loadProviders('').catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load providers.'))
   }, [])
 
-  async function saveRule(event: FormEvent<HTMLFormElement>) {
+
+  async function loadIssuers(query = issuerSearch) {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    const response = await apiFetch(`${apiBaseUrl}/api/issuers?${params.toString()}`)
+    if (!response.ok) throw new Error(await response.text())
+    setIssuers(await response.json() as Issuer[])
+  }
+
+  async function createIssuer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/issuers`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: issuerCode, name: issuerName, federal: false, countryCode: 'BR' }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      const created = await response.json() as Issuer
+      setIssuerCode(''); setIssuerName('')
+      await loadIssuers('')
+      setSelectedIssuerId(created.id)
+      setNotice(t('Issuer created.'))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to create issuer.')
+    } finally { setBusy(false) }
+  }
+
+  async function assignIssuer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedFundId || !selectedIssuerId) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/issuer`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ issuerId: selectedIssuerId }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      setNotice(t('Issuer linked to fund.'))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to link issuer.')
+    } finally { setBusy(false) }
+  }
+\n  async function saveRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedFundId) return
     setBusy(true); setError(''); setNotice('')
@@ -255,7 +298,7 @@ export default function FundAdministration({
             </form>
           </section>
 
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-3">
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
               <h3 className="font-bold">{t('Create service provider')}</h3>
               <p className="mt-1 text-sm text-slate-500">{t('Add an administrator, manager or custodian once and reuse the entity across funds.')}</p>
@@ -265,6 +308,26 @@ export default function FundAdministration({
                 <input className={inputClass} value={providerCvmCode} onChange={event => setProviderCvmCode(event.target.value)} placeholder={t('CVM code (optional)')} />
                 <select className={inputClass} value={providerCreateRole} onChange={event => setProviderCreateRole(event.target.value)}>{roles.map(role => <option key={role.value} value={role.value}>{t(role.label)}</option>)}</select>
                 <button className={secondaryButtonClass} disabled={busy || !providerName.trim()}>{t('Create provider')}</button>
+              </form>
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h3 className="font-bold">{t('Create or search issuer')}</h3>
+              <p className="mt-1 text-sm text-slate-500">{t('Reuse the existing issuer catalogue for the selected fund.')}</p>
+              <form onSubmit={event => void createIssuer(event)} className="mt-4 space-y-3">
+                <input required className={inputClass} value={issuerCode} onChange={event => setIssuerCode(event.target.value)} placeholder={t('Issuer code')} />
+                <input required className={inputClass} value={issuerName} onChange={event => setIssuerName(event.target.value)} placeholder={t('Issuer legal name')} />
+                <button className={secondaryButtonClass} disabled={busy || !issuerCode.trim() || !issuerName.trim()}>{t('Create issuer')}</button>
+              </form>
+              <form onSubmit={event => { event.preventDefault(); void loadIssuers() }} className="mt-4 flex gap-2">
+                <input className={inputClass} value={issuerSearch} onChange={event => setIssuerSearch(event.target.value)} placeholder={t('Search issuer')} />
+                <button className={secondaryButtonClass}>{t('Search')}</button>
+              </form>
+              <form onSubmit={event => void assignIssuer(event)} className="mt-3 space-y-3">
+                <select required className={inputClass} value={selectedIssuerId} onChange={event => setSelectedIssuerId(event.target.value)}>
+                  <option value="">{t('Select issuer')}</option>
+                  {issuers.map(issuer => <option key={issuer.id} value={issuer.id}>{issuer.name} · {issuer.code}</option>)}
+                </select>
+                <button className={buttonClass} disabled={busy || !selectedIssuerId}>{t('Link issuer to selected fund')}</button>
               </form>
             </section>
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
