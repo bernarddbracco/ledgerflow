@@ -12,9 +12,9 @@ The current implementation provides owner-scoped investor and portfolio workflow
 
 ## Live Demo
 
-- **Frontend:** https://ledgerflow.bracco42.workers.dev/
+- **Frontend:** https://ledgerflow.bernarddbracco.workers.dev/
 - **Core API:** https://ledgerflow-x1x4.onrender.com/
-- **Repository:** https://github.com/bracco42/ledgerflow
+- **Repository:** https://github.com/bernarddbracco/ledgerflow
 
 ## Project Status
 
@@ -22,7 +22,7 @@ LedgerFlow currently consists of three independently deployable services:
 
 1. **LedgerFlow Core** — Java 25 / Spring Boot application responsible for authentication, users, portfolios, transactions, accounting, valuation, and the financial assistant.
 2. **Market Data** — independent Java 25 / Spring Boot microservice with its own PostgreSQL database. It integrates external data providers and publishes market-data events consumed by Core through Kafka.
-3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini, deployed privately on Google Cloud Run. The feature branch adds the authenticated Core proxy, owner-scoped extraction drafts, and the initial upload/preview/history UI. The complete portfolio-import workflow is not yet implemented or released.
+3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini, deployed privately on Google Cloud Run. The Core integration adds an authenticated proxy, owner-scoped extraction drafts, and the initial upload/preview/history UI; this integration has been merged into `main`. The complete portfolio-import workflow is not yet implemented or released.
 
 Core and Market Data have separate data ownership. Market Data → Kafka → Core projection delivery has been tested successfully.
 
@@ -82,14 +82,14 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Market Data deployed on Google Cloud Run, with its dedicated Neon database and Liquibase migrations operational.
 - A Tesouro Direto import persisted 58 of 58 prices with zero failures; Market Data Outbox → Kafka → Core projection delivery has been tested successfully.
 
-**Smart Import — extraction drafts (feature branch)**
+**Smart Import — extraction drafts (initial integration)**
 - Accepts PDF, JPEG, PNG, WebP, CSV, and XLSX documents up to 15 MiB.
 - Browser sends the document only to the authenticated Core API; Core verifies portfolio ownership before invoking the private Cloud Run service.
 - Core uses Render-managed OIDC / Google Workload Identity Federation through Application Default Credentials, then obtains a short-lived Cloud Run ID token. A separate shared service token is sent server-to-server; neither credential is exposed to the browser.
 - Core verifies the SHA-256 reported by the extraction service against the uploaded bytes and stores extraction metadata, candidate counts, and the JSON extraction payload in the owner-scoped `smart_import_jobs` table.
 - The original uploaded file is not retained by Core. Extraction drafts are not financial records and do not create positions, investment transactions, or cash-ledger entries.
 - The current UI supports upload, extraction preview, and recent draft history. Deterministic normalization, instrument matching, duplicate detection, position/transaction reconciliation, correction/review, explicit confirmation, and transactional/idempotent financial persistence remain future work.
-- This feature-branch integration is not yet released to the production Core API. Use synthetic or anonymized fixtures only.
+- The initial Core integration has been merged into `main`. This does not by itself confirm that the feature is deployed or fully enabled in production; the complete import workflow remains under development. Use synthetic or anonymized fixtures only.
 
 **Event-driven architecture and transaction processing**
 - Apache Kafka producer and consumer integration.
@@ -114,7 +114,7 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - Responsive React and TypeScript frontend.
 - Financial dashboard, investor and portfolio workflows, account management, transfers, and transaction history.
 - Authenticated Market Data Import Center for supported providers and authorized B3 COTAHIST files.
-- Initial Smart Import upload, extraction preview, and owner-scoped draft history (feature branch; not yet released to production).
+- Initial Smart Import upload, extraction preview, and owner-scoped draft history (Core integration merged into `main`; deployment status must be verified separately).
 - JUnit and Testcontainers unit and integration tests.
 - GitHub Actions CI for backend verification, frontend tests/build, and service-specific workflows.
 - Docker-based builds and deployments to Render, Google Cloud Run, Neon, and Cloudflare Workers.
