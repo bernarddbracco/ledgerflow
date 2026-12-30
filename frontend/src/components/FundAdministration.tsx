@@ -134,6 +134,7 @@ export default function FundAdministration({
 
   useEffect(() => {
     void loadProviders('').catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load providers.'))
+    void loadIssuers('').catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load issuers.'))
   }, [])
 
 
