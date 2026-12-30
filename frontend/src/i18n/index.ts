@@ -1148,7 +1148,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Unable to cancel investment transaction.": "Impossible d’annuler l’opération d’investissement.",
     "Only confirmed investment transactions can be cancelled": "Seules les opérations d’investissement confirmées peuvent être annulées.",
     "This operation predates the FIFO lot-accounting baseline. Its complete historical lot allocation cannot be reconstructed safely yet.": "Cette opération est antérieure au déploiement du suivi FIFO. L’historique complet des lots ne peut pas être reconstitué de manière sûre.",
-
     "Unable to load institutions.": "Impossible de charger les établissements.",
     "Unable to load investment transactions.": "Impossible de charger les opérations d’investissement.",
     "Unable to load portfolio positions.": "Impossible de charger les positions du portefeuille.",
@@ -1194,7 +1193,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Unable to delete observation.": "Impossible de supprimer l’observation.",
     "This transfer had already been completed. No additional funds were moved.": "Ce virement était déjà terminé. Aucun montant supplémentaire n’a été transféré.",
     "Transfer completed successfully!": "Virement effectué avec succès !",
-
     "Superseded": "Remplacé",
     "DAILY": "Quotidien",
     "MONTHLY": "Mensuel",
@@ -1464,7 +1462,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Submit Transfer": "Effectuer le virement",
     "Not selected": "Non sélectionné",
     "Destination": "Destination",
-
     "Language": "Langue",
     "Financial Platform": "Plateforme financière",
     "Workspace": "Espace de travail",
@@ -1524,7 +1521,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Real estate": "Immobilier",
     "Fund classification": "Classification du fonds",
     "Select classification": "Sélectionner une classification",
-
     "Fixed income": "Revenu fixe",
     "Equity": "Actions",
     "Bond identification": "Identification de l’obligation",
@@ -1965,30 +1961,19 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Transaction candidates": "Opérations détectées",
     "Cash movement candidates": "Mouvements de trésorerie détectés",
     "Document type": "Type de document",
-    "Institution": "Établissement",
     "Statement date": "Date du relevé",
-    "Currency": "Devise",
-    "Period": "Période",
     "Masked account reference": "Référence de compte masquée",
     "Extraction model": "Modèle d’extraction",
     "Extracted at": "Extrait le",
     "Position snapshots": "Positions (instantané)",
-    "Instrument": "Instrument",
     "Ticker / ISIN": "Ticker / ISIN",
-    "Quantity": "Quantité",
-    "Unit price": "Prix unitaire",
     "Gross value": "Valeur brute",
     "As of": "À la date du",
     "Investment transactions": "Opérations d’investissement",
     "Operation": "Opération",
     "Instrument / description": "Instrument / description",
-    "Trade date": "Date de l’opération",
-    "Settlement date": "Date de règlement",
     "Cash movements": "Mouvements de trésorerie",
     "Movement": "Mouvement",
-    "Description": "Description",
-    "Amount": "Montant",
-    "Date": "Date",
     "No financial candidates were identified in this document.": "Aucune donnée financière candidate n’a été identifiée dans ce document.",
     "Items requiring attention": "Éléments à vérifier",
     "Uncertain fields": "Champs incertains",
@@ -2014,7 +1999,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Partial": "Partiel",
     "Failed": "Échec",
     "Running": "En cours",
-    "Unable to load import history.": "Impossible de charger l’historique des importations.",
     "Choose an authorized COTAHIST TXT or ZIP file first.": "Sélectionnez d’abord un fichier COTAHIST TXT ou ZIP autorisé.",
     "The selected file exceeds the 200 MB upload limit.": "Le fichier sélectionné dépasse la limite de téléversement de 200 Mo.",
     "The Market Data import failed.": "L’importation des données de marché a échoué.",
@@ -2043,7 +2027,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Inserted": "Insérés",
     "Updated": "Mis à jour",
     "Skipped": "Ignorés",
-
     "Risk and concentration": "Risque et concentration",
     "Analyze the risk and concentration of my portfolio. Review the distribution by asset class, issuer, and indexer, and highlight data limitations.": "Analysez le risque et la concentration de mon portefeuille. Examinez la répartition par classe d’actifs, émetteur et indice de référence, et précisez les limites des données.",
     "Market intelligence": "Intelligence de marché",
@@ -2246,7 +2229,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Pending events are retained until successfully replayed; no automatic expiry is applied.": "Les événements en attente sont conservés jusqu’à leur retraitement réussi ; aucune expiration automatique n’est appliquée.",
   }
 }
-
 function detectLocale(): Locale {
   if (typeof window === 'undefined') return 'en'
   const saved = window.localStorage.getItem(STORAGE_KEY)
@@ -2257,7 +2239,6 @@ let currentLocale: Locale = detectLocale()
 if (typeof document !== 'undefined') document.documentElement.lang = currentLocale
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
 const getSnapshot = () => currentLocale
-
 export function setLocale(locale: Locale) {
   currentLocale = locale
   if (typeof window !== 'undefined') {
