@@ -23,6 +23,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Investment transaction cancelled and portfolio projections rebuilt.": "Operação cancelada e projeções da carteira recalculadas.",
     "Unable to cancel investment transaction.": "Não foi possível cancelar a operação.",
     "Only confirmed investment transactions can be cancelled": "Somente operações confirmadas podem ser canceladas.",
+    "This operation predates the FIFO lot-accounting baseline. Its complete historical lot allocation cannot be reconstructed safely yet.": "Esta operação é anterior à implantação do controle FIFO. O histórico completo de lotes não pode ser reconstruído com segurança.",
 
     "Unable to load institutions.": "Não foi possível carregar as instituições.",
     "Unable to load investment transactions.": "Não foi possível carregar as operações de investimento.",
@@ -944,6 +945,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Investment transaction cancelled and portfolio projections rebuilt.": "Opération d’investissement annulée et projections du portefeuille recalculées.",
     "Unable to cancel investment transaction.": "Impossible d’annuler l’opération d’investissement.",
     "Only confirmed investment transactions can be cancelled": "Seules les opérations d’investissement confirmées peuvent être annulées.",
+    "This operation predates the FIFO lot-accounting baseline. Its complete historical lot allocation cannot be reconstructed safely yet.": "Cette opération est antérieure au déploiement du suivi FIFO. L’historique complet des lots ne peut pas être reconstitué de manière sûre.",
 
     "Unable to load institutions.": "Impossible de charger les établissements.",
     "Unable to load investment transactions.": "Impossible de charger les opérations d’investissement.",
