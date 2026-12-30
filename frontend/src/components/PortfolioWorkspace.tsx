@@ -27,6 +27,7 @@ type AssetClass =
   | 'ETF'
   | 'REAL_ESTATE_FUND'
   | 'CASH'
+  | 'COMMODITY'
   | 'OTHER'
 
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
@@ -191,7 +192,7 @@ type Page<T> = {
 type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
-  FIXED_INCOME: { code: 'LFT-2029', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
+  FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
   EQUITY: { code: 'PETR4', name: 'Petrobras PN', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
   FUTURES: { code: 'WING27', name: 'Mini-índice Ibovespa — Fev/2027', issuer: 'B3', exchange: 'B3' },
   OPTIONS: { code: 'PETRA447', name: 'Opção de compra de PETR4 — strike R$ 40,69', issuer: 'Petróleo Brasileiro S.A. (Petrobras)', exchange: 'B3' },
@@ -199,6 +200,7 @@ const instrumentExamples: Record<AssetClass, { code: string; name: string; issue
   ETF: { code: 'BOVA11', name: 'iShares Ibovespa Fundo de Índice', issuer: 'BlackRock', exchange: 'B3' },
   REAL_ESTATE_FUND: { code: 'MXRF11', name: 'Maxi Renda Fundo de Investimento Imobiliário', issuer: 'XP Vista Asset Management', exchange: 'B3' },
   CASH: { code: 'BRL', name: 'Saldo em reais', issuer: '—', exchange: '—' },
+  COMMODITY: { code: 'XAU', name: 'Ouro', issuer: '—', exchange: 'Mercado à vista' },
   OTHER: { code: 'BTC', name: 'Bitcoin', issuer: '—', exchange: 'Mercado de criptoativos' },
 }
 
@@ -211,6 +213,7 @@ const assetClasses: { value: AssetClass; label: string }[] = [
   { value: 'ETF', label: 'ETF' },
   { value: 'REAL_ESTATE_FUND', label: 'Real estate fund (FII)' },
   { value: 'CASH', label: 'Cash' },
+  { value: 'COMMODITY', label: 'Commodity' },
   { value: 'OTHER', label: 'Other' },
 ]
 
