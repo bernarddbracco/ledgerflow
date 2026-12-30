@@ -298,6 +298,66 @@ Before extracting additional services, the project must establish clear domain o
 
 **Architectural principle:** keep service boundaries explicit, data ownership independent, and asynchronous communication reliable. Add distributed-system complexity only where it solves a real domain or operational problem.
 
+## Smart Import — Initial Extraction Service
+
+The first Python/FastAPI Smart Import service is being developed alongside the Spring AI financial assistant. It is an **initial document-extraction component**, not yet an end-to-end portfolio import feature.
+
+### Current implementation on the Smart Import development branch
+
+- Python 3.12+, FastAPI, and the official Google GenAI Python SDK.
+- Gemini-based extraction for PDF and image documents; CSV/XLSX tabular content is prepared for structured extraction.
+- Structured response contract separates position snapshots, investment transaction candidates, and cash-movement candidates.
+- Numeric values are preserved as strings at the extraction boundary to avoid premature floating-point conversion.
+- Upload size limit, supported-content-type checks, in-memory processing, health endpoint, and container build.
+- Shared-secret service authentication on the extraction endpoint (`X-Smart-Import-Token`); missing server configuration fails closed.
+- Extraction provenance metadata: generated extraction ID, source-file SHA-256, model identifier, and UTC extraction timestamp.
+- Basic API tests for health, authentication, and upload validation; dedicated Python CI workflow.
+- No database writes, portfolio mutation, or direct financial operation execution.
+
+### Target architecture
+
+```text
+Authenticated LedgerFlow Frontend
+             |
+             v
+       LedgerFlow Core (Java)
+  authentication / ownership / billing
+             |
+      authenticated server call
+             v
+     Smart Import (Python)
+       FastAPI + Gemini
+             |
+     structured extraction result
+             v
+       LedgerFlow Core (Java)
+  normalize -> validate -> match instruments
+       -> reconcile -> review
+             |
+       user confirmation
+             v
+  idempotent transactional persistence
+```
+
+The Core remains authoritative for identity, authorization, financial rules, instrument matching, reconciliation, idempotency, billing entitlements, and persistence. Python is limited to document interpretation and candidate extraction. A position shown on a statement is a snapshot, not proof of a BUY/SELL operation. The system must not double count snapshots and transactions.
+
+### Configuration and local run
+
+See [smart-import-service/README.md](smart-import-service/README.md) for prerequisites, supported formats, API usage, environment variables, service authentication, and Docker instructions.
+
+Set `GEMINI_API_KEY` as an environment variable or secret-manager value. Never commit it, expose it to the browser, or include it in logs. Use synthetic/anonymized documents for initial testing and review the Gemini API data-use terms for the selected billing tier before processing confidential financial data.
+
+### Not yet implemented
+
+- Core authentication and the Java Core HTTP client that supplies the shared service token (the Python endpoint currently enforces the token, but Core integration is not yet implemented).
+- Durable file provenance/audit storage, malware scanning, encrypted temporary storage, retention/deletion controls, secret rotation, and production observability.
+- Deterministic Java normalization and validation.
+- Portfolio-scoped reconciliation and duplicate detection.
+- User review/confirmation UI and transactional persistence.
+- Usage metering, subscription/credit enforcement, and automated tests with representative fixtures.
+
+Do not describe Smart Import as production-ready until these controls and the complete Core workflow are implemented and verified.
+
 ## Technology Stack
 
 ### Backend
@@ -685,6 +745,26 @@ B3 COTAHIST ingestion is based on files obtained through authorized means. Autom
 - [ ] Historical and comparative reporting.
 - [ ] Generic file-import center for ZIP files and institution-specific portfolio, position, and transaction statements.
 - [ ] Spring AI-assisted portfolio analysis, explanations, insights, and natural-language queries. Financial calculations, validations, and accounting rules must remain deterministic and implemented in the Java domain layer.
+
+### Phase 11 — Smart Import
+
+- [x] Create the initial Python 3.12 / FastAPI extraction service using Gemini.
+- [x] Support initial PDF, JPEG, PNG, WebP, CSV, and XLSX extraction inputs.
+- [x] Define structured candidate contracts for position snapshots, investment transactions, and cash movements.
+- [x] Enforce a shared-secret header on the Python extraction endpoint.
+- [x] Return extraction ID, source-file SHA-256, model identifier, and extraction timestamp.
+- [x] Add initial API tests, Dockerfile, dedicated CI workflow, and service documentation.
+- [ ] Implement the authenticated Java Core client and secret rotation.
+- [ ] Add representative synthetic document fixtures and extraction-quality/contract tests.
+- [ ] Add malware scanning and secure file-retention/deletion policies.
+- [ ] Persist import jobs, document provenance, and audit events in Core.
+- [ ] Normalize and validate extracted values deterministically in Java.
+- [ ] Match extracted instruments against the owner-scoped Core instrument catalog.
+- [ ] Reconcile position snapshots with existing positions and transactions without double counting.
+- [ ] Add a review/confirmation experience before any financial record is created.
+- [ ] Persist confirmed imports transactionally and idempotently.
+- [ ] Enforce AI subscription allowance and prepaid-credit metering before provider calls.
+- [ ] Add end-to-end tests across Core, Smart Import, and the frontend.
 
 ## Running Locally
 

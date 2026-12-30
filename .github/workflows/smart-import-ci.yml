@@ -1,0 +1,37 @@
+name: Smart Import Service CI
+
+on:
+  pull_request:
+    paths:
+      - "smart-import-service/**"
+      - ".github/workflows/smart-import-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "smart-import-service/**"
+      - ".github/workflows/smart-import-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smart-import-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: smart-import-service/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile Python modules
+        run: python -m compileall -q app tests
+      - name: Run tests
+        run: pytest -q
+      - name: Build container
+        run: docker build -t ledgerflow-smart-import:ci .
