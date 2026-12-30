@@ -186,7 +186,7 @@ public class CvmFundSearchProxyController {
                             ON CONFLICT DO NOTHING
                             """, UUID.randomUUID(), instrumentId, ruleCode, numeric, valueText,
                             Objects.toString(rule.get("unit"), "TEXT"),
-                            List.of("applicationSettlement", "redemptionQuotation", "redemptionSettlement").contains(ruleCode),
+                            List.of("applicationQuotation", "applicationSettlement", "redemptionQuotation", "redemptionSettlement").contains(ruleCode),
                             sourceUrl, sourceHash, page,
                             Objects.toString(rule.get("evidenceText"), ""),
                             confidence);
