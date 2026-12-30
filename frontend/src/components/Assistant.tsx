@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { FileText, MessageCircle, Send, Sparkles, TrendingUp, ShieldCheck, LoaderCircle } from 'lucide-react'
 import { apiFetch } from '../api'
-import { useI18n } from '../i18n'
 
 type Portfolio = {
   id: string
@@ -34,7 +33,6 @@ const suggestions = [
 ]
 
 export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
-  const { t } = useI18n()
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [portfolioId, setPortfolioId] = useState('')
   const [portfolioError, setPortfolioError] = useState('')
@@ -121,8 +119,8 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
             <Sparkles size={22} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-bold text-slate-950">{t('LedgerFlow Financial Assistant')}</h3>
-            <p className="mt-1 text-xs text-slate-500">{t('Ask questions about your portfolio and the market.')}</p>
+            <h3 className="font-bold text-slate-950">{'Assistente Financeiro do LedgerFlow'}</h3>
+            <p className="mt-1 text-xs text-slate-500">{'Faça perguntas sobre sua carteira e o mercado.'}</p>
           </div>
           <span className="ml-auto shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">Gemini</span>
         </div>
@@ -133,9 +131,9 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
                 <MessageCircle size={27} />
               </div>
-              <h4 className="mt-4 text-lg font-bold text-slate-900">{t('How can I help with your investments?')}</h4>
+              <h4 className="mt-4 text-lg font-bold text-slate-900">{'Como posso ajudar com seus investimentos?'}</h4>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
-                {t('Ask in natural language. Answers use available LedgerFlow data and identify when information is missing.')}
+                {'Pergunte em linguagem natural. As respostas usam os dados disponíveis no LedgerFlow e indicam quando faltam informações.'}
               </p>
               <div className="mt-7 grid gap-3 text-left md:grid-cols-3">
                 {suggestions.map(item => (
@@ -147,9 +145,9 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
                     className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/50 disabled:opacity-50"
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">{item.icon}</span>
-                    <span className="mt-3 block text-sm font-semibold text-slate-800">{t(item.title)}</span>
-                    {item.title === 'Análise de documentos' && <span className="mt-1 inline-block text-[10px] font-semibold uppercase tracking-wide text-amber-700">{t('In development')}</span>}
-                    <span className="mt-1 block text-xs leading-5 text-slate-500">{t(item.prompt)}</span>
+                    <span className="mt-3 block text-sm font-semibold text-slate-800">{item.title}</span>
+                    {item.title === 'Análise de documentos' && <span className="mt-1 inline-block text-[10px] font-semibold uppercase tracking-wide text-amber-700">{'Em desenvolvimento'}</span>}
+                    <span className="mt-1 block text-xs leading-5 text-slate-500">{item.prompt}</span>
                   </button>
                 ))}
               </div>
@@ -167,12 +165,12 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
               ))}
               {loading && (
                 <div className="flex items-center gap-2 text-sm text-slate-500">
-                  <LoaderCircle size={17} className="animate-spin" />{t('Analyzing your question...')}
+                  <LoaderCircle size={17} className="animate-spin" />{'Analisando sua pergunta...'}
                 </div>
               )}
             </div>
           )}
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
         </div>
 
         <form onSubmit={submit} className="border-t border-slate-100 p-4 sm:p-5">
@@ -188,11 +186,11 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
               }}
               maxLength={4000}
               rows={2}
-              placeholder={t('Write your question...')}
-              aria-label={t('Write your question')}
+              placeholder={'Digite sua pergunta...'}
+              aria-label={'Digite sua pergunta'}
               className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none"
             />
-            <button type="submit" disabled={loading || !message.trim() || !dataConsent} aria-label={t('Send question')}
+            <button type="submit" disabled={loading || !message.trim() || !dataConsent} aria-label={'Enviar pergunta'}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Send size={18} />
             </button>
@@ -200,38 +198,38 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
           <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-slate-600">
             <input type="checkbox" checked={dataConsent} onChange={event => setDataConsent(event.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" />
-            <span>{t('I understand that my question and aggregated portfolio data are sent to Google Gemini to generate the answer. LedgerFlow does not add account identifiers to the portfolio context; I will not include passwords, CPF or account numbers in my message.')}</span>
+            <span>{'Entendo que minha pergunta e os dados agregados da carteira serão enviados ao Google Gemini para gerar a resposta. O LedgerFlow não adiciona identificadores de conta ao contexto da carteira. Não incluirei senhas, CPF ou números de conta na mensagem.'}</span>
           </label>
         </form>
       </section>
 
       <aside className="space-y-4">
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h4 className="font-semibold text-slate-900">{t('Portfolio context')}</h4>
-          <p className="mt-1 text-xs leading-5 text-slate-500">{t('Choose which portfolio the assistant should analyze.')}</p>
+          <h4 className="font-semibold text-slate-900">{'Contexto da carteira'}</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{'Escolha qual carteira o assistente deve analisar.'}</p>
           {portfolios.length > 1 ? (
             <select value={portfolioId} onChange={event => { setPortfolioId(event.target.value); setDataConsent(false); setMessages([]); setError('') }}
               className="mt-4 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-500">
-              <option value="">{t('Select a portfolio')}</option>
+              <option value="">{'Selecione uma carteira'}</option>
               {portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}
             </select>
           ) : portfolios.length === 1 ? (
             <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">{portfolios[0].name} · {portfolios[0].baseCurrency}</p>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">{portfolioError || t('No active portfolio found.')}</p>
+            <p className="mt-4 text-sm text-slate-500">{portfolioError || 'Nenhuma carteira ativa encontrada.'}</p>
           )}
-          {portfolioError && <p role="alert" className="mt-2 text-xs text-red-600">{t(portfolioError)}</p>}
+          {portfolioError && <p role="alert" className="mt-2 text-xs text-red-600">{portfolioError}</p>}
         </section>
 
         <section className="rounded-2xl border border-blue-100 bg-blue-50/60 p-5">
-          <div className="flex items-center gap-2 text-blue-800"><ShieldCheck size={18} /><h4 className="text-sm font-semibold">{t('Data and security')}</h4></div>
-          <p className="mt-2 text-xs leading-5 text-blue-900/75">{t('Financial calculations remain in LedgerFlow. Gemini interprets the available results and does not execute transactions.')}</p>
+          <div className="flex items-center gap-2 text-blue-800"><ShieldCheck size={18} /><h4 className="text-sm font-semibold">{'Dados e segurança'}</h4></div>
+          <p className="mt-2 text-xs leading-5 text-blue-900/75">{'Os cálculos financeiros permanecem no LedgerFlow. O Gemini interpreta os resultados disponíveis e não executa operações.'}</p>
         </section>
 
         {messages.length > 0 && (
           <button type="button" onClick={() => { setMessages([]); setError('') }}
             className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-            {t('Start a new conversation')}
+            {'Iniciar nova conversa'}
           </button>
         )}
       </aside>
