@@ -105,6 +105,13 @@ public class MarketDataImportController {
         return ResponseEntity.ok(cvmFundHistory.importFullHistory("manual-api"));
     }
 
+    @PostMapping("/cvm/history/recent")
+    public ResponseEntity<?> importRecentCvmFundHistory(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundHistory.importRecentHistory("manual-api"));
+    }
+
     @PostMapping("/bcb-sgs")
     public ResponseEntity<?> importBcbRecent(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
