@@ -92,9 +92,10 @@ public class CvmDailyQuoteIdentityResolver {
                    AND c.cnpj_classe = ?
                    AND f.cnpj_fundo = ?
                    AND (s.data_constituicao IS NULL OR s.data_constituicao <= ?)
+                   AND (s.data_inicio IS NULL OR s.data_inicio <= ?)
                    AND (s.data_inicio_situacao IS NULL OR s.data_inicio_situacao <= ?)
                 """, quote.subclassId(), quote.cnpj(), quote.fundCnpj(),
-                quote.referenceDate(), quote.referenceDate());
+                quote.referenceDate(), quote.referenceDate(), quote.referenceDate());
     }
 
     private String text(Map<String, Object> row, String key) {
