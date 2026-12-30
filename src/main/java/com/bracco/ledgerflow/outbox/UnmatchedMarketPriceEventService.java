@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.outbox;
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
 import com.bracco.ledgerflow.instrument.UnmappedMarketDataInstrumentException;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class UnmatchedMarketPriceEventService {
         }
         String status = "IDENTIFIER_MISMATCH".equals(reason.getReasonCode())
                 ? "NEEDS_REVIEW" : "WAITING_FOR_INSTRUMENT";
+        Timestamp now = Timestamp.from(Instant.now());
         int affected = jdbc.update("""
                 INSERT INTO public.unmatched_market_price_events
                     (event_id, event_type, aggregate_id, provider_code, provider_identifier,
@@ -63,7 +65,7 @@ public class UnmatchedMarketPriceEventService {
                 """,
                 eventId, eventType, aggregateId, reason.getProviderCode(), reason.getProviderIdentifier(),
                 blankToNull(reason.getCanonicalKey()), reason.getReasonCode(), payload, status,
-                Instant.now(), Instant.now());
+                now, now);
         if (affected != 1) {
             throw new IllegalStateException("A market-price event ID was reused with a different payload");
         }
