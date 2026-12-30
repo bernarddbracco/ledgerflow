@@ -95,6 +95,9 @@ public class CvmFundDocumentExtractionService {
                             failed++;
                             log.warn("Unable to extract CVM Lâmina PDF {} from {}", entry.getName(), archive.url(), exception);
                         }
+                        if (pdfs % 25 == 0) {
+                            importRuns.progress(runId, pdfs, extracted, rules, 0, failed);
+                        }
                     }
                 } catch (IOException exception) {
                     failed++;
