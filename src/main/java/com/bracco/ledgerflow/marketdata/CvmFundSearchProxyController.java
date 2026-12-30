@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import com.bracco.ledgerflow.instrument.InstrumentService;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -126,10 +125,14 @@ public class CvmFundSearchProxyController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Market Data CVM rules import is not configured on the Core API.");
         }
-        Map<String, Object> instrument = jdbc.queryForMap(
+        List<String> cnpjs = jdbc.query(
                 "SELECT cvm_cnpj FROM investment_instruments WHERE id = ? "
-                        + "AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND')", instrumentId);
-        String cnpj = Objects.toString(instrument.get("cvm_cnpj"), "").replaceAll("\\D", "");
+                        + "AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND')",
+                (rs, rowNum) -> rs.getString("cvm_cnpj"), instrumentId);
+        if (cnpjs.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund instrument not found.");
+        }
+        String cnpj = Objects.toString(cnpjs.getFirst(), "").replaceAll("\\D", "");
         if (!cnpj.matches("[0-9]{14}")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This fund has no official CVM CNPJ. Search the CVM catalogue by name and add the matching record first.");
