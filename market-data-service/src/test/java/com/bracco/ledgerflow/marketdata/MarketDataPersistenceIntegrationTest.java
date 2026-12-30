@@ -165,6 +165,45 @@ class MarketDataPersistenceIntegrationTest {
 
 
     @Test
+    void persistsCOTAHISTUploadQueueAndRecoversExpiredWorkerLease() {
+        UUID runId = UUID.randomUUID();
+        importRuns.startUpload(runId, "ledgerflow-cotahist-imports",
+                "cotahist/" + runId + "/COTAHIST_A2026.ZIP",
+                "COTAHIST_A2026.ZIP", "application/zip", 109_000_000L, "integration-test");
+
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("UPLOADING");
+
+        importRuns.queueUploaded(runId, 123L, "base64-crc32c", 109_000_000L, "application/zip");
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("QUEUED");
+
+        assertThat(importRuns.claimForProcessing(runId)).isTrue();
+        assertThat(importRuns.claimForProcessing(runId)).isFalse();
+
+        importRuns.releaseForRetry(runId);
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("QUEUED");
+        assertThat(importRuns.claimForProcessing(runId)).isTrue();
+
+        importRuns.progress(runId, 2_000, 1_900, 50, 40, 10);
+        assertThat(jdbc.queryForObject(
+                "select processing_lease_until is not null from market_data_import_runs where id = ?",
+                Boolean.class, runId)).isTrue();
+
+        importRuns.complete(runId, 2_000, 1_900, 50, 40, 10);
+        assertThat(jdbc.queryForObject(
+                "select status from market_data_import_runs where id = ?", String.class, runId))
+                .isEqualTo("PARTIAL");
+        assertThat(jdbc.queryForObject(
+                "select processing_lease_until is null from market_data_import_runs where id = ?",
+                Boolean.class, runId)).isTrue();
+    }
+
+    @Test
     void importsEconomicIndicatorObservationsIdempotentlyAndCorrectsRetroactiveValues() {
         var first = indicatorImports.importObservation(
                 "BCB_SGS", "BR:BCB:IPCA_MONTHLY", "IPCA", "% a.m.", "MONTHLY",
