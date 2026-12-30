@@ -218,11 +218,42 @@ public class TreasuryDirectMarketDataService {
                 WHERE id = ?
                 """, issuerId, instrument.getId());
         jdbc.update("""
-                INSERT INTO public.bonds (code, maturity_date, instrument_id)
-                VALUES (?, ?, ?)
-                ON CONFLICT (code, maturity_date) DO NOTHING
-                """, instrument.getCode(), quote.maturityDate(), instrument.getId());
+                INSERT INTO public.bonds
+                    (code, maturity_date, instrument_id, indexer, coupon_payments_per_year, amortization_type)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (code, maturity_date) DO UPDATE SET
+                    indexer = COALESCE(public.bonds.indexer, EXCLUDED.indexer),
+                    coupon_payments_per_year = COALESCE(public.bonds.coupon_payments_per_year, EXCLUDED.coupon_payments_per_year),
+                    amortization_type = COALESCE(public.bonds.amortization_type, EXCLUDED.amortization_type)
+                """, instrument.getCode(), quote.maturityDate(), instrument.getId(),
+                indexerForFamily(family), couponFrequencyForFamily(family), amortizationForFamily(family));
         return instrument;
+    }
+
+    private String indexerForFamily(String family) {
+        return switch (family) {
+            case "SELIC" -> "SELIC";
+            case "IPCA", "IPCA-JS", "RENDA", "EDUCA" -> "IPCA";
+            case "IGPM-JS" -> "IGP-M";
+            case "PREFIXADO", "PREFIXADO-JS" -> "PREFIXED";
+            default -> null;
+        };
+    }
+
+    private Integer couponFrequencyForFamily(String family) {
+        return switch (family) {
+            case "IPCA-JS", "IGPM-JS", "PREFIXADO-JS" -> 2;
+            case "SELIC", "IPCA", "PREFIXADO" -> 0;
+            default -> null;
+        };
+    }
+
+    private String amortizationForFamily(String family) {
+        return switch (family) {
+            case "SELIC", "IPCA", "PREFIXADO" -> "BULLET";
+            case "IPCA-JS", "IGPM-JS", "PREFIXADO-JS" -> "PERIODIC_INTEREST";
+            default -> null;
+        };
     }
 
     private String intuitiveCode(String family) {
