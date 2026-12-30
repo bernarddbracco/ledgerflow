@@ -44,6 +44,10 @@ public class B3CotahistMarketDataAdapter {
                 requestedBy);
     }
 
+    public void failImport(UUID runId, String errorSummary) {
+        importRuns.fail(runId, errorSummary);
+    }
+
     public B3CotahistImportResult importFile(InputStream input, String originalFileName, String requestedBy) {
         return importFile(input, originalFileName, startImport(originalFileName, requestedBy));
     }
