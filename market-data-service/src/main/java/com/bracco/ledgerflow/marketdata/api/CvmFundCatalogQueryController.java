@@ -51,14 +51,14 @@ public class CvmFundCatalogQueryController {
                            NULL::varchar AS parent_id
                     FROM cvm_funds f
                     WHERE f.cnpj_fundo = NULLIF(?, '')
-                       OR f.denominacao_social ILIKE ? ESCAPE '\\'
+                       OR f.denominacao_social ILIKE ?
                     UNION ALL
                     SELECT 'CLASS', c.id_registro_classe, c.cnpj_classe,
                            c.denominacao_social, c.situacao, c.codigo_cvm,
                            c.id_registro_fundo
                     FROM cvm_fund_classes c
                     WHERE c.cnpj_classe = NULLIF(?, '')
-                       OR c.denominacao_social ILIKE ? ESCAPE '\\'
+                       OR c.denominacao_social ILIKE ?
                     UNION ALL
                     SELECT 'SUBCLASS', s.id_subclasse, c.cnpj_classe,
                            s.denominacao_social, s.situacao, s.codigo_cvm,
@@ -66,7 +66,7 @@ public class CvmFundCatalogQueryController {
                     FROM cvm_fund_subclasses s
                     JOIN cvm_fund_classes c ON c.id_registro_classe = s.id_registro_classe
                     WHERE c.cnpj_classe = NULLIF(?, '')
-                       OR s.denominacao_social ILIKE ? ESCAPE '\\'
+                       OR s.denominacao_social ILIKE ?
                 ) matches
                 ORDER BY CASE WHEN cnpj = NULLIF(?, '') THEN 0 ELSE 1 END, name
                 LIMIT ?
