@@ -28,6 +28,7 @@ import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -78,6 +79,7 @@ import com.bracco.ledgerflow.user.UserRepository;
 
 @Testcontainers
 @SpringBootTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS_AND_AFTER_CLASS)
 class TransferServiceIntegrationTest {
 
     @Container
