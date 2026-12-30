@@ -6,6 +6,8 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,19 +46,28 @@ public class AiAssistantService {
             - Se a informação necessária não estiver disponível, explique a limitação e sugira qual dado seria necessário.
             """;
 
-    private final ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
+    private final ObjectProvider<ChatModel> chatModelProvider;
 
-    public AiAssistantService(ObjectProvider<ChatClient.Builder> chatClientBuilderProvider) {
-        this.chatClientBuilderProvider = chatClientBuilderProvider;
+    public AiAssistantService(ObjectProvider<ChatModel> chatModelProvider) {
+        this.chatModelProvider = chatModelProvider;
     }
 
     public String answer(String message, String financialContext, List<HistoryMessage> history) {
-        ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
-        if (builder == null) {
-            log.error("AI assistant is unavailable: no ChatClient.Builder bean. Check SPRING_AI_MODEL_CHAT and Gemini provider configuration.");
+        ChatModel chatModel;
+        try {
+            chatModel = chatModelProvider.getIfAvailable();
+        } catch (BeansException exception) {
+            log.error("AI assistant model initialization failed. Check SPRING_AI_MODEL_CHAT and GEMINI_API_KEY.", exception);
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "O Assistente Financeiro está indisponível: o provedor de IA não foi inicializado. Verifique a configuração do modelo.");
+                    "O Assistente Financeiro está indisponível: o modelo Gemini não foi inicializado. Verifique a chave GEMINI_API_KEY e a configuração SPRING_AI_MODEL_CHAT.",
+                    exception);
+        }
+        if (chatModel == null) {
+            log.error("AI assistant has no ChatModel bean. Check that GEMINI_API_KEY is non-empty and SPRING_AI_MODEL_CHAT=google-genai.");
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "O Assistente Financeiro está indisponível: o modelo Gemini não foi inicializado. Verifique se GEMINI_API_KEY contém uma chave válida e se SPRING_AI_MODEL_CHAT está como google-genai.");
         }
 
         try {
@@ -68,7 +79,7 @@ public class AiAssistantService {
                     : "Previous conversation (for continuity only):\n" + conversation
                             + "\n\nCurrent user question:\n" + message;
 
-            String answer = builder.build()
+            String answer = ChatClient.create(chatModel)
                     .prompt()
                     .system(system -> system.text(SYSTEM_PROMPT + "\n\n{financialContext}")
                             .param("financialContext", financialContext))
