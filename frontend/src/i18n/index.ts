@@ -1033,7 +1033,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Review status": "Status da revisão",
     "Rejected": "Rejeitada",
     "No CVM rules have been extracted for this CNPJ yet. Run the Lâmina extraction in Market Data Import Center, then retry.": "Ainda não há regras extraídas da CVM para este CNPJ. Execute a extração de Lâminas no Centro de Importação do Market Data e tente novamente.",
-"Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
+"Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core.",
     "Unable to load unmatched market prices.": "Não foi possível carregar os preços de mercado pendentes.",
     "This event has an identifier mismatch. Confirm that you reviewed the instrument identifiers and want to replay it?": "Este evento apresenta divergência de identificadores. Confirma que revisou os identificadores do instrumento e deseja reprocessá-lo?",
     "Unable to replay this market price event.": "Não foi possível reprocessar este evento de preço de mercado.",
@@ -2081,7 +2081,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Review status": "Statut de vérification",
     "Rejected": "Rejetée",
     "No CVM rules have been extracted for this CNPJ yet. Run the Lâmina extraction in Market Data Import Center, then retry.": "Aucune règle CVM n’a encore été extraite pour ce CNPJ. Lancez l’extraction des Lâminas dans le Centre d’importation Market Data, puis réessayez.",
-"Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
+"Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core.",
     "Unable to load unmatched market prices.": "Impossible de charger les prix de marché non associés.",
     "This event has an identifier mismatch. Confirm that you reviewed the instrument identifiers and want to replay it?": "Cet événement présente une divergence d’identifiants. Confirmez-vous avoir vérifié les identifiants de l’instrument et vouloir le retraiter ?",
     "Unable to replay this market price event.": "Impossible de retraiter cet événement de prix de marché.",
