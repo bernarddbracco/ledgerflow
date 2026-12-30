@@ -16,6 +16,7 @@ import { apiFetch } from '../api'
 import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
+import FundAdministration from './FundAdministration'
 import { getIntlLocale, useI18n } from '../i18n'
 
 type AssetClass =
@@ -190,7 +191,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
   FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
@@ -1226,6 +1227,7 @@ export default function PortfolioWorkspace({
     { id: 'portfolios', label: 'Portfolios', icon: <BriefcaseBusiness size={17} /> },
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
+    { id: 'funds', label: 'Funds', icon: <BriefcaseBusiness size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1392,6 +1394,15 @@ export default function PortfolioWorkspace({
                 </form>
               </section>
             </div>
+          )}
+
+          {tab === 'funds' && (
+            <FundAdministration
+              apiBaseUrl={apiBaseUrl}
+              instruments={instruments.map(item => ({
+                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+              }))}
+            />
           )}
 
           {tab === 'instruments' && (
