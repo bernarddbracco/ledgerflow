@@ -3,10 +3,10 @@ package com.bracco.ledgerflow.smartimport;
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpEntity;
@@ -66,7 +66,10 @@ public class SmartImportClient {
         MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
         HttpHeaders fileHeaders = new HttpHeaders();
         fileHeaders.setContentType(contentType);
-        fileHeaders.setContentDispositionFormData("file", filename == null || filename.isBlank() ? "document" : filename);
+        String safeFilename = filename == null ? "document" : filename.replace("\\", "/");
+        safeFilename = safeFilename.substring(safeFilename.lastIndexOf("/") + 1).replaceAll("[\\r\\n\\\"]", "_");
+        if (safeFilename.isBlank()) safeFilename = "document";
+        fileHeaders.setContentDispositionFormData("file", safeFilename);
         parts.add("file", new HttpEntity<>(file, fileHeaders));
 
         try {
