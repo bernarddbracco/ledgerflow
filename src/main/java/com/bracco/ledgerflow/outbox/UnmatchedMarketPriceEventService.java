@@ -75,8 +75,35 @@ public class UnmatchedMarketPriceEventService {
      * Replays one quarantined event after its provider identifier has been mapped to a Core instrument.
      * If mapping is still missing, the transaction rolls back and the event remains quarantined.
      */
+    @Transactional(readOnly = true)
+    public java.util.List<UnmatchedMarketPriceEventSummary> findPending() {
+        return jdbc.query(\"\"\"
+                SELECT event_id, provider_code, provider_identifier, canonical_key,
+                       reason_code, status, delivery_count, first_seen_at, last_seen_at
+                FROM public.unmatched_market_price_events
+                WHERE status IN ('WAITING_FOR_INSTRUMENT', 'NEEDS_REVIEW')
+                ORDER BY first_seen_at ASC
+                LIMIT 500
+                \"\"\",
+                (rs, rowNum) -> new UnmatchedMarketPriceEventSummary(
+                        rs.getObject(\"event_id\", UUID.class),
+                        rs.getString(\"provider_code\"),
+                        rs.getString(\"provider_identifier\"),
+                        rs.getString(\"canonical_key\"),
+                        rs.getString(\"reason_code\"),
+                        rs.getString(\"status\"),
+                        rs.getInt(\"delivery_count\"),
+                        rs.getTimestamp(\"first_seen_at\").toInstant(),
+                        rs.getTimestamp(\"last_seen_at\").toInstant()));
+    }
+
     @Transactional
     public void replay(UUID eventId) {
+        replay(eventId, false);
+    }
+
+    @Transactional
+    public void replay(UUID eventId, boolean confirmIdentifierMatch) {
         var rows = jdbc.query("""
                 SELECT event_type, aggregate_id, payload, status
                 FROM public.unmatched_market_price_events
