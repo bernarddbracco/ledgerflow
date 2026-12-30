@@ -74,12 +74,12 @@ class FixedIncomeContractTermsTest {
     }
 
     @Test
-    void acceptsPreFixedRateAndOffshoreYieldConventions() {
+    void acceptsAdditionalFixedRateForIndexedBondAndOffshoreYieldConventions() {
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
-                "PREFIXED", null, null,
+                "IPCA", new BigDecimal("100"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
                 LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2),
                 LocalDate.of(2030, 1, 1), 2,
-                new BigDecimal("12.75"), "CALENDAR_DAYS", "LINEAR",
+                new BigDecimal("7.25"), "CALENDAR_DAYS", "LINEAR",
                 "ACT_365", "PERIODIC_INTEREST");
 
         assertDoesNotThrow(() -> terms.validate(tradeDate));
@@ -88,10 +88,10 @@ class FixedIncomeContractTermsTest {
     @Test
     void rejectsUnsupportedYieldDayBasis() {
         FixedIncomeContractTerms terms = new FixedIncomeContractTerms(
-                "PREFIXED", null, null,
+                "CDI", new BigDecimal("100"), ContractedRateUnit.PERCENTAGE_OF_INDEX,
                 LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2),
                 LocalDate.of(2030, 1, 1), 2,
-                new BigDecimal("12.75"), "TRADING_DAYS", "LINEAR",
+                new BigDecimal("2.0"), "TRADING_DAYS", "LINEAR",
                 "ACT_365", "PERIODIC_INTEREST");
 
         assertThrows(IllegalArgumentException.class, () -> terms.validate(tradeDate));
