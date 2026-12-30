@@ -73,6 +73,7 @@ public class BondService {
                     request.currency(), request.isin(), request.issuer(), request.exchange(),
                     request.maturityDate(), null, null);
         }
+        applyIssuer(request.issuerId(), instrument.getId());
         String code = instrument.getCode();
         Integer exists = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM public.bonds WHERE code = ? AND maturity_date = ?",
@@ -97,7 +98,9 @@ public class BondService {
 
         List<BondCouponInput> coupons = request.coupons();
         if (coupons == null || coupons.isEmpty()) {
-            coupons = generateDefaultSchedule(request);
+            coupons = request.issueDate() != null && request.accrualStartDate() != null
+                    && request.couponPaymentsPerYear() != null
+                    ? generateDefaultSchedule(request) : List.of();
         }
         coupons = normalizeSchedule(coupons, request.maturityDate(), request.amortizationBasis());
         validateSchedule(coupons, request.accrualStartDate() != null
@@ -107,16 +110,15 @@ public class BondService {
             UUID couponId = insertCoupon(code, request.maturityDate(), number++, coupon);
             recordCouponCreated(code, request.maturityDate(), couponId, actor, coupon);
         }
-        return get(code, request.maturityDate());
+        return get(code, request.maturityDate(), actor.getId());
     }
 
     @Transactional
     public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request, User actor) {
         requireActor(actor);
         BondResponse current = get(code, maturityDate);
-        if (!current.instrument().code().equalsIgnoreCase(request.code())
-                || !maturityDate.equals(request.maturityDate())) {
-            throw new IllegalArgumentException("Bond code and maturity date identify the bond and cannot be changed");
+        if (!maturityDate.equals(request.maturityDate())) {
+            throw new IllegalArgumentException("Bond maturity date identifies the bond and cannot be changed");
         }
         boolean scheduleConfigurationChanged =
                 !java.util.Objects.equals(current.issueDate(), request.issueDate())
@@ -140,6 +142,12 @@ public class BondService {
         terms.validate(maturityDate);
         instrumentService.updateForUser(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
                 request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null, actor.getId());
+        applyIssuer(request.issuerId(), current.instrument().id());
+        if (!current.instrument().code().equalsIgnoreCase(request.code())) {
+            jdbc.update("UPDATE public.bonds SET code = ? WHERE code = ? AND maturity_date = ?",
+                    request.code().trim().toUpperCase(), code, maturityDate);
+        }
+        String updatedCode = request.code().trim().toUpperCase();
         jdbc.update("""
                 UPDATE public.bonds
                 SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
@@ -154,20 +162,24 @@ public class BondService {
                 request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
                 terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(),
                 BondPaymentScheduleGenerator.normalizeBasis(request.amortizationBasis()),
-                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), code, maturityDate);
+                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), updatedCode, maturityDate);
         if (current.coupons().isEmpty()) {
             List<BondCouponInput> coupons = request.coupons();
-            if (coupons == null || coupons.isEmpty()) coupons = generateDefaultSchedule(request);
+            if (coupons == null || coupons.isEmpty()) {
+                coupons = request.issueDate() != null && request.accrualStartDate() != null
+                        && request.couponPaymentsPerYear() != null
+                        ? generateDefaultSchedule(request) : List.of();
+            }
             coupons = normalizeSchedule(coupons, maturityDate, request.amortizationBasis());
             validateSchedule(coupons, request.accrualStartDate() != null
                     ? request.accrualStartDate() : request.issueDate(), maturityDate, request.amortizationBasis());
             int number = 1;
             for (BondCouponInput coupon : coupons) {
-                UUID couponId = insertCoupon(code, maturityDate, number++, coupon);
-                recordCouponCreated(code, maturityDate, couponId, actor, coupon);
+                UUID couponId = insertCoupon(updatedCode, maturityDate, number++, coupon);
+                recordCouponCreated(updatedCode, maturityDate, couponId, actor, coupon);
             }
         }
-        return get(code, maturityDate);
+        return get(updatedCode, maturityDate, actor.getId());
     }
 
     @Transactional(readOnly = true)
@@ -182,6 +194,11 @@ public class BondService {
 
     @Transactional(readOnly = true)
     public BondResponse get(String code, LocalDate maturityDate) {
+        return get(code, maturityDate, null);
+    }
+
+    @Transactional(readOnly = true)
+    public BondResponse get(String code, LocalDate maturityDate, UUID userId) {
         BondRow bond;
         try {
             bond = jdbc.queryForObject("""
@@ -204,7 +221,8 @@ public class BondService {
             throw new BondNotFoundException(code, maturityDate);
         }
         InvestmentInstrument instrument = instrumentService.getById(bond.instrumentId());
-        return new BondResponse(InstrumentResponse.from(instrument), bond.indexer(), bond.contractedRate(),
+        boolean editable = userId != null && instrumentService.isEditableByUser(instrument.getId(), userId);
+        return new BondResponse(InstrumentResponse.from(instrument, null, editable), bond.indexer(), bond.contractedRate(),
                 bond.contractedRateUnit(), bond.issueDate(), bond.accrualStartDate(), bond.maturityDate(),
                 bond.couponPaymentsPerYear(), bond.preFixedRatePercent(), bond.yieldDayBasis(),
                 bond.yieldRateConvention(), bond.dayCountConvention(), bond.amortizationType(), bond.amortizationBasis(),
@@ -326,6 +344,17 @@ public class BondService {
                 rs.getString("action"), rs.getObject("changed_by_user_id", UUID.class), rs.getString("previous_values"),
                 rs.getString("new_values"), rs.getTimestamp("changed_at").toInstant()),
                 code, maturityDate, couponId);
+    }
+
+    private void applyIssuer(UUID issuerId, UUID instrumentId) {
+        if (issuerId == null) {
+            jdbc.update("UPDATE public.investment_instruments SET issuer_id = NULL WHERE id = ?", instrumentId);
+            return;
+        }
+        String issuerName = jdbc.queryForObject(
+                "SELECT name FROM public.issuers WHERE id = ?", String.class, issuerId);
+        jdbc.update("UPDATE public.investment_instruments SET issuer_id = ?, issuer = ? WHERE id = ?",
+                issuerId, issuerName, instrumentId);
     }
 
     private List<BondCouponInput> generateDefaultSchedule(CreateBondRequest request) {

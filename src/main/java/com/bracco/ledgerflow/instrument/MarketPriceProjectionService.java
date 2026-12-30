@@ -19,12 +19,15 @@ public class MarketPriceProjectionService {
     private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
     private final InvestmentInstrumentRepository instrumentRepository;
+    private final InstrumentIdentifierRepository identifierRepository;
     private final PortfolioPositionRepository positionRepository;
 
     public MarketPriceProjectionService(
             InvestmentInstrumentRepository instrumentRepository,
+            InstrumentIdentifierRepository identifierRepository,
             PortfolioPositionRepository positionRepository) {
         this.instrumentRepository = instrumentRepository;
+        this.identifierRepository = identifierRepository;
         this.positionRepository = positionRepository;
     }
 
@@ -72,6 +75,13 @@ public class MarketPriceProjectionService {
     private Optional<InvestmentInstrument> resolveMarketDataInstrument(JsonNode data) {
         String providerCode = requiredText(data, "providerCode");
         String providerIdentifier = requiredText(data, "providerIdentifier");
+        if ("TESOURO_DIRETO".equals(providerCode)) {
+            Optional<InvestmentInstrument> byExternalIdentifier = identifierRepository
+                    .findByKindAndNormalizedValue(InstrumentIdentifier.Kind.MARKET_DATA,
+                            ("TESOURO_DIRETO:" + providerIdentifier).toUpperCase(Locale.ROOT))
+                    .flatMap(identifier -> instrumentRepository.findById(identifier.getInstrumentId()));
+            if (byExternalIdentifier.isPresent()) return byExternalIdentifier;
+        }
         String normalizedCode = switch (providerCode) {
             case "CVM" -> "cvm-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
             case "TESOURO_DIRETO" -> "td-" + providerIdentifier.replace(':', '-').toLowerCase(Locale.ROOT);
@@ -86,10 +96,13 @@ public class MarketPriceProjectionService {
             if (parts.length == 2 && parts[1].matches("\\d{8}")) {
                 String familyCode = switch (parts[0]) {
                     case "SELIC" -> "LFT";
-                    case "IPCA" -> "NTN-B";
-                    case "IPCA-JS" -> "NTN-B-JS";
+                    case "IPCA" -> "NTN-B-PRINCIPAL";
+                    case "IPCA-JS" -> "NTN-B";
                     case "PREFIXADO" -> "LTN";
                     case "PREFIXADO-JS" -> "NTN-F";
+                    case "IGPM-JS" -> "NTN-C";
+                    case "RENDA" -> "RendA+";
+                    case "EDUCA" -> "Educa+";
                     default -> null;
                 };
                 if (familyCode != null) {

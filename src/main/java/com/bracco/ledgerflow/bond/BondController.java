@@ -6,6 +6,8 @@ import com.bracco.ledgerflow.bond.dto.BondCouponResponse;
 import com.bracco.ledgerflow.bond.dto.BondCouponUpdateRequest;
 import com.bracco.ledgerflow.bond.dto.BondResponse;
 import com.bracco.ledgerflow.bond.dto.CreateBondRequest;
+import com.bracco.ledgerflow.marketdata.tesouro.TreasuryDirectMarketDataService;
+import com.bracco.ledgerflow.marketdata.tesouro.TreasuryDirectQuoteSnapshotResponse;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
 import jakarta.validation.Valid;
@@ -13,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +33,14 @@ public class BondController {
     private final BondService service;
     private final BondCouponCalendarService calendarService;
     private final CurrentUserService currentUserService;
+    private final TreasuryDirectMarketDataService treasuryMarketData;
 
-    public BondController(BondService service, BondCouponCalendarService calendarService, CurrentUserService currentUserService) {
+    public BondController(BondService service, BondCouponCalendarService calendarService, CurrentUserService currentUserService,
+            TreasuryDirectMarketDataService treasuryMarketData) {
         this.service = service;
         this.calendarService = calendarService;
         this.currentUserService = currentUserService;
+        this.treasuryMarketData = treasuryMarketData;
     }
 
     @PostMapping
@@ -59,8 +65,20 @@ public class BondController {
     }
 
     @GetMapping("/{code}/{maturityDate}")
-    public BondResponse get(@PathVariable String code, @PathVariable LocalDate maturityDate) {
-        return service.get(code.trim().toUpperCase(), maturityDate);
+    public BondResponse get(@PathVariable String code, @PathVariable LocalDate maturityDate,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return service.get(code.trim().toUpperCase(), maturityDate, owner.getId());
+    }
+
+    @GetMapping("/{code}/{maturityDate}/market-data")
+    public ResponseEntity<TreasuryDirectQuoteSnapshotResponse> marketData(
+            @PathVariable String code, @PathVariable LocalDate maturityDate,
+            @AuthenticationPrincipal Object principal) {
+        currentUserService.getAuthenticatedUser(principal);
+        TreasuryDirectQuoteSnapshotResponse quote =
+                treasuryMarketData.latestQuote(code.trim().toUpperCase(), maturityDate);
+        return quote == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(quote);
     }
 
     @GetMapping("/{code}/{maturityDate}/coupons")

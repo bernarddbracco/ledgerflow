@@ -30,6 +30,7 @@ type AssetClass =
   | 'COMMODITY'
   | 'OTHER'
 
+type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
 type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; institutionName: string; currency: string; accountType: string }
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
@@ -281,6 +282,13 @@ export default function PortfolioWorkspace({
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [investors, setInvestors] = useState<Investor[]>([])
   const [instruments, setInstruments] = useState<Instrument[]>([])
+  const [issuerCatalog, setIssuerCatalog] = useState<Issuer[]>([])
+  const [issuerSelectedId, setIssuerSelectedId] = useState('')
+  const [issuerCatalogSearch, setIssuerCatalogSearch] = useState('')
+  const [creatingIssuer, setCreatingIssuer] = useState(false)
+  const [newIssuerCode, setNewIssuerCode] = useState('')
+  const [newIssuerName, setNewIssuerName] = useState('')
+  const [newIssuerFederal, setNewIssuerFederal] = useState(false)
   const [settlementAccounts, setSettlementAccounts] = useState<SettlementAccount[]>([])
   const [catalogSearchInput, setCatalogSearchInput] = useState('')
   const [catalogSearch, setCatalogSearch] = useState('')
@@ -397,6 +405,14 @@ export default function PortfolioWorkspace({
     if (response.status === 204) return undefined as T
     return response.json() as Promise<T>
   }, [apiBaseUrl])
+
+  useEffect(() => {
+    let active = true
+    request<Issuer[]>('/api/issuers')
+      .then(data => { if (active) setIssuerCatalog(data) })
+      .catch(loadError => { if (active) setFormError(loadError instanceof Error ? loadError.message : 'Unable to load issuers.') })
+    return () => { active = false }
+  }, [request])
 
   const loadPortfolios = useCallback(async () => {
     const data = await request<Portfolio[]>('/api/portfolios')
@@ -721,6 +737,35 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function createCatalogIssuer() {
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const created = await request<Issuer>('/api/issuers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: newIssuerCode, name: newIssuerName, federal: newIssuerFederal, countryCode: 'BR' }),
+      })
+      setIssuerCatalog(current => [...current.filter(item => item.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)))
+      setIssuerSelectedId(created.id)
+      setInstrumentIssuer(created.name)
+      setCreatingIssuer(false)
+      setNewIssuerCode('')
+      setNewIssuerName('')
+      setNewIssuerFederal(false)
+    } catch (createError) {
+      setFormError(createError instanceof Error ? createError.message : 'Unable to create issuer.')
+    } finally { setSubmitting(false) }
+  }
+
+  useEffect(() => {
+    if (!editingInstrumentId || !instrumentIssuer || issuerSelectedId || issuerCatalog.length === 0) return
+    const selected = issuerCatalog.find(item => item.name.toLowerCase() === instrumentIssuer.toLowerCase())
+      ?? ((instrumentIssuer.toLowerCase().includes('tesouro nacional') || instrumentIssuer.toLowerCase().includes('tesouro direto'))
+        ? issuerCatalog.find(item => item.code === 'TESOURO_DIRETO') : undefined)
+    if (selected) setIssuerSelectedId(selected.id)
+  }, [issuerCatalog, editingInstrumentId, instrumentIssuer, issuerSelectedId])
+
   function startEditingInstrument(instrument: Instrument, personalNameOnly = false) {
     setEditingInstrumentId(instrument.id)
     setEditingPersonalNameOnly(personalNameOnly)
@@ -733,6 +778,9 @@ export default function PortfolioWorkspace({
       setInstrumentCurrency(instrument.currency)
       setInstrumentIsin(instrument.isin ?? '')
       setInstrumentIssuer(instrument.issuer ?? '')
+    setIssuerSelectedId((issuerCatalog.find(item => item.name.toLowerCase() === (instrument.issuer ?? '').toLowerCase())
+      ?? ((instrument.issuer ?? '').toLowerCase().includes('tesouro nacional') || (instrument.issuer ?? '').toLowerCase().includes('tesouro direto')
+        ? issuerCatalog.find(item => item.code === 'TESOURO_DIRETO') : undefined))?.id ?? '')
       setInstrumentExchange(instrument.exchange ?? '')
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
@@ -752,6 +800,12 @@ export default function PortfolioWorkspace({
     setInstrumentCurrency('BRL')
     setInstrumentIsin('')
     setInstrumentIssuer('')
+    setIssuerSelectedId('')
+    setIssuerCatalogSearch('')
+    setCreatingIssuer(false)
+    setNewIssuerCode('')
+    setNewIssuerName('')
+    setNewIssuerFederal(false)
     setInstrumentExchange('')
     setInstrumentMaturity('')
     setInstrumentFuturesPointValue('')
@@ -776,6 +830,7 @@ export default function PortfolioWorkspace({
           currency: instrumentCurrency,
           isin: instrumentIsin || null,
           issuer: instrumentIssuer || null,
+          issuerId: issuerSelectedId || null,
           exchange: instrumentExchange || null,
           maturityDate: instrumentMaturity || null,
           futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
@@ -1369,10 +1424,10 @@ export default function PortfolioWorkspace({
                     <tbody className="divide-y divide-slate-100">
                       {catalogInstruments.map(item => (
                         <tr key={item.id} onClick={() => setSelectedInstrumentId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInstrumentId === item.id ? 'bg-blue-50/60' : ''}`}>
-                          <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.personalName || item.name}</p><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">{t("Maturity:")} {dateOnly(item.maturityDate)}</p>}</td>
+                          <td className="px-5 py-4"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item, !item.editableByCurrentUser && item.assetClass !== 'FIXED_INCOME') }} className="text-left font-semibold text-slate-900 hover:underline">{item.personalName || item.name}</button><p className="mt-1 text-xs text-slate-500">{item.code}{item.personalName ? ` · ${item.name}` : ""}</p>{item.assetClass === 'FIXED_INCOME' && item.maturityDate && <p className="mt-1 text-xs font-medium text-blue-700">{t("Maturity:")} {dateOnly(item.maturityDate)}</p>}</td>
                           <td className="px-5 py-4">{assetClasses.find(asset => asset.value === item.assetClass)?.label ?? item.assetClass}</td>
                           <td className="px-5 py-4">{item.currency}</td><td className="px-5 py-4 text-slate-500">{[item.issuer, item.exchange].filter(Boolean).join(' · ') || '—'}</td>
-                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item, !item.editableByCurrentUser) }} className={secondaryButtonClass}>{item.editableByCurrentUser ? t("Edit") : t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
+                          <td className="px-5 py-4"><div className="flex flex-wrap gap-2"><button type="button" onClick={event => { event.stopPropagation(); startEditingInstrument(item, !item.editableByCurrentUser && item.assetClass !== 'FIXED_INCOME') }} className={secondaryButtonClass}>{item.editableByCurrentUser ? t("Edit") : item.assetClass === "FIXED_INCOME" ? t("Consultar Cadastro") : t("Personal name")}</button><button type="button" disabled={submitting} onClick={event => { event.stopPropagation(); void removeInstrument(item) }} className={secondaryButtonClass}>{t("Remove")}</button></div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1436,14 +1491,41 @@ export default function PortfolioWorkspace({
                                     </form>
                                   ) : <form onSubmit={submitInstrument} className="mt-4 space-y-3">
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId} className={`${inputClass} ${editingInstrumentId ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={instrumentExamples[instrumentClass].code} /></Field>
+                                      <Field label={t("Code")}><input required={!instrumentIsin.trim()} maxLength={40} readOnly={!!editingInstrumentId && !instruments.find(item => item.id === editingInstrumentId)?.editableByCurrentUser} className={`${inputClass} ${editingInstrumentId && !instruments.find(item => item.id === editingInstrumentId)?.editableByCurrentUser ? "bg-slate-50" : ""}`} value={instrumentCode} onChange={event => setInstrumentCode(event.target.value)} placeholder={instrumentExamples[instrumentClass].code} /></Field>
                                       <Field label={t("Currency")}><select className={inputClass} value={instrumentCurrency} onChange={event => setInstrumentCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                                     </div>
                                     <Field label={t("Official name")}><input required maxLength={150} className={inputClass} value={instrumentName} onChange={event => setInstrumentName(event.target.value)} placeholder={instrumentExamples[instrumentClass].name} /></Field>
                                     <Field label={t("Personal name (optional)")}><input maxLength={150} className={inputClass} value={personalNameDraft} onChange={event => setPersonalNameDraft(event.target.value)} /></Field>
                                     <Field label={t("ISIN")}><input required={!instrumentCode.trim()} maxLength={12} className={inputClass} value={instrumentIsin} onChange={event => setInstrumentIsin(event.target.value)} /></Field>
                                     <div className="grid grid-cols-2 gap-3">
-                                      <Field label={t("Issuer")}><input maxLength={150} className={inputClass} value={instrumentIssuer} onChange={event => setInstrumentIssuer(event.target.value)} placeholder={instrumentExamples[instrumentClass].issuer} /></Field>
+                                      <Field label={t("Issuer")}>
+                                        <input className={inputClass} value={issuerCatalogSearch} onChange={event => setIssuerCatalogSearch(event.target.value)} placeholder={t("Search issuer by name or code")} />
+                                        <select className={inputClass} value={issuerSelectedId} onChange={event => {
+                                          const selected = issuerCatalog.find(item => item.id === event.target.value)
+                                          setIssuerSelectedId(event.target.value)
+                                          setInstrumentIssuer(selected?.name ?? '')
+                                        }}>
+                                          <option value="">{t("Select an issuer")}</option>
+                                          {issuerCatalog.filter(item => !issuerCatalogSearch || (item.name + ' ' + item.code).toLowerCase().includes(issuerCatalogSearch.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{item.federal ? ' · Federal' : ''}</option>)}
+                                        </select>
+                                        <button type="button" className="mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => setCreatingIssuer(value => !value)}>{creatingIssuer ? t("Cancel new issuer") : t("Create new issuer")}</button>
+                                        {issuerCatalog.find(item => item.id === issuerSelectedId)?.federal && <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-700">
+                                          <p className="font-semibold">{t("Federal Treasury issuer — suggested asset codes")}</p>
+                                          <p className="mt-1">{t("Use the family code and keep maturity date separate. Do not use the SELIC identifier as the asset code.")}</p>
+                                          <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                                            <span><b>LFT</b> · {t("Tesouro Selic")}</span><span><b>NTN-B-PRINCIPAL</b> · {t("IPCA+ principal")}</span>
+                                            <span><b>NTN-B</b> · {t("IPCA+ semiannual")}</span><span><b>LTN</b> · {t("Prefixado")}</span>
+                                            <span><b>NTN-F</b> · {t("Prefixado semiannual")}</span><span><b>NTN-C</b> · {t("IGP-M+")}</span>
+                                            <span><b>RendA+</b></span><span><b>Educa+</b></span>
+                                          </div>
+                                        </div>}
+                                        {creatingIssuer && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-3">
+                                          <input required maxLength={40} className={inputClass} value={newIssuerCode} onChange={event => setNewIssuerCode(event.target.value.toUpperCase())} placeholder={t("Issuer code")} />
+                                          <input required maxLength={150} className={inputClass} value={newIssuerName} onChange={event => setNewIssuerName(event.target.value)} placeholder={t("Issuer name")} />
+                                          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={newIssuerFederal} onChange={event => setNewIssuerFederal(event.target.checked)} />{t("Federal issuer")}</label>
+                                          <button type="button" disabled={submitting || !newIssuerCode.trim() || !newIssuerName.trim()} onClick={() => void createCatalogIssuer()} className={secondaryButtonClass}>{t("Save issuer")}</button>
+                                        </div>}
+                                      </Field>
                                       <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="0.20" /></Field>}

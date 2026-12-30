@@ -129,13 +129,18 @@ public class InstrumentService {
 
     @Transactional(readOnly = true)
     public boolean isEditableByUser(UUID instrumentId, UUID userId) {
-        return positions.countDistinctOwnersOtherThan(instrumentId, userId) == 0;
+        return positions.countDistinctOwnersOtherThan(instrumentId, userId) == 0
+                && transactionRepository.countDistinctOwnersOtherThanInstrument(instrumentId, userId) == 0
+                && lots.countDistinctOwnersOtherThanInstrument(instrumentId, userId) == 0;
     }
 
     @Transactional(readOnly = true)
     public java.util.Set<UUID> findSharedInstrumentIds(java.util.Collection<UUID> instrumentIds, UUID userId) {
         if (instrumentIds.isEmpty()) return java.util.Set.of();
-        return positions.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId);
+        java.util.Set<UUID> shared = new java.util.HashSet<>(positions.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        shared.addAll(transactionRepository.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        shared.addAll(lots.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        return java.util.Set.copyOf(shared);
     }
 
     @Transactional
@@ -190,17 +195,14 @@ public class InstrumentService {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));
         InstrumentData data = normalize(code, name, assetClass, currency, isin, issuer, exchange, maturityDate, futuresPointValue, fundType);
-        if (!instrument.getCode().equals(data.code())) throw new IllegalArgumentException("Instrument code cannot be changed after creation");
         boolean completingLegacyBond = instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && instrument.getMaturityDate() == null && data.maturityDate() != null
-                && data.assetClass() == AssetClass.FIXED_INCOME
-                && instrument.getNormalizedCode().equals(data.normalizedCode());
+                && data.assetClass() == AssetClass.FIXED_INCOME;
         if (instrument.getAssetClass() == AssetClass.FIXED_INCOME
                 && (data.assetClass() != AssetClass.FIXED_INCOME
-                || !instrument.getNormalizedCode().equals(data.normalizedCode())
                 || (!java.util.Objects.equals(instrument.getMaturityDate(), data.maturityDate())
                 && !completingLegacyBond))) {
-            throw new IllegalArgumentException("Bond code and maturity date are its identity and cannot be changed");
+            throw new IllegalArgumentException("Bond maturity date is part of its identity and cannot be changed");
         }
         if (data.assetClass() == AssetClass.FIXED_INCOME && data.maturityDate() == null) {
             throw new IllegalArgumentException("Fixed-income bonds require a maturity date");
@@ -323,7 +325,7 @@ public class InstrumentService {
         }
 
         String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
-        if (!normalizedCode.matches("[A-Z0-9][A-Z0-9._-]{0,39}")) {
+        if (!normalizedCode.matches("[A-Z0-9][A-Z0-9._+-]{0,39}")) {
             throw new IllegalArgumentException("Instrument code contains unsupported characters");
         }
         String normalizedCurrency = currency == null || currency.isBlank()
@@ -376,9 +378,11 @@ public class InstrumentService {
     private java.util.Optional<InvestmentInstrument> findIdentity(InstrumentIdentifier.Kind kind, String value) {
         var identifier = identifiers.findByKindAndNormalizedValue(kind, value);
         if (identifier.isPresent()) return repository.findById(identifier.get().getInstrumentId());
-        return kind == InstrumentIdentifier.Kind.CODE
-                ? repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME)
-                : repository.findByIsin(value);
+        return switch (kind) {
+            case CODE -> repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME);
+            case ISIN -> repository.findByIsin(value);
+            case SELIC_CODE, MARKET_DATA -> java.util.Optional.empty();
+        };
     }
 
     private void checkIsinCompatible(InvestmentInstrument instrument, String isin) {
@@ -388,6 +392,15 @@ public class InstrumentService {
         if (known != null && !known.equalsIgnoreCase(isin)) {
             throw new InstrumentAlreadyExistsException(instrument.getCode());
         }
+    }
+
+    @Transactional
+    public void registerOfficialIdentifier(UUID instrumentId, InstrumentIdentifier.Kind kind, String value) {
+        if (kind == InstrumentIdentifier.Kind.CODE) {
+            throw new IllegalArgumentException("Use the instrument code field for CODE identifiers");
+        }
+        getById(instrumentId);
+        registerIdentifier(instrumentId, kind, value == null ? null : value.trim().toUpperCase(Locale.ROOT));
     }
 
     private void registerIdentifier(UUID id, InstrumentIdentifier.Kind kind, String value) {

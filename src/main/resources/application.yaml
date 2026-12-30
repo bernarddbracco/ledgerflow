@@ -97,6 +97,11 @@ spring:
               - email
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
   ai:
+    chat:
+      client:
+        # Build the ChatClient from the optional ChatModel in AiAssistantService.
+        # This avoids creating a Builder that requires a ChatModel when Gemini is not configured.
+        enabled: false
     # Keep the application bootable without a Gemini key; enable explicitly per environment.
     model:
       chat: ${SPRING_AI_MODEL_CHAT:none}

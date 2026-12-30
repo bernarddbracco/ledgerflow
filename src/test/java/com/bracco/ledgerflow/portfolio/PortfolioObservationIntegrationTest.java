@@ -152,11 +152,12 @@ class PortfolioObservationIntegrationTest {
     }
 
     @Test
-    void databaseRejectsChangingAnInstrumentCode() {
+    void databaseAllowsChangingAnInstrumentCodeForAuthorizedApplicationUpdates() {
         var instrument = instruments.create("LOCK" + UUID.randomUUID().toString().substring(0, 8),
-                "Locked instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
-                "update investment_instruments set code = ? where id = ?", "OTHER", instrument.getId()))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                "Editable instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
+        jdbc.update("update investment_instruments set code = ? where id = ?", "OTHER", instrument.getId());
+        assertThat(jdbc.queryForObject(
+                "select code from investment_instruments where id = ?", String.class, instrument.getId()))
+                .isEqualTo("OTHER");
     }
 }

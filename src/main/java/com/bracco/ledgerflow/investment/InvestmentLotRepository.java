@@ -10,6 +10,25 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface InvestmentLotRepository extends JpaRepository<InvestmentLot, UUID> {
+    @Query("""
+            select count(distinct lot.owner.id)
+            from InvestmentLot lot
+            where lot.instrument.id = :instrumentId
+              and lot.owner.id <> :userId
+            """)
+    long countDistinctOwnersOtherThanInstrument(
+            @Param("instrumentId") UUID instrumentId, @Param("userId") UUID userId);
+
+    @Query("""
+            select distinct lot.instrument.id
+            from InvestmentLot lot
+            where lot.instrument.id in :instrumentIds
+              and lot.owner.id <> :userId
+            """)
+    java.util.Set<UUID> findInstrumentIdsUsedByOtherOwners(
+            @Param("instrumentIds") java.util.Collection<UUID> instrumentIds,
+            @Param("userId") UUID userId);
+
 
     @Query("""
             select coalesce(sum(lot.quantityOriginal), 0)

@@ -231,13 +231,23 @@ class InstrumentServiceTest {
     }
 
     @Test
-    void shouldRejectChangingTheOriginalCode() {
+    void shouldAllowChangingTheOriginalCodeWhenTheInstrumentIsEditable() {
         var existing = new InvestmentInstrument("PETR4", "petr4", "Petrobras PN",
                 AssetClass.EQUITY, "BRL", null, null, null, null);
         when(repository.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
-        assertThrows(IllegalArgumentException.class, () -> instrumentService.update(
+        when(repository.findByNormalizedCodeAndAssetClassNot("petr3", AssetClass.FIXED_INCOME))
+                .thenReturn(Optional.empty());
+        when(repository.saveAndFlush(existing)).thenReturn(existing);
+        when(identifiers.findByKindAndNormalizedValue(InstrumentIdentifier.Kind.CODE, "petr3"))
+                .thenReturn(Optional.empty());
+
+        InvestmentInstrument updated = instrumentService.update(
                 existing.getId(), "PETR3", "Petrobras PN", AssetClass.EQUITY,
-                "BRL", null, null, null, null));
+                "BRL", null, null, null, null);
+
+        assertEquals("PETR3", updated.getCode());
+        assertEquals("petr3", updated.getNormalizedCode());
+        verify(repository).saveAndFlush(existing);
     }
 
     @Test
