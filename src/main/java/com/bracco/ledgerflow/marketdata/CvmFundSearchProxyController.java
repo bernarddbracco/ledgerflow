@@ -113,8 +113,10 @@ public class CvmFundSearchProxyController {
             }
             String name = Objects.toString(selected.get("name"), "");
             String parentId = Objects.toString(selected.get("parentId"), "");
+            String parentFundId = Objects.toString(selected.get("parentFundId"), "");
             var instrument = cvmInstruments.onboard(request.entityType(), request.entityId(),
-                    parentId.isBlank() ? null : parentId, cnpj, name);
+                    parentId.isBlank() ? null : parentId,
+                    parentFundId.isBlank() ? null : parentFundId, cnpj, name);
             unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(
                     cnpj, "CVM-" + cnpj, instrument.getCode(), instrument.getIsin(),
                     request.entityId()));
