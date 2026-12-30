@@ -353,6 +353,9 @@ export default function MarketDataImportCenter() {
                           : run.status === 'RUNNING' ? 'bg-amber-50 text-amber-700'
                             : 'bg-red-50 text-red-700'
                       }`}>{statusLabel(run.status, t)}</span>
+                      <p className="mt-2 text-xs font-semibold text-slate-700" aria-live="polite">
+                        {new Intl.NumberFormat(getIntlLocale()).format(run.recordsInserted + run.recordsUpdated)} {t('Lines registered')}
+                      </p>
                     </td>
                     <td className="px-5 py-4 text-right tabular-nums">{run.recordsReceived}</td>
                     <td className="px-5 py-4 text-right tabular-nums">{run.recordsInserted}</td>
