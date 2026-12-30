@@ -170,9 +170,10 @@ The Market Data service already exports HTTP/JVM/JDBC metrics and OpenTelemetry 
 - `ledgerflow.cotahist.upload.bytes`: uploaded file size.
 - `ledgerflow.cotahist.import.processing`: total parser + persistence duration.
 - `ledgerflow.cotahist.record.persistence`: per-record instrument resolution and database persistence duration.
-- `ledgerflow.cotahist.records`: inserted/updated/skipped/failed record counters.
+- `ledgerflow.cotahist.records`: inserted/updated/skipped/failed record counters per processing attempt.
+- `ledgerflow.cotahist.processing.failures`: failed processing attempts (including attempts that Pub/Sub will retry).
 
-The difference between total processing time and accumulated per-record persistence time gives an approximation of parser/stream overhead. JDBC spans and database metrics help identify slow SQL, pool waits and Neon latency. Pub/Sub push subscriptions also expose delivery latency, oldest unacknowledged message age and undelivered-message count in Cloud Monitoring; these can be added to Grafana through a Cloud Monitoring data source/integration. Do not add `importRunId` as a metric label because it creates high-cardinality time series; use structured logs/traces for run-specific correlation.
+Record outcome counters are attempt-level: an idempotent replay can count previously inserted rows as unchanged/skipped on a later attempt. The difference between total processing time and accumulated per-record persistence time gives an approximation of parser/stream overhead. JDBC spans and database metrics help identify slow SQL, pool waits and Neon latency. Pub/Sub push subscriptions also expose delivery latency, oldest unacknowledged message age and undelivered-message count in Cloud Monitoring; these can be added to Grafana through a Cloud Monitoring data source/integration. Do not add `importRunId` as a metric label because it creates high-cardinality time series; use structured logs/traces for run-specific correlation.
 
 Prometheus-style queries (metric names as exported by Micrometer):
 
