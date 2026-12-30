@@ -43,6 +43,18 @@ public class CvmDailyZipParser {
         }
     }
 
+    /** Parses every daily observation contained in the monthly ZIP. */
+    public List<CvmDailyFundQuote> parseAllDays(byte[] zipBytes) {
+        if (zipBytes == null || zipBytes.length == 0) {
+            throw new IllegalArgumentException("CVM Informe Diário ZIP is empty");
+        }
+        try {
+            return readQuotes(zipBytes, StandardCharsets.UTF_8, null);
+        } catch (RuntimeException exception) {
+            return readQuotes(zipBytes, StandardCharsets.ISO_8859_1, null);
+        }
+    }
+
     private LocalDate readCsv(byte[] bytes, Charset charset, LocalDate filter, boolean collect) {
         LocalDate latest = null;
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
@@ -86,21 +98,24 @@ public class CvmDailyZipParser {
                             if (line.isBlank()) continue;
                             List<String> values = split(line);
                             LocalDate referenceDate = parseDate(value(values, columns, "DT_COMPTC"));
-                            if (!latest.equals(referenceDate)) continue;
+                            if (latest != null && !latest.equals(referenceDate)) continue;
                             String classCnpj = columns.containsKey("CNPJ_FUNDO_CLASSE")
-                                    ? normalize(value(values, columns, "CNPJ_FUNDO_CLASSE")) : "";
+                                    ? normalizeCnpj(value(values, columns, "CNPJ_FUNDO_CLASSE")) : "";
                             String fundCnpj = columns.containsKey("CNPJ_FUNDO")
-                                    ? normalize(value(values, columns, "CNPJ_FUNDO")) : "";
+                                    ? normalizeCnpj(value(values, columns, "CNPJ_FUNDO")) : "";
                             boolean classLevel = !classCnpj.isBlank();
                             String cnpj = classLevel ? classCnpj : fundCnpj;
                             if (cnpj.isBlank()) continue;
                             String subclass = columns.containsKey("ID_SUBCLASSE")
-                                    ? normalize(value(values, columns, "ID_SUBCLASSE")) : "";
+                                    ? normalizeIdentifier(value(values, columns, "ID_SUBCLASSE")) : "";
                             BigDecimal nav = decimal(value(values, columns, "VL_QUOTA"));
-                            BigDecimal netAssets = columns.containsKey("VL_PATRIM_LIQ")
-                                    ? decimal(value(values, columns, "VL_PATRIM_LIQ")) : null;
+                            BigDecimal netAssets = optionalDecimal(values, columns, "VL_PATRIM_LIQ");
+                            BigDecimal subscriptions = optionalDecimal(values, columns, "CAPTC_DIA");
+                            BigDecimal redemptions = optionalDecimal(values, columns, "RESG_DIA");
+                            Long shareholders = optionalLong(values, columns, "NR_COTST");
                             if (nav == null || nav.signum() <= 0) continue;
-                            quotes.add(new CvmDailyFundQuote(cnpj, subclass, referenceDate, nav, netAssets, classLevel));
+                            quotes.add(new CvmDailyFundQuote(cnpj, fundCnpj, subclass, referenceDate,
+                                    nav, netAssets, subscriptions, redemptions, shareholders, classLevel));
                         }
                         return List.copyOf(quotes);
                     }
@@ -139,12 +154,28 @@ public class CvmDailyZipParser {
     private BigDecimal decimal(String value) {
         if (value == null || value.isBlank()) return null;
         String normalized = value.trim();
-        if (normalized.contains(",") && !normalized.contains(".")) normalized = normalized.replace(",", ".");
+        if (normalized.contains(",")) normalized = normalized.replace(".", "").replace(",", ".");
         return new BigDecimal(normalized);
     }
 
-    private String normalize(String value) {
-        return value == null ? "" : value.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+    private BigDecimal optionalDecimal(List<String> values, Map<String, Integer> columns, String name) {
+        return columns.containsKey(name) ? decimal(value(values, columns, name)) : null;
+    }
+
+    private Long optionalLong(List<String> values, Map<String, Integer> columns, String name) {
+        if (!columns.containsKey(name)) return null;
+        String raw = value(values, columns, name);
+        if (raw == null || raw.isBlank()) return null;
+        try { return Long.parseLong(raw.trim()); }
+        catch (NumberFormatException exception) { return null; }
+    }
+
+    private String normalizeCnpj(String value) {
+        return value == null ? "" : value.replaceAll("\\D", "");
+    }
+
+    private String normalizeIdentifier(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private List<String> split(String line) {

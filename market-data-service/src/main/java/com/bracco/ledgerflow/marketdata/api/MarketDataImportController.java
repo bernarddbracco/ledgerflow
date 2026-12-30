@@ -17,6 +17,10 @@ import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 import com.bracco.ledgerflow.marketdata.provider.bls.BlsCpiMarketDataAdapter;
 import com.bracco.ledgerflow.marketdata.provider.cvm.CvmMarketDataAdapter;
+import com.bracco.ledgerflow.marketdata.provider.cvm.CvmFundCatalogImportService;
+import com.bracco.ledgerflow.marketdata.provider.cvm.CvmFundDailyHistoryImportService;
+import com.bracco.ledgerflow.marketdata.provider.cvm.CvmFundDocumentCatalogImportService;
+import com.bracco.ledgerflow.marketdata.provider.cvm.CvmFundDocumentExtractionService;
 import com.bracco.ledgerflow.marketdata.provider.tesouro.TreasuryDirectMarketDataAdapter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,19 +41,31 @@ public class MarketDataImportController {
     private final MarketDataImportRunRepository importRuns;
     private final TreasuryDirectMarketDataAdapter treasuryDirect;
     private final CvmMarketDataAdapter cvm;
+    private final CvmFundCatalogImportService cvmFundCatalog;
+    private final CvmFundDailyHistoryImportService cvmFundHistory;
+    private final CvmFundDocumentCatalogImportService cvmFundDocuments;
+    private final CvmFundDocumentExtractionService cvmFundDocumentExtraction;
     private final BcbSgsODataAdapter bcbSgs;
     private final BlsCpiMarketDataAdapter blsCpi;
     private final B3CotahistMarketDataAdapter b3Cotahist;
     private final String importToken;
 
     public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
-            CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
+            CvmMarketDataAdapter cvm, CvmFundCatalogImportService cvmFundCatalog,
+            CvmFundDailyHistoryImportService cvmFundHistory,
+            CvmFundDocumentCatalogImportService cvmFundDocuments,
+            CvmFundDocumentExtractionService cvmFundDocumentExtraction,
+            BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
             B3CotahistMarketDataAdapter b3Cotahist,
             MarketDataImportRunRepository importRuns,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.importRuns = importRuns;
         this.treasuryDirect = treasuryDirect;
         this.cvm = cvm;
+        this.cvmFundCatalog = cvmFundCatalog;
+        this.cvmFundHistory = cvmFundHistory;
+        this.cvmFundDocuments = cvmFundDocuments;
+        this.cvmFundDocumentExtraction = cvmFundDocumentExtraction;
         this.bcbSgs = bcbSgs;
         this.blsCpi = blsCpi;
         this.b3Cotahist = b3Cotahist;
@@ -81,6 +97,41 @@ public class MarketDataImportController {
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
         authorize(providedToken);
         return ResponseEntity.ok(cvm.importLatest("manual-api"));
+    }
+
+    @PostMapping("/cvm/catalog")
+    public ResponseEntity<?> importCvmFundCatalog(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundCatalog.importComplete("manual-api"));
+    }
+
+    @PostMapping("/cvm/history")
+    public ResponseEntity<?> importCvmFundHistory(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundHistory.importFullHistory("manual-api"));
+    }
+
+    @PostMapping("/cvm/history/recent")
+    public ResponseEntity<?> importRecentCvmFundHistory(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundHistory.importRecentHistory("manual-api"));
+    }
+
+    @PostMapping("/cvm/documents")
+    public ResponseEntity<?> importCvmFundDocumentCatalog(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundDocuments.importResourceCatalog("manual-api"));
+    }
+
+    @PostMapping("/cvm/documents/extract")
+    public ResponseEntity<?> extractCvmFundDocuments(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
+        authorize(providedToken);
+        return ResponseEntity.ok(cvmFundDocumentExtraction.extractAllAvailableLaminae("manual-api"));
     }
 
     @PostMapping("/bcb-sgs")

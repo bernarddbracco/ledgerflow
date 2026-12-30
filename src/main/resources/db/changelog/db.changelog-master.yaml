@@ -559,3 +559,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-048-fund-rules-and-service-providers
+      author: ledgerflow
+      comment: Add versioned fund rules and reusable administrator, manager and custodian entities.
+      changes:
+        - sqlFile:
+            path: sql/20261230-048-fund-rules-and-service-providers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
