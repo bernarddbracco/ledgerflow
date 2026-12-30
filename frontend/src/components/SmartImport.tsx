@@ -85,6 +85,15 @@ const ACCEPTED_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]
 const ACCEPTED_EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp,.csv,.xlsx'
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}
 
 function formatDate(value: string | null) {
   if (!value) return '—'
@@ -142,7 +151,9 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
       setSelectedFile(null)
       return
     }
-    if (!ACCEPTED_TYPES.includes(file.type)) {
+    const extension = file.name.toLowerCase().split('.').pop() ?? ''
+    const detectedType = ACCEPTED_TYPES.includes(file.type) ? file.type : MIME_BY_EXTENSION[extension]
+    if (!detectedType) {
       setSelectedFile(null)
       setError(t('Unsupported file type. Choose PDF, JPEG, PNG, WebP, CSV or XLSX.'))
       return
@@ -152,7 +163,9 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
       setError(t('The selected file exceeds the 15 MiB upload limit.'))
       return
     }
-    setSelectedFile(file)
+    setSelectedFile(file.type === detectedType
+      ? file
+      : new File([file], file.name, { type: detectedType, lastModified: file.lastModified }))
   }
 
   async function analyze(event: FormEvent<HTMLFormElement>) {
@@ -227,7 +240,7 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
                 type="file"
                 accept={ACCEPTED_EXTENSIONS}
                 className="sr-only"
-                onChange={event => chooseFile(event.target.files?.[0] ?? null)}
+                onChange={event => { chooseFile(event.target.files?.[0] ?? null); event.target.value = '' }}
               />
             </label>
           </div>
