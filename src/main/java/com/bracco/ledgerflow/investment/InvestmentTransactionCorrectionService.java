@@ -278,12 +278,12 @@ public class InvestmentTransactionCorrectionService {
         BigDecimal net = baselineAt == null
                 ? jdbcTemplate.queryForObject(sql, BigDecimal.class,
                         transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
-                        transaction.getId(), tradeDate, tradeDate, transaction.getCreatedAt(),
-                        transaction.getCreatedAt(), transaction.getId())
+                        transaction.getId(), tradeDate, tradeDate, java.sql.Timestamp.from(transaction.getCreatedAt()),
+                        java.sql.Timestamp.from(transaction.getCreatedAt()), transaction.getId())
                 : jdbcTemplate.queryForObject(sql, BigDecimal.class,
                         transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
-                        transaction.getId(), tradeDate, tradeDate, transaction.getCreatedAt(),
-                        transaction.getCreatedAt(), transaction.getId(), baselineAt);
+                        transaction.getId(), tradeDate, tradeDate, java.sql.Timestamp.from(transaction.getCreatedAt()),
+                        java.sql.Timestamp.from(transaction.getCreatedAt()), transaction.getId(), baselineAt);
         return (legacyQuantity == null ? BigDecimal.ZERO : legacyQuantity)
                 .add(net == null ? BigDecimal.ZERO : net).max(BigDecimal.ZERO);
     }
