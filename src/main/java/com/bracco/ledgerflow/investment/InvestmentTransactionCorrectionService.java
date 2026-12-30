@@ -160,7 +160,7 @@ public class InvestmentTransactionCorrectionService {
         InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
                 ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                 transactionId, request.tradeDate(), nextRevision);
-        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate, request.reason().trim());
+        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount, previousSettlementDate, request.reason().trim(), true);
         cashLedgerService.rebuildCashSnapshots(transaction.getPortfolio().getId(), transaction.getCurrency());
         outboxEventService.recordInvestmentTransactionCorrected(
                 transaction, nextRevision, actor, request.reason().trim(), beforeValues, afterValues);
@@ -170,6 +170,78 @@ public class InvestmentTransactionCorrectionService {
                 reprocessing.status(),
                 reprocessing.reprocessedFrom(),
                 reprocessing.report());
+    }
+
+    @Transactional
+    public CancelInvestmentTransactionResponse cancel(
+            UUID transactionId, UUID ownerId, CancelInvestmentTransactionRequest request) {
+        if (transactionId == null || ownerId == null || request == null) {
+            throw new IllegalArgumentException("Transaction, owner and cancellation request are required");
+        }
+        userRepository.findByIdForUpdate(ownerId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction owner was not found"));
+        InvestmentTransaction transaction = transactionRepository.findByIdAndOwnerIdForUpdate(
+                        transactionId, ownerId)
+                .orElseThrow(() -> new InvestmentTransactionNotFoundException(transactionId));
+        Portfolio portfolio = portfolioRepository.findByIdAndOwnerIdForUpdate(
+                        transaction.getPortfolio().getId(), ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(transaction.getPortfolio().getId()));
+        if (portfolio.getStatus() != com.bracco.ledgerflow.portfolio.PortfolioStatus.ACTIVE) {
+            throw new PortfolioArchivedException();
+        }
+        if (transaction.getStatus() != InvestmentTransactionStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed investment transactions can be cancelled");
+        }
+        if (request.expectedRevision() != transaction.getRevision()) {
+            throw new InvestmentTransactionRevisionConflictException(
+                    request.expectedRevision(), transaction.getRevision());
+        }
+
+        String beforeValues = withStatus(valuesJson(transaction.getSide(), transaction.getQuantity(),
+                transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
+                transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
+                transaction.getAllocationMethod()), InvestmentTransactionStatus.CONFIRMED);
+        int nextRevision = transaction.getRevision() + 1;
+        InvestmentTransactionSide previousSide = transaction.getSide();
+        BigDecimal previousNetAmount = transaction.getNetAmount();
+        java.time.LocalDate previousSettlementDate = transaction.getSettlementDate();
+        transaction.cancel();
+        transactionRepository.saveAndFlush(transaction);
+
+        String afterValues = withStatus(valuesJson(transaction.getSide(), transaction.getQuantity(),
+                transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
+                transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
+                transaction.getAllocationMethod()), InvestmentTransactionStatus.CANCELLED);
+        Instant occurredAt = Instant.now();
+        String actor = ownerId.toString();
+        String reason = request.reason().trim();
+        jdbcTemplate.update("""
+                INSERT INTO public.investment_transaction_audit_logs (
+                    id, investment_transaction_id, revision, action, actor, reason,
+                    occurred_at, before_values, after_values
+                ) VALUES (?, ?, ?, 'VOIDED', ?, ?, ?, ?::jsonb, ?::jsonb)
+                """,
+                UUID.randomUUID(), transactionId, nextRevision, actor, reason,
+                java.sql.Timestamp.from(occurredAt), beforeValues, afterValues);
+
+        InvestmentTransactionReprocessingResult reprocessing = projectionService.rebuildAfterTransactionCorrection(
+                ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                transactionId, transaction.getTradeDate(), nextRevision);
+        appendCashCorrection(transaction, occurredAt, previousSide, previousNetAmount,
+                previousSettlementDate, reason, false);
+        cashLedgerService.rebuildCashSnapshots(transaction.getPortfolio().getId(), transaction.getCurrency());
+        outboxEventService.recordInvestmentTransactionCancelled(
+                transaction, nextRevision, actor, reason, beforeValues, afterValues);
+        return new CancelInvestmentTransactionResponse(
+                InvestmentTransactionResponse.from(transaction),
+                reprocessing.calculationRevision(),
+                reprocessing.status(),
+                reprocessing.reprocessedFrom(),
+                reprocessing.report());
+    }
+
+    private String withStatus(String values, InvestmentTransactionStatus status) {
+        return values.substring(0, values.length() - 1) + ",\\"status\\":\\"" + status.name() + "\\"}";
     }
 
     @Transactional(readOnly = true)
@@ -220,7 +292,8 @@ public class InvestmentTransactionCorrectionService {
             InvestmentTransactionSide previousSide,
             BigDecimal previousNetAmount,
             java.time.LocalDate previousSettlementDate,
-            String correctionReason) {
+            String correctionReason,
+            boolean appendCorrectedImpact) {
         BigDecimal originalSignedAmount = previousSide == InvestmentTransactionSide.BUY
                 ? previousNetAmount.negate() : previousNetAmount;
         jdbcTemplate.update("""
@@ -277,6 +350,9 @@ public class InvestmentTransactionCorrectionService {
                     previous.sourceAccountId(), previous.destinationAccountId(), previous.id(),
                     correctionGroupId, transaction.getOwner().getId().toString(), correctionReason,
                     java.sql.Timestamp.from(occurredAt));
+        }
+        if (!appendCorrectedImpact) {
+            return;
         }
         BigDecimal signedAmount = transaction.getSide() == InvestmentTransactionSide.BUY
                 ? transaction.getNetAmount().negate() : transaction.getNetAmount();
