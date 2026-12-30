@@ -90,6 +90,9 @@ public class MarketPriceProjectionService {
                     case "IPCA-JS" -> "NTN-B-JS";
                     case "PREFIXADO" -> "LTN";
                     case "PREFIXADO-JS" -> "NTN-F";
+                    case "IGPM-JS" -> "NTN-C";
+                    case "RENDA" -> "RendA+";
+                    case "EDUCA" -> "Educa+";
                     default -> null;
                 };
                 if (familyCode != null) {
