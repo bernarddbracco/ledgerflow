@@ -97,7 +97,7 @@ public class SmartImportJob {
         this.positionCount = positionCount;
         this.transactionCount = transactionCount;
         this.cashMovementCount = cashMovementCount;
-        this.extractionPayload = Map.copyOf(extractionPayload);
+        this.extractionPayload = new java.util.LinkedHashMap<>(extractionPayload);
     }
 
     @PreUpdate
