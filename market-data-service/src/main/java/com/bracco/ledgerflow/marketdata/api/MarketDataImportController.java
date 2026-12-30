@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.Map;
 import org.springframework.web.bind.annotation.PathVariable;
 import com.bracco.ledgerflow.marketdata.provider.b3.B3CotahistMarketDataAdapter;
+import com.bracco.ledgerflow.marketdata.provider.b3.CotahistUploadService;
 import java.io.IOException;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,6 +22,7 @@ import com.bracco.ledgerflow.marketdata.provider.tesouro.TreasuryDirectMarketDat
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,11 +43,13 @@ public class MarketDataImportController {
     private final BlsCpiMarketDataAdapter blsCpi;
     private final B3CotahistMarketDataAdapter b3Cotahist;
     private final String importToken;
+    private final ObjectProvider<CotahistUploadService> cotahistUploads;
 
     public MarketDataImportController(TreasuryDirectMarketDataAdapter treasuryDirect,
             CvmMarketDataAdapter cvm, BcbSgsODataAdapter bcbSgs, BlsCpiMarketDataAdapter blsCpi,
             B3CotahistMarketDataAdapter b3Cotahist,
             MarketDataImportRunRepository importRuns,
+            ObjectProvider<CotahistUploadService> cotahistUploads,
             @Value("${app.market-data.import-token:}") String importToken) {
         this.importRuns = importRuns;
         this.treasuryDirect = treasuryDirect;
@@ -54,6 +58,7 @@ public class MarketDataImportController {
         this.blsCpi = blsCpi;
         this.b3Cotahist = b3Cotahist;
         this.importToken = importToken == null ? "" : importToken.trim();
+        this.cotahistUploads = cotahistUploads;
     }
 
     @GetMapping("/runs")
@@ -103,6 +108,33 @@ public class MarketDataImportController {
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken) {
         authorize(providedToken);
         return ResponseEntity.ok(blsCpi.importLatestTenYears("manual-api"));
+    }
+
+    @PostMapping("/b3-cotahist/upload-session")
+    public ResponseEntity<?> createCotahistUploadSession(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @RequestParam("fileName") String fileName,
+            @RequestParam("sizeBytes") long sizeBytes) {
+        authorize(providedToken);
+        CotahistUploadService service = cotahistUploads.getIfAvailable();
+        if (service == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Asynchronous COTAHIST upload is not enabled on this Market Data service."));
+        }
+        return ResponseEntity.accepted().body(service.start(fileName, sizeBytes, "manual-api"));
+    }
+
+    @PostMapping("/b3-cotahist/{runId}/complete")
+    public ResponseEntity<?> completeCotahistUpload(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @PathVariable UUID runId) {
+        authorize(providedToken);
+        CotahistUploadService service = cotahistUploads.getIfAvailable();
+        if (service == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Asynchronous COTAHIST upload is not enabled on this Market Data service."));
+        }
+        return ResponseEntity.accepted().body(service.complete(runId));
     }
 
     @PostMapping("/b3-cotahist/start")
