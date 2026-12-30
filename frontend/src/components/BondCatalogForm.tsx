@@ -14,6 +14,17 @@ type Instrument = {
   maturityDate: string | null
   editableByCurrentUser?: boolean
 }
+type TreasuryQuote = {
+  officialTitle: string
+  referenceDate: string
+  purchaseRate: number | null
+  redemptionRate: number | null
+  purchasePrice: number | null
+  redemptionPrice: number | null
+  markToMarketPrice: number | null
+  source: string
+  importedAt: string
+}
 type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
 type Coupon = {
   id?: string
@@ -86,6 +97,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [newIssuerName, setNewIssuerName] = useState('')
   const [newIssuerFederal, setNewIssuerFederal] = useState(false)
   const [issuerError, setIssuerError] = useState<string | null>(null)
+  const [officialQuote, setOfficialQuote] = useState<TreasuryQuote | null>(null)
   const [exchange, setExchange] = useState(initialInstrument?.exchange ?? initialValues?.exchange ?? 'B3')
   const [indexer, setIndexer] = useState('')
   const [contractedRate, setContractedRate] = useState('')
@@ -182,6 +194,20 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       setIssuerError(createError instanceof Error ? t(createError.message) : 'Unable to create issuer.')
     }
   }
+
+  useEffect(() => {
+    if (!bondPath) { setOfficialQuote(null); return }
+    let active = true
+    apiFetch(apiBaseUrl + bondPath + '/market-data')
+      .then(async response => {
+        if (response.status === 204 || response.status === 404) return null
+        if (!response.ok) throw new Error('Unable to load official Treasury quote data')
+        return await response.json() as TreasuryQuote
+      })
+      .then(data => { if (active) setOfficialQuote(data) })
+      .catch(() => { if (active) setOfficialQuote(null) })
+    return () => { active = false }
+  }, [apiBaseUrl, bondPath])
 
   useEffect(() => {
     if (!initialInstrument || !bondPath) return
@@ -421,6 +447,22 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <label className="text-xs font-medium text-slate-600">{t("Exchange")}<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} placeholder="Tesouro Direto" /></label>
             <label className="text-xs font-medium text-slate-600">{t("Maturity date")}<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>
+          {officialQuote && <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div><h4 className="text-sm font-semibold text-slate-900">{t("Official Treasury Direct market data")}</h4>
+                <p className="mt-1 text-xs text-slate-600">{officialQuote.officialTitle} · {t("Reference date")} {officialQuote.referenceDate}</p></div>
+              <span className="text-xs font-medium text-slate-600">{officialQuote.source}</span>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div><p className="text-xs text-slate-500">{t("Purchase rate")}</p><p className="font-semibold">{officialQuote.purchaseRate == null ? '—' : String(officialQuote.purchaseRate) + '%'}</p></div>
+              <div><p className="text-xs text-slate-500">{t("Redemption rate")}</p><p className="font-semibold">{officialQuote.redemptionRate == null ? '—' : String(officialQuote.redemptionRate) + '%'}</p></div>
+              <div><p className="text-xs text-slate-500">{t("PU base (mark to market)")}</p><p className="font-semibold">{officialQuote.markToMarketPrice == null ? '—' : officialQuote.markToMarketPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</p></div>
+              <div><p className="text-xs text-slate-500">{t("Purchase price")}</p><p className="font-semibold">{officialQuote.purchasePrice == null ? '—' : officialQuote.purchasePrice.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</p></div>
+              <div><p className="text-xs text-slate-500">{t("Redemption price")}</p><p className="font-semibold">{officialQuote.redemptionPrice == null ? '—' : officialQuote.redemptionPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}</p></div>
+              <div><p className="text-xs text-slate-500">{t("Last synchronization")}</p><p className="font-semibold">{new Date(officialQuote.importedAt).toLocaleString()}</p></div>
+            </div>
+            <p className="mt-3 text-[11px] text-slate-600">{t("The daily Treasury Direct dataset does not provide SELIC code, ISIN or issue date. These fields remain blank until confirmed by an official complementary source.")}</p>
+          </div>}
           <div><h4 className="text-sm font-semibold text-slate-900">{t("Contractual and yield conventions")}</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
             <label className="text-xs font-medium text-slate-600">{t("Indexer")}<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
             <label className="text-xs font-medium text-slate-600">{t("Contracted rate")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
