@@ -2,14 +2,14 @@ package com.bracco.ledgerflow.marketdata.provider.b3;
 
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRun;
 import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.UUID;
 
 @Service
-@ConditionalOnProperty(prefix = "app.market-data.cotahist", name = "worker-enabled", havingValue = "true")
+@ConditionalOnExpression("'${app.market-data.cotahist.async-enabled:false}' == 'true' and '${app.market-data.cotahist.worker-enabled:false}' == 'true'")
 public class CotahistImportWorker {
 
     private final CotahistGcsStorage storage;
