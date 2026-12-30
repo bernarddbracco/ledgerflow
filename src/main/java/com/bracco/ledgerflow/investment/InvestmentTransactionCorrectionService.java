@@ -273,10 +273,18 @@ public class InvestmentTransactionCorrectionService {
     private void cancelLaterTransactions(
             UUID ownerId, UUID portfolioId, UUID instrumentId, java.time.LocalDate tradeDate,
             UUID excludedTransactionId, boolean confirmed, String reason, String operation) {
-        List<InvestmentTransaction> later = transactionRepository
-                .findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
-                        portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, tradeDate)
-                .stream()
+        Instant baselineAt = lotRepository.findLegacyOpeningBaselineAt(portfolioId, instrumentId);
+        List<InvestmentTransaction> laterCandidates = baselineAt == null
+                ? transactionRepository
+                        .findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
+                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, tradeDate)
+                : transactionRepository
+                        .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
+                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, baselineAt)
+                        .stream()
+                        .filter(item -> item.getTradeDate().isAfter(tradeDate))
+                        .toList();
+        List<InvestmentTransaction> later = laterCandidates.stream()
                 .filter(item -> !item.getId().equals(excludedTransactionId))
                 .toList();
         if (later.isEmpty()) {
