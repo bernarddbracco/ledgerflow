@@ -102,7 +102,6 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [exchange, setExchange] = useState(initialInstrument?.exchange ?? initialValues?.exchange ?? 'B3')
   const [indexer, setIndexer] = useState('')
   const [contractedRate, setContractedRate] = useState('')
-  const [contractedRateUnit, setContractedRateUnit] = useState('')
   const [issueDate, setIssueDate] = useState('')
   const [accrualStartDate, setAccrualStartDate] = useState('')
   const [maturityDate, setMaturityDate] = useState(initialInstrument?.maturityDate ?? '')
@@ -223,14 +222,24 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
       })
       .then(bond => {
         if (!active) return
-        setIndexer(bond.indexer ?? '')
-        setContractedRate(bond.contractedRate?.toString() ?? '')
-        setContractedRateUnit(bond.contractedRateUnit ?? '')
+        const loadedIndexer = bond.indexer ?? ''
+        setIndexer(loadedIndexer)
+        if (loadedIndexer && loadedIndexer !== 'PREFIXED') {
+          const legacySpread = bond.contractedRateUnit === 'PERCENTAGE_POINTS_PER_YEAR'
+            ? bond.contractedRate
+            : null
+          setContractedRate((bond.contractedRateUnit === 'PERCENTAGE_OF_INDEX'
+            ? (bond.contractedRate ?? 100)
+            : 100).toString())
+          setPreFixedRatePercent((bond.preFixedRatePercent ?? legacySpread)?.toString() ?? '')
+        } else {
+          setContractedRate('')
+          setPreFixedRatePercent(bond.preFixedRatePercent?.toString() ?? '')
+        }
         setIssueDate(bond.issueDate ?? '')
         setAccrualStartDate(bond.accrualStartDate ?? '')
         setMaturityDate(bond.maturityDate)
         setCouponFrequency(bond.couponPaymentsPerYear?.toString() ?? '')
-        setPreFixedRatePercent(bond.preFixedRatePercent?.toString() ?? '')
         setYieldDayBasis(bond.yieldDayBasis ?? '')
         setYieldRateConvention(bond.yieldRateConvention ?? '')
         setDayCountConvention(bond.dayCountConvention ?? '')
@@ -345,7 +354,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     try {
       const payload = {
         code, name, currency, isin: isin || null, issuer: issuer || null, issuerId: issuerId || null, exchange: exchange || null,
-        indexer: indexer || null, contractedRate: contractedRate || null, contractedRateUnit: contractedRateUnit || null,
+        indexer: indexer || null, contractedRate: indexer && indexer !== 'PREFIXED' ? (contractedRate || '100') : null, contractedRateUnit: indexer && indexer !== 'PREFIXED' ? 'PERCENTAGE_OF_INDEX' : null,
         issueDate: issueDate || null, accrualStartDate: accrualStartDate || null, maturityDate,
         couponPaymentsPerYear: couponFrequency === '' ? null : Number(couponFrequency),
         preFixedRatePercent: preFixedRatePercent || null, yieldDayBasis: yieldDayBasis || null,
@@ -467,13 +476,20 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
             <p className="mt-3 text-[11px] text-slate-600">{t("The daily Treasury Direct dataset does not provide SELIC code, ISIN or issue date. These fields remain blank until confirmed by an official complementary source.")}</p>
           </div>}
           <div><h4 className="text-sm font-semibold text-slate-900">{t("Contractual and yield conventions")}</h4><div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-600">{t("Indexer")}<select className={inputClass} value={indexer} onChange={event => { setIndexer(event.target.value); if (event.target.value !== 'PREFIXED') setPreFixedRatePercent('') }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
-            <label className="text-xs font-medium text-slate-600">{t("Contracted rate")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /></label>
-            <label className="text-xs font-medium text-slate-600">{t("Rate unit")}<select className={inputClass} value={contractedRateUnit} onChange={event => setContractedRateUnit(event.target.value)}><option value="">{t("Not informed")}</option><option value="PERCENTAGE_POINTS_PER_YEAR">{t("% points per year")}</option><option value="PERCENTAGE_OF_INDEX">{t("% of index")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Indexer")}<select className={inputClass} value={indexer} onChange={event => {
+              const value = event.target.value
+              setIndexer(value)
+              if (value && value !== 'PREFIXED') {
+                setContractedRate('100')
+              } else {
+                setContractedRate('')
+              }
+            }}><option value="">{t("Not informed")}</option><option value="PREFIXED">{t("PREFIXED")}</option><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">SELIC</option><option value="IGP_M">IGP-M</option><option value="CPI_US">{t("CPI (US)")}</option></select></label>
+            {indexer !== '' && indexer !== 'PREFIXED' && <label className="text-xs font-medium text-slate-600">{t("Index participation (% of index)") }<input type="number" min="0" step="0.0000000001" className={inputClass} value={contractedRate} onChange={event => setContractedRate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Example: 100 means 100% of CDI or IPCA. The additional fixed annual spread is entered separately below.")}</span></label>}
             <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Issue date")}<input type="date" max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(issueDate)} className={inputClass} value={issueDate} onChange={event => setIssueDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Optional · enter only when supplied by an official source.")}</span></label>
             <label className="block min-w-0 text-xs font-medium text-slate-700">{t("Accrual start date")}<input type="date" min={issueDate || undefined} max={maturityDate || undefined} disabled={isEditing && coupons.length > 0 && Boolean(accrualStartDate)} className={inputClass} value={accrualStartDate} onChange={event => setAccrualStartDate(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Optional · enter only when supplied by an official source.")}</span></label>
             <label className="text-xs font-medium text-slate-600">{t("Coupon payments per year")}<select disabled={isEditing && coupons.length > 0} className={inputClass} value={couponFrequency} onChange={event => setCouponFrequency(event.target.value)}><option value="">{t("Not informed")}</option><option value="0">{t("No coupons (bullet)")}</option><option value="1">{t("1 — Annual")}</option><option value="2">{t("2 — Semiannual")}</option><option value="4">{t("4 — Quarterly")}</option><option value="6">{t("6 — Every two months")}</option><option value="12">{t("12 — Monthly")}</option></select></label>
-            {indexer === 'PREFIXED' && <label className="text-xs font-medium text-slate-600">{t("Pre-fixed rate (%)")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
+            {indexer !== '' && <label className="text-xs font-medium text-slate-600">{t("Fixed rate / spread (% p.a.)")}<input type="number" min="0" step="0.0000000001" className={inputClass} value={preFixedRatePercent} onChange={event => setPreFixedRatePercent(event.target.value)} /></label>}
             <label className="text-xs font-medium text-slate-600">{t("Yield day basis")}<select className={inputClass} value={yieldDayBasis} onChange={event => setYieldDayBasis(event.target.value)}><option value="">{t("Not informed")}</option><option value="BUSINESS_DAYS">{t("Business days")}</option><option value="CALENDAR_DAYS">{t("Calendar days")}</option></select></label>
             <label className="text-xs font-medium text-slate-600">{t("Yield rate convention")}<select className={inputClass} value={yieldRateConvention} onChange={event => setYieldRateConvention(event.target.value)}><option value="">{t("Not informed")}</option><option value="EXPONENTIAL">{t("Exponential")}</option><option value="LINEAR">{t("Linear")}</option></select></label>
             <label className="text-xs font-medium text-slate-600">{t("Day-count convention")}<select className={inputClass} value={dayCountConvention} onChange={event => setDayCountConvention(event.target.value)}><option value="">{t("Not informed")}</option><option value="ACT_365">{t("Actual / 365")}</option><option value="ACT_360">{t("Actual / 360")}</option><option value="BUSINESS_252">{t("Business days / 252")}</option><option value="THIRTY_360">30 / 360</option></select></label>
