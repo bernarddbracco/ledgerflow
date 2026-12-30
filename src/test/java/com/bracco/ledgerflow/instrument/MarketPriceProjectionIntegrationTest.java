@@ -12,6 +12,7 @@ import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
 import com.bracco.ledgerflow.outbox.DomainEventKafkaConsumer;
+import com.bracco.ledgerflow.outbox.UnmatchedMarketPriceEventService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ class MarketPriceProjectionIntegrationTest {
     @Autowired private InstrumentService instruments;
     @Autowired private MarketPriceProjectionService projection;
     @Autowired private DomainEventKafkaConsumer domainEventConsumer;
+    @Autowired private UnmatchedMarketPriceEventService unmatchedMarketPriceEventService;
     @Autowired private EconomicIndicatorProjectionService indicatorProjection;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
@@ -134,6 +136,57 @@ class MarketPriceProjectionIntegrationTest {
                 "select count(*) from processed_domain_events where id = ?",
                 Long.class, eventId)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from portfolio_positions", Long.class)).isZero();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void replaysQuarantinedPriceAfterInstrumentIsOnboarded() throws Exception {
+        UUID marketDataInstrumentId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        var event = json.readTree("""
+                {
+                  "eventId": "%s",
+                  "eventType": "market.price.updated",
+                  "aggregateId": "%s",
+                  "occurredAt": "2026-12-28T18:00:00Z",
+                  "data": {
+                    "instrumentId": "%s",
+                    "marketDataInstrumentId": "%s",
+                    "canonicalKey": "BR:B3:REPLAY1",
+                    "instrumentType": "EQUITY",
+                    "instrumentName": "Replay test instrument",
+                    "providerCode": "B3_COTAHIST",
+                    "providerIdentifier": "REPLAY1",
+                    "identifierType": "TICKER",
+                    "isin": "BRREPLAY0001",
+                    "price": "42.5000000000",
+                    "currency": "BRL",
+                    "priceType": "CLOSE",
+                    "effectiveAt": "2026-12-28T00:00:00Z",
+                    "observedAt": "2026-12-28T18:00:00Z"
+                  }
+                }
+                """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
+
+        domainEventConsumer.consume(event.toString());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from unmatched_market_price_events where event_id = ? and status = 'WAITING_FOR_INSTRUMENT'",
+                Long.class, eventId)).isEqualTo(1L);
+
+        instruments.create("REPLAY1", "Replay test instrument", AssetClass.EQUITY,
+                "BRL", "BRREPLAY0001", "Test issuer", "B3", null);
+        unmatchedMarketPriceEventService.replay(eventId);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from processed_domain_events where id = ?",
+                Long.class, eventId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select status from unmatched_market_price_events where event_id = ?",
+                String.class, eventId)).isEqualTo("REPLAYED");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from instrument_prices where provider_code = 'B3_COTAHIST' and instrument_id = (select id from investment_instruments where normalized_code = 'replay1')",
+                Long.class)).isEqualTo(1L);
     }
 
     @Test
