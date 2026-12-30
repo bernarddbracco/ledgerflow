@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.springframework.dao.DataAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -87,6 +88,9 @@ public class B3CotahistMarketDataAdapter {
                     case UPDATED -> counters[1]++;
                     case UNCHANGED -> counters[2]++;
                 }
+            } catch (DataAccessException exception) {
+                // Database failures are transient candidates; let the worker retry the whole idempotent run.
+                throw exception;
             } catch (RuntimeException exception) {
                 counters[3]++;
                 log.warn("B3 COTAHIST record import failed: ticker={}, date={}",
