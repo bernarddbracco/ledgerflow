@@ -43,7 +43,8 @@ public class CvmFundCatalogQueryController {
         int safeLimit = Math.max(1, Math.min(limit, 50));
         return jdbc.queryForList("""
                 SELECT entity_type AS "entityType", entity_id AS "entityId", cnpj,
-                       name, status, official_code AS "officialCode", parent_id AS "parentId"
+                       name, status, official_code AS "officialCode", parent_id AS "parentId",
+                       parent_fund_id AS "parentFundId"
                 FROM (
                     SELECT 'FUND' AS entity_type, f.id_registro_fundo AS entity_id,
                            f.cnpj_fundo AS cnpj, f.denominacao_social AS name,
