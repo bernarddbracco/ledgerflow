@@ -59,8 +59,10 @@ public class BondController {
     }
 
     @GetMapping("/{code}/{maturityDate}")
-    public BondResponse get(@PathVariable String code, @PathVariable LocalDate maturityDate) {
-        return service.get(code.trim().toUpperCase(), maturityDate);
+    public BondResponse get(@PathVariable String code, @PathVariable LocalDate maturityDate,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return service.get(code.trim().toUpperCase(), maturityDate, owner.getId());
     }
 
     @GetMapping("/{code}/{maturityDate}/coupons")
