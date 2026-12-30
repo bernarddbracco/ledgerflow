@@ -340,6 +340,7 @@ export default function PortfolioWorkspace({
   const [investorPhone, setInvestorPhone] = useState('')
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
+  const [bondFormVersion, setBondFormVersion] = useState(0)
   const [personalNameDraft, setPersonalNameDraft] = useState('')
   const [instrumentCode, setInstrumentCode] = useState('')
   const [instrumentName, setInstrumentName] = useState('')
@@ -1364,6 +1365,7 @@ export default function PortfolioWorkspace({
                 </div>
                 {instrumentClass === 'FIXED_INCOME' && (
                   <BondCatalogForm
+                    key={`${editingInstrumentId ?? 'new'}-${bondFormVersion}`}
                     apiBaseUrl={apiBaseUrl}
                     initialInstrument={editingInstrumentId
                       ? instruments.find(item => item.id === editingInstrumentId && item.assetClass === 'FIXED_INCOME')
@@ -1375,7 +1377,13 @@ export default function PortfolioWorkspace({
                     onSaved={async saved => {
                       await loadInstruments()
                       setSelectedInstrumentId(saved.id)
-                      setEditingInstrumentId(saved.id)
+                      if (editingInstrumentId) {
+                        setEditingInstrumentId(saved.id)
+                      } else {
+                        resetInstrumentForm()
+                        setInstrumentClass('FIXED_INCOME')
+                        setBondFormVersion(current => current + 1)
+                      }
                       setLocalSuccess(t("Bond master data and payment schedule saved."))
                       onSuccess(t("Bond master data saved successfully."))
                     }}
