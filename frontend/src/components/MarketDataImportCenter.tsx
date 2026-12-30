@@ -150,7 +150,7 @@ export default function MarketDataImportCenter() {
         )
         const startBody = await startResponse.json().catch(() => ({})) as { message?: string; runId?: string }
         if (!startResponse.ok || !startBody.runId) {
-          throw new Error(startBody.message || t('Unable to start the COTAHIST import.'))
+          throw new Error(startBody.message || t('The Market Data import failed.'))
         }
         importUrl = `/api/market-data/imports/b3-cotahist/${startBody.runId}`
         await loadRuns(true)
