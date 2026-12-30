@@ -1954,7 +1954,7 @@ export default function PortfolioWorkspace({
                 <h3 className="font-bold">{t("Record personal price")}</h3>
                 <p className="mt-1 text-xs text-slate-500">{t("Manual prices are saved for your user and can be selected when valuing positions.")}</p>
                 <form onSubmit={submitPrice} className="mt-4 space-y-4">
-                  <Field label={t("Instrument")}><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{instruments.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
+                  <Field label={t("Instrument")}><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{priceInstrumentOptions.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
                   <Field label={t("Price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
                   <Field label={t("Currency")}><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label={t("Reason for personal price")}><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder={t("Explain the origin or rationale for this price")} /></Field>
