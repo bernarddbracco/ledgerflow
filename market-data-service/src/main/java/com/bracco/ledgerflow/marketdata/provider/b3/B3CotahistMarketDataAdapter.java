@@ -49,6 +49,15 @@ public class B3CotahistMarketDataAdapter {
     }
 
     public B3CotahistImportResult importFile(InputStream input, String originalFileName, UUID runId) {
+        return importFileInternal(input, originalFileName, runId, true);
+    }
+
+    public B3CotahistImportResult importFileForWorker(InputStream input, String originalFileName, UUID runId) {
+        return importFileInternal(input, originalFileName, runId, false);
+    }
+
+    private B3CotahistImportResult importFileInternal(InputStream input, String originalFileName,
+            UUID runId, boolean markFailedImmediately) {
         String fileName = safeFileName(originalFileName);
         long[] counters = new long[5]; // inserted, updated, skipped, failed, parsed
         Instant observedAt = Instant.now();
@@ -102,7 +111,9 @@ public class B3CotahistMarketDataAdapter {
                     runId, fileName, received, counters[0], counters[1], counters[2], counters[3]);
             return new B3CotahistImportResult(runId, received, counters[0], counters[1], counters[2], counters[3]);
         } catch (Exception exception) {
-            importRuns.fail(runId, exception.getMessage());
+            if (markFailedImmediately) {
+                importRuns.fail(runId, exception.getMessage());
+            }
             throw new IllegalStateException("Unable to import authorized B3 COTAHIST file", exception);
         }
     }
