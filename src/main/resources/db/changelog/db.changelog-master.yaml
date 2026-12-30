@@ -504,3 +504,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-044-authorized-instrument-code-changes
+      author: ledgerflow
+      comment: Allow instrument code changes under ownership controls and cascade bond key updates to payment history.
+      changes:
+        - sqlFile:
+            path: sql/20261229-044-authorized-instrument-code-changes.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
