@@ -307,7 +307,16 @@ export default function SmartImport({ apiBaseUrl = '' }: { apiBaseUrl?: string }
               ))}
             </select>
 
-            <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
+            <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
+              <div className="flex items-start gap-2 text-amber-900">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold">{t('Privacy warning — do not upload sensitive documents')}</p>
+                  <p className="mt-1 text-xs leading-5">{t('This Smart Import configuration uses the free Gemini API tier. Do not upload real financial statements or files containing personal, banking or other sensitive information. Use synthetic or anonymized files only.')}</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
               <div className="flex items-start gap-2 text-blue-800">
                 <ShieldCheck size={17} className="mt-0.5 shrink-0" />
                 <p className="text-xs leading-5">
