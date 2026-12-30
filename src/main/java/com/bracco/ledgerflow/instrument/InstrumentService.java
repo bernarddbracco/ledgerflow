@@ -406,7 +406,7 @@ public class InstrumentService {
         return switch (kind) {
             case CODE -> repository.findByNormalizedCodeAndAssetClassNot(value, AssetClass.FIXED_INCOME);
             case ISIN -> repository.findByIsin(value);
-            case SELIC_CODE, MARKET_DATA -> java.util.Optional.empty();
+            case SELIC_CODE, MARKET_DATA, CVM_FUND_REGISTRATION, CVM_CLASS_REGISTRATION, CVM_SUBCLASS -> java.util.Optional.empty();
         };
     }
 
