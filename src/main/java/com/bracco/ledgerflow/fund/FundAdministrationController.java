@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Fund rules and reusable service-provider catalogue endpoints. */
 @RestController
@@ -59,6 +60,7 @@ public class FundAdministrationController {
     }
 
     @PostMapping("/api/instruments/{instrumentId}/fund-rules")
+    @Transactional
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> createFundRule(@PathVariable UUID instrumentId,
             @Valid @RequestBody FundRuleRequest request) {
@@ -138,6 +140,7 @@ public class FundAdministrationController {
     }
 
     @PostMapping("/api/fund-service-providers")
+    @Transactional
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> createFundServiceProvider(@Valid @RequestBody FundServiceProviderRequest request) {
         String normalized = request.legalName().trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
@@ -176,6 +179,7 @@ public class FundAdministrationController {
     }
 
     @PostMapping("/api/instruments/{instrumentId}/fund-providers")
+    @Transactional
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> assignFundProvider(@PathVariable UUID instrumentId,
             @Valid @RequestBody FundProviderAssignmentRequest request) {
@@ -272,7 +276,8 @@ public class FundAdministrationController {
     }
 
     private String nullable(ResultSet rs, String column) throws SQLException {
-        return rs.getString(column);
+        String value = rs.getString(column);
+        return value == null ? "" : value;
     }
 
     private String blankToNull(String value) {
