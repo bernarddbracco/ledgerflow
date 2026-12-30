@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record CreateBondRequest(
-        @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,39}") String code,
+        @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._+-]{0,39}") String code,
         @NotBlank @Size(max = 150) String name,
         @Pattern(regexp = "[A-Za-z]{3}") String currency,
         @Pattern(regexp = "[A-Za-z0-9]{12}") String isin,
@@ -22,8 +22,8 @@ public record CreateBondRequest(
         String indexer,
         @DecimalMin("0.0") @Digits(integer = 8, fraction = 10) BigDecimal contractedRate,
         String contractedRateUnit,
-        @NotNull(message = "Issue date is required") LocalDate issueDate,
-        @NotNull(message = "Accrual start date is required") LocalDate accrualStartDate,
+        LocalDate issueDate,
+        LocalDate accrualStartDate,
         @NotNull LocalDate maturityDate,
         Integer couponPaymentsPerYear,
         @DecimalMin("0.0") @Digits(integer = 8, fraction = 10) BigDecimal preFixedRatePercent,
