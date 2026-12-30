@@ -31,3 +31,7 @@ CREATE TABLE cvm_fund_rules (
 CREATE INDEX ix_cvm_fund_rules_entity ON cvm_fund_rules (cvm_entity_type, cvm_entity_id, rule_code);
 CREATE INDEX ix_cvm_fund_rules_cnpj ON cvm_fund_rules (cnpj, rule_code);
 CREATE INDEX ix_cvm_fund_rules_review ON cvm_fund_rules (review_status, extracted_at DESC);
+
+CREATE UNIQUE INDEX uq_cvm_fund_rules_document_code
+    ON cvm_fund_rules (source_document_id, rule_code)
+    WHERE source_document_id IS NOT NULL;
