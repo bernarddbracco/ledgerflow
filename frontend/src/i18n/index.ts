@@ -1972,10 +1972,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Search by name or CNPJ": "Rechercher par nom ou CNPJ",
     "Select provider": "Sélectionner un prestataire",
     "Link to selected fund": "Associer au fonds sélectionné",
-    "Business days": "Jours ouvrés",
-    "Calendar days": "Jours calendaires",
-    "Currency": "Devise",
-    "Amount": "Montant",
     "Application settlement": "Règlement de souscription",
     "Redemption quotation": "Valorisation du rachat",
     "Redemption settlement": "Règlement du rachat",
@@ -1995,8 +1991,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Tax treatment": "Régime fiscal",
     "Derivatives allowed": "Dérivés autorisés",
     "Leverage allowed": "Effet de levier autorisé",
-    "Saving...": "Enregistrement...",
-    "Search": "Rechercher",
   }
 }
 
