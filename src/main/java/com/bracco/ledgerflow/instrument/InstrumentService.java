@@ -129,13 +129,18 @@ public class InstrumentService {
 
     @Transactional(readOnly = true)
     public boolean isEditableByUser(UUID instrumentId, UUID userId) {
-        return positions.countDistinctOwnersOtherThan(instrumentId, userId) == 0;
+        return positions.countDistinctOwnersOtherThan(instrumentId, userId) == 0
+                && transactionRepository.countDistinctOwnersOtherThanInstrument(instrumentId, userId) == 0
+                && lots.countDistinctOwnersOtherThanInstrument(instrumentId, userId) == 0;
     }
 
     @Transactional(readOnly = true)
     public java.util.Set<UUID> findSharedInstrumentIds(java.util.Collection<UUID> instrumentIds, UUID userId) {
         if (instrumentIds.isEmpty()) return java.util.Set.of();
-        return positions.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId);
+        java.util.Set<UUID> shared = new java.util.HashSet<>(positions.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        shared.addAll(transactionRepository.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        shared.addAll(lots.findInstrumentIdsUsedByOtherOwners(instrumentIds, userId));
+        return java.util.Set.copyOf(shared);
     }
 
     @Transactional
