@@ -102,7 +102,8 @@ public class MarketDataImportRun {
     }
 
     public void fail(String summary) {
-        this.errorSummary = summary == null ? "Unknown import failure"
+        if (!"RUNNING".equals(this.status)) return;
+        this.errorSummary = summary == null || summary.isBlank() ? "Unknown import failure"
                 : summary.substring(0, Math.min(summary.length(), 2000));
         this.finishedAt = Instant.now();
         this.status = "FAILED";
