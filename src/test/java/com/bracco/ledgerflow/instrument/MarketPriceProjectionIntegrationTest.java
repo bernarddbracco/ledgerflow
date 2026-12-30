@@ -294,7 +294,7 @@ class MarketPriceProjectionIntegrationTest {
                     "providerCode": "TESOURO_DIRETO",
                     "providerIdentifier": "IPCA-JS:20350515",
                     "identifierType": "TITLE_MATURITY",
-                    "price": "4125.7500000000",
+                    "price": 4125.75,
                     "currency": "BRL",
                     "priceType": "MARK_TO_MARKET",
                     "effectiveAt": "2026-12-29T00:00:00Z",
@@ -307,7 +307,7 @@ class MarketPriceProjectionIntegrationTest {
 
         var revisedEvent = json.readTree(event.toString()
                 .replace(eventId.toString(), UUID.randomUUID().toString())
-                .replace("4125.7500000000", "4130.0000000000")
+                .replace("4125.75", "4130.00")
                 .replace("2026-12-29T12:00:00Z", "2026-12-29T12:05:00Z"));
         projection.applyMarketPriceUpdated(revisedEvent);
 
