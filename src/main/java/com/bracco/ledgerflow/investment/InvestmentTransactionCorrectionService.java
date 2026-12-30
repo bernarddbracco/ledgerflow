@@ -273,6 +273,12 @@ public class InvestmentTransactionCorrectionService {
     private void cancelLaterTransactions(
             UUID ownerId, UUID portfolioId, UUID instrumentId, java.time.LocalDate tradeDate,
             UUID excludedTransactionId, boolean confirmed, String reason, String operation) {
+        List<InvestmentTransaction> laterCandidates = transactionRepository
+                .findAllByPortfolioIdAndInstrumentIdAndStatusAndTradeDateGreaterThanOrderByTradeDateAscCreatedAtAscIdAsc(
+                        portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, tradeDate);
+        if (laterCandidates.isEmpty()) {
+            return;
+        }
         Instant baselineAt = jdbcTemplate.queryForObject("""
                 SELECT dateexecuted
                 FROM public.databasechangelog
@@ -283,13 +289,8 @@ public class InvestmentTransactionCorrectionService {
         if (baselineAt == null) {
             throw new IllegalStateException("Investment lot accounting baseline could not be found");
         }
-        List<InvestmentTransaction> laterCandidates = transactionRepository
-                .findAllByPortfolioIdAndInstrumentIdAndStatusAndCreatedAtAfterOrderByTradeDateAscCreatedAtAscIdAsc(
-                        portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED, baselineAt)
-                .stream()
-                .filter(item -> item.getTradeDate().isAfter(tradeDate))
-                .toList();
         List<InvestmentTransaction> later = laterCandidates.stream()
+                .filter(item -> item.getCreatedAt().isAfter(baselineAt))
                 .filter(item -> !item.getId().equals(excludedTransactionId))
                 .toList();
         if (later.isEmpty()) {
