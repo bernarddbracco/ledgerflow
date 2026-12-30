@@ -127,6 +127,9 @@ public class BlsCpiMarketDataAdapter {
                     failed++;
                     log.warn("BLS CPI observation failed for {}", current.referenceDate(), exception);
                 }
+                if (i % 12 == 0 || i == points.size() - 1) {
+                    importRuns.progress(runId, i, inserted, updated, skipped, failed);
+                }
             }
             importRuns.complete(runId, points.size() - 1L, inserted, updated, skipped, failed);
             return new BlsCpiImportResult(runId, points.size() - 1L, inserted, updated, skipped, failed);
