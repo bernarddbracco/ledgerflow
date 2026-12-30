@@ -76,6 +76,55 @@ Recommended identities:
 
 Enable the Cloud Storage, Pub/Sub and IAM Service Account Credentials APIs. The Market Data API calls the IAM Service Account Credentials `signBlob` API to create V4 URLs; the runtime service account must be allowed to impersonate/sign as the dedicated signer account. Do not create or download long-lived service-account JSON keys.
 
+Example Cloud Storage CORS policy (replace/add only approved origins):
+
+```json
+[
+  {
+    "origin": [
+      "https://ledgerflow.bracco42.workers.dev",
+      "http://localhost:5173"
+    ],
+    "method": ["PUT", "HEAD"],
+    "responseHeader": ["Content-Type", "x-goog-generation", "x-goog-hash"],
+    "maxAgeSeconds": 3600
+  }
+]
+```
+
+Apply it with `gcloud storage buckets update gs://$BUCKET --cors-file=cors.json`. Keep the bucket private; CORS does not grant bucket access.
+
+Representative IAM bindings (set the variables to the actual service-account emails):
+
+```bash
+export API_RUNTIME_SA="<market-data-api-runtime-sa>"
+export SIGNER_SA="<signed-url-signer-sa>"
+export WORKER_RUNTIME_SA="<cotahist-worker-runtime-sa>"
+export PUSH_SA="<pubsub-push-sa>"
+export PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+export PUBSUB_AGENT="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member="serviceAccount:$API_RUNTIME_SA" --role="roles/storage.objectViewer"
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member="serviceAccount:$SIGNER_SA" --role="roles/storage.objectCreator"
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member="serviceAccount:$WORKER_RUNTIME_SA" --role="roles/storage.objectViewer"
+
+gcloud iam service-accounts add-iam-policy-binding "$SIGNER_SA" \
+  --member="serviceAccount:$API_RUNTIME_SA" --role="roles/iam.serviceAccountTokenCreator"
+gcloud pubsub topics add-iam-policy-binding "$TOPIC" \
+  --member="serviceAccount:$API_RUNTIME_SA" --role="roles/pubsub.publisher"
+gcloud run services add-iam-policy-binding "$WORKER_SERVICE" \
+  --region="$REGION" --member="serviceAccount:$PUSH_SA" --role="roles/run.invoker"
+gcloud iam service-accounts add-iam-policy-binding "$PUSH_SA" \
+  --member="serviceAccount:$PUBSUB_AGENT" --role="roles/iam.serviceAccountTokenCreator"
+gcloud pubsub topics add-iam-policy-binding "$DLQ_TOPIC" \
+  --member="serviceAccount:$PUBSUB_AGENT" --role="roles/pubsub.publisher"
+```
+
+Also grant the Pub/Sub service agent `roles/pubsub.subscriber` on the main subscription so dead-letter delivery tracking works. The worker runtime service account needs Secret Manager access only to the database credentials it consumes.
+
 ## Example resource setup (run only after review)
 
 Replace the placeholders with approved values. These commands are documentation only; they have not been executed.
