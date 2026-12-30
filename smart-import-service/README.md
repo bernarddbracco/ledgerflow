@@ -111,5 +111,5 @@ the selected billing tier before sending any personal or confidential financial 
 6. Implement owner-scoped reconciliation and duplicate detection in Core.
 7. Extend the preview into a review/confirmation UI and transactional, idempotent persistence.
 8. Add usage metering and billing entitlement checks in Core before provider calls.
-8. Evaluate malware scanning, encrypted temporary storage, retention/deletion, and
+9. Evaluate malware scanning, encrypted temporary storage, retention/deletion, and
    production observability.
