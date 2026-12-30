@@ -59,6 +59,7 @@ public class MarketDataImportRunService {
     @Transactional
     public void fail(UUID runId, String errorSummary) {
         MarketDataImportRun run = requireRun(runId);
+        if (!"RUNNING".equals(run.getStatus())) return;
         run.fail(errorSummary);
         outbox.record("market.data.import.failed", "MarketDataImportRun", runId.toString(), Map.of(
                 "providerCode", run.getProviderCode(),
