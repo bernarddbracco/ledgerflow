@@ -121,6 +121,18 @@ public class MarketDataImportController {
         return ResponseEntity.accepted().body(Map.of("runId", runId));
     }
 
+    @PostMapping("/b3-cotahist/{runId}/fail")
+    public ResponseEntity<?> failB3Cotahist(
+            @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
+            @PathVariable UUID runId,
+            @org.springframework.web.bind.annotation.RequestBody ImportFailureRequest request) {
+        authorize(providedToken);
+        b3Cotahist.failImport(runId, request.errorSummary());
+        return ResponseEntity.accepted().build();
+    }
+
+    public record ImportFailureRequest(String errorSummary) {}
+
     @PostMapping(value = "/b3-cotahist/{runId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadB3Cotahist(
             @RequestHeader(name = "X-Market-Data-Import-Token", required = false) String providedToken,
