@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true")
@@ -18,38 +17,42 @@ public class MarketDataOutboxPublisher {
     private static final Logger log = LoggerFactory.getLogger(MarketDataOutboxPublisher.class);
     private static final int BATCH_SIZE = 50;
 
-    private final MarketDataOutboxEventRepository repository;
+    private final MarketDataOutboxTransactionService transactions;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final String topic;
 
-    public MarketDataOutboxPublisher(MarketDataOutboxEventRepository repository,
+    public MarketDataOutboxPublisher(
+            MarketDataOutboxTransactionService transactions,
             KafkaTemplate<String, String> kafkaTemplate,
             @Value("${app.kafka.topic:ledgerflow.domain-events}") String topic) {
-        this.repository = repository;
+        this.transactions = transactions;
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
     }
 
-    @Transactional
     public int publishBatch() {
-        List<MarketDataOutboxEvent> events = repository.lockNextBatch(BATCH_SIZE);
+        List<MarketDataOutboxTransactionService.ClaimedEvent> events =
+                transactions.claimNextBatch(BATCH_SIZE);
         int published = 0;
-        for (MarketDataOutboxEvent event : events) {
+
+        for (var event : events) {
             try {
-                kafkaTemplate.send(topic, event.getAggregateId(), event.getPayload()).get(10, TimeUnit.SECONDS);
-                event.markPublished(Instant.now());
+                kafkaTemplate.send(topic, event.aggregateId(), event.payload()).get(10, TimeUnit.SECONDS);
+                transactions.markPublished(event.id(), event.claimToken());
                 published++;
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
-                event.markFailed("Publishing interrupted", nextAttempt(event.getAttempts()));
-                log.warn("Market Data outbox publishing interrupted for event {}", event.getId());
+                transactions.markFailed(event.id(), event.claimToken(),
+                        "Publishing interrupted", nextAttempt(event.attempts()));
+                log.warn("Market Data outbox publishing interrupted for event {}", event.id());
                 break;
             } catch (Exception exception) {
                 String message = exception.getMessage() == null
                         ? exception.getClass().getSimpleName() : exception.getMessage();
-                event.markFailed(message, nextAttempt(event.getAttempts()));
+                transactions.markFailed(event.id(), event.claimToken(),
+                        message, nextAttempt(event.attempts()));
                 log.warn("Could not publish Market Data event {}; it will be retried",
-                        event.getId(), exception);
+                        event.id(), exception);
             }
         }
         return published;

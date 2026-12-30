@@ -46,6 +46,12 @@ public class MarketDataOutboxEvent {
     @Column(name = "last_error", length = 1000)
     private String lastError;
 
+    @Column(name = "claim_token")
+    private UUID claimToken;
+
+    @Column(name = "claimed_until")
+    private Instant claimedUntil;
+
     protected MarketDataOutboxEvent() {
     }
 
@@ -71,16 +77,31 @@ public class MarketDataOutboxEvent {
         }
     }
 
-    public void markPublished(Instant publishedAt) {
-        this.publishedAt = publishedAt;
-        this.lastError = null;
+    public void claim(UUID token, Instant until) {
+        this.claimToken = token;
+        this.claimedUntil = until;
     }
 
-    public void markFailed(String error, Instant retryAt) {
+    public void markPublished(UUID token, Instant publishedAt) {
+        if (!isClaimedBy(token)) return;
+        this.publishedAt = publishedAt;
+        this.lastError = null;
+        this.claimToken = null;
+        this.claimedUntil = null;
+    }
+
+    public void markFailed(UUID token, String error, Instant retryAt) {
+        if (!isClaimedBy(token)) return;
         attempts++;
         lastError = error == null ? "Unknown publishing error"
                 : error.substring(0, Math.min(error.length(), 1000));
         nextAttemptAt = retryAt;
+        this.claimToken = null;
+        this.claimedUntil = null;
+    }
+
+    private boolean isClaimedBy(UUID token) {
+        return token != null && token.equals(this.claimToken);
     }
 
     public UUID getId() { return id; }

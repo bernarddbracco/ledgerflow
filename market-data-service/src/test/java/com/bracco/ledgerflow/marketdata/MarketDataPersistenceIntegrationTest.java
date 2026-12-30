@@ -7,6 +7,7 @@ import com.bracco.ledgerflow.marketdata.domain.MarketDataImportRunService;
 import com.bracco.ledgerflow.marketdata.domain.MarketDataIndicatorImportService;
 import com.bracco.ledgerflow.marketdata.domain.MarketPriceImportService;
 import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxService;
+import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxTransactionService;
 import java.util.Map;
 import java.util.UUID;
 import java.math.BigDecimal;
@@ -39,6 +40,9 @@ class MarketDataPersistenceIntegrationTest {
 
     @Autowired
     private MarketDataOutboxService outbox;
+
+    @Autowired
+    private MarketDataOutboxTransactionService outboxTransactions;
 
     @Autowired
     private MarketDataCatalogService catalog;
@@ -108,6 +112,51 @@ class MarketDataPersistenceIntegrationTest {
                 eventId.toString(), "market.price.updated", "canonicalKey", "102.4500000000");
     }
 
+
+    @Test
+    void claimsOutboxEventsWithLeaseAndPreventsConcurrentReclaim() {
+        UUID eventId = outbox.record("market.price.updated", "MarketDataInstrument",
+                "BR:ISIN:BRTEST000001", Map.of("price", "10.00"));
+
+        var claimed = outboxTransactions.claimNextBatch(10);
+        assertThat(claimed).hasSize(1);
+        assertThat(claimed.getFirst().id()).isEqualTo(eventId);
+        assertThat(jdbc.queryForObject(
+                "select claim_token from market_data_outbox_events where id = ?", UUID.class, eventId))
+                .isEqualTo(claimed.getFirst().claimToken());
+        assertThat(jdbc.queryForObject(
+                "select claimed_until is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isTrue();
+        assertThat(outboxTransactions.claimNextBatch(10)).isEmpty();
+
+        outboxTransactions.markFailed(eventId, claimed.getFirst().claimToken(),
+                "temporary broker timeout", Instant.now().plusSeconds(30));
+        assertThat(jdbc.queryForObject(
+                "select claim_token from market_data_outbox_events where id = ?", UUID.class, eventId))
+                .isNull();
+        assertThat(jdbc.queryForObject(
+                "select attempts from market_data_outbox_events where id = ?", Integer.class, eventId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void marksOutboxEventPublishedAndReleasesItsLease() {
+        UUID eventId = outbox.record("market.price.updated", "MarketDataInstrument",
+                "BR:ISIN:BRTEST000002", Map.of("price", "20.00"));
+        var claimed = outboxTransactions.claimNextBatch(10).getFirst();
+
+        outboxTransactions.markPublished(eventId, claimed.claimToken());
+
+        assertThat(jdbc.queryForObject(
+                "select published_at is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isTrue();
+        assertThat(jdbc.queryForObject(
+                "select claim_token from market_data_outbox_events where id = ?", UUID.class, eventId))
+                .isNull();
+        assertThat(jdbc.queryForObject(
+                "select claimed_until is not null from market_data_outbox_events where id = ?", Boolean.class, eventId))
+                .isFalse();
+    }
 
     @Test
     void resolvesCanonicalInstrumentAndImportsPricesIdempotentlyWithCorrectionEvents() {
