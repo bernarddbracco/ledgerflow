@@ -949,3 +949,7 @@ Software Engineer | Senior Systems Analyst
 ---
 
 *LedgerFlow is an ongoing open-source software engineering project focused on financial systems, individual investment portfolio management, and reliable backend architecture.*
+
+## COTAHIST asynchronous imports
+
+The implementation and operations guide for the Cloud Storage → Pub/Sub → private Cloud Run worker flow is available in [docs/cotahist-pubsub.md](docs/cotahist-pubsub.md). It documents the upload lifecycle, retry/idempotency behavior, IAM, bucket CORS, deployment sequence, and Grafana metrics. GCP resources and production deployment remain separate, manually approved steps.
