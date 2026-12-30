@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.marketdata.domain;
 
 import com.bracco.ledgerflow.marketdata.outbox.MarketDataOutboxService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,63 @@ public class MarketDataImportRunService {
             throw new IllegalStateException("Market-data provider is disabled: " + providerCode);
         }
         return runs.save(new MarketDataImportRun(providerCode, importType, parameters, requestedBy)).getId();
+    }
+
+    @Transactional
+    public void startUpload(UUID runId, String bucket, String objectName, String fileName,
+            String contentType, long sizeBytes, String requestedBy) {
+        var provider = providers.findById("B3_COTAHIST")
+                .orElseThrow(() -> new IllegalArgumentException("Unknown market-data provider: B3_COTAHIST"));
+        if (!provider.isEnabled()) {
+            throw new IllegalStateException("Market-data provider is disabled: B3_COTAHIST");
+        }
+        MarketDataImportRun run = new MarketDataImportRun("B3_COTAHIST", "AUTHORIZED_FILE_UPLOAD",
+                Map.of("format", fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? "ZIP" : "TXT"),
+                requestedBy, "UPLOADING");
+        // The generated identifier is supplied by the caller so it can also namespace the GCS object.
+        try {
+            var idField = MarketDataImportRun.class.getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(run, runId);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to assign COTAHIST import run identifier", exception);
+        }
+        run.configureUpload(bucket, objectName, fileName, contentType, sizeBytes);
+        runs.save(run);
+    }
+
+    @Transactional
+    public void queueUploaded(UUID runId, long generation, String crc32c, long actualSize, String actualContentType) {
+        MarketDataImportRun run = requireRun(runId);
+        run.markQueued(generation, crc32c, actualSize, actualContentType);
+    }
+
+    @Transactional
+    public boolean claimForProcessing(UUID runId) {
+        Instant now = Instant.now();
+        return runs.claimForProcessing(runId, now, now.plus(Duration.ofMinutes(20))) > 0;
+    }
+
+    @Transactional
+    public void releaseForRetry(UUID runId) {
+        runs.releaseForRetry(runId);
+    }
+
+    @Transactional
+    public void failFromDeadLetter(UUID runId, String summary) {
+        MarketDataImportRun run = requireRun(runId);
+        if (run.isTerminal()) return;
+        run.fail(summary == null ? "Pub/Sub delivery attempts exhausted" : summary);
+        outbox.record("market.data.import.failed", "MarketDataImportRun", runId.toString(), Map.of(
+                "providerCode", run.getProviderCode(),
+                "importType", run.getImportType(),
+                "status", run.getStatus(),
+                "errorSummary", run.getErrorSummary()));
+    }
+
+    @Transactional(readOnly = true)
+    public MarketDataImportRun get(UUID runId) {
+        return requireRun(runId);
     }
 
     @Transactional
