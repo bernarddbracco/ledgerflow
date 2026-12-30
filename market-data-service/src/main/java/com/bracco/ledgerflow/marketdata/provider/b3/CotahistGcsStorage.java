@@ -5,6 +5,7 @@ import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.HttpMethod;
 import com.google.cloud.storage.Storage;
+import com.google.auth.ServiceAccountSigner;
 import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
@@ -18,9 +19,11 @@ import java.util.concurrent.TimeUnit;
 public class CotahistGcsStorage {
 
     private final Storage storage;
+    private final ServiceAccountSigner signer;
 
-    public CotahistGcsStorage(Storage storage) {
+    public CotahistGcsStorage(Storage storage, ServiceAccountSigner signer) {
         this.storage = storage;
+        this.signer = signer;
     }
 
     public URL createSignedUploadUrl(String bucket, String objectName, String contentType, long ttlMinutes) {
@@ -30,7 +33,8 @@ public class CotahistGcsStorage {
         return storage.signUrl(blobInfo, ttlMinutes, TimeUnit.MINUTES,
                 Storage.SignUrlOption.withV4Signature(),
                 Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
-                Storage.SignUrlOption.withContentType());
+                Storage.SignUrlOption.withContentType(),
+                Storage.SignUrlOption.signWith(signer));
     }
 
     public Blob find(String bucket, String objectName) {
