@@ -183,7 +183,7 @@ public class CvmFundDocumentExtractionService {
                 (id, dataset_id, cvm_entity_type, cvm_entity_id, cnpj, document_type,
                  document_title, reference_date, publication_date, original_url, storage_uri,
                  content_type, content_sha256, extracted_text, extraction_status, source_metadata, imported_at)
-                VALUES (?, 'fi-doc-lamina', ?, ?, ?, 'LAMINA', ?, ?, ?, ?, ?, 'application/pdf',
+                VALUES (?, 'fi-doc-lamina', ?, ?, ?, 'LAMINA', ?, ?, ?, ?, NULL, 'application/pdf',
                         ?, ?, ?, ?::jsonb, CURRENT_TIMESTAMP)
                 ON CONFLICT (dataset_id, original_url) DO UPDATE SET
                   cvm_entity_type=EXCLUDED.cvm_entity_type, cvm_entity_id=EXCLUDED.cvm_entity_id,
@@ -198,7 +198,7 @@ public class CvmFundDocumentExtractionService {
         return jdbc.queryForObject(sql, UUID.class, UUID.randomUUID(), entityType, entityId, cnpj,
                 entryName.length() > 500 ? entryName.substring(0, 500) : entryName,
                 archive.referenceDate(), LocalDate.ofInstant(archive.lastModified(), ZoneOffset.UTC),
-                sourceUrl, sourceUrl, sha256(pdfBytes), text, extractionStatus, metadata);
+                sourceUrl, sha256(pdfBytes), text, extractionStatus, metadata);
     }
 
     private void upsertRule(UUID documentId, String cnpj, PageRule pageRule) {
