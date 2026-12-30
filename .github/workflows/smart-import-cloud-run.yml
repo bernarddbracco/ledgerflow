@@ -1,0 +1,91 @@
+name: Deploy Smart Import to Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: smart-import-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy private Smart Import service
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT_ID: ledgerflow-platform
+      GCP_REGION: southamerica-east1
+      GCP_ARTIFACT_REPOSITORY: ledgerflow
+      GCP_SERVICE: ledgerflow-smart-import
+      GCP_RUNTIME_SERVICE_ACCOUNT: ledgerflow-smart-import-runtim@ledgerflow-platform.iam.gserviceaccount.com
+    steps:
+      - name: Validate deployment configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "Missing GitHub variable GCP_WORKLOAD_IDENTITY_PROVIDER"; exit 1; }
+          test -n "$DEPLOY_SERVICE_ACCOUNT" || { echo "Missing GitHub variable GCP_DEPLOY_SERVICE_ACCOUNT"; exit 1; }
+
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push container image
+        run: |
+          set -euo pipefail
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/ledgerflow-smart-import:${GITHUB_SHA}"
+          docker build --pull --file smart-import-service/Dockerfile --tag "$IMAGE" smart-import-service
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy private service to Cloud Run
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --platform managed \
+            --image "$IMAGE" \
+            --port 8080 \
+            --no-allow-unauthenticated \
+            --service-account "$GCP_RUNTIME_SERVICE_ACCOUNT" \
+            --min 0 \
+            --max 2 \
+            --cpu 1 \
+            --memory 1Gi \
+            --concurrency 4 \
+            --timeout 300 \
+            --set-env-vars "GEMINI_MODEL=gemini-2.5-flash,SMART_IMPORT_MAX_FILE_BYTES=15728640,LOG_LEVEL=INFO" \
+            --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest,SMART_IMPORT_SERVICE_TOKEN=SMART_IMPORT_SERVICE_TOKEN:latest"
+
+      - name: Verify Cloud Run service configuration
+        run: |
+          set -euo pipefail
+          gcloud run services describe "$GCP_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format="yaml(metadata.name,status.url,spec.template.spec.serviceAccountName,status.conditions)"

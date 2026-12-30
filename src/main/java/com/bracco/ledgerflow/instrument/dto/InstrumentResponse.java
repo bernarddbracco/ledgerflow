@@ -1,0 +1,61 @@
+package com.bracco.ledgerflow.instrument.dto;
+
+import com.bracco.ledgerflow.instrument.AssetClass;
+import com.bracco.ledgerflow.instrument.FundType;
+import com.bracco.ledgerflow.instrument.InstrumentStatus;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record InstrumentResponse(
+        UUID id,
+        String code,
+        String name,
+        AssetClass assetClass,
+        String currency,
+        String isin,
+        String cvmCnpj,
+        String issuer,
+        String exchange,
+        LocalDate maturityDate,
+        BigDecimal futuresPointValue,
+        FundType fundType,
+        InstrumentStatus status,
+        Instant createdAt,
+        Instant updatedAt,
+        String personalName,
+        boolean editableByCurrentUser
+) {
+
+    public static InstrumentResponse from(InvestmentInstrument instrument) {
+        return from(instrument, null, false);
+    }
+
+    public static InstrumentResponse from(InvestmentInstrument instrument, String personalName) {
+        return from(instrument, personalName, false);
+    }
+
+    public static InstrumentResponse from(InvestmentInstrument instrument, String personalName, boolean editableByCurrentUser) {
+        return new InstrumentResponse(
+                instrument.getId(),
+                instrument.getCode(),
+                instrument.getName(),
+                instrument.getAssetClass(),
+                instrument.getCurrency(),
+                instrument.getIsin(),
+                instrument.getCvmCnpj(),
+                instrument.getIssuer(),
+                instrument.getExchange(),
+                instrument.getMaturityDate(),
+                instrument.getFuturesPointValue(),
+                instrument.getFundType(),
+                instrument.getStatus(),
+                instrument.getCreatedAt(),
+                instrument.getUpdatedAt(),
+                personalName,
+                editableByCurrentUser
+        );
+    }
+}

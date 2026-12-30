@@ -1,0 +1,126 @@
+package com.bracco.ledgerflow.investment;
+
+import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CorrectInvestmentTransactionResponse;
+import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionRequest;
+import com.bracco.ledgerflow.investment.dto.CancelInvestmentTransactionResponse;
+import com.bracco.ledgerflow.investment.dto.InvestmentTransactionAuditEntryResponse;
+import com.bracco.ledgerflow.investment.dto.InvestmentTransactionResponse;
+import com.bracco.ledgerflow.user.CurrentUserService;
+import com.bracco.ledgerflow.user.User;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/investment-transactions")
+public class InvestmentTransactionController {
+
+    private final InvestmentTransactionService transactionService;
+    private final CurrentUserService currentUserService;
+    private final InvestmentTransactionCorrectionService correctionService;
+
+    public InvestmentTransactionController(
+            InvestmentTransactionService transactionService,
+            CurrentUserService currentUserService,
+            InvestmentTransactionCorrectionService correctionService) {
+        this.transactionService = transactionService;
+        this.currentUserService = currentUserService;
+        this.correctionService = correctionService;
+    }
+
+    @PostMapping
+    public ResponseEntity<InvestmentTransactionResponse> create(
+            @Valid @RequestBody CreateInvestmentTransactionRequest request,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestParam(defaultValue = "false") boolean cancelLaterTransactions,
+            @RequestParam(required = false) String cascadeCancellationReason,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        InvestmentTransactionResult result = transactionService.createWithAccount(
+                request.portfolioId(),
+                request.instrumentId(),
+                request.side(),
+                request.quantity(),
+                request.unitPrice(),
+                request.fees(),
+                request.tradeDate(),
+                request.settlementDate(),
+                owner,
+                idempotencyKey,
+                request.allocationMethod(),
+                null,
+                request.confirmedShortQuantity(),
+                request.accountId(),
+                cancelLaterTransactions,
+                cascadeCancellationReason
+        );
+        HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(InvestmentTransactionResponse.from(result.transaction()));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/corrections")
+    public CorrectInvestmentTransactionResponse correct(
+            @PathVariable UUID id,
+            @Valid @RequestBody CorrectInvestmentTransactionRequest request,
+            @RequestParam(defaultValue = "false") boolean cancelLaterTransactions,
+            @RequestParam(required = false) String cascadeCancellationReason,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return correctionService.correct(id, owner.getId(), request,
+                cancelLaterTransactions, cascadeCancellationReason);
+    }
+
+    @PostMapping("/{id}/cancellations")
+    public CancelInvestmentTransactionResponse cancel(
+            @PathVariable UUID id,
+            @Valid @RequestBody CancelInvestmentTransactionRequest request,
+            @RequestParam(defaultValue = "false") boolean cancelLaterTransactions,
+            @RequestParam(required = false) String cascadeCancellationReason,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return correctionService.cancel(id, owner.getId(), request,
+                cancelLaterTransactions, cascadeCancellationReason);
+    }
+
+    @GetMapping("/{id}/audit")
+    public java.util.List<InvestmentTransactionAuditEntryResponse> getAuditHistory(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return correctionService.getAuditHistory(id, owner.getId());
+    }
+
+    @GetMapping
+    public Page<InvestmentTransactionResponse> getAll(
+            @RequestParam(required = false) UUID portfolioId,
+            @PageableDefault(size = 20, sort = "tradeDate", direction = Sort.Direction.DESC) Pageable pageable,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return transactionService.getAll(owner.getId(), portfolioId, pageable)
+                .map(InvestmentTransactionResponse::from);
+    }
+
+    @GetMapping("/{id}")
+    public InvestmentTransactionResponse getById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return InvestmentTransactionResponse.from(transactionService.getById(id, owner.getId()));
+    }
+}
