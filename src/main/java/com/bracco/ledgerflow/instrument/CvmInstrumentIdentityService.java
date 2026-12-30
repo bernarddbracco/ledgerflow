@@ -73,7 +73,7 @@ public class CvmInstrumentIdentityService {
         }
         InvestmentInstrument instrument = instruments.create(code, name.trim(),
                 AssetClass.INVESTMENT_FUND, "BRL", null, null, "CVM", null,
-                null, null, FundType.OTHER);
+                null, FundType.OTHER);
         instrument.assignCvmCnpj(normalizedCnpj);
         instrument.assignCvmIdentity(fundId, classId, subclassId);
         InvestmentInstrument saved = repository.saveAndFlush(instrument);
