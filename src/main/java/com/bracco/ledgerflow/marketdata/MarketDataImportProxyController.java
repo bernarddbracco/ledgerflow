@@ -79,6 +79,7 @@ public class MarketDataImportProxyController {
             @RequestParam(required = false) MultipartFile file) {
         if (!configured) return notConfigured();
         if (file == null || file.isEmpty()) {
+            markCotahistFailed(runId, "O arquivo COTAHIST enviado está vazio ou ausente.");
             return ResponseEntity.badRequest().body(Map.of("message", "Select an authorized COTAHIST TXT or ZIP file."));
         }
         try {
@@ -93,6 +94,10 @@ public class MarketDataImportProxyController {
                     .body(Object.class);
             return ResponseEntity.ok(response);
         } catch (RestClientResponseException exception) {
+            String detail = exception.getResponseBodyAsString();
+            markCotahistFailed(runId, "O Market Data rejeitou o upload (HTTP "
+                    + exception.getStatusCode().value() + "): "
+                    + (detail == null || detail.isBlank() ? "sem detalhes adicionais" : detail));
             return upstreamError(exception);
         } catch (ResourceAccessException exception) {
             return unavailable();
@@ -139,6 +144,20 @@ public class MarketDataImportProxyController {
             return upstreamError(exception);
         } catch (ResourceAccessException exception) {
             return unavailable();
+        }
+    }
+
+    private void markCotahistFailed(java.util.UUID runId, String errorSummary) {
+        try {
+            restClient.post()
+                    .uri("/api/imports/b3-cotahist/{runId}/fail", runId)
+                    .header(TOKEN_HEADER, importToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("errorSummary", errorSummary))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RuntimeException ignored) {
+            // Preserve the original upload error; the import history will expose any failure to mark the run.
         }
     }
 
