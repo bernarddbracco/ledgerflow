@@ -75,11 +75,19 @@ public class MarketDataImportRun {
     }
 
     public void complete(long received, long inserted, long updated, long skipped, long failed) {
+        complete(received, inserted, updated, skipped, failed, null);
+    }
+
+    public void complete(long received, long inserted, long updated, long skipped, long failed,
+            String failureSummary) {
         this.recordsReceived = received;
         this.recordsInserted = inserted;
         this.recordsUpdated = updated;
         this.recordsSkipped = skipped;
         this.recordsFailed = failed;
+        if (failureSummary != null && !failureSummary.isBlank()) {
+            this.errorSummary = failureSummary.substring(0, Math.min(failureSummary.length(), 2000));
+        }
         this.finishedAt = Instant.now();
         this.status = failed > 0 ? (inserted + updated > 0 ? "PARTIAL" : "FAILED") : "SUCCEEDED";
     }
