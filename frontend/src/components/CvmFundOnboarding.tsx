@@ -115,7 +115,7 @@ export default function CvmFundOnboarding({
                   <td className="px-3 py-3">{record.status || '—'}</td>
                   <td className="px-3 py-3">
                     <button type="button" className={primaryButton}
-                      disabled={importing || !record.cnpj || !/^[0-9]{14}$/.test(record.cnpj) || record.status !== 'Em Funcionamento Normal'}
+                      disabled={importing || !record.cnpj || !/^[0-9]{14}$/.test(record.cnpj) || record.status?.toLocaleLowerCase() !== 'em funcionamento normal'}
                       onClick={() => { setSelected(record); void onboard(record) }}>
                       {importing && selected?.entityId === record.entityId ? t('Adding…') : t('Add to Core')}
                     </button>
