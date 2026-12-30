@@ -244,7 +244,9 @@ class MarketPriceProjectionIntegrationTest {
     }
 
     @Test
-    void ignoresB3PriceWhenTickerMatchesButIsinDoesNot() throws Exception {
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void quarantinesB3PriceWhenTickerMatchesButIsinDoesNot() throws Exception {
         User user = users.saveAndFlush(new User("B3 ISIN Validation", null));
         Portfolio portfolio = portfolios.saveAndFlush(
                 new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user));
@@ -283,8 +285,15 @@ class MarketPriceProjectionIntegrationTest {
                 }
                 """.formatted(eventId, marketDataInstrumentId, marketDataInstrumentId, marketDataInstrumentId));
 
-        projection.applyMarketPriceUpdated(event);
+        new DomainEventKafkaConsumer(json, processedEventService, positionProjection, projection,
+                indicatorProjection, unmatchedMarketPriceEventService).consume(event.toString());
 
+        assertThat(jdbc.queryForObject(
+                "select status from unmatched_market_price_events where event_id = ?",
+                String.class, eventId)).isEqualTo("NEEDS_REVIEW");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from processed_domain_events where id = ?",
+                Long.class, eventId)).isZero();
         assertThat(jdbc.queryForObject(
                 "select market_price from portfolio_positions where id = ?",
                 BigDecimal.class, position.getId())).isNull();
