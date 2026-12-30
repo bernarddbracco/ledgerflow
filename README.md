@@ -299,7 +299,7 @@ Before extracting additional services, the project must establish clear domain o
 
 ## Smart Import — Private Extraction Microservice
 
-The Python/FastAPI Smart Import extraction service is deployed as a **private Google Cloud Run service**. It is an initial document-extraction component, not yet an end-to-end portfolio import feature. Its Cloud Run URL is `https://ledgerflow-smart-import-881765401322.southamerica-east1.run.app`; unauthenticated/public access is disabled.
+The Python/FastAPI Smart Import extraction service is deployed as a **private Google Cloud Run service**. The Core-side authenticated extraction bridge and initial upload/preview UI are implemented on `feat/smart-import-core-ui`. The complete portfolio-import workflow is still in progress: extracted candidates are preview-only and are not persisted. Its Cloud Run URL is `https://ledgerflow-smart-import-881765401322.southamerica-east1.run.app`; unauthenticated/public access remains disabled.
 
 ### Implemented and deployed
 
@@ -350,14 +350,15 @@ Set `GEMINI_API_KEY` as an environment variable or secret-manager value. Never c
 
 ### Not yet implemented
 
-- The authenticated Java Core HTTP client, including Google Cloud ID-token acquisition and the shared service token. The dedicated Core invoker identity and service-level IAM permission exist, but the Core runtime has not yet been integrated with the private endpoint.
+- Configure Render managed OIDC for Google Cloud on the Core service, using the project Workload Identity Pool provider that trusts the Render workspace. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT_EMAIL=ledgerflow-core-invoker@ledgerflow-platform.iam.gserviceaccount.com`; grant the Render federated principal `roles/iam.workloadIdentityUser` on that service account and grant the service account `roles/iam.serviceAccountOpenIdTokenCreator` on itself. The Core service also needs `SMART_IMPORT_BASE_URL`, `SMART_IMPORT_INVOKER_SERVICE_ACCOUNT`, and `SMART_IMPORT_SERVICE_TOKEN` in its server-side environment. Render managed OIDC requires a Pro workspace or higher; see https://render.com/docs/oidc.
+- The Core endpoint currently returns a preview-only extraction result. No financial record is persisted until the deterministic normalization, reconciliation, review/confirmation, and transactional persistence stages are completed.
 - Durable file provenance/audit storage, malware scanning, encrypted temporary storage, retention/deletion controls, secret rotation, and production observability.
 - Deterministic Java normalization and validation.
 - Portfolio-scoped reconciliation and duplicate detection.
 - User review/confirmation UI and transactional persistence.
 - Usage metering, subscription/credit enforcement, and automated tests with representative fixtures.
 
-Keep Smart Import private. The extraction service is deployed, but do not describe the end-to-end portfolio-import feature as production-ready until Core authentication, validation, reconciliation, review, persistence, usage metering, and operational controls are implemented and verified.
+Keep Smart Import private. The Core bridge and extraction preview are the first integration slice, not a production-ready portfolio-import workflow. Do not persist any candidate before deterministic validation, reconciliation, explicit user confirmation, transactional/idempotent writes, usage metering, and operational controls are implemented and verified.
 
 ## Technology Stack
 
@@ -758,7 +759,9 @@ B3 COTAHIST ingestion is based on files obtained through authorized means. Autom
 - [x] Add initial API tests, Dockerfile, dedicated CI workflow, and service documentation.
 - [x] Deploy the extraction service privately to Cloud Run with IAM authentication and Secret Manager integration.
 - [x] Create a dedicated Core invoker identity and grant service-level `roles/run.invoker`.
-- [ ] Implement the authenticated Java Core client, Google ID-token acquisition, and secret rotation.
+- [x] Implement the authenticated Java Core client, Google ID-token acquisition through Render OIDC / Google Workload Identity Federation, and server-side shared-token forwarding.
+- [x] Add an authenticated, portfolio-owner-scoped Core endpoint for document analysis.
+- [x] Add the initial Smart Import upload and extraction-preview UI under the Intelligence navigation group; extraction results are not persisted.
 - [ ] Add representative synthetic document fixtures and extraction-quality/contract tests.
 - [ ] Add malware scanning and secure file-retention/deletion policies.
 - [ ] Persist import jobs, document provenance, and audit events in Core.
@@ -847,7 +850,7 @@ Docker must be available for Testcontainers integration tests. Market Data live 
 
 ## Deployment
 
-The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and Market Data is deployed on Google Cloud Run with its Neon database and Kafka-to-Core event flow verified. Smart Import is also deployed privately on Google Cloud Run; the Core invoker identity and service-level IAM permission are configured, but the Java Core client and end-to-end import workflow are still pending.
+The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render, and Market Data is deployed on Google Cloud Run with its Neon database and Kafka-to-Core event flow verified. Smart Import is deployed privately on Google Cloud Run. The Core bridge and initial upload/preview UI are implemented on the feature branch; deployment configuration and the remaining normalization, reconciliation, confirmation, persistence, and metering workflow still need completion.
 
 | Component | Platform | Status |
 |---|---|---|
@@ -855,7 +858,7 @@ The frontend is deployed to Cloudflare Workers, the Core API is hosted on Render
 | LedgerFlow Core | Render | Deployed |
 | Market Data microservice | Google Cloud Run | Deployed; Neon/Liquibase, provider import, and Kafka-to-Core flow verified |
 | Market Data Import Center UI | Cloudflare Workers | Deployed; manual Tesouro Direto import verified |
-| Smart Import extraction service | Google Cloud Run | Deployed privately; IAM and shared-token authentication configured; Core integration pending |
+| Smart Import extraction service | Google Cloud Run | Deployed privately; IAM and shared-token authentication configured |
 | Market Data fallback | Render | Temporary staging service suspended; retained as fallback |
 | PostgreSQL | Neon | Separate data ownership for Core and Market Data |
 | Messaging | Shared Kafka cluster | Configured through service environment |
@@ -899,7 +902,7 @@ All workflows are defined in `.github/workflows/`. The pipelines separate Core/f
 ### Smart Import — `smart-import-ci.yml` and `smart-import-cloud-run.yml`
 1. **Smart Import CI:** Python 3.12 compilation and API tests, plus Docker image build, run for relevant pull requests and pushes to `main`.
 2. **Smart Import CD:** manually triggered with `workflow_dispatch`; GitHub Actions authenticates to GCP using GitHub OIDC / Workload Identity Federation, builds and pushes the image to Artifact Registry, and deploys `ledgerflow-smart-import` to Cloud Run with unauthenticated access disabled. Runtime secrets are read from Secret Manager.
-3. **Invocation security:** Cloud Run IAM grants `roles/run.invoker` to the dedicated `ledgerflow-core-invoker` service account on this service only. The Python endpoint additionally validates `X-Smart-Import-Token`. The Core-side client and ID-token acquisition remain to be implemented.
+3. **Invocation security:** Cloud Run IAM grants `roles/run.invoker` to the dedicated `ledgerflow-core-invoker` service account on this service only. The Python endpoint additionally validates `X-Smart-Import-Token`. Core obtains short-lived Google ID tokens through Render managed OIDC / Workload Identity Federation and forwards the shared token server-side. No service-account key or browser-visible secret is required.
 
 ### Scheduled provider imports — `market-data-imports.yml`
 - GitHub Actions runs the scheduled/manual import workflow using the configured `MARKET_DATA_BASE_URL` and `MARKET_DATA_IMPORT_TOKEN` secrets.
