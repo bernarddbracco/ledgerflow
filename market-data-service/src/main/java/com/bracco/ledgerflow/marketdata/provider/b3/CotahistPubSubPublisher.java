@@ -26,7 +26,6 @@ public class CotahistPubSubPublisher {
             String payload = objectMapper.writeValueAsString(event);
             PubsubMessage message = PubsubMessage.newBuilder()
                     .setData(ByteString.copyFromUtf8(payload))
-                    .setOrderingKey(event.importRunId())
                     .build();
             publisher.publish(message).get(30, TimeUnit.SECONDS);
         } catch (Exception exception) {
