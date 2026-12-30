@@ -539,6 +539,17 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: 20261230-001-active-investment-lot-transaction-uniqueness
+      author: ledgerflow
+      comment: Allow reprocessing to replace superseded lots while preserving uniqueness for active lots.
+      changes:
+        - sqlFile:
+            path: sql/20261230-001-active-investment-lot-transaction-uniqueness.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+
+  - changeSet:
       id: 20261229-047-instrument-identifier-kinds
       author: ledgerflow
       comment: Extend instrument identifiers to support official SELIC codes and stable market-data provider identities.
