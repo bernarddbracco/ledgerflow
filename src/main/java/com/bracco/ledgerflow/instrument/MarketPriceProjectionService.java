@@ -79,6 +79,26 @@ public class MarketPriceProjectionService {
             default -> requiredText(data, "canonicalKey").replace(':', '-').toLowerCase(Locale.ROOT);
         };
         Optional<InvestmentInstrument> mapped = instrumentRepository.findByNormalizedCode(normalizedCode);
+        if (mapped.isEmpty() && "TESOURO_DIRETO".equals(providerCode)) {
+            // User-facing bond codes are intuitive family + maturity identifiers.
+            // Keep the provider's technical identifier internal to this projection.
+            String[] parts = providerIdentifier.split(":", 2);
+            if (parts.length == 2 && parts[1].matches("\\d{8}")) {
+                String familyCode = switch (parts[0]) {
+                    case "SELIC" -> "LFT";
+                    case "IPCA" -> "NTNB";
+                    case "IPCA-JS" -> "NTNB-JS";
+                    case "PREFIXADO" -> "LTN";
+                    case "PREFIXADO-JS" -> "NTNF";
+                    default -> null;
+                };
+                if (familyCode != null) {
+                    mapped = instrumentRepository.findByNormalizedCodeAndMaturityDate(
+                            (familyCode + "-" + parts[1]).toLowerCase(Locale.ROOT),
+                            java.time.LocalDate.parse(parts[1], java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+                }
+            }
+        }
         if (mapped.isEmpty() && "B3_COTAHIST".equals(providerCode)) {
             mapped = instrumentRepository.findByNormalizedCode("b3-" + normalizedCode);
         }
