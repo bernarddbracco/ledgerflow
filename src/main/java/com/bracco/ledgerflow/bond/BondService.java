@@ -115,9 +115,8 @@ public class BondService {
     public BondResponse update(String code, LocalDate maturityDate, CreateBondRequest request, User actor) {
         requireActor(actor);
         BondResponse current = get(code, maturityDate);
-        if (!current.instrument().code().equalsIgnoreCase(request.code())
-                || !maturityDate.equals(request.maturityDate())) {
-            throw new IllegalArgumentException("Bond code and maturity date identify the bond and cannot be changed");
+        if (!maturityDate.equals(request.maturityDate())) {
+            throw new IllegalArgumentException("Bond maturity date identifies the bond and cannot be changed");
         }
         boolean scheduleConfigurationChanged =
                 !java.util.Objects.equals(current.issueDate(), request.issueDate())
@@ -142,6 +141,11 @@ public class BondService {
         instrumentService.updateForUser(current.instrument().id(), request.code(), request.name(), AssetClass.FIXED_INCOME,
                 request.currency(), request.isin(), request.issuer(), request.exchange(), maturityDate, null, null, actor.getId());
         applyIssuer(request.issuerId(), current.instrument().id());
+        if (!current.instrument().code().equalsIgnoreCase(request.code())) {
+            jdbc.update("UPDATE public.bonds SET code = ? WHERE code = ? AND maturity_date = ?",
+                    request.code().trim().toUpperCase(), code, maturityDate);
+        }
+        String updatedCode = request.code().trim().toUpperCase();
         jdbc.update("""
                 UPDATE public.bonds
                 SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
@@ -156,7 +160,7 @@ public class BondService {
                 request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
                 terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(),
                 BondPaymentScheduleGenerator.normalizeBasis(request.amortizationBasis()),
-                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), code, maturityDate);
+                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), updatedCode, maturityDate);
         if (current.coupons().isEmpty()) {
             List<BondCouponInput> coupons = request.coupons();
             if (coupons == null || coupons.isEmpty()) coupons = generateDefaultSchedule(request);
