@@ -15,7 +15,7 @@ The Pub/Sub message contains only the run ID and Cloud Storage object metadata. 
 
 ## Reliability behavior
 
-- Every run has a unique object path under `cotahist/{runId}/`. The V4 signed PUT URL includes `ifGenerationMatch=0`, so it can create the object only once and cannot overwrite the generation later referenced by the worker.
+- Every run has a unique object path under `cotahist/{runId}/`. The V4 signed PUT URL includes `ifGenerationMatch=0`, so it can create the object only once and cannot overwrite the generation later referenced by the worker. It also signs the `x-goog-content-length-range` header, enforcing the configured 200 MiB maximum at Cloud Storage rather than only checking after upload.
 - The event includes a schema version, object generation and CRC32C. The worker compares these values with the durable import-run row before reading the file.
 - Pub/Sub delivery is at-least-once. The worker uses an atomic database claim and a 20-minute processing lease. Progress updates renew the lease.
 - A duplicate delivery for a terminal run is acknowledged. A delivery that finds a valid active lease receives HTTP 503 so Pub/Sub retries it later rather than acknowledging work that may still fail.
@@ -87,7 +87,7 @@ Example Cloud Storage CORS policy (replace/add only approved origins):
       "http://localhost:5173"
     ],
     "method": ["PUT", "HEAD"],
-    "responseHeader": ["Content-Type", "x-goog-generation", "x-goog-hash"],
+    "responseHeader": ["Content-Type", "x-goog-generation", "x-goog-hash", "x-goog-content-length-range"],
     "maxAgeSeconds": 3600
   }
 ]
