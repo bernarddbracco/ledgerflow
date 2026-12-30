@@ -47,6 +47,19 @@ public class MarketDataImportRunService {
     }
 
     @Transactional
+    public void expireStaleUploads(Duration maxAge) {
+        Instant cutoff = Instant.now().minus(maxAge);
+        for (MarketDataImportRun run : runs.findAllByStatusAndStartedAtBefore("UPLOADING", cutoff)) {
+            run.fail("COTAHIST upload session expired before the file upload completed");
+            outbox.record("market.data.import.failed", "MarketDataImportRun", run.getId().toString(), Map.of(
+                    "providerCode", run.getProviderCode(),
+                    "importType", run.getImportType(),
+                    "status", run.getStatus(),
+                    "errorSummary", run.getErrorSummary()));
+        }
+    }
+
+    @Transactional
     public void queueUploaded(UUID runId, long generation, String crc32c, long actualSize, String actualContentType) {
         MarketDataImportRun run = requireRun(runId);
         run.markQueued(generation, crc32c, actualSize, actualContentType);
