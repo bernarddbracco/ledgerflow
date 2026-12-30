@@ -87,7 +87,7 @@ public class MarketPriceProjectionService {
                 String familyCode = switch (parts[0]) {
                     case "SELIC" -> "LFT";
                     case "IPCA" -> "NTN-B";
-                    case "IPCA-JS" -> "NTN-B-JS";
+                    case "IPCA-JS" -> "NTN-B";
                     case "PREFIXADO" -> "LTN";
                     case "PREFIXADO-JS" -> "NTN-F";
                     default -> null;
