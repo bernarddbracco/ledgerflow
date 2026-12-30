@@ -1,7 +1,6 @@
 package com.bracco.ledgerflow.outbox;
 
 import com.bracco.ledgerflow.instrument.MarketPriceProjectionService;
-import com.bracco.ledgerflow.instrument.UnmappedMarketDataInstrumentException;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -92,16 +91,10 @@ public class UnmatchedMarketPriceEventService {
         }
         ReplayRow row = rows.getFirst();
         if ("REPLAYED".equals(row.status())) return;
-        try {
-            JsonNode event = jsonMapper.readTree(row.payload());
-            processedEventService.processIfNew(
-                    eventId, row.eventType(), row.aggregateId(), row.payload(),
-                    () -> marketPriceProjectionService.applyMarketPriceUpdated(event));
-        } catch (UnmappedMarketDataInstrumentException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw exception;
-        }
+        JsonNode event = jsonMapper.readTree(row.payload());
+        processedEventService.processIfNew(
+                eventId, row.eventType(), row.aggregateId(), row.payload(),
+                () -> marketPriceProjectionService.applyMarketPriceUpdated(event));
         jdbc.update("""
                 UPDATE public.unmatched_market_price_events
                 SET status = 'REPLAYED', replayed_at = CURRENT_TIMESTAMP, last_seen_at = CURRENT_TIMESTAMP
