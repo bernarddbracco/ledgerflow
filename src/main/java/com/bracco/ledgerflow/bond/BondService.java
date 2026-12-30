@@ -347,7 +347,10 @@ public class BondService {
     }
 
     private void applyIssuer(UUID issuerId, UUID instrumentId) {
-        if (issuerId == null) return;
+        if (issuerId == null) {
+            jdbc.update("UPDATE public.investment_instruments SET issuer_id = NULL WHERE id = ?", instrumentId);
+            return;
+        }
         String issuerName = jdbc.queryForObject(
                 "SELECT name FROM public.issuers WHERE id = ?", String.class, issuerId);
         jdbc.update("UPDATE public.investment_instruments SET issuer_id = ?, issuer = ? WHERE id = ?",
