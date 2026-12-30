@@ -15,9 +15,9 @@ public class MarketDataOutboxTransactionService {
 
     public MarketDataOutboxTransactionService(
             MarketDataOutboxEventRepository repository,
-            @Value("${app.outbox.publisher.claim-lease-seconds:60}") long claimLeaseSeconds) {
+            @Value("${app.outbox.publisher.claim-lease-seconds:600}") long claimLeaseSeconds) {
         this.repository = repository;
-        this.claimLeaseSeconds = Math.max(30, claimLeaseSeconds);
+        this.claimLeaseSeconds = Math.max(60, claimLeaseSeconds);
     }
 
     @Transactional
