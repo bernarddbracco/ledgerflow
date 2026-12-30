@@ -77,6 +77,7 @@ type Instrument = {
   assetClass: AssetClass
   currency: string
   isin: string | null
+  cvmCnpj?: string | null
   issuer: string | null
   exchange: string | null
   maturityDate: string | null
