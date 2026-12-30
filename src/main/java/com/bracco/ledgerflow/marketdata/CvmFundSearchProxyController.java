@@ -4,6 +4,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import com.bracco.ledgerflow.instrument.InstrumentService;
 import com.bracco.ledgerflow.instrument.dto.InstrumentResponse;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -29,11 +33,12 @@ public class CvmFundSearchProxyController {
     private final String importToken;
     private final boolean configured;
     private final InstrumentService instruments;
+    private final JdbcTemplate jdbc;
 
     public CvmFundSearchProxyController(
             @Value("${app.market-data.base-url:}") String baseUrl,
             @Value("${app.market-data.import-token:}") String importToken,
-            InstrumentService instruments) {
+            InstrumentService instruments, JdbcTemplate jdbc) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(30));
@@ -42,6 +47,7 @@ public class CvmFundSearchProxyController {
         this.importToken = importToken == null ? "" : importToken.trim();
         this.configured = client != null && !this.importToken.isBlank();
         this.instruments = instruments;
+        this.jdbc = jdbc;
     }
 
     @GetMapping
@@ -104,6 +110,86 @@ public class CvmFundSearchProxyController {
             String name = Objects.toString(selected.get("name"), "");
             var instrument = instruments.registerCvmFund(cnpj, name);
             return InstrumentResponse.from(instrument);
+        } catch (RestClientResponseException exception) {
+            throw new ResponseStatusException(exception.getStatusCode(),
+                    exception.getResponseBodyAsString(), exception);
+        } catch (ResourceAccessException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Market Data service is temporarily unreachable.", exception);
+        }
+    }
+
+
+    @PostMapping("/{instrumentId}/import-rules")
+    public Map<String, Object> importFundRules(@org.springframework.web.bind.annotation.PathVariable UUID instrumentId) {
+        if (!configured) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Market Data CVM rules import is not configured on the Core API.");
+        }
+        Map<String, Object> instrument = jdbc.queryForMap(
+                "SELECT cvm_cnpj FROM investment_instruments WHERE id = ? "
+                        + "AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND')", instrumentId);
+        String cnpj = Objects.toString(instrument.get("cvm_cnpj"), "").replaceAll("\\D", "");
+        if (!cnpj.matches("[0-9]{14}")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This fund has no official CVM CNPJ. Search the CVM catalogue by name and add the matching record first.");
+        }
+        try {
+            List<?> response = client.get()
+                    .uri(uriBuilder -> uriBuilder.path("/api/catalog/cvm/funds/rules")
+                            .queryParam("cnpj", cnpj).build())
+                    .header("X-Market-Data-Import-Token", importToken)
+                    .retrieve().body(List.class);
+            int imported = 0;
+            int alreadyPresent = 0;
+            if (response != null) {
+                for (Object item : response) {
+                    if (!(item instanceof Map<?, ?> rule)) continue;
+                    String ruleCode = Objects.toString(rule.get("ruleCode"), "");
+                    String sourceUrl = Objects.toString(rule.get("sourceDocumentUrl"), "");
+                    String sourceHash = Objects.toString(rule.get("sourceDocumentSha256"), "");
+                    if (ruleCode.isBlank() || sourceUrl.isBlank() || sourceHash.isBlank()) continue;
+                    Boolean exists = jdbc.queryForObject("""
+                            SELECT EXISTS (
+                                SELECT 1 FROM fund_rules
+                                 WHERE instrument_id = ? AND rule_code = ?
+                                   AND source_document_url = ? AND source_document_sha256 = ?
+                            )
+                            """, Boolean.class, instrumentId, ruleCode, sourceUrl, sourceHash);
+                    if (Boolean.TRUE.equals(exists)) {
+                        alreadyPresent++;
+                        continue;
+                    }
+                    Object rawNumeric = rule.get("valueNumeric");
+                    BigDecimal numeric = rawNumeric instanceof Number number
+                            ? new BigDecimal(number.toString()) : null;
+                    String valueText = rule.get("valueText") == null
+                            ? null : Objects.toString(rule.get("valueText"), null);
+                    Object rawPage = rule.get("sourcePage");
+                    Integer page = rawPage instanceof Number number ? number.intValue() : null;
+                    Object rawConfidence = rule.get("confidence");
+                    BigDecimal confidence = rawConfidence instanceof Number number
+                            ? new BigDecimal(number.toString()) : null;
+                    jdbc.update("""
+                            INSERT INTO fund_rules
+                            (id, instrument_id, rule_code, value_numeric, value_text, unit,
+                             effective_from, effective_to, is_essential, source_type,
+                             source_document_url, source_document_sha256, source_page,
+                             evidence_text, extraction_method, confidence, review_status)
+                            VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, 'CVM_LAMINA',
+                                    ?, ?, ?, ?, 'PDF_TEXT', ?, 'PENDING_REVIEW')
+                            """, UUID.randomUUID(), instrumentId, ruleCode, numeric, valueText,
+                            Objects.toString(rule.get("unit"), "TEXT"),
+                            List.of("applicationSettlement", "redemptionQuotation", "redemptionSettlement").contains(ruleCode),
+                            sourceUrl, sourceHash, page,
+                            Objects.toString(rule.get("evidenceText"), ""),
+                            confidence);
+                    imported++;
+                }
+            }
+            return Map.of("instrumentId", instrumentId, "cnpj", cnpj,
+                    "imported", imported, "alreadyPresent", alreadyPresent,
+                    "totalAvailable", response == null ? 0 : response.size());
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(exception.getStatusCode(),
                     exception.getResponseBodyAsString(), exception);
