@@ -78,14 +78,6 @@ public class CvmInstrumentIdentityService {
         instrument.assignCvmIdentity(fundId, classId, subclassId);
         InvestmentInstrument saved = repository.saveAndFlush(instrument);
         instruments.registerOfficialIdentifier(saved.getId(), kind, id);
-        if (fundId != null && !"FUND".equals(type)) {
-            instruments.registerOfficialIdentifier(saved.getId(),
-                    InstrumentIdentifier.Kind.CVM_FUND_REGISTRATION, fundId);
-        }
-        if (classId != null && "SUBCLASS".equals(type)) {
-            instruments.registerOfficialIdentifier(saved.getId(),
-                    InstrumentIdentifier.Kind.CVM_CLASS_REGISTRATION, classId);
-        }
         return saved;
     }
 
