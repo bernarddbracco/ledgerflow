@@ -81,6 +81,8 @@ function statusLabel(status: string, t: (value: string) => string) {
     case 'PARTIAL': return t('Partial')
     case 'FAILED': return t('Failed')
     case 'RUNNING': return t('Running')
+    case 'UPLOADING': return t('Uploading')
+    case 'QUEUED': return t('Queued')
     default: return status
   }
 }
@@ -118,7 +120,7 @@ export default function MarketDataImportCenter() {
     void loadRuns()
   }, [loadRuns])
 
-  const hasRunningRuns = runs.some(run => run.status === 'RUNNING')
+  const hasRunningRuns = runs.some(run => run.status === 'RUNNING' || run.status === 'QUEUED')
 
   useEffect(() => {
     if (!hasRunningRuns) return
@@ -140,30 +142,51 @@ export default function MarketDataImportCenter() {
     setError(null)
     setNotice(null)
     try {
-      const form = new FormData()
-      if (provider === 'b3-cotahist' && selectedFile) form.append('file', selectedFile)
-      let importUrl = `/api/market-data/imports/${provider}`
       if (provider === 'b3-cotahist' && selectedFile) {
-        const startResponse = await apiFetch(
-          `/api/market-data/imports/b3-cotahist/start?fileName=${encodeURIComponent(selectedFile.name)}`,
+        const sessionResponse = await apiFetch(
+          `/api/market-data/imports/b3-cotahist/upload-session?fileName=${encodeURIComponent(selectedFile.name)}&sizeBytes=${selectedFile.size}`,
           { method: 'POST' },
         )
-        const startBody = await startResponse.json().catch(() => ({})) as { message?: string; runId?: string }
-        if (!startResponse.ok || !startBody.runId) {
-          throw new Error(startBody.message || t('The Market Data import failed.'))
+        const session = await sessionResponse.json().catch(() => ({})) as {
+          message?: string
+          runId?: string
+          uploadUrl?: string
+          uploadHeaders?: Record<string, string>
         }
-        importUrl = `/api/market-data/imports/b3-cotahist/${startBody.runId}`
+        if (!sessionResponse.ok || !session.runId || !session.uploadUrl) {
+          throw new Error(session.message || t('The Market Data import failed.'))
+        }
+        await loadRuns(true)
+
+        const uploadResponse = await fetch(session.uploadUrl, {
+          method: 'PUT',
+          headers: session.uploadHeaders ?? {},
+          body: selectedFile,
+        })
+        if (!uploadResponse.ok) {
+          throw new Error(`Cloud Storage upload failed (HTTP ${uploadResponse.status}).`)
+        }
+
+        const completeResponse = await apiFetch(
+          `/api/market-data/imports/b3-cotahist/${session.runId}/complete`,
+          { method: 'POST' },
+        )
+        const completion = await completeResponse.json().catch(() => ({})) as { message?: string }
+        if (!completeResponse.ok) {
+          throw new Error(completion.message || t('The Market Data import failed.'))
+        }
+        setNotice(t('COTAHIST upload completed and processing was queued. Track progress in execution history.'))
+        setSelectedFile(null)
+        await loadRuns(true)
+      } else {
+        const response = await apiFetch(`/api/market-data/imports/${provider}`, {
+          method: 'POST',
+        })
+        const body = await response.json().catch(() => ({})) as { message?: string }
+        if (!response.ok) throw new Error(body.message || t('The Market Data import failed.'))
+        setNotice(t('Import request completed. The execution history has been refreshed.'))
         await loadRuns(true)
       }
-      const response = await apiFetch(importUrl, {
-        method: 'POST',
-        body: form,
-      })
-      const body = await response.json().catch(() => ({})) as { message?: string }
-      if (!response.ok) throw new Error(body.message || t('The Market Data import failed.'))
-      setNotice(t('Import request completed. The execution history has been refreshed.'))
-      if (provider === 'b3-cotahist') setSelectedFile(null)
-      await loadRuns(true)
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : t('The Market Data import failed.'))
       await loadRuns(true)
@@ -338,7 +361,8 @@ export default function MarketDataImportCenter() {
                     <td className="px-5 py-4">
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                         run.status === 'SUCCEEDED' ? 'bg-emerald-50 text-emerald-700'
-                          : run.status === 'RUNNING' ? 'bg-amber-50 text-amber-700'
+                          : run.status === 'RUNNING' || run.status === 'QUEUED' || run.status === 'UPLOADING'
+                            ? 'bg-amber-50 text-amber-700'
                             : 'bg-red-50 text-red-700'
                       }`}>{statusLabel(run.status, t)}</span>
                     </td>
