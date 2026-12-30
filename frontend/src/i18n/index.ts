@@ -1020,7 +1020,17 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Fund added to the LedgerFlow catalogue: {{name}}": "Fundo adicionado ao catálogo do LedgerFlow: {{name}}",
     "Unable to import the selected CVM fund.": "Não foi possível importar o fundo selecionado da CVM.",
     "Select a CVM fund, class or subclass with a valid CNPJ.": "Selecione um fundo, classe ou subclasse da CVM com CNPJ válido.",
-    "Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
+        "CVM import completed": "Importação da CVM concluída",
+    "new rules": "novas regras",
+    "already imported": "já importadas",
+    "Importing CVM rules...": "Importando regras da CVM...",
+    "Import rules from Market Data": "Importar regras do Market Data",
+    "Find a fund by CNPJ or name in the CVM catalogue above, add it to Core, then import its extracted rules here.": "Localize o fundo por CNPJ ou nome no catálogo da CVM acima, adicione-o ao Core e importe aqui as regras extraídas.",
+    "Source / evidence": "Fonte / evidência",
+    "Source document": "Documento de origem",
+    "Extraction confidence": "Confiança da extração",
+    "Review / edit": "Revisar / editar",
+"Only active CVM records can be added to the Core catalogue.": "Somente registros ativos da CVM podem ser adicionados ao catálogo do Core."
   },
   "fr-FR": {
     "If a verified account exists, a reset link has been sent.": "Si un compte vérifié existe, un lien de réinitialisation a été envoyé.",
@@ -2037,7 +2047,17 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Fund added to the LedgerFlow catalogue: {{name}}": "Fonds ajouté au catalogue LedgerFlow : {{name}}",
     "Unable to import the selected CVM fund.": "Impossible d’importer le fonds CVM sélectionné.",
     "Select a CVM fund, class or subclass with a valid CNPJ.": "Sélectionnez un fonds, une classe ou une sous-classe CVM avec un CNPJ valide.",
-    "Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
+        "CVM import completed": "Import CVM terminé",
+    "new rules": "nouvelles règles",
+    "already imported": "déjà importées",
+    "Importing CVM rules...": "Importation des règles CVM...",
+    "Import rules from Market Data": "Importer les règles depuis Market Data",
+    "Find a fund by CNPJ or name in the CVM catalogue above, add it to Core, then import its extracted rules here.": "Recherchez le fonds par CNPJ ou nom dans le catalogue CVM ci-dessus, ajoutez-le au Core, puis importez ici les règles extraites.",
+    "Source / evidence": "Source / preuve",
+    "Source document": "Document source",
+    "Extraction confidence": "Fiabilité de l’extraction",
+    "Review / edit": "Vérifier / modifier",
+"Only active CVM records can be added to the Core catalogue.": "Seuls les enregistrements CVM actifs peuvent être ajoutés au catalogue Core."
   }
 }
 
