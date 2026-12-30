@@ -526,3 +526,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261229-046-ntnb-principal-code-normalization
+      author: ledgerflow
+      comment: Normalize existing principal-only NTN-B records to a distinct intuitive code without changing instrument identity.
+      changes:
+        - sqlFile:
+            path: sql/20261229-046-ntnb-principal-code-normalization.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
