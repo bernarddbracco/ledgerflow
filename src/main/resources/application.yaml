@@ -128,6 +128,11 @@ app:
       enabled: ${MARKET_DATA_TREASURY_DIRECT_ENABLED:false}
       metadata-url: ${TREASURY_DIRECT_METADATA_URL:https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto}
       cron: ${TREASURY_DIRECT_SYNC_CRON:0 0 9 * * MON-FRI}
+  smart-import:
+    # Private Cloud Run extraction service; invoked only by Core using WIF and a short-lived ID token.
+    base-url: ${SMART_IMPORT_BASE_URL:}
+    invoker-service-account: ${SMART_IMPORT_INVOKER_SERVICE_ACCOUNT:}
+    service-token: ${SMART_IMPORT_SERVICE_TOKEN:}
   kafka:
     enabled: ${KAFKA_ENABLED:false}
     consumer:
