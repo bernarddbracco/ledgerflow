@@ -24,7 +24,7 @@ public class CvmInstrumentIdentityService {
 
     @Transactional
     public InvestmentInstrument onboard(String entityType, String entityId, String parentId,
-            String cnpj, String name) {
+            String parentFundId, String cnpj, String name) {
         String type = required(entityType, "CVM entity type").toUpperCase(Locale.ROOT);
         String id = required(entityId, "CVM registration ID");
         String normalizedCnpj = cnpj == null ? "" : cnpj.replaceAll("\\D", "");
@@ -57,6 +57,7 @@ public class CvmInstrumentIdentityService {
                 codePrefix = "CVM-S-";
                 subclassId = id;
                 classId = parentId;
+                fundId = parentFundId;
             }
             default -> throw new IllegalArgumentException("Unsupported CVM entity type: " + type);
         }
