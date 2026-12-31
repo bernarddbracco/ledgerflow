@@ -1480,7 +1480,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Log out": "Se déconnecter",
     "Search...": "Rechercher...",
     "Search sections": "Rechercher des sections",
-    "No sections found.": "Aucune section trouvée.
+    "No sections found.": "Aucune section trouvée.",
     "Dashboard": "Tableau de bord",
     "Accounts": "Comptes",
     "Transfers": "Virements",
