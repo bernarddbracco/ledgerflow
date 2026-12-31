@@ -116,6 +116,7 @@ public class InvestmentTransactionController {
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/{id}/corrections")
+    @Transactional
     public CorrectInvestmentTransactionResponse correct(
             @PathVariable UUID id,
             @Valid @RequestBody CorrectInvestmentTransactionRequest request,
@@ -123,8 +124,38 @@ public class InvestmentTransactionController {
             @RequestParam(required = false) String cascadeCancellationReason,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return correctionService.correct(id, owner.getId(), request,
+        if ((request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)
+                && request.reason().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A reason is required when manually correcting tax amounts");
+        }
+        java.util.List<java.util.Map<String, Object>> previousAssessments = jdbc.queryForList("""
+                SELECT calculated_income_tax_amount, calculated_iof_amount, calculation_details, income_tax_regime
+                  FROM investment_transaction_tax_entries
+                 WHERE investment_transaction_id = ? AND owner_id = ?
+                 ORDER BY version_number DESC LIMIT 1
+                """, id, owner.getId());
+        CorrectInvestmentTransactionResponse response = correctionService.correct(id, owner.getId(), request,
                 cancelLaterTransactions, cascadeCancellationReason);
+        if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null) {
+            java.util.Map<String, Object> previous = previousAssessments.isEmpty()
+                    ? java.util.Map.of() : previousAssessments.getFirst();
+            Integer version = jdbc.queryForObject(
+                    "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
+                    Integer.class, id);
+            jdbc.update("""
+                    INSERT INTO investment_transaction_tax_entries
+                    (id, investment_transaction_id, owner_id, version_number,
+                     calculated_income_tax_amount, calculated_iof_amount, calculation_details, income_tax_regime,
+                     manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
+                    VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
+                    """, UUID.randomUUID(), id, owner.getId(), version,
+                    previous.get("calculated_income_tax_amount"), previous.get("calculated_iof_amount"),
+                    previous.get("calculation_details"), previous.get("income_tax_regime"),
+                    request.manualIncomeTaxAmount(), request.manualIofAmount(),
+                    request.reason(), request.taxEvidenceReference());
+        }
+        return response;
     }
 
     @PostMapping("/{id}/cancellations")
