@@ -110,7 +110,7 @@ public class HistoricalPositionEngine {
                 HistoricalPriceObservation price = resolvePrice(
                         pricesByInstrument.get(instrumentId), date, state.currency);
                 snapshotConsumer.accept(toSnapshot(instrumentId, date, state,
-                        dailyFlows.getOrDefault(instrumentId, DailyFlows.ZERO), price));
+                        dailyFlows.getOrDefault(instrumentId, new DailyFlows()), price));
             }
             date = date.plusDays(1);
         }
@@ -198,7 +198,6 @@ public class HistoricalPositionEngine {
     }
 
     private static final class DailyFlows {
-        private static final DailyFlows ZERO = new DailyFlows();
         private BigDecimal purchaseAmount = ZERO;
         private BigDecimal saleAmount = ZERO;
         private BigDecimal interestIncome = ZERO;
