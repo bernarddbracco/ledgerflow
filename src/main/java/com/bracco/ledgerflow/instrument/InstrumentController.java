@@ -115,7 +115,7 @@ public class InstrumentController {
                 && assetClass != AssetClass.REAL_ESTATE_FUND) {
             throw new IllegalArgumentException("CNPJ can only be assigned to fund instruments");
         }
-        String normalized = cnpj.replaceAll("\\\\D", "");
+        String normalized = cnpj.replaceAll("\\D", "");
         if (!normalized.matches("[0-9]{14}")) {
             throw new IllegalArgumentException("CNPJ must contain 14 digits");
         }
