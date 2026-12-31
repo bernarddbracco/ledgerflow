@@ -1036,3 +1036,14 @@ O primeiro adaptador de origem foi implementado em `HistoricalPositionSourceRepo
 
 Foi adicionado teste de integração PostgreSQL para validar a consulta, incluindo revisão de alocação, lote short supersedido, transação cancelada e isolamento de carteira. A integração ainda precisa passar no CI antes de ser considerada validada.
 
+# 19. Adaptadores históricos de eventos financeiros
+
+Os adaptadores de eventos convertem fatos persistidos em movimentos normalizados; não recalculam PU, imposto ou elegibilidade já registrados:
+
+- **Fundos:** a elegibilidade vem da alocação por carteira/lote calculada na data de registro. O efeito de amortização no custo e o recebimento de juros/principal são reconhecidos na data de pagamento. Juros, principal amortizado e custo reduzido permanecem componentes distintos. Crédito de come-cotas não é tratado como distribuição externa de caixa.
+- **Títulos de renda fixa:** o evento é reconhecido na data de pagamento. A variação de quantidade e custo vem dos valores antes/depois persistidos por carteira. Cupom reinvestido aumenta o custo e não é classificado como caixa recebido; cupom pago é renda; amortização/vencimento devolve principal; perda realizada permanece separada. PU de cupom nunca é preço de mercado.
+- **Ações listadas:** efeitos sobre quantidade/custo são reconhecidos na data ex. Dividendos, JCP, bônus em dinheiro e redução de capital geram movimentos de caixa na data de pagamento. Ações bonificadas, splits e grupamentos alteram quantidade sem inventar alteração de custo. Direitos de subscrição não são somados à posição do ativo subjacente; exercício efetivo é refletido pela transação de investimento resultante.
+- **Tributos:** os movimentos de distribuição preservam valores brutos. IR/IOF e retenções continuam separados no ledger de caixa e nos registros fiscais, evitando reduzir a renda bruta duas vezes.
+- **Ordenação:** ações corporativas têm precedência sobre operações de mercado no mesmo dia ex; eventos de renda fixa/fundos precedem compras/vendas no dia de pagamento. Dentro de cada fonte, timestamp de gravação e identificador estável desempata. Essa ordem é explícita e testada, não depende da ordem de retorno do banco.
+- **Escopo:** todas as consultas filtram proprietário e carteira. Os adaptadores são somente leitura e não alteram lotes, transações, eventos ou ledger de caixa.
+
