@@ -80,9 +80,11 @@ const secondaryButtonClass = 'inline-flex min-h-10 items-center justify-center r
 export default function FundAdministration({
   apiBaseUrl,
   instruments,
+  preferredFundId,
 }: {
   apiBaseUrl: string
   instruments: FundInstrument[]
+  preferredFundId?: string
 }) {
   const { t } = useI18n()
   const funds = instruments.filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
@@ -123,8 +125,12 @@ export default function FundAdministration({
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
-    if (!selectedFundId && funds.length > 0) setSelectedFundId(funds[0].id)
-  }, [funds, selectedFundId])
+    if (preferredFundId && funds.some(item => item.id === preferredFundId)) {
+      setSelectedFundId(preferredFundId)
+    } else if (!selectedFundId && funds.length > 0) {
+      setSelectedFundId(funds[0].id)
+    }
+  }, [funds, preferredFundId, selectedFundId])
 
   async function loadRules(fundId: string) {
     if (!fundId) { setRulesList([]); return }
