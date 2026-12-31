@@ -40,6 +40,7 @@ type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
 type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAuditEntry = { id: string; investmentTransactionId: string; revision: number; action: string; actor: string; reason: string; occurredAt: string; beforeValues: string | null; afterValues: string }
+type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: number | null; calculatedIofAmount: number | null; manualIncomeTaxAmount: number | null; manualIofAmount: number | null; incomeTaxRegime: string | null; reason: string | null; evidenceReference: string | null; createdAt: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -370,6 +371,8 @@ export default function PortfolioWorkspace({
   const [correctionShortConfirmation, setCorrectionShortConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [auditTransactionId, setAuditTransactionId] = useState<string | null>(null)
   const [transactionAuditEntries, setTransactionAuditEntries] = useState<TransactionAuditEntry[]>([])
+  const [transactionTaxAssessments, setTransactionTaxAssessments] = useState<TransactionTaxAssessment[]>([])
+  const [auditCurrency, setAuditCurrency] = useState('BRL')
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [localSuccess, setLocalSuccess] = useState<string | null>(null)
@@ -1174,10 +1177,16 @@ export default function PortfolioWorkspace({
 
   async function showTransactionAudit(item: InvestmentTransaction) {
     setAuditTransactionId(item.id)
+    setAuditCurrency(item.currency)
     setTransactionAuditEntries([])
+    setTransactionTaxAssessments([])
     try {
-      const entries = await request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`)
+      const [entries, taxAssessments] = await Promise.all([
+        request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`),
+        request<TransactionTaxAssessment[]>(`/api/investment-transactions/${item.id}/tax-assessments`),
+      ])
       setTransactionAuditEntries(entries)
+      setTransactionTaxAssessments(taxAssessments)
     } catch (auditError) {
       setFormError(auditError instanceof Error ? t(auditError.message) : 'Unable to load transaction audit history.')
     }
@@ -1866,7 +1875,7 @@ export default function PortfolioWorkspace({
                 )}
                 {auditTransactionId && (
                   <div className="border-t border-slate-100 bg-slate-50 p-5">
-                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("Immutable transaction audit history")}</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]) }}>{t("Close")}</button></div>
+                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("Immutable transaction audit history")}</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]); setTransactionTaxAssessments([]) }}>{t("Close")}</button></div>
                     <div className="mt-3 space-y-3">
                       {transactionAuditEntries.map(entry => (
                         <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -1877,6 +1886,26 @@ export default function PortfolioWorkspace({
                         </article>
                       ))}
                       {transactionAuditEntries.length === 0 && <p className="text-sm text-slate-500">{t("No audit entries found.")}</p>}
+                    </div>
+                    <div className="mt-5 border-t border-slate-200 pt-4">
+                      <h4 className="font-semibold text-slate-800">Histórico de IR e IOF</h4>
+                      <p className="mt-1 text-xs text-slate-500">Cada ajuste é uma versão imutável. Valores manuais não apagam as estimativas originais.</p>
+                      <div className="mt-3 space-y-2">
+                        {transactionTaxAssessments.map(entry => (
+                          <article key={entry.version} className="rounded-lg border border-slate-200 bg-white p-3">
+                            <div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">Versão {entry.version} · {entry.incomeTaxRegime ?? 'Regime não informado'}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.createdAt))}</span></div>
+                            <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                              <p>IR calculado: {entry.calculatedIncomeTaxAmount == null ? '—' : money(entry.calculatedIncomeTaxAmount, auditCurrency)}</p>
+                              <p>IOF calculado: {entry.calculatedIofAmount == null ? '—' : money(entry.calculatedIofAmount, auditCurrency)}</p>
+                              <p>IR informado: {entry.manualIncomeTaxAmount == null ? '—' : money(entry.manualIncomeTaxAmount, auditCurrency)}</p>
+                              <p>IOF informado: {entry.manualIofAmount == null ? '—' : money(entry.manualIofAmount, auditCurrency)}</p>
+                            </div>
+                            {entry.reason && <p className="mt-2 text-xs text-slate-600">Motivo: {entry.reason}</p>}
+                            {entry.evidenceReference && <p className="mt-1 text-xs text-slate-500">Evidência: {entry.evidenceReference}</p>}
+                          </article>
+                        ))}
+                        {transactionTaxAssessments.length === 0 && <p className="text-sm text-slate-500">Nenhum lançamento tributário registrado.</p>}
+                      </div>
                     </div>
                   </div>
                 )}
