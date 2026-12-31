@@ -178,8 +178,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Transfer": "Transferência",
     "ID:": "ID:",
     "Date": "Data",
-    "From": "De",
-    "To": "Para",
+    
+    
     "Amount": "Valor",
     "transaction(s) recorded": "transação(ões) registrada(s)",
     "No transactions yet": "Nenhuma transação ainda",
@@ -233,7 +233,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Contractual dates remain unchanged; the portfolio country selects the holiday calendar. Preview uses the last saved schedule.": "As datas contratuais permanecem inalteradas. O país da carteira define o calendário de feriados. A prévia usa o último cronograma salvo.",
     "country not set": "país não definido",
     "Calendar": "Calendário",
-    "Close": "Fechar",
+    
     "Before:": "Antes:",
     "After:": "Depois:",
     "Changed by:": "Alterado por:",
@@ -441,7 +441,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Loading accounts...": "Carregando contas...",
     "No accounts registered yet.": "Nenhuma conta cadastrada.",
     "Transaction History": "Histórico de transações",
-    "Refresh": "Atualizar",
+    
     "Previous": "Anterior",
     "Next": "Próxima",
     "Cancel": "Cancelar",
@@ -709,7 +709,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Enter account holder name": "Informe o nome do titular",
     "Enter a unique account number": "Informe um número de conta único",
     "Investors": "Investidores",
-    "Instruments": "Instrumentos",
+    
     "Long-term investments": "Investimentos de longo prazo",
     "Investment objective": "Objetivo do investimento",
     "Investors and clients": "Investidores e clientes",
@@ -745,7 +745,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Connecting...": "Conectando...",
     "API Unavailable": "API indisponível",
     "API Connected": "API conectada",
-    "Loading...": "Carregando...",
+    
     "Unavailable": "Indisponível",
     "BRL accounts only": "Somente contas em BRL",
     "Registered accounts": "Contas cadastradas",
@@ -807,7 +807,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Payment {{number}} saved.": "Pagamento {{number}} salvo.",
     "Index {{code}} registered successfully.": "Índice {{code}} cadastrado com sucesso.",
     "Issue date and accrual start date must both be set before maturity to project periodic coupons.": "A data de emissão e o início da rentabilidade devem estar definidos antes do vencimento para projetar cupons periódicos.",
-    "Market value": "Valor de mercado",
+    
     "Long cost basis / short proceeds": "Custo de posições compradas / valor de posições vendidas",
     "Open positions": "Posições em aberto",
     "Portfolio name": "Nome da carteira",
@@ -819,15 +819,15 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Official name": "Nome oficial",
     "Personal name (optional)": "Nome personalizado (opcional)",
     "Point value / contract multiplier": "Valor do ponto / multiplicador do contrato",
-    "Portfolio": "Carteira",
+    
     "Settlement account (required)": "Conta de liquidação (obrigatória)",
     "Side": "Lado",
-    "Quantity": "Quantidade",
+    
     "Fees": "Taxas",
     "Trade date": "Data da operação",
     "Settlement date": "Data de liquidação",
     "Reason for correction": "Motivo da correção",
-    "Price": "Preço",
+    
     "Reason for personal price": "Motivo do preço pessoal",
     "Reference date": "Data de referência",
     "Reversal effective date": "Data efetiva do estorno",
@@ -884,7 +884,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "ANALYZED": "Analisado",
     "REVIEWED": "Revisado",
     "CONFIRMED": "Confirmado",
-    "FAILED": "Falhou",
+    
     "EXPIRED": "Expirado",
     "Loading portfolios...": "Carregando carteiras...",
     "Extract and review financial data from statements and documents.": "Extraia e revise dados financeiros de extratos e documentos.",
@@ -980,7 +980,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Document analysis": "Análise de documentos",
     "Analyze my imported financial documents and identify assets, fees, maturities, and relevant transactions.": "Analise meus documentos financeiros importados e identifique patrimônio, taxas, vencimentos e movimentações relevantes.",
     "Unable to load your portfolios.": "Não foi possível carregar suas carteiras.",
-    "Unable to load portfolios.": "Não foi possível carregar as carteiras.",
+    
     "Unable to contact the assistant (HTTP {{status}}).": "Não foi possível consultar o assistente (HTTP {{status}}).",
     "LedgerFlow Financial Assistant": "Assistente Financeiro do LedgerFlow",
     "Ask questions about your portfolio and the market.": "Faça perguntas sobre sua carteira e o mercado.",
@@ -994,7 +994,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "I understand that my question and aggregated portfolio data are sent to Google Gemini to generate the answer. LedgerFlow does not add account identifiers to the portfolio context; I will not include passwords, CPF or account numbers in my message.": "Entendo que minha pergunta e os dados agregados da carteira serão enviados ao Google Gemini para gerar a resposta. O LedgerFlow não adiciona identificadores de conta ao contexto da carteira; não incluirei senhas, CPF ou números de conta na minha mensagem.",
     "Portfolio context": "Contexto da carteira",
     "Choose which portfolio the assistant should analyze.": "Escolha qual carteira o assistente deve analisar.",
-    "Select a portfolio": "Selecione uma carteira",
+    
     "No active portfolio found.": "Nenhuma carteira ativa encontrada.",
     "Data and security": "Dados e segurança",
     "Financial calculations remain in LedgerFlow. Gemini interprets the available results and does not execute transactions.": "Os cálculos financeiros permanecem no LedgerFlow. O Gemini interpreta os resultados disponíveis e não executa transações.",
@@ -1547,8 +1547,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Onshore — Brazilian fund": "Onshore — fundo brasileiro",
     "Offshore — foreign fund": "Offshore — fundo estrangeiro",
     "Legal domicile of the fund. This is separate from currency, fund type and investor tax residence.": "Domicílio legal do fundo. É diferente da moeda, da classificação do fundo e da residência fiscal do investidor.",
-    "Historical snapshots": "Snapshots historiques",
-    "Review daily position history, inspect data quality and run manual recalculations.": "Consultez l’historique quotidien des positions, vérifiez la qualité des données et lancez des recalculs manuels.",
+    "Historical snapshots": "Snapshots históricos",
+    "Review daily position history, inspect data quality and run manual recalculations.": "Consulte o histórico diário das posições, verifique a qualidade dos dados e execute reprocessamentos manuais.",
     "Refresh": "Atualizar",
     "Portfolio": "Carteira",
     "Select a portfolio": "Selecione uma carteira",
@@ -1816,8 +1816,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Transfer": "Virement",
     "ID:": "ID :",
     "Date": "Date",
-    "From": "De",
-    "To": "À",
+    
+    
     "Amount": "Montant",
     "transaction(s) recorded": "transaction(s) enregistrée(s)",
     "No transactions yet": "Aucune transaction pour le moment",
@@ -1871,7 +1871,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Contractual dates remain unchanged; the portfolio country selects the holiday calendar. Preview uses the last saved schedule.": "Les dates contractuelles restent inchangées. Le pays du portefeuille détermine le calendrier des jours fériés. L’aperçu utilise le dernier échéancier enregistré.",
     "country not set": "pays non défini",
     "Calendar": "Calendrier",
-    "Close": "Fermer",
+    
     "Before:": "Avant :",
     "After:": "Après :",
     "Changed by:": "Modifié par :",
@@ -2078,7 +2078,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Loading accounts...": "Chargement des comptes...",
     "No accounts registered yet.": "Aucun compte enregistré.",
     "Transaction History": "Historique des transactions",
-    "Refresh": "Actualiser",
+    
     "Previous": "Précédent",
     "Next": "Suivant",
     "Cancel": "Annuler",
@@ -2345,7 +2345,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Enter account holder name": "Saisissez le nom du titulaire",
     "Enter a unique account number": "Saisissez un numéro de compte unique",
     "Investors": "Investisseurs",
-    "Instruments": "Instruments",
+    
     "Long-term investments": "Investissements à long terme",
     "Investment objective": "Objectif d’investissement",
     "Investors and clients": "Investisseurs et clients",
@@ -2381,7 +2381,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Connecting...": "Connexion...",
     "API Unavailable": "API indisponible",
     "API Connected": "API connectée",
-    "Loading...": "Chargement...",
+    
     "Unavailable": "Indisponible",
     "BRL accounts only": "Comptes en BRL uniquement",
     "Registered accounts": "Comptes enregistrés",
@@ -2443,7 +2443,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Payment {{number}} saved.": "Paiement {{number}} enregistré.",
     "Index {{code}} registered successfully.": "Indice {{code}} enregistré avec succès.",
     "Issue date and accrual start date must both be set before maturity to project periodic coupons.": "La date d’émission et le début du rendement doivent être définis avant l’échéance pour projeter les coupons périodiques.",
-    "Market value": "Valeur de marché",
+    
     "Long cost basis / short proceeds": "Coût des positions longues / produit des positions courtes",
     "Open positions": "Positions ouvertes",
     "Portfolio name": "Nom du portefeuille",
@@ -2455,15 +2455,15 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Official name": "Nom officiel",
     "Personal name (optional)": "Nom personnalisé (facultatif)",
     "Point value / contract multiplier": "Valeur du point / multiplicateur du contrat",
-    "Portfolio": "Portefeuille",
+    
     "Settlement account (required)": "Compte de règlement (obligatoire)",
     "Side": "Sens",
-    "Quantity": "Quantité",
+    
     "Fees": "Frais",
     "Trade date": "Date de négociation",
     "Settlement date": "Date de règlement",
     "Reason for correction": "Motif de correction",
-    "Price": "Prix",
+    
     "Reason for personal price": "Motif du prix personnel",
     "Reference date": "Date de référence",
     "Reversal effective date": "Date d’effet de la contrepassation",
@@ -2520,7 +2520,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "ANALYZED": "Analysé",
     "REVIEWED": "Vérifié",
     "CONFIRMED": "Confirmé",
-    "FAILED": "Échec",
+    
     "EXPIRED": "Expiré",
     "Loading portfolios...": "Chargement des portefeuilles...",
     "Extract and review financial data from statements and documents.": "Extrayez et vérifiez les données financières des relevés et documents.",
@@ -2615,7 +2615,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Document analysis": "Analyse de documents",
     "Analyze my imported financial documents and identify assets, fees, maturities, and relevant transactions.": "Analysez mes documents financiers importés et identifiez les actifs, frais, échéances et transactions pertinentes.",
     "Unable to load your portfolios.": "Impossible de charger vos portefeuilles.",
-    "Unable to load portfolios.": "Impossible de charger les portefeuilles.",
+    
     "Unable to contact the assistant (HTTP {{status}}).": "Impossible de contacter l’assistant (HTTP {{status}}).",
     "LedgerFlow Financial Assistant": "Assistant financier LedgerFlow",
     "Ask questions about your portfolio and the market.": "Posez des questions sur votre portefeuille et les marchés.",
@@ -2629,7 +2629,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "I understand that my question and aggregated portfolio data are sent to Google Gemini to generate the answer. LedgerFlow does not add account identifiers to the portfolio context; I will not include passwords, CPF or account numbers in my message.": "Je comprends que ma question et les données agrégées de mon portefeuille sont envoyées à Google Gemini pour générer la réponse. LedgerFlow n’ajoute pas d’identifiants de compte au contexte du portefeuille ; je n’inclurai aucun mot de passe, CPF ni numéro de compte dans mon message.",
     "Portfolio context": "Contexte du portefeuille",
     "Choose which portfolio the assistant should analyze.": "Choisissez le portefeuille que l’assistant doit analyser.",
-    "Select a portfolio": "Sélectionner un portefeuille",
+    
     "No active portfolio found.": "Aucun portefeuille actif trouvé.",
     "Data and security": "Données et sécurité",
     "Financial calculations remain in LedgerFlow. Gemini interprets the available results and does not execute transactions.": "Les calculs financiers restent dans LedgerFlow. Gemini interprète les résultats disponibles et n’exécute aucune transaction.",
