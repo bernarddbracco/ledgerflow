@@ -203,12 +203,14 @@ jobs:
   deploy-frontend:
     name: Deploy frontend to Cloudflare Workers
     runs-on: ubuntu-latest
+    # Publish the frontend only after the new backend is live and healthy.
+    # This makes the two production deployments one ordered release pipeline.
     needs:
-      - backend
-      - frontend
+      - deploy-backend
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.CI_CD_DEPLOY_ENABLED == 'true'
     defaults:
       run:
         working-directory: frontend
