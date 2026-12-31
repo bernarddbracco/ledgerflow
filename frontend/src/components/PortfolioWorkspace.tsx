@@ -40,7 +40,7 @@ type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
 type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAuditEntry = { id: string; investmentTransactionId: string; revision: number; action: string; actor: string; reason: string; occurredAt: string; beforeValues: string | null; afterValues: string }
-type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: number | null; calculatedIofAmount: number | null; manualIncomeTaxAmount: number | null; manualIofAmount: number | null; incomeTaxRegime: string | null; reason: string | null; evidenceReference: string | null; createdAt: string }
+type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: number | null; calculatedIofAmount: number | null; manualIncomeTaxAmount: number | null; manualIofAmount: number | null; incomeTaxRegime: string | null; calculationDetails: string | null; reason: string | null; evidenceReference: string | null; createdAt: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -1902,6 +1902,7 @@ export default function PortfolioWorkspace({
                             </div>
                             {entry.reason && <p className="mt-2 text-xs text-slate-600">Motivo: {entry.reason}</p>}
                             {entry.evidenceReference && <p className="mt-1 text-xs text-slate-500">Evidência: {entry.evidenceReference}</p>}
+                            {entry.calculationDetails && <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">Detalhamento do cálculo por lote</summary><pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.calculationDetails), null, 2)}</pre></details>}
                           </article>
                         ))}
                         {transactionTaxAssessments.length === 0 && <p className="text-sm text-slate-500">Nenhum lançamento tributário registrado.</p>}
