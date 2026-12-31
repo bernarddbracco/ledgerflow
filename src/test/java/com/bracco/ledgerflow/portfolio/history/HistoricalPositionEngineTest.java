@@ -40,7 +40,7 @@ class HistoricalPositionEngineTest {
         assertThat(snapshots.get(1).realizedPnl()).isEqualByComparingTo("15");
         assertThat(snapshots.get(2).quantity()).isEqualByComparingTo("7");
         assertThat(snapshots.get(2).saleAmount()).isEqualByComparingTo("0");
-        assertThat(snapshots.get(2).qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.PARTIAL);
+        assertThat(snapshots.get(2).qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.STALE);
     }
 
     @Test
@@ -94,7 +94,7 @@ class HistoricalPositionEngineTest {
         assertThat(snapshot.closingPrice()).isEqualByComparingTo("90");
         assertThat(snapshot.priceReferenceDate()).isEqualTo(day.minusDays(2));
         assertThat(snapshot.priceObservationId()).isEqualTo(older.id());
-        assertThat(snapshot.qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.PARTIAL);
+        assertThat(snapshot.qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.STALE);
     }
 
     @Test
