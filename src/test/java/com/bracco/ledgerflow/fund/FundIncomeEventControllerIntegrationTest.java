@@ -67,13 +67,11 @@ class FundIncomeEventControllerIntegrationTest {
     @Test
     void shouldCalculateFundProceedsByTotalPuAndPreserveActualTaxAndLotPrincipal() {
         User owner = users.saveAndFlush(new User("Fund income owner", null));
-        Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Fund income portfolio", "fund income event", null, "BRL", owner));
         Investor investor = investors.saveAndFlush(new Investor(
                 owner, InvestorType.INDIVIDUAL, "Fund income investor", "fund income investor",
                 null, null, null));
-        jdbc.update("UPDATE public.portfolios SET investor_id = ? WHERE id = ?",
-                investor.getId(), portfolio.getId());
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Fund income portfolio", "fund income event", null, "BRL", owner, investor));
         FinancialInstitution institution = institutions.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new AssertionError("Liquibase must provision OTHER"));
         Account account = accounts.saveAndFlush(new Account(
