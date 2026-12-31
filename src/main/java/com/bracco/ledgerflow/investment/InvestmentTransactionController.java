@@ -37,16 +37,19 @@ public class InvestmentTransactionController {
     private final CurrentUserService currentUserService;
     private final InvestmentTransactionCorrectionService correctionService;
     private final JdbcTemplate jdbc;
+    private final InvestmentTaxCalculationService taxCalculationService;
 
     public InvestmentTransactionController(
             InvestmentTransactionService transactionService,
             CurrentUserService currentUserService,
             InvestmentTransactionCorrectionService correctionService,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            InvestmentTaxCalculationService taxCalculationService) {
         this.transactionService = transactionService;
         this.currentUserService = currentUserService;
         this.correctionService = correctionService;
         this.jdbc = jdbc;
+        this.taxCalculationService = taxCalculationService;
     }
 
     @PostMapping
@@ -63,6 +66,12 @@ public class InvestmentTransactionController {
                 && (request.manualTaxReason() == null || request.manualTaxReason().isBlank())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "A reason is required when manually reporting tax amounts");
+        }
+        InvestmentTaxCalculationService.TaxCalculation taxCalculation = null;
+        if (request.side() == InvestmentTransactionSide.SELL) {
+            taxCalculation = taxCalculationService.calculateFixedIncomeSale(
+                    owner.getId(), request.portfolioId(), request.instrumentId(), request.quantity(),
+                    request.unitPrice(), request.fees(), request.tradeDate(), request.taxRegime());
         }
         InvestmentTransactionResult result = transactionService.createWithAccount(
                 request.portfolioId(),
@@ -83,16 +92,22 @@ public class InvestmentTransactionController {
                 cascadeCancellationReason
         );
         if (!result.replayed() && request.side() == InvestmentTransactionSide.SELL
-                && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)) {
+                && ((taxCalculation != null && taxCalculation.available())
+                    || request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)) {
             Integer version = jdbc.queryForObject(
                     "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
                     Integer.class, result.transaction().getId());
             jdbc.update("""
                     INSERT INTO investment_transaction_tax_entries
                     (id, investment_transaction_id, owner_id, version_number,
+                     calculated_income_tax_amount, calculated_iof_amount, calculation_details, income_tax_regime,
                      manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
                     """, java.util.UUID.randomUUID(), result.transaction().getId(), owner.getId(), version,
+                    taxCalculation != null ? taxCalculation.incomeTax() : null,
+                    taxCalculation != null ? taxCalculation.iof() : null,
+                    taxCalculation != null ? taxCalculation.details() : null,
+                    taxCalculation != null ? taxCalculation.taxRegime() : request.taxRegime(),
                     request.manualIncomeTaxAmount(), request.manualIofAmount(),
                     request.manualTaxReason(), request.taxEvidenceReference());
         }
