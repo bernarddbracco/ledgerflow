@@ -26,6 +26,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
 import com.bracco.ledgerflow.transfer.PortfolioTransferService;
 import com.bracco.ledgerflow.transfer.dto.CreatePortfolioTransferRequest;
@@ -434,6 +435,7 @@ class TransferServiceIntegrationTest {
     }
 
     @Test
+    @Transactional
     void shouldRecordOwnerLevelExternalCapitalFlowsWithoutPortfolioOrAccount() {
         var flow = capitalFlowService.create(testUser.getId(),
                 new CreateCapitalFlowRequest(CapitalFlowType.NEW_MONEY,
