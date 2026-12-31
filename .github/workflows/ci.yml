@@ -5,7 +5,6 @@ on:
   # Feature branches are validated by pull_request to avoid running CI twice.
   push:
     branches:
-      - "**"
       - main
     paths-ignore:
       - "market-data-service/**"
