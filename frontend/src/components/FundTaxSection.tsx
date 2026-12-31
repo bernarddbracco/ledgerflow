@@ -180,7 +180,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const filteredPickerFunds = funds.filter(fund => {
     const query = fundPickerSearch.trim().toLocaleLowerCase('pt-BR')
     if (!query) return true
-    const normalizedQuery = query.replace(/\\D/g, '')
+    const normalizedQuery = query.replace(/\D/g, '')
     const cnpj = (fund.cvmCnpj ?? '').replace(/\\D/g, '')
     return fund.name.toLocaleLowerCase('pt-BR').includes(query)
       || fund.code.toLocaleLowerCase('pt-BR').includes(query)
