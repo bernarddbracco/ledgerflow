@@ -50,7 +50,8 @@ public class HistoricalSnapshotProcessingService {
             runs.start(ownerId, runId);
             HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
                     new HistoricalSnapshotBatchPublisher.BoundedConsumer(
-                            ownerId, portfolioId, runId, CALCULATION_VERSION, publisher);
+                            ownerId, portfolioId, runId, CALCULATION_VERSION, publisher,
+                            (processed, created) -> runs.updateProgress(ownerId, runId, processed, created));
             HistoricalPositionReconstructionService.ReconstructionResult reconstructed =
                     reconstruction.reconstructPortfolio(ownerId, portfolioId, fromDate, endDate,
                             ValuationPriceSelection.Policy.PREFER_PERSONAL, consumer);
