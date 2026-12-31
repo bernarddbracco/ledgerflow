@@ -725,6 +725,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
   const [transactionSearch, setTransactionSearch] = useState('')
 
   const [activeSection, setActiveSection] = useState<Section>('Dashboard')
+  const [globalSearch, setGlobalSearch] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const [showCreateAccount, setShowCreateAccount] = useState(false)
@@ -1026,6 +1027,22 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     'Smart Import': 'Extract and review financial data from statements and documents.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
+  }
+
+  const globalSearchSections: Section[] = [
+    'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data',
+    'Transactions', 'Assistant', 'Smart Import', 'Settings',
+  ]
+  const globalSearchResults = globalSearch.trim()
+    ? globalSearchSections.filter(section =>
+        `${t(section)} ${t(pageDescriptions[section])}`.toLocaleLowerCase().includes(globalSearch.trim().toLocaleLowerCase()))
+    : []
+  function submitGlobalSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (globalSearchResults[0]) {
+      navigateTo(globalSearchResults[0])
+      setGlobalSearch('')
+    }
   }
 
   function renderAccountsTable() {
@@ -1706,12 +1723,34 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-5">
-            <div className="hidden items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 lg:flex">
-              <Search size={18} className="text-slate-400" />
-              <input
-                placeholder={t("Search...")}
-                className="w-36 bg-transparent text-sm outline-none"
-              />
+            <div className="relative hidden lg:block">
+              <form onSubmit={submitGlobalSearch} className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5">
+                <Search size={18} className="text-slate-400" />
+                <input
+                  value={globalSearch}
+                  onChange={event => setGlobalSearch(event.target.value)}
+                  placeholder={t("Search...")}
+                  aria-label={t("Search sections")}
+                  className="w-36 bg-transparent text-sm outline-none"
+                />
+              </form>
+              {globalSearch.trim() && (
+                <div className="absolute right-0 top-full z-50 mt-2 max-h-80 w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  {globalSearchResults.length > 0 ? globalSearchResults.map(section => (
+                    <button
+                      key={section}
+                      type="button"
+                      onClick={() => { navigateTo(section); setGlobalSearch('') }}
+                      className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      <span className="font-medium">{t(section)}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-400">{t(pageDescriptions[section])}</span>
+                    </button>
+                  )) : (
+                    <p className="px-3 py-2 text-sm text-slate-500">{t("No sections found.")}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             <LanguageSwitcher />
