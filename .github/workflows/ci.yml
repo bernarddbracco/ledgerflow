@@ -1,20 +1,12 @@
 name: CI
 
 on:
+  # Validate commits pushed to any branch. Production deployment remains main-only.
   push:
-    branches:
-      - main
-      - dev
     paths-ignore:
       - "market-data-service/**"
+  # Validate pull requests regardless of their target branch.
   pull_request:
-    branches:
-      - main
-      - dev
-      - feat/price-audit-liquibase
-      - feat/investment-lot-accounting
-      - feat/fixed-income-purchase-workflow
-      - feat/smart-import-core-ui
     paths-ignore:
       - "market-data-service/**"
   workflow_dispatch:
@@ -22,8 +14,8 @@ on:
 permissions:
   contents: read
 
-# Do not cancel a running main pipeline while it is deploying. A newer run can
-# wait for the active run rather than interrupting a deployment halfway through.
+# Do not cancel an in-progress CI or deployment run when a newer commit arrives.
+# This preserves complete validation and prevents interrupted production releases.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -203,12 +195,14 @@ jobs:
   deploy-frontend:
     name: Deploy frontend to Cloudflare Workers
     runs-on: ubuntu-latest
+    # Publish the frontend only after the new backend is live and healthy.
+    # This makes the two production deployments one ordered release pipeline.
     needs:
-      - backend
-      - frontend
+      - deploy-backend
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.CI_CD_DEPLOY_ENABLED == 'true'
     defaults:
       run:
         working-directory: frontend
