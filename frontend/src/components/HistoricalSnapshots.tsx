@@ -278,7 +278,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
               <input type="checkbox" checked={acceptedCalendarWarning} onChange={event => setAcceptedCalendarWarning(event.target.checked)} className="mt-1" />
               <span>{t('I reviewed the unverified weekdays and authorize processing with any resulting incomplete snapshots clearly marked.')}</span>
             </label>
-            <button type="button" onClick={() => void processSnapshots()} disabled={!acceptedCalendarWarning || processing || preflighting}
+            <button type="button" onClick={() => void processSnapshots()} disabled={!acceptedCalendarWarning || processing || preflighting || activeRuns > 0}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
               <Activity size={17} />{processing ? t('Starting...') : t('Process snapshots')}
             </button>
@@ -291,7 +291,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
         {invalidations.length === 0 ? <p className="p-5 text-sm text-slate-500">{t('No pending price recalculations.')}</p> : <div className="divide-y divide-slate-100">
           {invalidations.map(item => <div key={item.instrumentId} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0"><p className="font-semibold">{item.instrumentCode ?? item.instrumentId} · {item.instrumentName ?? item.instrumentId}</p><p className="mt-1 text-xs text-slate-500">{t('Reprocess from')} {dateLabel(item.earliestReferenceDate, moneyLocale)} · {t('Price reference date')}: {dateLabel(item.latestPriceReferenceDate, moneyLocale)} · {item.priceSource}</p><p className="mt-1 text-xs text-slate-500">{t(item.reason)}</p></div>
-            <button type="button" onClick={() => void reprocessInstrument(item)} disabled={processing || !preflight || !acceptedCalendarWarning}
+            <button type="button" onClick={() => void reprocessInstrument(item)} disabled={processing || activeRuns > 0 || !preflight || !acceptedCalendarWarning}
               className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{t('Reprocess from')} {dateLabel(item.earliestReferenceDate, moneyLocale)}</button>
           </div>)}
         </div>}
