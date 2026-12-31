@@ -99,17 +99,46 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
 
   const loadDetails = useCallback(async () => {
     if (!instrumentId) return
-    const [rulesResponse, eventsResponse, auditResponse, bracketsResponse] = await Promise.all([
-      apiFetch(`${apiBaseUrl}/api/fund-tax/instruments/${instrumentId}/rules`),
-      apiFetch(`${apiBaseUrl}/api/fund-tax/events`),
-      apiFetch(`${apiBaseUrl}/api/fund-tax/audit`),
-      apiFetch(`${apiBaseUrl}/api/fund-tax/rate-brackets`),
+
+    async function loadEndpoint<T>(path: string): Promise<T> {
+      const response = await apiFetch(`${apiBaseUrl}${path}`)
+      if (!response.ok) {
+        let detail = ''
+        try {
+          const body = await response.json() as { message?: string; detail?: string }
+          detail = body.message || body.detail || ''
+        } catch {
+          // The HTTP status and endpoint are enough to identify non-JSON failures.
+        }
+        throw new Error(`GET ${path} returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
+      }
+      return await response.json() as T
+    }
+
+    const paths = [
+      `/api/fund-tax/instruments/${instrumentId}/rules`,
+      '/api/fund-tax/events',
+      '/api/fund-tax/audit',
+      '/api/fund-tax/rate-brackets',
+    ]
+    const results = await Promise.allSettled([
+      loadEndpoint<TaxRule[]>(paths[0]),
+      loadEndpoint<TaxEvent[]>(paths[1]),
+      loadEndpoint<Array<Record<string, unknown>>>(paths[2]),
+      loadEndpoint<RateBracket[]>(paths[3]),
     ])
-    if (!rulesResponse.ok || !eventsResponse.ok || !auditResponse.ok || !bracketsResponse.ok) throw new Error('Unable to load tax history.')
-    setRules(await rulesResponse.json() as TaxRule[])
-    setRateBrackets(await bracketsResponse.json() as RateBracket[])
-    setEvents(await eventsResponse.json() as TaxEvent[])
-    setAudit(await auditResponse.json() as Array<Record<string, unknown>>)
+
+    if (results[0].status === 'fulfilled') setRules(results[0].value)
+    if (results[1].status === 'fulfilled') setEvents(results[1].value)
+    if (results[2].status === 'fulfilled') setAudit(results[2].value)
+    if (results[3].status === 'fulfilled') setRateBrackets(results[3].value)
+
+    const failures = results.flatMap((result, index) => result.status === 'rejected'
+      ? [result.reason instanceof Error ? result.reason.message : `GET ${paths[index]} failed.`]
+      : [])
+    if (failures.length > 0) {
+      throw new Error(`Unable to load all tax history data: ${failures.join('; ')}`)
+    }
   }, [apiBaseUrl, instrumentId])
 
   useEffect(() => { void loadData().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load tax section.')) }, [loadData])
