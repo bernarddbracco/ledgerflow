@@ -38,6 +38,7 @@ public class PortfolioSnapshotHistoryController {
     private final PortfolioSnapshotRecalculationRunService runService;
     private final HistoricalSnapshotPreflightService preflight;
     private final HistoricalSnapshotProcessingService processing;
+    private final PortfolioSnapshotPriceInvalidationService invalidations;
 
     public PortfolioSnapshotHistoryController(
             CurrentUserService currentUserService,
@@ -48,7 +49,8 @@ public class PortfolioSnapshotHistoryController {
             PortfolioSnapshotRecalculationRunRepository runs,
             PortfolioSnapshotRecalculationRunService runService,
             HistoricalSnapshotPreflightService preflight,
-            HistoricalSnapshotProcessingService processing) {
+            HistoricalSnapshotProcessingService processing,
+            PortfolioSnapshotPriceInvalidationService invalidations) {
         this.currentUserService = currentUserService;
         this.portfolioRepository = portfolioRepository;
         this.snapshots = snapshots;
@@ -58,6 +60,7 @@ public class PortfolioSnapshotHistoryController {
         this.runService = runService;
         this.preflight = preflight;
         this.processing = processing;
+        this.invalidations = invalidations;
     }
 
     @PostMapping("/preflight")
@@ -85,6 +88,52 @@ public class PortfolioSnapshotHistoryController {
         PortfolioSnapshotRecalculationRun run =
                 processing.requestManualRun(owner.getId(), portfolioId, request.endDate());
         processing.execute(owner.getId(), portfolioId, run.getId(),
+                run.getReferenceDateFrom(), run.getReferenceDateTo());
+        return RunResponse.from(run);
+    }
+
+
+    @GetMapping("/invalidations")
+    public List<InvalidationResponse> listInvalidations(
+            @PathVariable UUID portfolioId,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        return invalidations.pending(owner.getId(), portfolioId).stream().map(value -> {
+            InvestmentInstrument instrument = instruments.findById(value.getInstrumentId()).orElse(null);
+            return new InvalidationResponse(value.getInstrumentId(),
+                    instrument == null ? null : instrument.getCode(),
+                    instrument == null ? null : instrument.getName(),
+                    value.getEarliestReferenceDate(), value.getLatestPriceReferenceDate(),
+                    value.getPriceSource(), value.getReason());
+        }).toList();
+    }
+
+    @PostMapping("/invalidations/{instrumentId}/reprocess")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public RunResponse reprocessChangedPrice(
+            @PathVariable UUID portfolioId,
+            @PathVariable UUID instrumentId,
+            @Valid @RequestBody ManualRunRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        HistoricalSnapshotPreflightService.PreflightResult preview =
+                preflight.inspect(owner.getId(), portfolioId, request.endDate());
+        if (!preview.exchangeHolidayCalendarVerified() && !request.acceptUnverifiedCalendar()) {
+            throw new IllegalArgumentException(
+                    "The exchange holiday calendar is not configured. Review the unverified weekdays and explicitly confirm before processing.");
+        }
+        var invalidation = invalidations.pending(owner.getId(), portfolioId).stream()
+                .filter(value -> value.getInstrumentId().equals(instrumentId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No pending price recalculation exists for this instrument"));
+        if (request.endDate().isBefore(invalidation.getEarliestReferenceDate())) {
+            throw new IllegalArgumentException("End date cannot precede the required recalculation date");
+        }
+        PortfolioSnapshotRecalculationRun run = processing.requestPriceCorrectionRun(
+                owner.getId(), portfolioId, instrumentId, invalidation.getEarliestReferenceDate(),
+                request.endDate(), invalidation.getSourcePriceId(), invalidation.getReason());
+        processing.executeInstrument(owner.getId(), portfolioId, instrumentId, run.getId(),
                 run.getReferenceDateFrom(), run.getReferenceDateTo());
         return RunResponse.from(run);
     }
@@ -148,6 +197,11 @@ public class PortfolioSnapshotHistoryController {
     private void requireOwnedPortfolio(UUID ownerId, UUID portfolioId) {
         portfolioRepository.findByIdAndOwnerId(portfolioId, ownerId)
                 .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+    }
+
+    public record InvalidationResponse(UUID instrumentId, String instrumentCode, String instrumentName,
+            LocalDate earliestReferenceDate, LocalDate latestPriceReferenceDate,
+            String priceSource, String reason) {
     }
 
     public record EndDateRequest(@NotNull LocalDate endDate) {
