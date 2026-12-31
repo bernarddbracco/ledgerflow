@@ -183,6 +183,7 @@ public class FundIncomeEventController {
             BigDecimal amortizationAmount = BigDecimal.ZERO;
             BigDecimal calculatedIr = BigDecimal.ZERO;
             BigDecimal calculatedIof = BigDecimal.ZERO;
+            BigDecimal comeCotasCreditTotal = BigDecimal.ZERO;
             for (InvestmentLot lot : portfolioLots) {
                 BigDecimal allocatedByRecordDate = allocatedQuantityThrough(lot.getId(), request.recordDate());
                 BigDecimal eligible = lot.getQuantityOriginal().subtract(allocatedByRecordDate)
@@ -217,10 +218,11 @@ public class FundIncomeEventController {
                         lot.getAcquisitionDate(), lotInterest, owner.getId(), lot.getId());
                 allocations.add(new LotCalculation(lot, eligible, lotInterest, lotAmortization,
                         costBefore, costAfter, tax.holdingDays(), tax.ruleId(), tax.rate(),
-                        tax.incomeTax(), tax.iof()));
+                        tax.comeCotasCredit(), tax.incomeTax(), tax.iof()));
                 eligibleQuantity = eligibleQuantity.add(eligible);
                 interestAmount = interestAmount.add(lotInterest);
                 amortizationAmount = amortizationAmount.add(lotAmortization);
+                comeCotasCreditTotal = comeCotasCreditTotal.add(tax.comeCotasCredit());
                 calculatedIr = calculatedIr.add(tax.incomeTax());
                 calculatedIof = calculatedIof.add(tax.iof());
             }
@@ -241,11 +243,11 @@ public class FundIncomeEventController {
             jdbc.update("""
                     INSERT INTO public.fund_income_event_portfolios (
                         id, event_id, owner_id, portfolio_id, eligible_quantity, gross_amount,
-                        interest_amount, amortization_amount, calculated_income_tax, calculated_iof,
+                        interest_amount, amortization_amount, come_cotas_credit, calculated_income_tax, calculated_iof,
                         actual_income_tax, actual_iof, tax_source, tax_reason, tax_evidence_reference
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, eventPortfolioId, eventId, owner.getId(), portfolioId, eligibleQuantity, gross,
-                    interestAmount, amortizationAmount, calculatedIr, calculatedIof,
+                    interestAmount, amortizationAmount, comeCotasCreditTotal, calculatedIr, calculatedIof,
                     manual == null ? null : manual.actualIncomeTax(),
                     manual == null ? null : manual.actualIof(),
                     manual == null || (manual.actualIncomeTax() == null && manual.actualIof() == null)
@@ -257,8 +259,7 @@ public class FundIncomeEventController {
                     ? null : manual.actualIncomeTax();
             BigDecimal manualIofRemaining = manual == null || manual.actualIof() == null
                     ? null : manual.actualIof();
-            BigDecimal interestRemaining = interestAmount;
-            for (int index = 0; index < allocations.size(); index++) {
+                for (int index = 0; index < allocations.size(); index++) {
                 LotCalculation allocation = allocations.get(index);
                 BigDecimal actualIr = null;
                 BigDecimal actualIof = null;
@@ -277,13 +278,13 @@ public class FundIncomeEventController {
                 jdbc.update("""
                         INSERT INTO public.fund_income_event_lot_allocations (
                             id, event_portfolio_id, investment_lot_id, eligible_quantity,
-                            interest_amount, amortization_amount, cost_basis_before, cost_basis_after,
+                            interest_amount, amortization_amount, come_cotas_credit, cost_basis_before, cost_basis_after,
                             holding_days, tax_rule_id, income_tax_rate, calculated_income_tax,
                             calculated_iof, actual_income_tax, actual_iof
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """, UUID.randomUUID(), eventPortfolioId, allocation.lot().getId(),
                         allocation.quantity(), allocation.interestAmount(), allocation.amortizationAmount(),
-                        allocation.costBasisBefore(), allocation.costBasisAfter(), allocation.holdingDays(),
+                        allocation.comeCotasCredit(), allocation.costBasisBefore(), allocation.costBasisAfter(), allocation.holdingDays(),
                         allocation.taxRuleId(), allocation.incomeTaxRate(), allocation.calculatedIncomeTax(),
                         allocation.calculatedIof(), actualIr, actualIof);
             }
@@ -464,7 +465,7 @@ public class FundIncomeEventController {
                 """, instrumentId, paymentDate, paymentDate);
         if (interestAmount.signum() == 0) {
             return new TaxAmounts(holdingDays, rules.isEmpty() ? null : (UUID) rules.getFirst().get("id"),
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
         if (rules.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -483,15 +484,18 @@ public class FundIncomeEventController {
                 : BigDecimal.ZERO;
         BigDecimal grossIr = interestAmount.subtract(iof).max(BigDecimal.ZERO)
                 .multiply(rate).setScale(SCALE, RoundingMode.HALF_UP);
-        BigDecimal comeCotasCredit = jdbc.queryForObject("""
-                SELECT COALESCE(SUM(amount), 0)
-                  FROM public.investment_lot_tax_adjustments
-                 WHERE owner_id = ? AND investment_lot_id = ?
-                   AND adjustment_type = 'COME_COTAS_CREDIT' AND adjustment_date <= ?
-                """, BigDecimal.class, ownerId, lotId, paymentDate);
+        BigDecimal comeCotasCredit = Boolean.TRUE.equals(rule.get("come_cotas_enabled"))
+                ? jdbc.queryForObject("""
+                    SELECT COALESCE(SUM(amount), 0)
+                      FROM public.investment_lot_tax_adjustments
+                     WHERE owner_id = ? AND investment_lot_id = ?
+                       AND adjustment_type = 'COME_COTAS_CREDIT' AND adjustment_date <= ?
+                    """, BigDecimal.class, ownerId, lotId, paymentDate)
+                : BigDecimal.ZERO;
         BigDecimal dueIr = grossIr.subtract(comeCotasCredit).max(BigDecimal.ZERO)
                 .setScale(SCALE, RoundingMode.HALF_UP);
-        return new TaxAmounts(holdingDays, (UUID) rule.get("id"), rate, dueIr, iof);
+        return new TaxAmounts(holdingDays, (UUID) rule.get("id"), rate,
+                comeCotasCredit, dueIr, iof);
     }
 
     private BigDecimal resolveTaxRate(String regime, long holdingDays, BigDecimal fallbackRate, LocalDate date) {
@@ -575,10 +579,10 @@ public class FundIncomeEventController {
     private record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
             BigDecimal interestPercent, BigDecimal amortizationPercent) {}
     private record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
-            BigDecimal incomeTax, BigDecimal iof) {}
+            BigDecimal comeCotasCredit, BigDecimal incomeTax, BigDecimal iof) {}
     private record LotCalculation(InvestmentLot lot, BigDecimal quantity,
             BigDecimal interestAmount, BigDecimal amortizationAmount,
             BigDecimal costBasisBefore, BigDecimal costBasisAfter, long holdingDays,
-            UUID taxRuleId, BigDecimal incomeTaxRate, BigDecimal calculatedIncomeTax,
-            BigDecimal calculatedIof) {}
+            UUID taxRuleId, BigDecimal incomeTaxRate, BigDecimal comeCotasCredit,
+            BigDecimal calculatedIncomeTax, BigDecimal calculatedIof) {}
 }
