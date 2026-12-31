@@ -123,6 +123,163 @@ public class InvestmentTaxCalculationService {
                 totalIof.setScale(SCALE, RoundingMode.HALF_UP), regime, json, null);
     }
 
+    /**
+     * Recalculates a corrected sale from its rebuilt, authoritative lot allocations.
+     * The correction projection rebuild is synchronous, so allocations reflect the corrected operation.
+     */
+    public TaxCalculation calculateFromTransactionAllocations(
+            UUID ownerId, UUID transactionId, LocalDate tradeDate, BigDecimal quantity,
+            BigDecimal unitPrice, BigDecimal fees, String fixedIncomeTaxRegime) {
+        List<Map<String, Object>> transactionRows = jdbc.queryForList("""
+                SELECT tx.portfolio_id, tx.instrument_id, instrument.asset_class
+                  FROM investment_transactions tx
+                  JOIN investment_instruments instrument ON instrument.id = tx.instrument_id
+                 WHERE tx.id = ? AND tx.owner_id = ? AND tx.side = 'SELL'
+                """, transactionId, ownerId);
+        if (transactionRows.isEmpty()) {
+            return TaxCalculation.unavailable(fixedIncomeTaxRegime,
+                    "Corrected sale or its instrument was not found.");
+        }
+        Map<String, Object> transaction = transactionRows.getFirst();
+        UUID portfolioId = (UUID) transaction.get("portfolio_id");
+        UUID instrumentId = (UUID) transaction.get("instrument_id");
+        String assetClass = (String) transaction.get("asset_class");
+        boolean fixedIncome = "FIXED_INCOME".equals(assetClass);
+        boolean fund = "FUNDS".equals(assetClass);
+        if (!fixedIncome && !fund) {
+            return TaxCalculation.unavailable(null, "Automatic tax calculation is not configured for this asset class.");
+        }
+
+        List<Map<String, Object>> allocations = jdbc.queryForList("""
+                SELECT allocation.investment_lot_id, allocation.quantity,
+                       allocation.allocated_cost_basis, lot.acquisition_date
+                  FROM investment_lot_allocations allocation
+                  JOIN investment_lots lot ON lot.id = allocation.investment_lot_id
+                 WHERE allocation.investment_transaction_id = ?
+                   AND lot.owner_id = ? AND lot.superseded_at IS NULL
+                 ORDER BY lot.acquisition_date, allocation.investment_lot_id
+                """, transactionId, ownerId);
+        if (allocations.isEmpty()) {
+            return TaxCalculation.unavailable(fixedIncomeTaxRegime,
+                    "Corrected operation has no rebuilt lot allocations yet.");
+        }
+
+        String regime = fixedIncomeTaxRegime == null || fixedIncomeTaxRegime.isBlank()
+                ? "STANDARD_REGRESSIVE" : fixedIncomeTaxRegime;
+        Map<String, Object> fundRule = null;
+        if (fund) {
+            List<Map<String, Object>> rules = jdbc.queryForList("""
+                    SELECT income_tax_rate, tax_regime, iof_enabled
+                      FROM fund_tax_rules
+                     WHERE instrument_id = ? AND review_status = 'CONFIRMED'
+                       AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                     ORDER BY version_number DESC LIMIT 1
+                    """, instrumentId, tradeDate, tradeDate);
+            if (rules.isEmpty()) {
+                return TaxCalculation.unavailable(null, "No confirmed fund tax rule covers the corrected trade date.");
+            }
+            fundRule = rules.getFirst();
+        }
+
+        BigDecimal totalIof = BigDecimal.ZERO;
+        BigDecimal totalIr = BigDecimal.ZERO;
+        List<String> details = new ArrayList<>();
+        List<UUID> lotIds = new ArrayList<>();
+        for (Map<String, Object> allocation : allocations) {
+            UUID lotId = (UUID) allocation.get("investment_lot_id");
+            BigDecimal selected = (BigDecimal) allocation.get("quantity");
+            BigDecimal costBasis = (BigDecimal) allocation.get("allocated_cost_basis");
+            LocalDate acquisitionDate = (LocalDate) allocation.get("acquisition_date");
+            long holdingDays = ChronoUnit.DAYS.between(acquisitionDate, tradeDate);
+            if (holdingDays < 0) {
+                return TaxCalculation.unavailable(regime, "Corrected trade date precedes an allocated lot acquisition date.");
+            }
+            BigDecimal gross = selected.multiply(unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal allocatedFees = fees.multiply(selected).divide(quantity, SCALE, RoundingMode.HALF_UP);
+            BigDecimal netProceeds = gross.subtract(allocatedFees).max(BigDecimal.ZERO);
+            BigDecimal gain = netProceeds.subtract(costBasis).max(BigDecimal.ZERO);
+
+            BigDecimal iof;
+            BigDecimal rate;
+            if (fixedIncome) {
+                if (!List.of("STANDARD_REGRESSIVE", "INCOME_TAX_EXEMPT", "EXEMPT").contains(regime)) {
+                    return TaxCalculation.unavailable(regime, "Unsupported fixed-income tax regime.");
+                }
+                boolean iofExempt = "EXEMPT".equals(regime);
+                boolean irExempt = iofExempt || "INCOME_TAX_EXEMPT".equals(regime);
+                iof = iofExempt ? BigDecimal.ZERO.setScale(SCALE)
+                        : BrazilianInvestmentTaxRates.calculateIof(gain, holdingDays);
+                rate = irExempt ? BigDecimal.ZERO : BrazilianInvestmentTaxRates.fixedIncomeIncomeTaxRate(holdingDays);
+            } else {
+                String fundRegime = (String) fundRule.get("tax_regime");
+                BigDecimal fallbackRate = (BigDecimal) fundRule.get("income_tax_rate");
+                boolean iofEnabled = Boolean.TRUE.equals(fundRule.get("iof_enabled"));
+                iof = iofEnabled ? BrazilianInvestmentTaxRates.calculateIof(gain, holdingDays)
+                        : BigDecimal.ZERO.setScale(SCALE);
+                rate = resolveFundIncomeTaxRate(fundRegime, holdingDays, fallbackRate, tradeDate);
+                if (rate == null) {
+                    return TaxCalculation.unavailable(fundRegime,
+                            "No confirmed income-tax bracket covers an allocated fund lot.");
+                }
+            }
+            BigDecimal ir = gain.subtract(iof).max(BigDecimal.ZERO)
+                    .multiply(rate).setScale(SCALE, RoundingMode.HALF_UP);
+            totalIof = totalIof.add(iof);
+            totalIr = totalIr.add(ir);
+            lotIds.add(lotId);
+            BigDecimal comeCotasCredit = BigDecimal.ZERO;
+            if (fund) {
+                List<BigDecimal> credits = jdbc.queryForList("""
+                        SELECT COALESCE(SUM(snapshot.come_cotas_advance), 0)
+                          FROM investment_lot_tax_snapshots snapshot
+                         WHERE snapshot.owner_id = ? AND snapshot.investment_lot_id = ?
+                           AND snapshot.snapshot_date = (
+                               SELECT MAX(previous.snapshot_date)
+                                 FROM investment_lot_tax_snapshots previous
+                                WHERE previous.owner_id = snapshot.owner_id
+                                  AND previous.investment_lot_id = snapshot.investment_lot_id
+                                  AND previous.snapshot_date <= ?)
+                        """, BigDecimal.class, ownerId, lotId, tradeDate);
+                if (!credits.isEmpty() && credits.getFirst() != null) comeCotasCredit = credits.getFirst();
+            }
+            details.add("{\"lotId\":\"" + lotId + "\",\"acquisitionDate\":\"" + acquisitionDate
+                    + "\",\"holdingDays\":" + holdingDays + ",\"quantity\":" + selected.toPlainString()
+                    + ",\"allocatedCostBasis\":" + costBasis.toPlainString()
+                    + ",\"netProceeds\":" + netProceeds.toPlainString()
+                    + ",\"taxableGain\":" + gain.toPlainString()
+                    + ",\"iofRate\":" + (iof.signum() == 0 ? "0" : BrazilianInvestmentTaxRates.iofRate(holdingDays).toPlainString())
+                    + ",\"calculatedIof\":" + iof.toPlainString()
+                    + ",\"incomeTaxRate\":" + rate.toPlainString()
+                    + ",\"calculatedIncomeTax\":" + ir.toPlainString()
+                    + ",\"comeCotasCredit\":" + comeCotasCredit.toPlainString() + "}");
+        }
+        String json = "{\"assetClass\":\"" + assetClass + "\",\"taxRegime\":\""
+                + (fund ? fundRule.get("tax_regime") : regime) + "\",\"allocations\":["
+                + String.join(",", details) + "]}";
+        return new TaxCalculation(true, totalIr.setScale(SCALE, RoundingMode.HALF_UP),
+                totalIof.setScale(SCALE, RoundingMode.HALF_UP), fixedIncome ? regime : null, json, null);
+    }
+
+    private BigDecimal resolveFundIncomeTaxRate(
+            String taxRegime, long holdingDays, BigDecimal fallbackRate, LocalDate referenceDate) {
+        if (taxRegime == null) return null;
+        if ("EXEMPT".equals(taxRegime)) return BigDecimal.ZERO;
+        if ("FIXED".equals(taxRegime) || "CUSTOM".equals(taxRegime)) return fallbackRate;
+        String bracketRegime = "SHORT_TERM".equals(taxRegime) ? "SHORT_TERM" : "LONG_TERM";
+        List<BigDecimal> rates = jdbc.queryForList("""
+                SELECT income_tax_rate FROM fund_tax_rate_brackets
+                 WHERE tax_regime = ? AND min_holding_days <= ?
+                   AND (max_holding_days IS NULL OR max_holding_days >= ?)
+                   AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                   AND review_status = 'CONFIRMED'
+                 ORDER BY effective_from DESC LIMIT 1
+                """, BigDecimal.class, bracketRegime, holdingDays, holdingDays, referenceDate, referenceDate);
+        if (rates.isEmpty() && "REGRESSIVE".equals(taxRegime)) {
+            return resolveFundIncomeTaxRate("LONG_TERM", holdingDays, fallbackRate, referenceDate);
+        }
+        return rates.isEmpty() ? null : rates.getFirst();
+    }
+
     public record TaxCalculation(boolean available, BigDecimal incomeTax, BigDecimal iof,
             String taxRegime, String details, String warning) {
         public static TaxCalculation unavailable(String regime, String warning) {
