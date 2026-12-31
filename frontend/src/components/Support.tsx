@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle, Bot, CheckCircle2, LoaderCircle, Mail, MessageCircle, Send, Sparkles } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, LifeBuoy, LoaderCircle, Mail, MessageCircle, Send, Sparkles } from 'lucide-react'
 import { apiFetch } from '../api'
 import { useI18n } from '../i18n'
 
@@ -88,9 +88,9 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
     setError('')
     setSuccess('')
     try {
-      const conversation = messages.map(item =>
+      const conversation = messages.slice(-8).map(item =>
         `${item.role === 'user' ? 'USER' : 'ASSISTANT'}: ${item.content}`,
-      ).join('\n\n')
+      ).join('\n\n').slice(-12000)
       const response = await apiFetch(`${apiBaseUrl}/api/support/draft-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -139,7 +139,7 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
       <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-3 border-b border-slate-100 p-5 sm:p-6">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <LifeBuoyIcon />
+            <LifeBuoy size={22} />
           </div>
           <div className="min-w-0">
             <h3 className="font-bold text-slate-950">{t('LedgerFlow Support')}</h3>
@@ -284,8 +284,4 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
       </aside>
     </div>
   )
-}
-
-function LifeBuoyIcon() {
-  return <Bot size={22} />
 }
