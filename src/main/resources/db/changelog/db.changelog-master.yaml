@@ -780,3 +780,36 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: 20261231-066-listed-asset-corporate-actions
+      author: ledgerflow
+      comment: Record listed asset corporate actions, per-portfolio entitlements, lot allocations, subscription exercises and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-066-listed-asset-corporate-actions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-067-listed-asset-corporate-action-immutability-function
+      author: ledgerflow
+      comment: Install append-only protection for listed asset corporate action source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-067-listed-asset-corporate-action-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-068-listed-asset-corporate-action-immutability-trigger
+      author: ledgerflow
+      comment: Prevent mutation and truncation of listed asset corporate action source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-068-listed-asset-corporate-action-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
