@@ -165,6 +165,46 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
     } finally { setBusy(false) }
   }
 
+  async function runRegularComeCotas() {
+    if (!portfolioId || !instrumentId || !unitPrice) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/come-cotas/preview`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portfolioId, instrumentId, referenceDate: previewDate, unitPrice: Number(unitPrice) }),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+        throw new Error(result.detail || result.message || 'Unable to calculate regular come-cotas.')
+      }
+      const result = await response.json() as { lotsProcessed: number; newTaxAdvance: number }
+      setNotice(`Come-cotas normal calculado: ${result.lotsProcessed} lotes; antecipação ${money(result.newTaxAdvance)}.`)
+      await loadDetails()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to calculate regular come-cotas.')
+    } finally { setBusy(false) }
+  }
+
+  async function runSpecialComeCotas(eventId: string) {
+    if (!portfolioId || !instrumentId || !unitPrice) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/events/${eventId}/calculate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portfolioId, instrumentId, unitPrice: Number(unitPrice) }),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+        throw new Error(result.detail || result.message || 'Unable to calculate special come-cotas.')
+      }
+      const result = await response.json() as { lotsProcessed: number; newTaxAdvance: number }
+      setNotice(`Come-cotas especial calculado: ${result.lotsProcessed} lotes; antecipação ${money(result.newTaxAdvance)}.`)
+      await loadDetails()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to calculate special come-cotas.')
+    } finally { setBusy(false) }
+  }
+
   async function executeRedemption() {
     if (!preview || !settlementAccountId) return
     setBusy(true); setError(''); setNotice('')
@@ -248,7 +288,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             </div>
             <button className={button} disabled={busy || eventFunds.length === 0}>Registrar evento especial</button>
           </form>
-          <div className="mt-4 space-y-2">{events.map(item => <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm"><strong>{item.description}</strong><div className="text-slate-500">{item.eventDate} · {item.instrumentIds.length} fundo(s) selecionado(s)</div></div>)}</div>
+          <div className="mt-4 space-y-2">{events.map(item => <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm"><strong>{item.description}</strong><div className="text-slate-500">{item.eventDate} · {item.instrumentIds.length} fundo(s) selecionado(s)</div>{item.instrumentIds.includes(instrumentId) && <button type="button" className={button + ' mt-2'} disabled={busy || !portfolioId || !unitPrice} onClick={() => void runSpecialComeCotas(item.id)}>Calcular para o fundo selecionado</button>}</div>)}</div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -263,7 +303,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             </div>
             <label className="block text-sm text-slate-600">Estratégia de alocação<select className={field + ' mt-1'} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="LOWEST_TAX">Menor imposto estimado</option><option value="MANUAL">Alocação manual</option></select></label>
             {strategy === 'MANUAL' && <div className="space-y-2"><p className="text-xs text-slate-500">Lotes disponíveis: use os IDs abaixo para montar as alocações manuais.</p><div className="max-h-32 overflow-auto rounded-lg border border-slate-200 p-2 text-xs">{lots.map(lot => <div key={lot.id} className="flex justify-between gap-3 py-1"><code>{lot.id}</code><span>{lot.quantityRemaining} cotas · custo {money(lot.remainingCostBasis)}</span></div>)}</div><label className="block text-sm text-slate-600">Alocações JSON<textarea required rows={3} className={field + ' mt-1 font-mono'} placeholder='[{"lotId":"...","quantity":10}]' value={manualAllocations} onChange={e => setManualAllocations(e.target.value)} /></label></div>}
-            <button className={button} disabled={busy || !portfolioId || !instrumentId}>Calcular preview</button>
+            <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || !portfolioId || !instrumentId}>Calcular preview</button><button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={busy || !portfolioId || !instrumentId || !unitPrice} onClick={() => void runRegularComeCotas()}>Calcular come-cotas normal</button></div>
           </form>
           {preview && <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
             <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">

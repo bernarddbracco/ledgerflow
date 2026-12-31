@@ -488,6 +488,124 @@ public class FundTaxController {
         }
     }
 
+
+    @PostMapping("/come-cotas/preview")
+    @Transactional
+    public Map<String, Object> calculateRegularComeCotas(@Valid @RequestBody ComeCotasRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(request.portfolioId(), owner.getId());
+        requireFund(request.instrumentId());
+        Boolean scheduledMonth = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM fund_tax_rules
+                 WHERE instrument_id = ? AND review_status = 'CONFIRMED'
+                   AND come_cotas_enabled = TRUE AND come_cotas_rate IS NOT NULL
+                   AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                   AND ? = ANY(come_cotas_months))
+                """, Boolean.class, request.instrumentId(), request.referenceDate(), request.referenceDate(),
+                request.referenceDate().getMonthValue());
+        if (!Boolean.TRUE.equals(scheduledMonth)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No confirmed come-cotas rule is active for this fund and calendar month");
+        }
+        return calculateComeCotas(owner.getId(), request.portfolioId(), request.instrumentId(),
+                request.referenceDate(), request.unitPrice(), null);
+    }
+
+    @PostMapping("/events/{eventId}/calculate")
+    @Transactional
+    public Map<String, Object> calculateSpecialComeCotas(@PathVariable UUID eventId,
+            @Valid @RequestBody SpecialComeCotasCalculationRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(request.portfolioId(), owner.getId());
+        requireFund(request.instrumentId());
+        List<Map<String, Object>> events = jdbc.queryForList("""
+                SELECT event_date FROM fund_tax_events
+                 WHERE id = ? AND owner_id = ? AND event_type = 'SPECIAL_COME_COTAS'
+                """, eventId, owner.getId());
+        if (events.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Special come-cotas event not found");
+        Boolean selected = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM fund_tax_event_instruments
+                 WHERE event_id = ? AND instrument_id = ?)
+                """, Boolean.class, eventId, request.instrumentId());
+        if (!Boolean.TRUE.equals(selected)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This fund was not explicitly selected for the special event");
+        }
+        LocalDate eventDate = (LocalDate) events.getFirst().get("event_date");
+        return calculateComeCotas(owner.getId(), request.portfolioId(), request.instrumentId(),
+                eventDate, request.unitPrice(), eventId);
+    }
+
+    private Map<String, Object> calculateComeCotas(UUID ownerId, UUID portfolioId, UUID instrumentId,
+            LocalDate date, BigDecimal unitPrice, UUID eventId) {
+        Map<String, Object> rule = activeRule(instrumentId, date);
+        if (rule == null || !Boolean.TRUE.equals(rule.get("come_cotas_enabled"))
+                || rule.get("come_cotas_rate") == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A confirmed come-cotas rule is not available for the selected date");
+        }
+        BigDecimal rate = (BigDecimal) rule.get("come_cotas_rate");
+        List<Map<String, Object>> lots = jdbc.queryForList("""
+                SELECT id, quantity_remaining, remaining_cost_basis
+                  FROM investment_lots WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
+                   AND superseded_at IS NULL AND quantity_remaining > 0 AND origin <> 'SHORT_OPENING'
+                """, ownerId, portfolioId, instrumentId);
+        if (lots.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "No open fund lots to process");
+        BigDecimal totalAdvance = BigDecimal.ZERO;
+        int processed = 0;
+        UUID ruleId = (UUID) rule.get("id");
+        for (Map<String, Object> lot : lots) {
+            UUID lotId = (UUID) lot.get("id");
+            BigDecimal quantity = (BigDecimal) lot.get("quantity_remaining");
+            BigDecimal cost = (BigDecimal) lot.get("remaining_cost_basis");
+            BigDecimal marketValue = quantity.multiply(unitPrice).setScale(8, RoundingMode.HALF_UP);
+            BigDecimal gain = marketValue.subtract(cost).max(BigDecimal.ZERO);
+            BigDecimal currentAdvance = gain.multiply(rate).setScale(8, RoundingMode.HALF_UP);
+            BigDecimal previousAdvance = jdbc.queryForObject("""
+                    SELECT COALESCE((
+                        SELECT s.come_cotas_advance * ? / NULLIF(s.lot_quantity, 0)
+                          FROM investment_lot_tax_snapshots s
+                         WHERE s.owner_id = ? AND s.investment_lot_id = ? AND s.snapshot_date <= ?
+                         ORDER BY s.snapshot_date DESC, s.created_at DESC LIMIT 1), 0)
+                    """, BigDecimal.class, quantity, ownerId, lotId, date);
+            BigDecimal adjustmentCredit = jdbc.queryForObject("""
+                    SELECT COALESCE(SUM(a.amount), 0) FROM investment_lot_tax_adjustments a
+                     WHERE a.owner_id = ? AND a.investment_lot_id = ?
+                       AND a.adjustment_type = 'COME_COTAS_CREDIT' AND a.adjustment_date <= ?
+                       AND a.adjustment_date > COALESCE((
+                           SELECT MAX(s.snapshot_date) FROM investment_lot_tax_snapshots s
+                            WHERE s.owner_id = a.owner_id AND s.investment_lot_id = a.investment_lot_id
+                              AND s.snapshot_date <= ?), DATE '0001-01-01')
+                    """, BigDecimal.class, ownerId, lotId, date, date);
+            BigDecimal cumulativeAdvance = previousAdvance.add(adjustmentCredit).add(currentAdvance);
+            UUID snapshotId = UUID.randomUUID();
+            jdbc.update("""
+                    INSERT INTO investment_lot_tax_snapshots
+                    (id, owner_id, portfolio_id, instrument_id, investment_lot_id, snapshot_date,
+                     lot_quantity, unit_price, gross_market_value, acquisition_cost_basis, taxable_gain_basis,
+                     income_tax_rate, come_cotas_rate, come_cotas_advance, tax_rule_id, provenance, calculation_memory)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CALCULATED', CAST(? AS jsonb))
+                    """, snapshotId, ownerId, portfolioId, instrumentId, lotId, date, quantity, unitPrice,
+                    marketValue, cost, gain, rule.get("income_tax_rate"), rate, cumulativeAdvance, ruleId,
+                    "{\"calculation\":\"COME_COTAS\",\"rate\":\"" + rate + "\",\"eventId\":\""
+                            + (eventId == null ? "" : eventId) + "\"}");
+            if (eventId != null) {
+                jdbc.update("INSERT INTO fund_tax_event_lots (event_id, snapshot_id) VALUES (?, ?)",
+                        eventId, snapshotId);
+            }
+            totalAdvance = totalAdvance.add(currentAdvance);
+            processed++;
+        }
+        audit(ownerId, eventId == null ? "REGULAR_COME_COTAS" : "SPECIAL_COME_COTAS",
+                eventId == null ? UUID.randomUUID() : eventId, "CALCULATED",
+                "instrumentId=" + instrumentId + "; lots=" + processed + "; advance=" + totalAdvance);
+        return Map.of("instrumentId", instrumentId, "referenceDate", date, "lotsProcessed", processed,
+                "comeCotasRate", rate, "newTaxAdvance", totalAdvance, "eventId", eventId == null ? "" : eventId,
+                "provenance", "CALCULATED");
+    }
+
     @GetMapping("/audit")
     public List<Map<String, Object>> auditHistory(@AuthenticationPrincipal Object principal) {
         User owner = users.getAuthenticatedUser(principal);
@@ -577,6 +695,12 @@ public class FundTaxController {
             @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice,
             @DecimalMin("0.00") BigDecimal comeCotasAdvance,
             @NotBlank @Size(max = 1000) String reason) {}
+
+    public record ComeCotasRequest(@NotNull UUID portfolioId, @NotNull UUID instrumentId,
+            @NotNull LocalDate referenceDate, @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice) {}
+
+    public record SpecialComeCotasCalculationRequest(@NotNull UUID portfolioId, @NotNull UUID instrumentId,
+            @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice) {}
 
     public record RedemptionExecutionRequest(@NotNull UUID previewId, @NotNull UUID accountId,
             @NotNull LocalDate tradeDate, @NotNull LocalDate settlementDate) {}
