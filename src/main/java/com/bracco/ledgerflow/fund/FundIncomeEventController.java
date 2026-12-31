@@ -167,6 +167,10 @@ public class FundIncomeEventController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "No eligible fund units were found in the owner's portfolios on the record date");
         }
+        if (!new HashSet<>(portfolioIds).containsAll(manualTaxes.keySet())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Manual tax entries may only reference portfolios with eligible fund units");
+        }
 
         int portfoliosProcessed = 0;
         BigDecimal totalGross = BigDecimal.ZERO;
@@ -245,7 +249,7 @@ public class FundIncomeEventController {
                         id, event_id, owner_id, portfolio_id, eligible_quantity, gross_amount,
                         interest_amount, amortization_amount, come_cotas_credit, calculated_income_tax, calculated_iof,
                         actual_income_tax, actual_iof, tax_source, tax_reason, tax_evidence_reference
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, eventPortfolioId, eventId, owner.getId(), portfolioId, eligibleQuantity, gross,
                     interestAmount, amortizationAmount, comeCotasCreditTotal, calculatedIr, calculatedIof,
                     manual == null ? null : manual.actualIncomeTax(),
@@ -264,13 +268,15 @@ public class FundIncomeEventController {
                 BigDecimal actualIr = null;
                 BigDecimal actualIof = null;
                 if (manualIrRemaining != null) {
-                    actualIr = index == allocations.size() - 1 ? manualIrRemaining
+                    actualIr = interestAmount.signum() == 0 ? BigDecimal.ZERO
+                            : index == allocations.size() - 1 ? manualIrRemaining
                             : manual.actualIncomeTax().multiply(allocation.interestAmount())
                                     .divide(interestAmount, SCALE, RoundingMode.HALF_UP);
                     manualIrRemaining = manualIrRemaining.subtract(actualIr);
                 }
                 if (manualIofRemaining != null) {
-                    actualIof = index == allocations.size() - 1 ? manualIofRemaining
+                    actualIof = interestAmount.signum() == 0 ? BigDecimal.ZERO
+                            : index == allocations.size() - 1 ? manualIofRemaining
                             : manual.actualIof().multiply(allocation.interestAmount())
                                     .divide(interestAmount, SCALE, RoundingMode.HALF_UP);
                     manualIofRemaining = manualIofRemaining.subtract(actualIof);
@@ -535,10 +541,16 @@ public class FundIncomeEventController {
     }
 
     private String fingerprint(CreateFundIncomeEventRequest request, PuBreakdown pu) {
+        String manualTaxFingerprint = request.manualTaxes() == null ? "" : request.manualTaxes().stream()
+                .sorted(java.util.Comparator.comparing(value -> value.portfolioId().toString()))
+                .map(value -> value.portfolioId() + ":" + value.actualIncomeTax() + ":"
+                        + value.actualIof() + ":" + value.reason() + ":" + value.evidenceReference())
+                .collect(java.util.stream.Collectors.joining(";"));
         String raw = String.join("|", request.instrumentId().toString(), request.eventType().name(),
                 request.nickname().trim(), String.valueOf(request.announcedDate()), request.recordDate().toString(),
                 String.valueOf(request.exDate()), request.paymentDate().toString(), pu.total().toPlainString(),
-                pu.interest().toPlainString(), pu.amortization().toPlainString(), request.currency());
+                pu.interest().toPlainString(), pu.amortization().toPlainString(), request.currency(),
+                manualTaxFingerprint);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(raw.getBytes(StandardCharsets.UTF_8)));
