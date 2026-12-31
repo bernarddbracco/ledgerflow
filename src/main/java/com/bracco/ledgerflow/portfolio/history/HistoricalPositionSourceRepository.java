@@ -254,13 +254,14 @@ public class HistoricalPositionSourceRepository {
             boolean cashEvent = List.of("DIVIDEND", "JCP", "BONUS_CASH", "CAPITAL_REDUCTION")
                     .contains(eventType);
             if (cashEvent && paymentDate != null && !paymentDate.isAfter(throughDate)) {
-                BigDecimal netGross = gross.subtract(tax).max(ZERO);
-                BigDecimal interestCash = "JCP".equals(eventType) ? netGross
-                        : "CAPITAL_REDUCTION".equals(eventType) ? interest.min(netGross) : ZERO;
+                // Preserve gross entitlement here; tax is a separate cash-ledger movement.
+                BigDecimal grossDistribution = gross;
+                BigDecimal interestCash = "JCP".equals(eventType) ? grossDistribution
+                        : "CAPITAL_REDUCTION".equals(eventType) ? interest.min(grossDistribution) : ZERO;
                 BigDecimal principalCash = "CAPITAL_REDUCTION".equals(eventType)
-                        ? netGross.subtract(interestCash) : ZERO;
+                        ? grossDistribution.subtract(interestCash) : ZERO;
                 BigDecimal otherCash = ("DIVIDEND".equals(eventType) || "BONUS_CASH".equals(eventType))
-                        ? netGross : ZERO;
+                        ? grossDistribution : ZERO;
                 result.add(new HistoricalPositionMovement(
                         componentId(portfolioEventId, "cash"), instrumentId, paymentDate,
                         40, 1, currency,
