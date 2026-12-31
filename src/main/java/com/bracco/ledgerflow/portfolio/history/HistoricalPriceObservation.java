@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Objects;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -28,7 +29,7 @@ public record HistoricalPriceObservation(
         if (price.signum() <= 0 || price.scale() > 8 || price.precision() - price.scale() > 16) {
             throw new IllegalArgumentException("Price must be positive and fit numeric(24,8)");
         }
-        currency = Objects.requireNonNull(currency, "Currency is required").trim().toUpperCase();
+        currency = Objects.requireNonNull(currency, "Currency is required").trim().toUpperCase(Locale.ROOT);
         Currency.getInstance(currency);
         if (source == null || source.isBlank()) {
             throw new IllegalArgumentException("Price source is required");
