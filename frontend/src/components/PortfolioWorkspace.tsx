@@ -646,7 +646,7 @@ export default function PortfolioWorkspace({
       || (selectedAssetClass === 'INVESTMENT_FUND'
         ? ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
         : selectedAssetClass === 'OTHER'
-          ? ['OTHER', 'CASH'].includes(item.assetClass)
+          ? ['OTHER', 'CASH', 'COMMODITY'].includes(item.assetClass)
           : item.assetClass === selectedAssetClass)
     const queryMatches = !query || [item.code, item.name, item.personalName, item.isin, item.issuer, item.exchange]
       .some(value => value?.toLocaleLowerCase().includes(query))
@@ -656,7 +656,7 @@ export default function PortfolioWorkspace({
     if (transactionAssetGroup === 'FUNDS') {
       return ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass)
     }
-    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH'].includes(item.assetClass)
+    if (transactionAssetGroup === 'OTHER') return ['OTHER', 'CASH', 'COMMODITY'].includes(item.assetClass)
     return item.assetClass === transactionAssetGroup
   })
   const searchableTransactionInstruments = transactionInstruments.filter(item => {
@@ -871,11 +871,28 @@ export default function PortfolioWorkspace({
       } else if (editingInstrumentId) {
         await request<void>(portfolioRoute('personalName', { instrumentId: saved.id }), { method: 'DELETE' })
       }
+      const isFund = ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass)
+      let fundRulesMessage = ''
+      if (!editingInstrumentId && isFund && instrumentCnpj.replace(/\D/g, '').length === 14) {
+        try {
+          const rulesResponse = await apiFetch(`${apiBaseUrl}/api/market-data/cvm/funds/${saved.id}/import-rules`, { method: 'POST' })
+          if (rulesResponse.ok) {
+            const importedRules = await rulesResponse.json() as { imported: number; alreadyPresent: number; totalAvailable: number }
+            fundRulesMessage = importedRules.totalAvailable === 0
+              ? ' No CVM rules have been extracted for this CNPJ yet; run the Lâmina extraction in Market Data Import Center.'
+              : ` CVM rules synchronized: ${importedRules.imported} new, ${importedRules.alreadyPresent} already present.`
+          } else {
+            fundRulesMessage = ' The fund was saved, but CVM rules could not be synchronized automatically; use Funds - CVM to retry.'
+          }
+        } catch {
+          fundRulesMessage = ' The fund was saved, but CVM rules could not be synchronized automatically; use Funds - CVM to retry.'
+        }
+      }
       resetInstrumentForm()
       await loadInstruments()
       setSelectedInstrumentId(saved.id)
-      if (['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass)) setTab('funds')
-      const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
+      if (isFund) setTab('funds')
+      const message = (editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.') + fundRulesMessage
       setLocalSuccess(message)
       onSuccess(message)
     } catch (submitError) {
