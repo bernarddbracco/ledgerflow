@@ -22,10 +22,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -121,12 +123,18 @@ public class FundIncomeEventController {
             @RequestHeader("Idempotency-Key") String idempotencyKey) {
         User owner = users.getAuthenticatedUser(principal);
         validateDates(request);
+        String currency = normalizeCurrency(request.currency());
+        String instrumentCurrency = requireFund(request.instrumentId());
+        if (!currency.equals(instrumentCurrency)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Event currency must match the fund instrument currency");
+        }
         PuBreakdown pu = resolvePu(request);
         String key = idempotencyKey == null ? "" : idempotencyKey.trim();
         if (key.isBlank() || key.length() > 128) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid Idempotency-Key header is required");
         }
-        String fingerprint = fingerprint(request, pu);
+        String fingerprint = fingerprint(request, pu, currency);
         List<Map<String, Object>> existing = jdbc.queryForList("""
                 SELECT id, request_fingerprint FROM public.fund_income_events
                  WHERE owner_id = ? AND idempotency_key = ?
@@ -139,7 +147,6 @@ public class FundIncomeEventController {
             return detail((UUID) existing.getFirst().get("id"), principal);
         }
 
-        requireFund(request.instrumentId());
         validateManualTaxes(request.manualTaxes());
         UUID eventId = UUID.randomUUID();
         jdbc.update("""
@@ -327,14 +334,14 @@ public class FundIncomeEventController {
             if (interestAmount.signum() > 0) {
                 var entry = cashLedger.createEntry(portfolioId, owner.getId(),
                         new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.INTEREST,
-                                request.paymentDate(), request.currency(), interestAmount,
+                                request.paymentDate(), currency, interestAmount,
                                 description + " - interest", reason, request.instrumentId(), null, null));
                 interestEntryId = entry.id();
             }
             if (amortizationAmount.signum() > 0) {
                 var entry = cashLedger.createEntry(portfolioId, owner.getId(),
                         new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.AMORTIZATION,
-                                request.paymentDate(), request.currency(), amortizationAmount,
+                                request.paymentDate(), currency, amortizationAmount,
                                 description + " - principal amortization", reason, request.instrumentId(), null, null));
                 amortizationEntryId = entry.id();
             }
@@ -348,7 +355,7 @@ public class FundIncomeEventController {
             if (taxToPay.signum() > 0) {
                 var entry = cashLedger.createEntry(portfolioId, owner.getId(),
                         new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.TAX,
-                                request.paymentDate(), request.currency(), taxToPay,
+                                request.paymentDate(), currency, taxToPay,
                                 description + " - IR/IOF", reason, request.instrumentId(), null, null));
                 taxEntryId = entry.id();
             }
@@ -456,13 +463,24 @@ public class FundIncomeEventController {
         return new PuBreakdown(total, interest, amortization, interestPercent, amortizationPercent);
     }
 
-    private void requireFund(UUID instrumentId) {
-        Boolean valid = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM public.investment_instruments
-                 WHERE id = ? AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'))
-                """, Boolean.class, instrumentId);
-        if (!Boolean.TRUE.equals(valid)) {
+    private String requireFund(UUID instrumentId) {
+        List<String> currencies = jdbc.queryForList("""
+                SELECT currency FROM public.investment_instruments
+                 WHERE id = ? AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND')
+                """, String.class, instrumentId);
+        if (currencies.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund instrument not found");
+        }
+        return currencies.getFirst();
+    }
+
+    private String normalizeCurrency(String value) {
+        String currency = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+        try {
+            return Currency.getInstance(currency).getCurrencyCode();
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported ISO 4217 currency: " + currency, exception);
         }
     }
 
@@ -567,7 +585,7 @@ public class FundIncomeEventController {
         }
     }
 
-    private String fingerprint(CreateFundIncomeEventRequest request, PuBreakdown pu) {
+    private String fingerprint(CreateFundIncomeEventRequest request, PuBreakdown pu, String currency) {
         String manualTaxFingerprint = request.manualTaxes() == null ? "" : request.manualTaxes().stream()
                 .sorted(java.util.Comparator.comparing(value -> value.portfolioId().toString()))
                 .map(value -> value.portfolioId() + ":" + value.actualIncomeTax() + ":"
@@ -576,7 +594,7 @@ public class FundIncomeEventController {
         String raw = String.join("|", request.instrumentId().toString(), request.eventType().name(),
                 request.nickname().trim(), String.valueOf(request.announcedDate()), request.recordDate().toString(),
                 String.valueOf(request.exDate()), request.paymentDate().toString(), pu.total().toPlainString(),
-                pu.interest().toPlainString(), pu.amortization().toPlainString(), request.currency(),
+                pu.interest().toPlainString(), pu.amortization().toPlainString(), currency,
                 manualTaxFingerprint);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
