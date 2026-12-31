@@ -61,12 +61,31 @@ public class PortfolioSnapshotHistoryController {
     }
 
     @PostMapping("/preflight")
-    public HistoricalSnapshotPreflightService.PreflightResult preflight(
+    public PreflightResponse preflight(
             @PathVariable UUID portfolioId,
             @Valid @RequestBody EndDateRequest request,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return preflight.inspect(owner.getId(), portfolioId, request.endDate());
+        HistoricalSnapshotPreflightService.PreflightResult result =
+                preflight.inspect(owner.getId(), portfolioId, request.endDate());
+        var instrumentIds = result.instruments().stream()
+                .map(HistoricalSnapshotPreflightService.InstrumentCoverage::instrumentId).toList();
+        java.util.Map<UUID, InvestmentInstrument> instrumentById = new java.util.HashMap<>();
+        instruments.findAllById(instrumentIds).forEach(instrument ->
+                instrumentById.put(instrument.getId(), instrument));
+        List<InstrumentCoverageResponse> coverage = result.instruments().stream().map(item -> {
+            InvestmentInstrument instrument = instrumentById.get(item.instrumentId());
+            return new InstrumentCoverageResponse(item.instrumentId(),
+                    instrument == null ? null : instrument.getCode(),
+                    instrument == null ? null : instrument.getName(),
+                    item.firstPositionDate(), item.priceObservationCount(),
+                    item.carriedForwardCandidateDays(), item.noPriorPriceCandidateDays(),
+                    item.unverifiedWeekdays());
+        }).toList();
+        return new PreflightResponse(result.portfolioId(), result.endDate(), result.sourceEventCount(),
+                result.priceObservationCount(), result.instrumentCount(), result.unverifiedWeekdayCount(),
+                result.carriedForwardCandidateDays(), result.noPriorPriceCandidateDays(),
+                result.exchangeHolidayCalendarVerified(), coverage);
     }
 
     @PostMapping("/runs")
@@ -194,6 +213,17 @@ public class PortfolioSnapshotHistoryController {
     private void requireOwnedPortfolio(UUID ownerId, UUID portfolioId) {
         portfolioRepository.findByIdAndOwnerId(portfolioId, ownerId)
                 .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+    }
+
+    public record PreflightResponse(UUID portfolioId, LocalDate endDate, int sourceEventCount,
+            int priceObservationCount, int instrumentCount, int unverifiedWeekdayCount,
+            int carriedForwardCandidateDays, int noPriorPriceCandidateDays,
+            boolean exchangeHolidayCalendarVerified, List<InstrumentCoverageResponse> instruments) {
+    }
+
+    public record InstrumentCoverageResponse(UUID instrumentId, String instrumentCode, String instrumentName,
+            LocalDate firstPositionDate, int priceObservationCount, int carriedForwardCandidateDays,
+            int noPriorPriceCandidateDays, List<LocalDate> unverifiedWeekdays) {
     }
 
     public record InvalidationResponse(UUID instrumentId, String instrumentCode, String instrumentName,
