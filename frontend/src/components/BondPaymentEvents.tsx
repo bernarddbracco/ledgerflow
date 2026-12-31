@@ -51,6 +51,13 @@ type BondEvent = {
   totalPu: number
   interestReincorporated: boolean
   taxRegime: string
+  portfoliosAffected?: number
+  eligibleQuantity?: number
+  grossCashAmount?: number
+  calculatedIr?: number
+  calculatedIof?: number
+  actualOrCalculatedIr?: number
+  actualOrCalculatedIof?: number
   portfolios?: BondPortfolioAllocation[]
 }
 
@@ -342,7 +349,7 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{item.nickname} · {item.bondCode}</p>
                 <p className="mt-1 text-xs text-slate-500">{item.bondName} · {item.paymentDate} · {t(item.eventType)}</p>
-                <p className="mt-1 text-xs text-slate-600">{t('Total PU')}: {pu(item.totalPu)} · {t('Portfolios')}: {item.portfolios?.length ?? '—'}</p>
+                <p className="mt-1 text-xs text-slate-600">{t('Total PU')}: {pu(item.totalPu)} · {t('Portfolios')}: {item.portfoliosAffected ?? '—'} · {t('Eligible quantity')}: {pu(item.eligibleQuantity ?? 0)} · {t('Gross cash')}: {money(item.grossCashAmount ?? 0, item.currency)}</p>
               </div>
               <button type="button" className={secondaryButtonClass} onClick={() => void toggleDetails(item.id)}>
                 {details[item.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
