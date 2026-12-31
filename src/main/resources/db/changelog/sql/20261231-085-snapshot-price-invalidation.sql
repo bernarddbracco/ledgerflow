@@ -9,7 +9,7 @@ CREATE TABLE public.portfolio_snapshot_price_invalidations (
     price_source varchar(40) NOT NULL,
     reason varchar(500) NOT NULL,
     status varchar(16) NOT NULL DEFAULT 'PENDING',
-    recalculation_run_id uuid,
+    recalculation_run_id uuid REFERENCES public.portfolio_snapshot_recalculation_runs(id) ON DELETE RESTRICT,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_snapshot_price_invalidation_scope
