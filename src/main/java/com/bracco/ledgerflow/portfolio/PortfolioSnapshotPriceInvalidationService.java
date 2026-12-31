@@ -28,7 +28,7 @@ public class PortfolioSnapshotPriceInvalidationService {
             throw new IllegalArgumentException("Historical price change details are required");
         }
         List<Object[]> affected = invalidations.findAffectedPortfolioScopes(
-                instrumentId, effectiveDate, ownerScope);
+                instrumentId, effectiveDate, ownerScope, source);
         int marked = 0;
         for (Object[] row : affected) {
             UUID ownerId = (UUID) row[0];
