@@ -249,7 +249,12 @@ public class FundTaxController {
                 BigDecimal unitCost = ((BigDecimal) lot.get("remaining_cost_basis"))
                         .divide((BigDecimal) lot.get("quantity_remaining"), 8, RoundingMode.HALF_UP);
                 BigDecimal unitGain = request.unitPrice().subtract(unitCost).max(BigDecimal.ZERO);
-                lot.put("estimated_tax_per_unit", unitGain.multiply(lotRate));
+                boolean iofEnabled = rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
+                BigDecimal unitIof = iofEnabled
+                        ? com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates.calculateIof(unitGain, holdingDays)
+                        : BigDecimal.ZERO;
+                lot.put("estimated_tax_per_unit",
+                        unitIof.add(unitGain.subtract(unitIof).max(BigDecimal.ZERO).multiply(lotRate)));
             }
             byDate = Comparator.comparing((Map<String, Object> lot) ->
                     (BigDecimal) lot.get("estimated_tax_per_unit"))
@@ -759,7 +764,15 @@ public class FundTaxController {
 
     private String allocationsJson(List<Map<String, Object>> allocations) {
         return allocations.stream().map(a -> "{\"lotId\":\"" + a.get("lotId")
-                + "\",\"quantity\":\"" + a.get("quantity") + "\"}")
+                + "\",\"quantity\":\"" + a.get("quantity")
+                + "\",\"acquisitionDate\":\"" + a.get("acquisitionDate")
+                + "\",\"holdingDays\":" + a.get("holdingDays")
+                + ",\"allocatedCostBasis\":" + a.get("allocatedCostBasis")
+                + ",\"grossAmount\":" + a.get("grossAmount")
+                + ",\"taxableGain\":" + a.get("taxableGain")
+                + ",\"incomeTaxRate\":" + a.get("incomeTaxRate")
+                + ",\"estimatedIof\":" + a.get("estimatedIof")
+                + ",\"estimatedIncomeTax\":" + a.get("estimatedTax") + "}")
                 .collect(java.util.stream.Collectors.joining(",", "[", "]"));
     }
 
