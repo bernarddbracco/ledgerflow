@@ -874,6 +874,7 @@ export default function PortfolioWorkspace({
       resetInstrumentForm()
       await loadInstruments()
       setSelectedInstrumentId(saved.id)
+      if (['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass)) setTab('funds')
       const message = editingInstrumentId ? 'Instrument details updated.' : 'Instrument added to the catalog.'
       setLocalSuccess(message)
       onSuccess(message)
