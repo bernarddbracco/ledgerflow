@@ -3,10 +3,12 @@ package com.bracco.ledgerflow.portfolio.history;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /** Bounded worker pool for independent portfolio reconstructions. */
 @Configuration
+@EnableAsync
 public class HistoricalSnapshotExecutorConfiguration {
     @Bean(name = "historicalSnapshotExecutor")
     public ThreadPoolTaskExecutor historicalSnapshotExecutor(
