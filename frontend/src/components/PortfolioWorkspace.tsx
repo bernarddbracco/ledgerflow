@@ -399,6 +399,10 @@ export default function PortfolioWorkspace({
   const [transactionQuantity, setTransactionQuantity] = useState('')
   const [transactionPrice, setTransactionPrice] = useState('')
   const [transactionFees, setTransactionFees] = useState('0')
+  const [manualIncomeTaxAmount, setManualIncomeTaxAmount] = useState('')
+  const [manualIofAmount, setManualIofAmount] = useState('')
+  const [manualTaxReason, setManualTaxReason] = useState('')
+  const [taxEvidenceReference, setTaxEvidenceReference] = useState('')
   const [tradeDate, setTradeDate] = useState(new Date().toISOString().slice(0, 10))
   const [settlementDate, setSettlementDate] = useState(new Date().toISOString().slice(0, 10))
 
@@ -957,6 +961,10 @@ export default function PortfolioWorkspace({
           portfolioId: selectedPortfolioId, instrumentId: transactionInstrumentId, accountId: transactionAccountId, side: transactionSide,
           quantity: transactionQuantity, unitPrice: transactionPrice, fees: transactionFees || '0',
           tradeDate, settlementDate, confirmedShortQuantity,
+          manualIncomeTaxAmount: transactionSide === 'SELL' && manualIncomeTaxAmount !== '' ? Number(manualIncomeTaxAmount) : null,
+          manualIofAmount: transactionSide === 'SELL' && manualIofAmount !== '' ? Number(manualIofAmount) : null,
+          manualTaxReason: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? manualTaxReason : null,
+          taxEvidenceReference: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? taxEvidenceReference : null,
         }),
       })
       const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & {
@@ -1724,6 +1732,14 @@ export default function PortfolioWorkspace({
                   <Field label={t("Quantity")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Unit price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Fees")}><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  {transactionSide === 'SELL' && <>
+                    <Field label="IR efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIncomeTaxAmount} onChange={event => setManualIncomeTaxAmount(event.target.value)} placeholder="Em branco = manter cálculo automático" /></Field>
+                    <Field label="IOF efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIofAmount} onChange={event => setManualIofAmount(event.target.value)} placeholder="Em branco = manter cálculo automático" /></Field>
+                    {(manualIncomeTaxAmount !== '' || manualIofAmount !== '') && <>
+                      <Field label="Motivo do ajuste manual"><input required className={inputClass} value={manualTaxReason} onChange={event => setManualTaxReason(event.target.value)} placeholder="Ex.: informe de rendimentos / nota da corretora" /></Field>
+                      <Field label="Referência ou evidência (opcional)"><input className={inputClass} value={taxEvidenceReference} onChange={event => setTaxEvidenceReference(event.target.value)} placeholder="Documento, protocolo ou observação" /></Field>
+                    </>}
+                  </>}
                   <Field label={t("Trade date")}><input required type="date" className={inputClass} value={tradeDate} onChange={event => { setTradeDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Settlement date")}><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => { setSettlementDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
 
