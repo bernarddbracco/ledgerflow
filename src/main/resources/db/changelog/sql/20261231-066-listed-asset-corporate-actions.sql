@@ -128,6 +128,7 @@ CREATE TABLE public.listed_asset_subscription_exercises (
     quantity numeric(24, 8) NOT NULL,
     unit_price numeric(24, 8) NOT NULL,
     gross_amount numeric(24, 8) NOT NULL,
+    fees numeric(24, 8) NOT NULL DEFAULT 0,
     investment_transaction_id uuid NULL REFERENCES public.investment_transactions(id) ON DELETE RESTRICT,
     cash_entry_id uuid NULL REFERENCES public.portfolio_cash_ledger_entries(id) ON DELETE RESTRICT,
     idempotency_key varchar(120) NOT NULL,
