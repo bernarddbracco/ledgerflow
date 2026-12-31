@@ -7,6 +7,10 @@ import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotOrigin;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
+import com.bracco.ledgerflow.investment.InvestmentTransactionService;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
+import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
@@ -50,6 +54,7 @@ public class ListedAssetCorporateActionService {
     private final InvestmentLotRepository lots;
     private final PortfolioPositionRepository positions;
     private final PortfolioCashLedgerService cashLedger;
+    private final InvestmentTransactionService investmentTransactions;
 
     public ListedAssetCorporateActionService(
             JdbcTemplate jdbc,
@@ -57,13 +62,15 @@ public class ListedAssetCorporateActionService {
             PortfolioRepository portfolios,
             InvestmentLotRepository lots,
             PortfolioPositionRepository positions,
-            PortfolioCashLedgerService cashLedger) {
+            PortfolioCashLedgerService cashLedger,
+            InvestmentTransactionService investmentTransactions) {
         this.jdbc = jdbc;
         this.instruments = instruments;
         this.portfolios = portfolios;
         this.lots = lots;
         this.positions = positions;
         this.cashLedger = cashLedger;
+        this.investmentTransactions = investmentTransactions;
     }
 
     @Transactional
@@ -358,6 +365,142 @@ public class ListedAssetCorporateActionService {
         return detail(owner, eventId);
     }
 
+    @Transactional
+    public Map<String, Object> exerciseSubscriptionRights(
+            User owner, UUID eventId, ExerciseSubscriptionRightsRequest request, String idempotencyKey) {
+        if (owner == null || owner.getId() == null || eventId == null || request == null
+                || request.portfolioId() == null || request.quantity() == null
+                || request.tradeDate() == null || request.settlementDate() == null) {
+            throw new IllegalArgumentException("Owner, event, portfolio, quantity and settlement dates are required");
+        }
+        validateIdempotencyKey(idempotencyKey);
+        if (request.quantity().signum() <= 0 || (request.fees() != null && request.fees().signum() < 0)) {
+            throw new IllegalArgumentException("Exercise quantity must be positive and fees cannot be negative");
+        }
+        if (request.settlementDate().isBefore(request.tradeDate())) {
+            throw new IllegalArgumentException("Settlement date cannot be before trade date");
+        }
+
+        List<Map<String, Object>> eventRows = jdbc.queryForList("""
+                SELECT instrument_id, event_type, nickname, ex_date, currency, subscription_price_per_unit
+                  FROM public.listed_asset_corporate_actions
+                 WHERE id = ? AND owner_id = ?
+                """, eventId, owner.getId());
+        if (eventRows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Subscription rights event was not found");
+        }
+        Map<String, Object> event = eventRows.getFirst();
+        if (!EventType.SUBSCRIPTION_RIGHT.name().equals(event.get("event_type"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Only subscription rights events can be exercised");
+        }
+        LocalDate exDate = ((java.sql.Date) event.get("ex_date")).toLocalDate();
+        if (request.tradeDate().isBefore(exDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Subscription rights cannot be exercised before the event ex-date");
+        }
+
+        BigDecimal unitPrice = (BigDecimal) event.get("subscription_price_per_unit");
+        BigDecimal quantity = request.quantity().setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal fees = request.fees() == null ? ZERO : request.fees().setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal grossAmount = quantity.multiply(unitPrice).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal totalCost = grossAmount.add(fees).setScale(SCALE, RoundingMode.HALF_UP);
+        String fingerprint = sha256(eventId + "|" + request.portfolioId() + "|" + quantity.toPlainString()
+                + "|" + unitPrice.toPlainString() + "|" + fees.toPlainString()
+                + "|" + request.tradeDate() + "|" + request.settlementDate());
+
+        List<Map<String, Object>> existing = jdbc.queryForList("""
+                SELECT id, request_fingerprint
+                  FROM public.listed_asset_subscription_exercises
+                 WHERE owner_id = ? AND idempotency_key = ?
+                """, owner.getId(), idempotencyKey);
+        if (!existing.isEmpty()) {
+            if (!fingerprint.equals(existing.getFirst().get("request_fingerprint"))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Idempotency key was already used with a different subscription exercise");
+            }
+            return detail(owner, eventId);
+        }
+
+        List<Map<String, Object>> entitlementRows = jdbc.queryForList("""
+                SELECT rights_quantity
+                  FROM public.listed_asset_corporate_action_portfolios
+                 WHERE event_id = ? AND owner_id = ? AND portfolio_id = ?
+                """, eventId, owner.getId(), request.portfolioId());
+        if (entitlementRows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "This portfolio has no subscription rights entitlement for the event");
+        }
+        BigDecimal entitlement = (BigDecimal) entitlementRows.getFirst().get("rights_quantity");
+        BigDecimal alreadyExercised = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0)
+                  FROM public.listed_asset_subscription_exercises
+                 WHERE event_id = ? AND owner_id = ? AND portfolio_id = ?
+                """, BigDecimal.class, eventId, owner.getId(), request.portfolioId());
+        BigDecimal available = entitlement.subtract(alreadyExercised == null ? ZERO : alreadyExercised);
+        if (quantity.compareTo(available) > 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Exercise quantity exceeds the remaining subscription rights entitlement");
+        }
+
+        Portfolio portfolio = portfolios.findByIdAndOwnerIdForUpdate(request.portfolioId(), owner.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Portfolio was not found"));
+        if (portfolio.getStatus() != PortfolioStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Subscription rights cannot be exercised in an archived portfolio");
+        }
+
+        UUID instrumentId = (UUID) event.get("instrument_id");
+        String transactionIdempotencyKey = "right-exercise-" + fingerprint.substring(0, 48);
+        InvestmentTransactionResult transaction = investmentTransactions.create(
+                owner,
+                new CreateInvestmentTransactionRequest(
+                        request.portfolioId(), instrumentId, null, InvestmentTransactionSide.BUY,
+                        quantity, unitPrice, fees, request.tradeDate(), request.settlementDate(),
+                        LotAllocationMethod.FIFO, null, null, null, null, null, null),
+                transactionIdempotencyKey);
+        PortfolioCashLedgerEntryResponse cashEntry = cashLedger.createEntry(
+                request.portfolioId(), owner.getId(),
+                new CreatePortfolioCashEntryRequest(
+                        PortfolioCashEntryType.ADJUSTMENT, request.settlementDate(),
+                        (String) event.get("currency"), totalCost.negate(),
+                        "Subscription exercise - " + event.get("nickname"),
+                        "Exercise of listed asset subscription rights " + eventId
+                                + "; investment transaction " + transaction.transaction().getId(),
+                        instrumentId, null, null));
+
+        UUID exerciseId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO public.listed_asset_subscription_exercises (
+                    id, owner_id, event_id, portfolio_id, quantity, unit_price, gross_amount,
+                    fees, investment_transaction_id, cash_entry_id, idempotency_key,
+                    request_fingerprint, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                """, exerciseId, owner.getId(), eventId, request.portfolioId(),
+                quantity, unitPrice, grossAmount, fees, transaction.transaction().getId(),
+                cashEntry.id(), idempotencyKey, fingerprint);
+        recordAudit(owner.getId(), eventId, "SUBSCRIPTION_EXERCISED",
+                "Subscription rights exercised for portfolio " + request.portfolioId(),
+                null,
+                "{\"portfolioId\":\"" + request.portfolioId()
+                        + "\",\"quantity\":\"" + quantity.toPlainString()
+                        + "\",\"unitPrice\":\"" + unitPrice.toPlainString()
+                        + "\",\"grossAmount\":\"" + grossAmount.toPlainString()
+                        + "\",\"fees\":\"" + fees.toPlainString()
+                        + "\",\"investmentTransactionId\":\"" + transaction.transaction().getId()
+                        + "\",\"cashEntryId\":\"" + cashEntry.id() + "\"}");
+        return detail(owner, eventId);
+    }
+
+    private String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(User owner) {
         if (owner == null || owner.getId() == null) {
@@ -444,7 +587,7 @@ public class ListedAssetCorporateActionService {
                 """, eventId, owner.getId()));
         result.put("subscriptionExercises", jdbc.queryForList("""
                 SELECT id, portfolio_id AS "portfolioId", quantity, unit_price AS "unitPrice",
-                       gross_amount AS "grossAmount",
+                       gross_amount AS "grossAmount", fees,
                        investment_transaction_id AS "investmentTransactionId",
                        cash_entry_id AS "cashEntryId", created_at AS "createdAt"
                   FROM public.listed_asset_subscription_exercises
