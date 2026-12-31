@@ -12,6 +12,9 @@ import com.bracco.ledgerflow.instrument.InstrumentService;
 import com.bracco.ledgerflow.instrument.PriceOrigin;
 import com.bracco.ledgerflow.instrument.PriceType;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import java.math.BigDecimal;
@@ -45,6 +48,7 @@ class PortfolioObservationIntegrationTest {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired UserRepository users;
+    @Autowired InvestorRepository investors;
     @Autowired PortfolioRepository portfolios;
     @Autowired PortfolioPositionRepository positions;
     @Autowired InstrumentService instruments;
@@ -76,9 +80,11 @@ class PortfolioObservationIntegrationTest {
     void scopesAliasesToPortfoliosAndManualPricesToUsers() {
         var first = users.saveAndFlush(new User("First", null));
         var second = users.saveAndFlush(new User("Second", null));
-        var firstPortfolio = portfolios.saveAndFlush(new Portfolio("First", "first", null, "BRL", first));
-        var secondPortfolio = portfolios.saveAndFlush(new Portfolio("Second", "second", null, "BRL", first));
-        var thirdPortfolio = portfolios.saveAndFlush(new Portfolio("Third", "third", null, "BRL", second));
+        var firstInvestor = createInvestor(first);
+        var secondInvestor = createInvestor(second);
+        var firstPortfolio = portfolios.saveAndFlush(new Portfolio("First", "first", null, "BRL", first, firstInvestor));
+        var secondPortfolio = portfolios.saveAndFlush(new Portfolio("Second", "second", null, "BRL", first, firstInvestor));
+        var thirdPortfolio = portfolios.saveAndFlush(new Portfolio("Third", "third", null, "BRL", second, secondInvestor));
         var instrument = instruments.create("TEST" + UUID.randomUUID().toString().substring(0, 8),
                 "Test instrument", AssetClass.EQUITY, "BRL", null, null, null, null);
         var firstPosition = new PortfolioPosition(firstPortfolio, instrument, "BRL");
@@ -159,5 +165,12 @@ class PortfolioObservationIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select code from investment_instruments where id = ?", String.class, instrument.getId()))
                 .isEqualTo("OTHER");
+    }
+
+    private Investor createInvestor(User owner) {
+        String suffix = UUID.randomUUID().toString();
+        return investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, "Test investor " + suffix,
+                "test-investor-" + suffix, null, null, null));
     }
 }
