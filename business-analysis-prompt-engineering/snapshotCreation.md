@@ -993,3 +993,32 @@ A arquitetura precisa permitir responder com precisão:
 Não simplificar essas propriedades para acelerar a entrega. Quando uma decisão depender de funcionalidades existentes, inspecionar a implementação, documentar a regra encontrada e preservar a compatibilidade. Quando houver ambiguidade real, apresentar a decisão e solicitar aprovação antes de codificar.
 
 **Resultado esperado:** mecanismo de histórico financeiro confiável, reproduzível e escalável, capaz de sustentar a futura evolução patrimonial consolidada do LedgerFlow sem comprometer a integridade dos registros originais.
+
+---
+
+# 17. Implementação do motor de reconstrução em Java
+
+A implementação do motor de cálculo seguirá estas decisões arquiteturais obrigatórias:
+
+1. **Java é o único núcleo de cálculo financeiro.** Reconstrução de quantidade, custo, P&L, fluxos e valuation será executada em Java com `BigDecimal`. SQL/PostgreSQL será utilizado para persistência, integridade, consultas e carregamento de dados; não será utilizado para esconder regras financeiras em agregações ou funções SQL.
+2. **A reconstrução histórica parte dos registros de origem.** Transações confirmadas, alocações de lotes, eventos de fundos, pagamentos de renda fixa e eventos corporativos serão adaptados para fatos normalizados. `PortfolioPosition` e snapshots anteriores não serão a fonte de verdade da reconstrução.
+3. **Separação entre adaptadores e motor.** Adaptadores de repositório carregarão fatos originais, revisões, identificadores e proveniência e os converterão em movimentos normalizados. O motor puro Java aplicará os deltas e produzirá resultados; não terá dependência de JPA, JDBC ou estado mutável de entidades persistidas.
+4. **Datas efetivas são resolvidas por tipo de evento.** A data de reconhecimento da posição não será presumida igual à data de liquidação do caixa. Transações, fundos, títulos e eventos corporativos terão adaptadores com políticas explícitas e testadas. Datas de registro, ex, pagamento, negociação e liquidação serão preservadas como proveniência.
+5. **PU não significa necessariamente cotação.** PU de juros, cupom, amortização ou provento será tratado como fluxo/rendimento ou devolução de principal conforme o evento de origem. Somente uma observação de preço de mercado validada poderá alimentar preço de fechamento e valor de mercado.
+6. **Sem preço válido, sem valuation inventado.** Preço, valor de mercado e P&L não realizado permanecerão ausentes quando não houver cotação elegível. Cotação carregada de data anterior poderá ser exibida com proveniência, mas a qualidade não será marcada como completa até existir política de frescor de preços.
+7. **Moedas permanecem separadas.** O motor não somará instrumentos em moedas diferentes nem criará conversão cambial sem uma fonte e uma política de FX aprovadas. A avaliação será nativa por instrumento até a implementação de FX.
+8. **Paralelismo por carteira, replay sequencial dentro da carteira.** Um orquestrador poderá executar carteiras independentes em paralelo com limite de concorrência. Eventos de uma mesma carteira serão ordenados por data efetiva, prioridade de domínio explícita e identificador estável. Não haverá mutação concorrente do estado da mesma carteira.
+9. **Estruturas de dados proporcionais ao escopo.** `ArrayList` será usada para o fluxo sequencial de eventos já carregado de uma carteira; `HashMap` para o estado por instrumento; coleções não serão carregadas globalmente para todas as carteiras. Resultados diários serão enviados a um consumidor/batch para evitar acumular todo o histórico calculado em memória.
+10. **Determinismo e idempotência.** Para as mesmas fontes, revisões, preços, parâmetros e versão do algoritmo, a saída deverá ser idêntica. IDs duplicados no lote de entrada serão rejeitados; fingerprints e watermarks serão verificados antes da publicação.
+11. **Precisão.** Cálculos usarão `BigDecimal`, sem conversão para `double`/ `float`. Arredondamento será aplicado apenas nos limites definidos por operação, instrumento e persistência.
+12. **Caixa existente será reutilizado.** O motor de posições não criará um segundo ledger nem recalculará o caixa de forma independente. O histórico diário de caixa continuará sendo derivado do `PortfolioCashLedgerService`.
+
+A primeira implementação do núcleo Java foi adicionada em `com.bracco.ledgerflow.portfolio.history`:
+
+- `HistoricalPositionMovement`: fato financeiro normalizado, com deltas assinados e fluxos separados.
+- `HistoricalPriceObservation`: cotação de mercado com proveniência, distinta de PU de evento.
+- `HistoricalPositionEngine`: replay determinístico, por carteira, em sequência cronológica, com estado por instrumento e emissão diária por consumidor.
+- `DailyPositionSnapshot`: resultado imutável do cálculo diário.
+
+Esta primeira etapa é somente o núcleo puro de reconstrução. Os adaptadores de dados reais, a integração com os serviços de preços, a orquestração concorrente, a publicação versionada e a geração/backfill diário serão implementados e testados em etapas seguintes. Não considerar o pipeline de snapshots completo até essas integrações existirem.
+
