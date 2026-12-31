@@ -1,10 +1,11 @@
 name: CI
 
 on:
-  # Validate commits pushed to any branch. Production deployment remains main-only.
+  # Validate pushes to main (including the production release pipeline).
+  # Feature branches are validated by pull_request to avoid running CI twice.
   push:
     branches:
-      - "**"
+      - main
     paths-ignore:
       - "market-data-service/**"
   # Validate pull requests regardless of their target branch.
