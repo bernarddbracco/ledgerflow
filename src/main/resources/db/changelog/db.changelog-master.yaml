@@ -637,3 +637,24 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: 20261230-055-fund-tax-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard function for fund tax records.
+      changes:
+        - sqlFile:
+            path: sql/20261230-055-fund-tax-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261230-056-fund-tax-immutability-triggers
+      author: ledgerflow
+      comment: Prevent updates and deletes of immutable fund tax records.
+      changes:
+        - sqlFile:
+            path: sql/20261230-056-fund-tax-immutability-triggers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
