@@ -32,7 +32,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -97,9 +96,10 @@ public class BondPaymentEventService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Maturity payment date cannot precede the bond maturity date");
         }
-        if (bond.accrualStartDate() != null && request.paymentDate().isBefore(bond.accrualStartDate())) {
+        LocalDate accrualStart = bond.accrualStartDate() != null ? bond.accrualStartDate() : bond.issueDate();
+        if (accrualStart != null && request.paymentDate().isBefore(accrualStart)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Bond payment date cannot precede the accrual start date");
+                    "Bond payment date cannot precede the issue/accrual start date");
         }
 
         CouponTerms coupon = resolveCoupon(instrument.getId(), request.couponId(), request.paymentDate());
