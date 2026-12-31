@@ -4,7 +4,6 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotType;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersion;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersionRepository;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotService;
-import com.bracco.ledgerflow.portfolio.PortfolioSnapshotQualityStatus;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
