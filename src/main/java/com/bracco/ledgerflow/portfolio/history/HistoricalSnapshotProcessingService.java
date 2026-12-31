@@ -1,9 +1,9 @@
 package com.bracco.ledgerflow.portfolio.history;
 
+import com.bracco.ledgerflow.portfolio.PortfolioSnapshotPriceInvalidationService;
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotRecalculationRun;
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotRecalculationRunService;
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotTriggerType;
-import com.bracco.ledgerflow.portfolio.PortfolioSnapshotPriceInvalidationService;
 import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
 import java.time.LocalDate;
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-/** Coordinates an explicitly requested manual snapshot run. */
+/** Coordinates explicitly requested manual and targeted snapshot runs. */
 @Service
 public class HistoricalSnapshotProcessingService {
     private static final int CALCULATION_VERSION = 1;
@@ -45,7 +45,6 @@ public class HistoricalSnapshotProcessingService {
                 Map.of("engine", "historical-position-engine", "calculationVersion", CALCULATION_VERSION));
     }
 
-
     public PortfolioSnapshotRecalculationRun requestPriceCorrectionRun(
             UUID ownerId, UUID portfolioId, UUID instrumentId, LocalDate fromDate,
             LocalDate endDate, UUID changedPriceId, String reason) {
@@ -65,61 +64,57 @@ public class HistoricalSnapshotProcessingService {
     @Async("historicalSnapshotExecutor")
     public void executeInstrument(UUID ownerId, UUID portfolioId, UUID instrumentId, UUID runId,
             UUID changedPriceId, LocalDate fromDate, LocalDate endDate) {
+        if (!startRun(ownerId, runId)) return;
         try {
-            runs.start(ownerId, runId);
-        } catch (IllegalStateException alreadyStarted) {
-            return;
-        }
-        try {
-            HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
-                    new HistoricalSnapshotBatchPublisher.BoundedConsumer(
-                            ownerId, portfolioId, runId, CALCULATION_VERSION, publisher,
-                            (processed, created) -> runs.updateProgress(ownerId, runId, processed, created));
-            HistoricalPositionReconstructionService.ReconstructionResult reconstructed =
-                    reconstruction.reconstructInstrument(ownerId, portfolioId, instrumentId, fromDate, endDate,
-                            ValuationPriceSelection.Policy.PREFER_PERSONAL, consumer);
+            HistoricalSnapshotBatchPublisher.BoundedConsumer consumer = newConsumer(ownerId, portfolioId, runId);
+            reconstruction.reconstructInstrument(ownerId, portfolioId, instrumentId, fromDate, endDate,
+                    ValuationPriceSelection.Policy.PREFER_PERSONAL, consumer);
             consumer.flush();
-            HistoricalSnapshotBatchPublisher.PublicationResult published = consumer.result();
-            runs.complete(ownerId, runId, Math.toIntExact(reconstructed.snapshotsEmitted()),
-                    published.createdVersions());
+            publisher.promote(ownerId, portfolioId, runId, CALCULATION_VERSION);
             invalidations.complete(ownerId, portfolioId, instrumentId, runId, changedPriceId);
         } catch (Exception failure) {
-            try {
-                runs.fail(ownerId, runId, failure.getMessage() == null
-                        ? failure.getClass().getSimpleName() : failure.getMessage());
-            } catch (Exception ignored) {
-                // Preserve the original processing failure; the run remains inspectable.
-            }
+            failRun(ownerId, portfolioId, runId, failure);
         }
     }
 
     @Async("historicalSnapshotExecutor")
     public void execute(UUID ownerId, UUID portfolioId, UUID runId,
             LocalDate fromDate, LocalDate endDate) {
+        if (!startRun(ownerId, runId)) return;
+        try {
+            HistoricalSnapshotBatchPublisher.BoundedConsumer consumer = newConsumer(ownerId, portfolioId, runId);
+            reconstruction.reconstructPortfolio(ownerId, portfolioId, fromDate, endDate,
+                    ValuationPriceSelection.Policy.PREFER_PERSONAL, consumer);
+            consumer.flush();
+            publisher.promote(ownerId, portfolioId, runId, CALCULATION_VERSION);
+        } catch (Exception failure) {
+            failRun(ownerId, portfolioId, runId, failure);
+        }
+    }
+
+    private HistoricalSnapshotBatchPublisher.BoundedConsumer newConsumer(
+            UUID ownerId, UUID portfolioId, UUID runId) {
+        return new HistoricalSnapshotBatchPublisher.BoundedConsumer(
+                ownerId, portfolioId, runId, publisher,
+                (processed, created) -> runs.updateProgress(ownerId, runId, processed, created));
+    }
+
+    private boolean startRun(UUID ownerId, UUID runId) {
         try {
             runs.start(ownerId, runId);
+            return true;
         } catch (IllegalStateException alreadyStarted) {
-            return;
+            return false;
         }
+    }
+
+    private void failRun(UUID ownerId, UUID portfolioId, UUID runId, Exception failure) {
         try {
-            HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
-                    new HistoricalSnapshotBatchPublisher.BoundedConsumer(
-                            ownerId, portfolioId, runId, CALCULATION_VERSION, publisher,
-                            (processed, created) -> runs.updateProgress(ownerId, runId, processed, created));
-            HistoricalPositionReconstructionService.ReconstructionResult reconstructed =
-                    reconstruction.reconstructPortfolio(ownerId, portfolioId, fromDate, endDate,
-                            ValuationPriceSelection.Policy.PREFER_PERSONAL, consumer);
-            consumer.flush();
-            HistoricalSnapshotBatchPublisher.PublicationResult published = consumer.result();
-            runs.complete(ownerId, runId, Math.toIntExact(reconstructed.snapshotsEmitted()),
-                    published.createdVersions());
-        } catch (Exception failure) {
-            try {
-                runs.fail(ownerId, runId, failure.getMessage() == null
-                        ? failure.getClass().getSimpleName() : failure.getMessage());
-            } catch (Exception ignored) {
-                // Preserve the original processing failure; the run remains inspectable.
-            }
+            publisher.discard(ownerId, portfolioId, runId);
+            runs.fail(ownerId, runId, failure.getMessage() == null
+                    ? failure.getClass().getSimpleName() : failure.getMessage());
+        } catch (Exception ignored) {
+            // Preserve the original processing failure; the run remains inspectable.
         }
     }
 }
