@@ -53,6 +53,15 @@ public class InvestmentTaxCalculationService {
                    AND origin <> 'SHORT_OPENING'
                  ORDER BY acquisition_date %s, created_at %s, id %s
                 """.formatted(ordering, ordering, ordering), ownerId, portfolioId, instrumentId);
+        if (effectiveMethod == LotAllocationMethod.LOWEST_TAX) {
+            lots.sort(java.util.Comparator
+                    .comparing((Map<String, Object> lot) ->
+                            ((BigDecimal) lot.get("remaining_cost_basis"))
+                                    .divide((BigDecimal) lot.get("quantity_remaining"), SCALE, RoundingMode.HALF_UP))
+                    .reversed()
+                    .thenComparing(lot -> (LocalDate) lot.get("acquisition_date"))
+                    .thenComparing(lot -> lot.get("id").toString()));
+        }
         if (lots.isEmpty()) {
             return TaxCalculation.unavailable(regime, "No active acquisition lots are available for tax calculation.");
         }
