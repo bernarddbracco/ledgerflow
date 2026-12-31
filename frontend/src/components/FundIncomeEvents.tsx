@@ -244,6 +244,10 @@ export default function FundIncomeEvents({
       return
     }
     const actualTaxRows = manualTaxRows.filter(row => row.actualIncomeTax.trim() || row.actualIof.trim())
+    if (new Set(actualTaxRows.map(row => row.portfolioId)).size !== actualTaxRows.length) {
+      setError(t('Only one manual tax override can be entered per portfolio.'))
+      return
+    }
     if (actualTaxRows.some(row => !row.reason.trim())) {
       setError(t('A reason is required for each manual actual tax value.'))
       return
