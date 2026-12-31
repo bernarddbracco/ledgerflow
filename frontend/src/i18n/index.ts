@@ -2501,6 +2501,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Following confirmed fund rule": "Suivant la règle confirmée du fonds",
     "FUND_RULE": "Règle du fonds",
 
+    "Amortization (interest + principal)": "Amortissement (intérêts + principal)",
+
   }
 }
 function detectLocale(): Locale {
