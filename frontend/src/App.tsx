@@ -1,6 +1,4 @@
-
 import {
-import { limitDecimalPlaces } from './numberInput'
   useCallback,
   useEffect,
   useMemo,
@@ -8,6 +6,7 @@ import { limitDecimalPlaces } from './numberInput'
   type FormEvent,
   type ReactNode,
 } from 'react'
+import { limitDecimalPlaces } from './numberInput'
 
 import {
   LayoutDashboard,
