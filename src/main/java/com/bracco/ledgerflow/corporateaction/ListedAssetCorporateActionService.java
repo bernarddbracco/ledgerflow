@@ -106,6 +106,13 @@ public class ListedAssetCorporateActionService {
             }
             return detail(owner, (UUID) existing.getFirst().get("id"));
         }
+        List<Map<String, Object>> identical = jdbc.queryForList("""
+                SELECT id FROM public.listed_asset_corporate_actions
+                 WHERE owner_id = ? AND request_fingerprint = ?
+                """, owner.getId(), fingerprint);
+        if (!identical.isEmpty()) {
+            return detail(owner, (UUID) identical.getFirst().get("id"));
+        }
 
         validateChronology(owner.getId(), instrument.getId(), request.exDate());
         UUID eventId = UUID.randomUUID();
