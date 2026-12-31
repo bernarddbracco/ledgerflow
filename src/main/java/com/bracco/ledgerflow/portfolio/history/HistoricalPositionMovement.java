@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.portfolio.history;
 import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Objects;
+import java.util.Locale;
 import java.util.UUID;
 import java.time.LocalDate;
 
@@ -38,7 +39,7 @@ public record HistoricalPositionMovement(
         if (sourceRevision < 1) {
             throw new IllegalArgumentException("Source revision must be positive");
         }
-        currency = Objects.requireNonNull(currency, "Currency is required").trim().toUpperCase();
+        currency = Objects.requireNonNull(currency, "Currency is required").trim().toUpperCase(Locale.ROOT);
         Currency.getInstance(currency);
         Objects.requireNonNull(kind, "Movement kind is required");
         quantityDelta = Objects.requireNonNull(quantityDelta, "Quantity delta is required");
