@@ -1743,14 +1743,14 @@ export default function PortfolioWorkspace({
                 <SectionHeading title={t("Investors and clients")} subtitle={t("Individual and institutional investor records. CPF/CNPJ is masked after creation.")} />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Nationality / tax residence")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Nationality")}</th><th className="px-5 py-3">{t("Tax residence")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {investors.map(item => <tr key={item.id} onClick={() => setSelectedInvestorId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInvestorId === item.id ? 'bg-blue-50/60' : ''}`}>
                         <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || t("No email")}</p><button type="button" className="mt-2 text-xs font-semibold text-blue-700 hover:underline" onClick={event => { event.stopPropagation(); void beginEditInvestor(item).catch(error => setFormError(error instanceof Error ? t(error.message) : 'Unable to load investor details.')) }}>{t("Edit investor")}</button></td>
                         <td className="px-5 py-4">{item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</td>
                         <td className="px-5 py-4 font-mono text-xs">{item.documentNumber || '—'}</td>
                         <td className="px-5 py-4 text-slate-500">{item.phone || '—'}</td>
-                        <td className="px-5 py-4"><p>{item.nationalityCountryCode} · {item.taxResidenceCountryCode} · {t(item.taxResidencyStatus)}</p><p className="mt-1 text-xs text-slate-500">{t(item.taxJurisdictionStatus)} · {t(item.nonResidentRegime)}</p></td>
+                        <td className="px-5 py-4">{item.nationalityCountryCode}</td><td className="px-5 py-4"><p>{item.taxResidenceCountryCode} · {t(item.taxResidencyStatus)}</p><p className="mt-1 text-xs text-slate-500">{t(item.taxJurisdictionStatus)} · {t(item.nonResidentRegime)}</p></td>
                         <td className="px-5 py-4">{t(item.status)}</td>
                       </tr>)}
                     </tbody>
@@ -1853,7 +1853,7 @@ export default function PortfolioWorkspace({
                       {investorTaxSettingsHistory.length > 0 && <div className="border-t border-slate-100 pt-2">
                         <p className="text-xs font-semibold text-slate-600">{t("Previous tax settings")}</p>
                         <ul className="mt-1 space-y-1 text-xs text-slate-500">
-                          {investorTaxSettingsHistory.slice(0, 5).map(item => <li key={item.id}>{item.effectiveFrom} – {item.effectiveTo || t("No end date")}: IR {item.incomeTaxEnabled ? t("enabled") : t("exempt")}, IOF {item.iofEnabled ? t("enabled") : t("exempt")} {item.reason ? '· ' + item.reason : ''}</li>)}
+                          {[...investorTaxSettingsHistory].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)).map(item => <li key={item.id} className="rounded-md bg-slate-50 p-2"><p>{item.effectiveFrom} – {item.effectiveTo || t("No end date")}: IR {item.incomeTaxEnabled ? t("enabled") : t("exempt")}, IOF {item.iofEnabled ? t("enabled") : t("exempt")}</p>{item.reason && <p className="mt-1">{t("Reason")}: {item.reason}</p>}{item.evidenceReference && <p className="mt-1">{t("Evidence")}: {item.evidenceReference}</p>}<p className="mt-1 text-[10px] text-slate-400">{t("Recorded")}: {dateTime(item.createdAt)}</p></li>)}
                         </ul>
                       </div>}
                     </div>
