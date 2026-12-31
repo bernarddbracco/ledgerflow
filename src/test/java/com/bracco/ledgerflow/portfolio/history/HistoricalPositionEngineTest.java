@@ -159,6 +159,22 @@ class HistoricalPositionEngineTest {
     }
 
     @Test
+    void rejectsClosingLongPositionWhenPersistedLotAllocationsDoNotRemoveAllCostBasis() {
+        LocalDate day = LocalDate.of(2026, 7, 1);
+        HistoricalInvestmentTransaction buy = trade(
+                "00000000-0000-0000-0000-000000000071", day,
+                HistoricalInvestmentTransaction.Side.BUY, "10", "100", "0", "0");
+        HistoricalInvestmentTransaction incompleteSell = trade(
+                "00000000-0000-0000-0000-000000000072", day.plusDays(1),
+                HistoricalInvestmentTransaction.Side.SELL, "10", "120", "90", "0");
+
+        assertThatThrownBy(() -> collect(List.of(buy, incompleteSell), List.of(),
+                day, day.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("complete long cost basis");
+    }
+
+    @Test
     void rejectsDuplicateMovementIdsAndInvalidDateRange() {
         LocalDate day = LocalDate.of(2026, 5, 1);
         HistoricalPositionMovement event = movement("00000000-0000-0000-0000-000000000041",
