@@ -746,3 +746,37 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-063-fund-income-events
+      author: ledgerflow
+      comment: Record fund income and amortization events with PU components, portfolio and lot allocations, tax evidence and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-063-fund-income-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-064-fund-income-audit-function
+      author: ledgerflow
+      comment: Install the append-only guard for fund income event audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-064-fund-income-audit-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-065-fund-income-audit-trigger
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of fund income event audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-065-fund-income-audit-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+

@@ -18,6 +18,7 @@ import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
+import FundIncomeEvents from './FundIncomeEvents'
 import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
@@ -1579,6 +1580,25 @@ export default function PortfolioWorkspace({
                 id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
                 cvmCnpj: item.cvmCnpj,
               }))}
+            />
+            <FundIncomeEvents
+              apiBaseUrl={apiBaseUrl}
+              instruments={instruments
+                .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                .map(item => ({
+                  id: item.id,
+                  code: item.code,
+                  name: item.name,
+                  assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
+                  currency: item.currency,
+                }))}
+              portfolios={portfolios.map(item => ({
+                id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+              }))}
+              onSuccess={message => {
+                onSuccess(message)
+                void Promise.all([loadPositions(), loadLots(), loadCashData()])
+              }}
             />
             </>
           )}
