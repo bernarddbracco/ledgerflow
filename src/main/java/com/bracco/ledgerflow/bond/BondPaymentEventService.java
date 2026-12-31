@@ -5,6 +5,9 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates;
 import com.bracco.ledgerflow.investment.InvestmentLot;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorTaxSettingsService;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.investment.InvestmentLotOrigin;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
@@ -56,6 +59,7 @@ public class BondPaymentEventService {
     private final InvestmentLotRepository lots;
     private final PortfolioPositionRepository positions;
     private final PortfolioCashLedgerService cashLedger;
+    private final InvestorTaxSettingsService investorTaxSettingsService;
 
     public BondPaymentEventService(
             JdbcTemplate jdbc,
@@ -63,13 +67,15 @@ public class BondPaymentEventService {
             PortfolioRepository portfolios,
             InvestmentLotRepository lots,
             PortfolioPositionRepository positions,
-            PortfolioCashLedgerService cashLedger) {
+            PortfolioCashLedgerService cashLedger,
+            InvestorTaxSettingsService investorTaxSettingsService) {
         this.jdbc = jdbc;
         this.instruments = instruments;
         this.portfolios = portfolios;
         this.lots = lots;
         this.positions = positions;
         this.cashLedger = cashLedger;
+        this.investorTaxSettingsService = investorTaxSettingsService;
     }
 
     @Transactional
@@ -114,14 +120,29 @@ public class BondPaymentEventService {
                     "Maturity payments use the maturity PU and cannot be marked as reinvested coupon interest");
         }
 
-        String taxRegime = request.taxRegime() == null || request.taxRegime().isBlank()
+        // Tax is resolved per portfolio from the linked investor's effective tax profile and bond domicile.
+        // The request field remains accepted for backward compatibility, but no longer overrides a known profile.
+        String legacyTaxRegime = request.taxRegime() == null || request.taxRegime().isBlank()
                 ? STANDARD_REGRESSIVE : request.taxRegime().trim().toUpperCase();
-        if (!TAX_REGIMES.contains(taxRegime)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported fixed-income tax regime");
+        if (!TAX_REGIMES.contains(legacyTaxRegime)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported legacy fixed-income tax regime");
         }
+        String taxRegime = "INVESTOR_PROFILE";
         if (instrument.getCurrency() == null || instrument.getCurrency().isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bond currency is not configured");
         }
+        BigDecimal fxRateToBrl = request.fxRateToBrl();
+        String fxRateSource = request.fxRateSource() == null || request.fxRateSource().isBlank()
+                ? null : request.fxRateSource().trim();
+        if ("BRL".equalsIgnoreCase(instrument.getCurrency())) {
+            fxRateToBrl = fxRateToBrl == null ? BigDecimal.ONE : fxRateToBrl;
+            fxRateSource = null;
+        } else if (fxRateToBrl == null || fxRateToBrl.signum() <= 0
+                || fxRateSource == null || fxRateSource.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A positive event-date exchange rate to BRL and its source are required for foreign-currency bonds");
+        }
+        fxRateToBrl = fxRateToBrl.setScale(12, RoundingMode.HALF_UP);
 
         BigDecimal interestPu = normalizeOptionalPu(request.interestPu());
         BigDecimal amortizedPu = normalizeOptionalPu(request.amortizedPu());
@@ -155,7 +176,8 @@ public class BondPaymentEventService {
         String fingerprint = sha256(request.instrumentId() + "|" + request.couponId() + "|"
                 + request.eventType() + "|" + request.nickname().trim() + "|" + request.paymentDate()
                 + "|" + interestPu.toPlainString() + "|" + amortizedPu.toPlainString() + "|"
-                + maturityPu.toPlainString() + "|" + interestReincorporated + "|" + taxRegime);
+                + maturityPu.toPlainString() + "|" + interestReincorporated + "|" + taxRegime
+                + "|" + fxRateToBrl.toPlainString() + "|" + fxRateSource);
         List<Map<String, Object>> existing = jdbc.queryForList("""
                 SELECT id, request_fingerprint
                   FROM public.bond_payment_events
@@ -193,12 +215,12 @@ public class BondPaymentEventService {
                 INSERT INTO public.bond_payment_events (
                     id, owner_id, instrument_id, bond_coupon_id, event_type, nickname, payment_date,
                     currency, interest_pu, amortized_pu, maturity_pu, total_pu,
-                    interest_reincorporated, tax_regime, idempotency_key, request_fingerprint, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    interest_reincorporated, tax_regime, fx_rate_to_brl, fx_rate_source, idempotency_key, request_fingerprint, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, eventId, owner.getId(), instrument.getId(), request.couponId(),
                 request.eventType().name(), request.nickname().trim(), request.paymentDate(),
                 instrument.getCurrency(), nullablePu(interestPu), nullablePu(amortizedPu),
-                nullablePu(maturityPu), totalPu, interestReincorporated, taxRegime,
+                nullablePu(maturityPu), totalPu, interestReincorporated, taxRegime, fxRateToBrl, fxRateSource,
                 idempotencyKey, fingerprint, Timestamp.from(createdAt));
 
         List<UUID> portfolioIds = jdbc.queryForList("""
@@ -225,6 +247,18 @@ public class BondPaymentEventService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Bond payment events cannot be processed in an archived portfolio");
             }
+            Investor investor = portfolio.getInvestor();
+            boolean investorIncomeTaxEnabled = true;
+            boolean investorIofEnabled = true;
+            UUID investorTaxSettingsId = null;
+            if (investor != null) {
+                InvestorTaxSettingsService.TaxSettings settings = investorTaxSettingsService.effective(
+                        investor.getId(), owner.getId(), request.paymentDate());
+                investorIncomeTaxEnabled = settings.incomeTaxEnabled();
+                investorIofEnabled = settings.iofEnabled();
+                investorTaxSettingsId = settings.id();
+            }
+            TaxTreatment taxTreatment = resolveTaxTreatment(investor, bond, legacyTaxRegime, request.paymentDate(), request.eventType());
             if (positionChanging && hasLaterSales(owner.getId(), portfolioId, instrument.getId(), request.paymentDate())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Principal amortization, maturity and reinvested interest must be registered before later sales");
@@ -315,7 +349,8 @@ public class BondPaymentEventService {
                             .setScale(SCALE, RoundingMode.HALF_UP);
                 }
 
-                TaxEstimate tax = calculateTax(interestAmount, holdingDays, taxRegime);
+                TaxEstimate tax = calculateTax(interestAmount, holdingDays, taxTreatment, fxRateToBrl,
+                        investorIncomeTaxEnabled, investorIofEnabled);
                 InvestmentLot afterLot = null;
                 if (positionChanging) {
                     afterLot = lot.copyAfterBondPayment(eventId, quantityAfter, basisAfter);
@@ -326,7 +361,8 @@ public class BondPaymentEventService {
                 allocations.add(new LotPaymentAllocation(
                         lot, afterLot, lotQuantity, interestAmount, principalAmortized, principalRedeemed,
                         realizedLoss, quantityAfter, basisBefore, basisAfter, holdingDays,
-                        tax.incomeTaxRate(), tax.iofRate(), tax.incomeTax(), tax.iof()));
+                        tax.incomeTaxRate(), tax.iofRate(), tax.incomeTax(), tax.iof(),
+                        taxTreatment.code(), taxTreatment.collectionMode()));
                 eligibleQuantity = eligibleQuantity.add(lotQuantity);
                 portfolioInterest = portfolioInterest.add(interestAmount);
                 portfolioPrincipalAmortized = portfolioPrincipalAmortized.add(principalAmortized);
@@ -364,7 +400,8 @@ public class BondPaymentEventService {
 
             BigDecimal grossCash = cashInterest.add(cashPrincipal).setScale(SCALE, RoundingMode.HALF_UP);
             BigDecimal calculatedTax = portfolioIr.add(portfolioIof).setScale(SCALE, RoundingMode.HALF_UP);
-            BigDecimal netCash = grossCash.subtract(calculatedTax).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal netCash = "WITHHELD_AT_SOURCE".equals(taxTreatment.collectionMode())
+                    ? grossCash.subtract(calculatedTax).setScale(SCALE, RoundingMode.HALF_UP) : grossCash;
             UUID interestEntryId = createCashEntry(
                     portfolioId, owner.getId(), instrument, request.paymentDate(),
                     PortfolioCashEntryType.INTEREST, cashInterest,
@@ -373,10 +410,11 @@ public class BondPaymentEventService {
                     portfolioId, owner.getId(), instrument, request.paymentDate(),
                     PortfolioCashEntryType.AMORTIZATION, cashPrincipal,
                     "Bond principal payment - " + request.nickname(), eventId);
-            UUID taxEntryId = createCashEntry(
-                    portfolioId, owner.getId(), instrument, request.paymentDate(),
-                    PortfolioCashEntryType.TAX, calculatedTax,
-                    "Bond withholding tax - " + request.nickname(), eventId);
+            UUID taxEntryId = "WITHHELD_AT_SOURCE".equals(taxTreatment.collectionMode())
+                    ? createCashEntry(portfolioId, owner.getId(), instrument, request.paymentDate(),
+                        PortfolioCashEntryType.TAX, calculatedTax,
+                        "Bond withholding tax - " + request.nickname(), eventId)
+                    : null;
 
             UUID portfolioAllocationId = UUID.randomUUID();
             jdbc.update("""
@@ -385,12 +423,15 @@ public class BondPaymentEventService {
                         interest_amount, principal_amortized_amount, principal_redeemed_amount,
                         realized_loss, gross_cash_amount, calculated_ir, calculated_iof, net_cash_amount,
                         quantity_before, quantity_after, cost_basis_before, cost_basis_after,
-                        interest_cash_entry_id, principal_cash_entry_id, tax_cash_entry_id, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        interest_cash_entry_id, principal_cash_entry_id, tax_cash_entry_id,
+                        tax_treatment_code, tax_collection_mode, investor_tax_profile_snapshot, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
                     """, portfolioAllocationId, owner.getId(), eventId, portfolioId, eligibleQuantity,
                     portfolioInterest, portfolioPrincipalAmortized, portfolioPrincipalRedeemed, portfolioLoss,
                     grossCash, portfolioIr, portfolioIof, netCash, quantityBefore, quantityAfter,
-                    costBasisBefore, costBasisAfter, interestEntryId, principalEntryId, taxEntryId, Timestamp.from(createdAt));
+                    costBasisBefore, costBasisAfter, interestEntryId, principalEntryId, taxEntryId,
+                    taxTreatment.code(), taxTreatment.collectionMode(), taxProfileSnapshot(investor, investorTaxSettingsId, investorIncomeTaxEnabled, investorIofEnabled),
+                    Timestamp.from(createdAt));
 
             for (LotPaymentAllocation allocation : allocations) {
                 jdbc.update("""
@@ -399,8 +440,8 @@ public class BondPaymentEventService {
                             eligible_quantity, interest_amount, principal_amortized_amount,
                             principal_redeemed_amount, realized_loss, quantity_before, quantity_after,
                             cost_basis_before, cost_basis_after, holding_days, income_tax_rate, iof_rate,
-                            calculated_ir, calculated_iof, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            calculated_ir, calculated_iof, tax_treatment_code, tax_collection_mode, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """, UUID.randomUUID(), owner.getId(), eventId, portfolioId,
                         allocation.beforeLot().getId(),
                         allocation.afterLot() == null ? null : allocation.afterLot().getId(),
@@ -409,7 +450,8 @@ public class BondPaymentEventService {
                         allocation.realizedLoss(), allocation.eligibleQuantity(), allocation.quantityAfter(),
                         allocation.costBasisBefore(), allocation.costBasisAfter(), allocation.holdingDays(),
                         allocation.incomeTaxRate(), allocation.iofRate(), allocation.calculatedIr(),
-                        allocation.calculatedIof(), Timestamp.from(createdAt));
+                        allocation.calculatedIof(), allocation.taxTreatmentCode(), allocation.taxCollectionMode(),
+                        Timestamp.from(createdAt));
             }
             recordAudit(owner.getId(), eventId, "PORTFOLIO_PROCESSED",
                     "Bond payment allocated to portfolio " + portfolioId,
@@ -428,7 +470,7 @@ public class BondPaymentEventService {
                     "No eligible bond lots were held on the payment date");
         }
         recordAudit(owner.getId(), eventId, "CREATED", null, null,
-                eventState(request, interestPu, amortizedPu, maturityPu, totalPu, interestReincorporated, taxRegime));
+                eventState(request, interestPu, amortizedPu, maturityPu, totalPu, interestReincorporated, taxRegime, fxRateToBrl, fxRateSource));
         return detail(owner, eventId);
     }
 
@@ -441,6 +483,7 @@ public class BondPaymentEventService {
                        e.currency, e.interest_pu AS "interestPu", e.amortized_pu AS "amortizedPu",
                        e.maturity_pu AS "maturityPu", e.total_pu AS "totalPu",
                        e.interest_reincorporated AS "interestReincorporated", e.tax_regime AS "taxRegime",
+                       e.fx_rate_to_brl AS "fxRateToBrl", e.fx_rate_source AS "fxRateSource",
                        COUNT(p.id) AS "portfoliosAffected",
                        COALESCE(SUM(p.eligible_quantity), 0) AS "eligibleQuantity",
                        COALESCE(SUM(p.gross_cash_amount), 0) AS "grossCashAmount",
@@ -466,6 +509,7 @@ public class BondPaymentEventService {
                        e.currency, e.interest_pu AS "interestPu", e.amortized_pu AS "amortizedPu",
                        e.maturity_pu AS "maturityPu", e.total_pu AS "totalPu",
                        e.interest_reincorporated AS "interestReincorporated", e.tax_regime AS "taxRegime",
+                       e.fx_rate_to_brl AS "fxRateToBrl", e.fx_rate_source AS "fxRateSource",
                        e.created_at AS "createdAt"
                   FROM public.bond_payment_events e
                   JOIN public.investment_instruments i ON i.id = e.instrument_id
@@ -481,7 +525,9 @@ public class BondPaymentEventService {
                        p.realized_loss AS "realizedLoss", p.gross_cash_amount AS "grossCashAmount",
                        p.calculated_ir AS "calculatedIr", p.calculated_iof AS "calculatedIof",
                        p.actual_ir AS "actualIr", p.actual_iof AS "actualIof",
-                       p.net_cash_amount AS "netCashAmount", p.quantity_before AS "quantityBefore",
+                       p.net_cash_amount AS "netCashAmount", p.tax_treatment_code AS "taxTreatmentCode",
+                       p.tax_collection_mode AS "taxCollectionMode", p.investor_tax_profile_snapshot AS "investorTaxProfileSnapshot",
+                       p.quantity_before AS "quantityBefore",
                        p.quantity_after AS "quantityAfter", p.cost_basis_before AS "costBasisBefore",
                        p.cost_basis_after AS "costBasisAfter", p.interest_cash_entry_id AS "interestCashEntryId",
                        p.principal_cash_entry_id AS "principalCashEntryId", p.tax_cash_entry_id AS "taxCashEntryId",
@@ -555,7 +601,7 @@ public class BondPaymentEventService {
         List<Map<String, Object>> allocations = jdbc.queryForList("""
                 SELECT id, calculated_ir, calculated_iof, actual_ir, actual_iof,
                        tax_source, tax_reason, tax_evidence_reference,
-                       interest_amount, gross_cash_amount, tax_cash_entry_id
+                       interest_amount, gross_cash_amount, tax_cash_entry_id, tax_collection_mode
                   FROM public.bond_payment_event_portfolios
                  WHERE event_id = ? AND owner_id = ? AND portfolio_id = ?
                  FOR UPDATE
@@ -590,13 +636,17 @@ public class BondPaymentEventService {
                             "Actual bond tax override: " + request.reason().trim()));
             reversalEntryId = reversal.id();
         }
-        UUID newTaxEntryId = createCashEntry(
+        String collectionMode = (String) allocation.get("tax_collection_mode");
+        boolean cashWithheld = !"ANNUAL_TAX_ESTIMATE".equals(collectionMode) && actualTotal.signum() > 0;
+        UUID newTaxEntryId = cashWithheld ? createCashEntry(
                 portfolioId, owner.getId(),
                 instruments.findById((UUID) event.get("instrument_id")).orElseThrow(),
                 paymentDate, PortfolioCashEntryType.TAX, actualTotal,
-                "Actual bond withholding tax - " + event.get("nickname"), eventId);
+                "Actual bond tax - " + event.get("nickname"), eventId) : null;
         BigDecimal grossCash = (BigDecimal) allocation.get("gross_cash_amount");
-        BigDecimal netCash = grossCash.subtract(actualTotal).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal netCash = cashWithheld
+                ? grossCash.subtract(actualTotal).setScale(SCALE, RoundingMode.HALF_UP)
+                : grossCash;
         jdbc.update("""
                 UPDATE public.bond_payment_event_portfolios
                    SET actual_ir = ?, actual_iof = ?, tax_source = ?, tax_reason = ?,
@@ -631,14 +681,17 @@ public class BondPaymentEventService {
 
     private BondTerms loadBondTerms(UUID instrumentId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT code, maturity_date, issue_date, accrual_start_date
+                SELECT code, maturity_date, issue_date, accrual_start_date,
+                       issuer_country_code, bond_category, brazilian_tax_incentive
                   FROM public.bonds
                  WHERE instrument_id = ?
                 """, instrumentId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Bond master data was not found");
         Map<String, Object> row = rows.getFirst();
         return new BondTerms((String) row.get("code"), asLocalDate(row.get("maturity_date")),
-                asNullableLocalDate(row.get("issue_date")), asNullableLocalDate(row.get("accrual_start_date")));
+                asNullableLocalDate(row.get("issue_date")), asNullableLocalDate(row.get("accrual_start_date")),
+                (String) row.get("issuer_country_code"), (String) row.get("bond_category"),
+                (String) row.get("brazilian_tax_incentive"));
     }
 
     private CouponTerms resolveCoupon(UUID instrumentId, UUID couponId, LocalDate paymentDate) {
@@ -680,16 +733,120 @@ public class BondPaymentEventService {
         return new HistoricalLotState(quantity, costBasis);
     }
 
-    private TaxEstimate calculateTax(BigDecimal interestAmount, long holdingDays, String taxRegime) {
-        BigDecimal incomeTaxRate = STANDARD_REGRESSIVE.equals(taxRegime)
-                ? BrazilianInvestmentTaxRates.fixedIncomeIncomeTaxRate(holdingDays) : ZERO;
-        BigDecimal iofRate = "EXEMPT".equals(taxRegime)
+    TaxTreatment resolveTaxTreatment(
+            Investor investor, BondTerms bond, String legacyRegime, LocalDate paymentDate,
+            CreateBondPaymentEventRequest.EventType eventType) {
+        if (investor == null) {
+            return new TaxTreatment("LEGACY_" + legacyRegime, "WITHHELD_AT_SOURCE",
+                    legacyRegime.equals("EXEMPT") ? "EXEMPT" : legacyRegime);
+        }
+        if (investor.getTaxProfileEffectiveFrom() == null
+                || investor.getTaxProfileEffectiveFrom().isAfter(paymentDate)) {
+            return new TaxTreatment("TAX_PROFILE_NOT_EFFECTIVE_ON_EVENT_DATE",
+                    "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+        }
+        if (investor.isTaxTreatyBenefitClaimed()) {
+            return new TaxTreatment("TAX_TREATY_BENEFIT_REQUIRES_DOCUMENT_REVIEW",
+                    "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+        }
+        boolean brazilResident = "BRAZIL_RESIDENT".equals(investor.getTaxResidencyStatus())
+                && "BR".equals(investor.getTaxResidenceCountryCode());
+        boolean brazilSource = "BR".equals(bond.issuerCountryCode());
+        boolean incentivizedDebenture = "LAW_12431_DEBENTURE".equals(bond.brazilianTaxIncentive());
+
+        if (brazilResident) {
+            if (investor.getType() == InvestorType.INSTITUTIONAL) {
+                return new TaxTreatment("BRAZILIAN_INSTITUTIONAL_TAX_REVIEW",
+                        "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+            }
+            if (!brazilSource) {
+                if (eventType == CreateBondPaymentEventRequest.EventType.MATURITY) {
+                    return new TaxTreatment("BRAZIL_RESIDENT_FOREIGN_BOND_MATURITY_FX_BASIS_REVIEW",
+                            "ANNUAL_TAX_ESTIMATE", "REVIEW");
+                }
+                if (eventType == CreateBondPaymentEventRequest.EventType.AMORTIZATION) {
+                    return new TaxTreatment("BRAZIL_RESIDENT_FOREIGN_BOND_INTEREST_15_PRINCIPAL_FX_REVIEW",
+                            "ANNUAL_TAX_ESTIMATE", "FLAT_15");
+                }
+                return new TaxTreatment("BRAZIL_RESIDENT_FOREIGN_BOND_LAW_14754_15",
+                        "ANNUAL_TAX_ESTIMATE", "FLAT_15");
+            }
+            if (incentivizedDebenture) {
+                return new TaxTreatment("BRAZILIAN_INCENTIVIZED_DEBENTURE_IR_EXEMPT",
+                        "WITHHELD_AT_SOURCE", "INCOME_TAX_EXEMPT");
+            }
+            return new TaxTreatment("BRAZIL_RESIDENT_DOMESTIC_FIXED_INCOME_REGRESSIVE",
+                    "WITHHELD_AT_SOURCE", STANDARD_REGRESSIVE);
+        }
+
+        if (!"BRAZIL_NON_RESIDENT".equals(investor.getTaxResidencyStatus()) || !brazilSource) {
+            return new TaxTreatment("FOREIGN_SOURCE_NON_RESIDENT_LOCAL_LAW_REVIEW",
+                    "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+        }
+        if (investor.getType() == InvestorType.INSTITUTIONAL) {
+            return new TaxTreatment("NON_RESIDENT_LEGAL_ENTITY_TAX_REVIEW",
+                    "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+        }
+        if ("UNVERIFIED".equals(investor.getTaxJurisdictionStatus())
+                || "FAVORED".equals(investor.getTaxJurisdictionStatus())) {
+            return new TaxTreatment("NON_RESIDENT_JURISDICTION_REQUIRES_SPECIFIC_REVIEW",
+                    "FOREIGN_WITHHOLDING_REVIEW", "REVIEW");
+        }
+        if ("CMN_REGISTERED".equals(investor.getNonResidentRegime())) {
+            if ("GOVERNMENT".equals(bond.bondCategory()) || incentivizedDebenture) {
+                return new TaxTreatment("CMN_NON_RESIDENT_BRAZILIAN_IR_EXEMPT_BOND",
+                        "EXEMPT", "EXEMPT");
+            }
+            return new TaxTreatment("CMN_NON_RESIDENT_BRAZILIAN_PRIVATE_BOND_15",
+                    "WITHHELD_AT_SOURCE", "FLAT_15");
+        }
+        return new TaxTreatment("NON_RESIDENT_STANDARD_BRAZILIAN_FIXED_INCOME",
+                "WITHHELD_AT_SOURCE", STANDARD_REGRESSIVE);
+    }
+
+    private TaxEstimate calculateTax(
+            BigDecimal interestAmount, long holdingDays, TaxTreatment treatment, BigDecimal fxRateToBrl,
+            boolean incomeTaxEnabled, boolean iofEnabled) {
+        if ("REVIEW".equals(treatment.calculationRegime()) || "EXEMPT".equals(treatment.calculationRegime())) {
+            return new TaxEstimate(ZERO, ZERO, ZERO, ZERO);
+        }
+        if ("FLAT_15".equals(treatment.calculationRegime())) {
+            BigDecimal rate = new BigDecimal("0.15");
+            BigDecimal taxBase = "ANNUAL_TAX_ESTIMATE".equals(treatment.collectionMode())
+                    ? interestAmount.multiply(fxRateToBrl) : interestAmount;
+            BigDecimal tax = incomeTaxEnabled
+                    ? taxBase.multiply(rate).setScale(SCALE, RoundingMode.HALF_UP) : ZERO;
+            return new TaxEstimate(incomeTaxEnabled ? rate : ZERO, ZERO, tax, ZERO);
+        }
+        BigDecimal incomeTaxRate = "INCOME_TAX_EXEMPT".equals(treatment.calculationRegime())
+                ? ZERO : BrazilianInvestmentTaxRates.fixedIncomeIncomeTaxRate(holdingDays);
+        BigDecimal iofRate = !iofEnabled || "EXEMPT".equals(treatment.calculationRegime())
                 ? ZERO : BrazilianInvestmentTaxRates.iofRate(holdingDays);
-        BigDecimal iof = "EXEMPT".equals(taxRegime) || interestAmount.signum() == 0
+        BigDecimal iof = !iofEnabled || interestAmount.signum() == 0
                 ? ZERO : BrazilianInvestmentTaxRates.calculateIof(interestAmount, holdingDays);
-        BigDecimal incomeTax = interestAmount.subtract(iof).max(BigDecimal.ZERO)
+        BigDecimal incomeTax = !incomeTaxEnabled ? ZERO : interestAmount.subtract(iof).max(BigDecimal.ZERO)
                 .multiply(incomeTaxRate).setScale(SCALE, RoundingMode.HALF_UP);
+        if (!incomeTaxEnabled) incomeTaxRate = ZERO;
         return new TaxEstimate(incomeTaxRate, iofRate, incomeTax, iof);
+    }
+
+    private String taxProfileSnapshot(Investor investor, UUID taxSettingsId, boolean incomeTaxEnabled, boolean iofEnabled) {
+        if (investor == null) return "{}";
+        return "{\"investorType\":\"" + investor.getType()
+                + "\",\"nationalityCountryCode\":\"" + escapeJson(investor.getNationalityCountryCode())
+                + "\",\"taxResidenceCountryCode\":\"" + escapeJson(investor.getTaxResidenceCountryCode())
+                + "\",\"taxResidencyStatus\":\"" + escapeJson(investor.getTaxResidencyStatus())
+                + "\",\"taxJurisdictionStatus\":\"" + escapeJson(investor.getTaxJurisdictionStatus())
+                + "\",\"nonResidentRegime\":\"" + escapeJson(investor.getNonResidentRegime())
+                + "\",\"legalEntityType\":\"" + escapeJson(investor.getLegalEntityType())
+                + "\",\"brazilianTaxRegime\":\"" + escapeJson(investor.getBrazilianTaxRegime())
+                + "\",\"taxTreatyBenefitClaimed\":" + investor.isTaxTreatyBenefitClaimed()
+                + ",\"brazilianRegistrationReference\":\"" + escapeJson(investor.getBrazilianRegistrationReference())
+                + "\",\"taxDocumentationReference\":\"" + escapeJson(investor.getTaxDocumentationReference())
+                + "\",\"investorTaxSettingsId\":" + (taxSettingsId == null ? "null" : "\"" + taxSettingsId + "\"")
+                + ",\"incomeTaxEnabled\":" + incomeTaxEnabled
+                + ",\"iofEnabled\":" + iofEnabled
+                + ",\"taxProfileEffectiveFrom\":\"" + investor.getTaxProfileEffectiveFrom() + "\"}";
     }
 
     private UUID createCashEntry(
@@ -739,7 +896,8 @@ public class BondPaymentEventService {
 
     private String eventState(
             CreateBondPaymentEventRequest request, BigDecimal interestPu, BigDecimal amortizedPu,
-            BigDecimal maturityPu, BigDecimal totalPu, boolean interestReincorporated, String taxRegime) {
+            BigDecimal maturityPu, BigDecimal totalPu, boolean interestReincorporated,
+            String taxRegime, BigDecimal fxRateToBrl, String fxRateSource) {
         return "{\"instrumentId\":\"" + request.instrumentId()
                 + "\",\"couponId\":\"" + request.couponId()
                 + "\",\"eventType\":\"" + request.eventType()
@@ -750,7 +908,9 @@ public class BondPaymentEventService {
                 + "\",\"maturityPu\":\"" + maturityPu.toPlainString()
                 + "\",\"totalPu\":\"" + totalPu.toPlainString()
                 + "\",\"interestReincorporated\":" + interestReincorporated
-                + ",\"taxRegime\":\"" + taxRegime + "\"}";
+                + ",\"taxRegime\":\"" + taxRegime + "\""
+                + ",\"fxRateToBrl\":\"" + fxRateToBrl.toPlainString()
+                + "\",\"fxRateSource\":\"" + escapeJson(fxRateSource) + "\"}";
     }
 
     private String sha256(String value) {
@@ -810,15 +970,18 @@ public class BondPaymentEventService {
                 .replace("\n", " ").replace("\r", " ");
     }
 
-    private record BondTerms(String code, LocalDate maturityDate, LocalDate issueDate, LocalDate accrualStartDate) {}
+    record BondTerms(String code, LocalDate maturityDate, LocalDate issueDate, LocalDate accrualStartDate,
+            String issuerCountryCode, String bondCategory, String brazilianTaxIncentive) {}
     private record CouponTerms(LocalDate scheduledDate, boolean interestReincorporated) {}
     private record HistoricalLotState(BigDecimal quantity, BigDecimal costBasis) {}
     private record TaxEstimate(BigDecimal incomeTaxRate, BigDecimal iofRate, BigDecimal incomeTax, BigDecimal iof) {}
+    record TaxTreatment(String code, String collectionMode, String calculationRegime) {}
     private record LotPaymentAllocation(
             InvestmentLot beforeLot, InvestmentLot afterLot, BigDecimal eligibleQuantity,
             BigDecimal interestAmount, BigDecimal principalAmortizedAmount,
             BigDecimal principalRedeemedAmount, BigDecimal realizedLoss,
             BigDecimal quantityAfter, BigDecimal costBasisBefore, BigDecimal costBasisAfter,
             int holdingDays, BigDecimal incomeTaxRate, BigDecimal iofRate,
-            BigDecimal calculatedIr, BigDecimal calculatedIof) {}
+            BigDecimal calculatedIr, BigDecimal calculatedIof,
+            String taxTreatmentCode, String taxCollectionMode) {}
 }

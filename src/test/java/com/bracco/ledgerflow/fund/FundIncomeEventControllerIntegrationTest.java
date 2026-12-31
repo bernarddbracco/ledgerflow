@@ -13,6 +13,9 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.instrument.FundType;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
@@ -58,6 +61,7 @@ class FundIncomeEventControllerIntegrationTest {
     @Autowired InvestmentInstrumentRepository instruments;
     @Autowired InvestmentTransactionRepository transactions;
     @Autowired InvestmentLotRepository lots;
+    @Autowired InvestorRepository investors;
     @Autowired JdbcTemplate jdbc;
 
     @Test
@@ -65,6 +69,11 @@ class FundIncomeEventControllerIntegrationTest {
         User owner = users.saveAndFlush(new User("Fund income owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
                 new Portfolio("Fund income portfolio", "fund income event", null, "BRL", owner));
+        Investor investor = investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, "Fund income investor", "fund income investor",
+                null, null, null));
+        jdbc.update("UPDATE public.portfolios SET investor_id = ? WHERE id = ?",
+                investor.getId(), portfolio.getId());
         FinancialInstitution institution = institutions.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new AssertionError("Liquibase must provision OTHER"));
         Account account = accounts.saveAndFlush(new Account(

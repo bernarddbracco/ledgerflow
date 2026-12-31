@@ -529,7 +529,7 @@ export default function FundIncomeEvents({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-bold text-slate-800">{t('Manual actual tax overrides')}</h4>
-                    <p className="mt-1 text-xs text-slate-500">{t('Optional. Calculated IR/IOF remain stored separately; manual values require a reason and are audited.')}</p>
+                    <p className="mt-1 text-xs text-slate-500">{t('Optional for onshore funds held by Brazilian resident individuals. Offshore funds, institutional investors and non-residents require manually confirmed actual IR/IOF and a reason; calculated values remain stored separately and all overrides are audited.')}</p>
                   </div>
                   <button type="button" className={secondaryButtonClass} onClick={addManualTax} disabled={portfolios.length === 0}>
                     <Plus size={14} /> {t('Add portfolio tax override')}

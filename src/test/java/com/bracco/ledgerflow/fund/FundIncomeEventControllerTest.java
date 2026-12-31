@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 class FundIncomeEventControllerTest {
 
     private final FundIncomeEventController controller =
-            new FundIncomeEventController(null, null, null, null);
+            new FundIncomeEventController(null, null, null, null, null);
 
     @Test
     void shouldUseTotalPuAsThePrimaryPerUnitIncomeAmount() {

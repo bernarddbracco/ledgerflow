@@ -39,6 +39,7 @@ type AssetClass =
   | 'OTHER'
 
 type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
+type FundDomicile = 'ONSHORE' | 'OFFSHORE'
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
 type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; institutionName: string; currency: string; accountType: string }
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
@@ -50,6 +51,17 @@ type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: nu
 type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
+type InvestorTaxSetting = {
+  id: string
+  incomeTaxEnabled: boolean
+  iofEnabled: boolean
+  effectiveFrom: string
+  effectiveTo: string | null
+  reason: string | null
+  evidenceReference: string | null
+  createdAt: string
+}
+
 type Investor = {
   id: string
   type: InvestorType
@@ -57,6 +69,22 @@ type Investor = {
   documentNumber: string | null
   email: string | null
   phone: string | null
+  nationalityCountryCode: string
+  taxResidenceCountryCode: string
+  taxResidencyStatus: string
+  foreignTaxId: string | null
+  foreignTaxIdCountryCode: string | null
+  taxJurisdictionStatus: string
+  nonResidentRegime: string
+  brazilianRepresentativeName: string | null
+  brazilianCustodianName: string | null
+  brazilianSettlementBankName: string | null
+  brazilianRegistrationReference: string | null
+  taxDocumentationReference: string | null
+  legalEntityType: string | null
+  brazilianTaxRegime: string
+  taxTreatyBenefitClaimed: boolean
+  taxProfileEffectiveFrom: string
   status: 'ACTIVE' | 'ARCHIVED'
   createdAt: string
   updatedAt: string
@@ -90,6 +118,7 @@ type Instrument = {
   maturityDate: string | null
   futuresPointValue: number | null
   fundType: FundType | null
+  fundDomicile: FundDomicile | null
   status: InstrumentStatus
   editableByCurrentUser: boolean
 }
@@ -392,6 +421,32 @@ export default function PortfolioWorkspace({
   const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
   const [investorEmail, setInvestorEmail] = useState('')
   const [investorPhone, setInvestorPhone] = useState('')
+  const [investorNationalityCountryCode, setInvestorNationalityCountryCode] = useState('BR')
+  const [investorTaxResidenceCountryCode, setInvestorTaxResidenceCountryCode] = useState('BR')
+  const [investorTaxResidencyStatus, setInvestorTaxResidencyStatus] = useState('BRAZIL_RESIDENT')
+  const [investorForeignTaxId, setInvestorForeignTaxId] = useState('')
+  const [investorForeignTaxIdCountryCode, setInvestorForeignTaxIdCountryCode] = useState('BR')
+  const [investorTaxJurisdictionStatus, setInvestorTaxJurisdictionStatus] = useState('NON_FAVORED')
+  const [investorNonResidentRegime, setInvestorNonResidentRegime] = useState('NOT_APPLICABLE')
+  const [investorBrazilianRepresentativeName, setInvestorBrazilianRepresentativeName] = useState('')
+  const [investorBrazilianCustodianName, setInvestorBrazilianCustodianName] = useState('')
+  const [investorBrazilianSettlementBankName, setInvestorBrazilianSettlementBankName] = useState('')
+  const [investorBrazilianRegistrationReference, setInvestorBrazilianRegistrationReference] = useState('')
+  const [investorTaxDocumentationReference, setInvestorTaxDocumentationReference] = useState('')
+  const [investorLegalEntityType, setInvestorLegalEntityType] = useState('COMPANY')
+  const [investorBrazilianTaxRegime, setInvestorBrazilianTaxRegime] = useState('NOT_APPLICABLE')
+  const [investorTaxTreatyBenefitClaimed, setInvestorTaxTreatyBenefitClaimed] = useState(false)
+  const [investorTaxProfileEffectiveFrom, setInvestorTaxProfileEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [editingInvestorId, setEditingInvestorId] = useState<string | null>(null)
+  const [investorIncomeTaxEnabled, setInvestorIncomeTaxEnabled] = useState(true)
+  const [investorIofEnabled, setInvestorIofEnabled] = useState(true)
+  const [investorTaxSettingsReason, setInvestorTaxSettingsReason] = useState('')
+  const [investorTaxSettingsEvidence, setInvestorTaxSettingsEvidence] = useState('')
+  const [investorTaxSettingsEffectiveFrom, setInvestorTaxSettingsEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [initialInvestorTaxSettingsEffectiveFrom, setInitialInvestorTaxSettingsEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [investorTaxSettingsEffectiveTo, setInvestorTaxSettingsEffectiveTo] = useState('')
+  const [investorTaxSettingsHistory, setInvestorTaxSettingsHistory] = useState<InvestorTaxSetting[]>([])
+  const [initialInvestorTaxSettings, setInitialInvestorTaxSettings] = useState<InvestorTaxSetting | null>(null)
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
   const [editingPersonalNameOnly, setEditingPersonalNameOnly] = useState(false)
@@ -407,6 +462,7 @@ export default function PortfolioWorkspace({
   const [instrumentMaturity, setInstrumentMaturity] = useState('')
   const [instrumentFuturesPointValue, setInstrumentFuturesPointValue] = useState('')
   const [instrumentFundType, setInstrumentFundType] = useState<FundType | ''>('')
+  const [instrumentFundDomicile, setInstrumentFundDomicile] = useState<FundDomicile>('ONSHORE')
   const [instrumentCnpj, setInstrumentCnpj] = useState('')
 
   const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
@@ -753,13 +809,88 @@ export default function PortfolioWorkspace({
     }
   }
 
+  async function beginEditInvestor(investor: Investor) {
+    setFormError(null)
+    setEditingInvestorId(investor.id)
+    setSelectedInvestorId(investor.id)
+    setInvestorType(investor.type)
+    setInvestorName(investor.name)
+    // The API deliberately masks personal/company identifiers. Blank means keep the current identifier.
+    setInvestorDocumentNumber('')
+    setInvestorEmail(investor.email || '')
+    setInvestorPhone(investor.phone || '')
+    setInvestorNationalityCountryCode(investor.nationalityCountryCode || 'BR')
+    setInvestorTaxResidenceCountryCode(investor.taxResidenceCountryCode)
+    setInvestorTaxResidencyStatus(investor.taxResidencyStatus)
+    setInvestorForeignTaxId('')
+    setInvestorForeignTaxIdCountryCode(investor.foreignTaxIdCountryCode || investor.taxResidenceCountryCode)
+    setInvestorTaxJurisdictionStatus(investor.taxJurisdictionStatus)
+    setInvestorNonResidentRegime(investor.nonResidentRegime)
+    setInvestorBrazilianRepresentativeName(investor.brazilianRepresentativeName || '')
+    setInvestorBrazilianCustodianName(investor.brazilianCustodianName || '')
+    setInvestorBrazilianSettlementBankName(investor.brazilianSettlementBankName || '')
+    setInvestorBrazilianRegistrationReference(investor.brazilianRegistrationReference || '')
+    setInvestorTaxDocumentationReference(investor.taxDocumentationReference || '')
+    setInvestorLegalEntityType(investor.legalEntityType || 'COMPANY')
+    setInvestorBrazilianTaxRegime(investor.brazilianTaxRegime)
+    setInvestorTaxTreatyBenefitClaimed(investor.taxTreatyBenefitClaimed)
+    setInvestorTaxProfileEffectiveFrom(investor.taxProfileEffectiveFrom)
+    setInvestorTaxSettingsReason('')
+    setInvestorTaxSettingsEvidence('')
+    setInvestorTaxSettingsEffectiveTo('')
+    const history = await request<InvestorTaxSetting[]>(`/api/investors/${investor.id}/tax-settings`)
+    setInvestorTaxSettingsHistory(history)
+    const today = new Date().toISOString().slice(0, 10)
+    const active = history.find(item => item.effectiveFrom <= today
+      && (!item.effectiveTo || item.effectiveTo >= today)) || history[0] || null
+    setInitialInvestorTaxSettings(active)
+    setInvestorIncomeTaxEnabled(active?.incomeTaxEnabled ?? true)
+    setInvestorIofEnabled(active?.iofEnabled ?? true)
+    setInvestorTaxSettingsEffectiveTo(active?.effectiveTo || '')
+    setInvestorTaxSettingsEffectiveFrom(today)
+  }
+
+  function resetInvestorForm() {
+    setEditingInvestorId(null)
+    setInvestorType('INDIVIDUAL')
+    setInvestorName('')
+    setInvestorDocumentNumber('')
+    setInvestorEmail('')
+    setInvestorPhone('')
+    setInvestorNationalityCountryCode('BR')
+    setInvestorTaxResidenceCountryCode('BR')
+    setInvestorTaxResidencyStatus('BRAZIL_RESIDENT')
+    setInvestorForeignTaxId('')
+    setInvestorForeignTaxIdCountryCode('BR')
+    setInvestorTaxJurisdictionStatus('NON_FAVORED')
+    setInvestorNonResidentRegime('NOT_APPLICABLE')
+    setInvestorBrazilianRepresentativeName('')
+    setInvestorBrazilianCustodianName('')
+    setInvestorBrazilianSettlementBankName('')
+    setInvestorBrazilianRegistrationReference('')
+    setInvestorTaxDocumentationReference('')
+    setInvestorLegalEntityType('COMPANY')
+    setInvestorBrazilianTaxRegime('NOT_APPLICABLE')
+    setInvestorTaxTreatyBenefitClaimed(false)
+    setInvestorTaxProfileEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInvestorTaxSettingsEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInitialInvestorTaxSettingsEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInvestorIncomeTaxEnabled(true)
+    setInvestorIofEnabled(true)
+    setInvestorTaxSettingsReason('')
+    setInvestorTaxSettingsEvidence('')
+    setInvestorTaxSettingsEffectiveTo('')
+    setInvestorTaxSettingsHistory([])
+    setInitialInvestorTaxSettings(null)
+  }
+
   async function submitInvestor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setFormError(null)
     try {
-      const created = await request<Investor>('/api/investors', {
-        method: 'POST',
+      const saved = await request<Investor>(editingInvestorId ? `/api/investors/${editingInvestorId}` : '/api/investors', {
+        method: editingInvestorId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: investorType,
@@ -767,16 +898,68 @@ export default function PortfolioWorkspace({
           documentNumber: investorDocumentNumber || null,
           email: investorEmail || null,
           phone: investorPhone || null,
+          nationalityCountryCode: investorNationalityCountryCode,
+          taxResidenceCountryCode: investorTaxResidenceCountryCode,
+          taxResidencyStatus: investorTaxResidencyStatus,
+          foreignTaxId: investorForeignTaxId || null,
+          foreignTaxIdCountryCode: investorForeignTaxIdCountryCode || investorTaxResidenceCountryCode,
+          taxJurisdictionStatus: investorTaxJurisdictionStatus,
+          nonResidentRegime: investorNonResidentRegime,
+          brazilianRepresentativeName: investorBrazilianRepresentativeName || null,
+          brazilianCustodianName: investorBrazilianCustodianName || null,
+          brazilianSettlementBankName: investorBrazilianSettlementBankName || null,
+          brazilianRegistrationReference: investorBrazilianRegistrationReference || null,
+          taxDocumentationReference: investorTaxDocumentationReference || null,
+          legalEntityType: investorType === 'INSTITUTIONAL' ? investorLegalEntityType : null,
+          brazilianTaxRegime: investorType === 'INSTITUTIONAL' ? investorBrazilianTaxRegime : 'NOT_APPLICABLE',
+          taxTreatyBenefitClaimed: investorTaxTreatyBenefitClaimed,
+          taxProfileEffectiveFrom: investorTaxProfileEffectiveFrom,
         }),
       })
+      const taxSettingsChanged = !editingInvestorId
+        || !initialInvestorTaxSettings
+        || initialInvestorTaxSettings.incomeTaxEnabled !== investorIncomeTaxEnabled
+        || initialInvestorTaxSettings.iofEnabled !== investorIofEnabled
+        || initialInvestorTaxSettingsEffectiveFrom !== investorTaxSettingsEffectiveFrom
+        || (initialInvestorTaxSettings.effectiveTo || '') !== investorTaxSettingsEffectiveTo
+      if (taxSettingsChanged) {
+        await request<InvestorTaxSetting>(`/api/investors/${saved.id}/tax-settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            incomeTaxEnabled: investorIncomeTaxEnabled,
+            iofEnabled: investorIofEnabled,
+            effectiveFrom: investorTaxSettingsEffectiveFrom,
+            effectiveTo: investorTaxSettingsEffectiveTo || null,
+            reason: investorTaxSettingsReason || (editingInvestorId ? null : 'Initial investor tax settings'),
+            evidenceReference: investorTaxSettingsEvidence || null,
+          }),
+        })
+      }
       setInvestorName('')
       setInvestorDocumentNumber('')
       setInvestorEmail('')
       setInvestorPhone('')
+      setInvestorTaxResidenceCountryCode('BR')
+      setInvestorTaxResidencyStatus('BRAZIL_RESIDENT')
+      setInvestorForeignTaxId('')
+      setInvestorForeignTaxIdCountryCode('BR')
+      setInvestorTaxJurisdictionStatus('NON_FAVORED')
+      setInvestorNonResidentRegime('NOT_APPLICABLE')
+      setInvestorBrazilianRepresentativeName('')
+      setInvestorBrazilianCustodianName('')
+      setInvestorBrazilianSettlementBankName('')
+      setInvestorBrazilianRegistrationReference('')
+      setInvestorTaxDocumentationReference('')
+      setInvestorLegalEntityType('COMPANY')
+      setInvestorBrazilianTaxRegime('NOT_APPLICABLE')
+      setInvestorTaxTreatyBenefitClaimed(false)
+      setInvestorTaxProfileEffectiveFrom(new Date().toISOString().slice(0, 10))
       await loadInvestors()
-      setSelectedInvestorId(created.id)
-      setLocalSuccess(t("Investor created. The document number is masked in API responses."))
-      onSuccess(t("Investor created successfully."))
+      setSelectedInvestorId(saved.id)
+      setLocalSuccess(editingInvestorId ? t("Investor updated.") : t("Investor created. The document number is masked in API responses."))
+      onSuccess(editingInvestorId ? t("Investor updated successfully.") : t("Investor created successfully."))
+      resetInvestorForm()
     } catch (submitError) {
       setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create investor.')
     } finally {
@@ -832,6 +1015,7 @@ export default function PortfolioWorkspace({
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
       setInstrumentFundType(instrument.fundType ?? '')
+      setInstrumentFundDomicile(instrument.fundDomicile ?? 'ONSHORE')
       setInstrumentCnpj(instrument.cvmCnpj ?? '')
     }
     setFormError(null)
@@ -858,6 +1042,7 @@ export default function PortfolioWorkspace({
     setInstrumentMaturity('')
     setInstrumentFuturesPointValue('')
     setInstrumentFundType('')
+    setInstrumentFundDomicile('ONSHORE')
     setInstrumentCnpj('')
     setFormError(null)
   }
@@ -884,6 +1069,7 @@ export default function PortfolioWorkspace({
           maturityDate: instrumentMaturity || null,
           futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
           fundType: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundType || null : null,
+          fundDomicile: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundDomicile : null,
           cvmCnpj: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentCnpj || null : null,
         }),
       })
@@ -1545,13 +1731,14 @@ export default function PortfolioWorkspace({
                 <SectionHeading title={t("Investors and clients")} subtitle={t("Individual and institutional investor records. CPF/CNPJ is masked after creation.")} />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Nationality / tax residence")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {investors.map(item => <tr key={item.id} onClick={() => setSelectedInvestorId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInvestorId === item.id ? 'bg-blue-50/60' : ''}`}>
-                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || t("No email")}</p></td>
+                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || t("No email")}</p><button type="button" className="mt-2 text-xs font-semibold text-blue-700 hover:underline" onClick={event => { event.stopPropagation(); void beginEditInvestor(item).catch(error => setFormError(error instanceof Error ? t(error.message) : 'Unable to load investor details.')) }}>{t("Edit investor")}</button></td>
                         <td className="px-5 py-4">{item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</td>
                         <td className="px-5 py-4 font-mono text-xs">{item.documentNumber || '—'}</td>
                         <td className="px-5 py-4 text-slate-500">{item.phone || '—'}</td>
+                        <td className="px-5 py-4"><p>{item.nationalityCountryCode} · {item.taxResidenceCountryCode} · {t(item.taxResidencyStatus)}</p><p className="mt-1 text-xs text-slate-500">{t(item.taxJurisdictionStatus)} · {t(item.nonResidentRegime)}</p></td>
                         <td className="px-5 py-4">{t(item.status)}</td>
                       </tr>)}
                     </tbody>
@@ -1560,15 +1747,135 @@ export default function PortfolioWorkspace({
                 </div>
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">{t("Create investor")}</h3>
+                <h3 className="font-bold">{t(editingInvestorId ? "Edit investor" : "Create investor")}</h3>
                 <p className="mt-1 text-xs text-slate-500">{t("Individuals use CPF; institutions use CNPJ. Document numbers are validated and masked in responses.")}</p>
                 <form onSubmit={submitInvestor} className="mt-4 space-y-4">
                   <Field label={t("Investor type")}><select className={inputClass} value={investorType} onChange={event => setInvestorType(event.target.value as InvestorType)}><option value="INDIVIDUAL">{t("Individual")}</option><option value="INSTITUTIONAL">{t("Institutional")}</option></select></Field>
                   <Field label={t("Name")}><input required maxLength={150} className={inputClass} value={investorName} onChange={event => setInvestorName(event.target.value)} placeholder={t("Investor or institution name")} /></Field>
-                  <Field label={investorType === 'INDIVIDUAL' ? 'CPF (optional)' : 'CNPJ (optional)'}><input maxLength={20} className={inputClass} value={investorDocumentNumber} onChange={event => setInvestorDocumentNumber(event.target.value)} placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} /></Field>
+                  <Field label={t(investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED' ? "Brazilian CPF/CNPJ (required for CMN registration)" : "Brazilian CPF/CNPJ (optional)")}>
+                    <input required={investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED'}
+                      maxLength={20} className={inputClass} value={investorDocumentNumber}
+                      onChange={event => setInvestorDocumentNumber(event.target.value)}
+                      placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} />
+                  </Field>
+                  {editingInvestorId && <p className="text-xs text-slate-500">{t("Leave the document blank to keep the existing masked identifier. Enter a new valid CPF/CNPJ when changing from individual to institutional or vice versa.")}</p>}
                   <Field label={t("Email")}><input type="email" maxLength={254} className={inputClass} value={investorEmail} onChange={event => setInvestorEmail(event.target.value)} /></Field>
                   <Field label={t("Phone")}><input maxLength={30} className={inputClass} value={investorPhone} onChange={event => setInvestorPhone(event.target.value)} /></Field>
-                  <button disabled={submitting} className={buttonClass}>{t("Create investor")}</button>
+                  <div className="border-t border-slate-200 pt-4">
+                    <h4 className="font-semibold text-slate-800">{t("Tax residency and international investor profile")}</h4>
+                    <p className="mt-1 text-xs text-slate-500">{t("Tax rules are selected from the investor residence, jurisdiction and investment instrument. This profile is not a tax filing.")}</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={t("Nationality / country of origin (ISO-2)")}>
+                      <input required maxLength={2} pattern="[A-Za-z]{2}" className={inputClass}
+                        value={investorNationalityCountryCode}
+                        onChange={event => setInvestorNationalityCountryCode(event.target.value.toUpperCase())}
+                        placeholder="BR, US, PT..." />
+                    </Field>
+                    <Field label={t("Tax residence country (ISO-2)")}>
+                      <input required maxLength={2} pattern="[A-Za-z]{2}" className={inputClass} value={investorTaxResidenceCountryCode} onChange={event => {
+                        const country = event.target.value.toUpperCase()
+                        setInvestorTaxResidenceCountryCode(country)
+                        setInvestorTaxResidencyStatus(country === 'BR' ? 'BRAZIL_RESIDENT' : 'BRAZIL_NON_RESIDENT')
+                        setInvestorTaxJurisdictionStatus(country === 'BR' ? 'NON_FAVORED' : 'UNVERIFIED')
+                        setInvestorNonResidentRegime('NOT_APPLICABLE')
+                      }} placeholder="BR, US, PT..." />
+                    </Field>
+                    <Field label={t("Brazilian tax residency status")}>
+                      <select className={inputClass} value={investorTaxResidencyStatus} onChange={event => setInvestorTaxResidencyStatus(event.target.value)}>
+                        <option value="BRAZIL_RESIDENT">{t("Brazilian tax resident")}</option><option value="BRAZIL_NON_RESIDENT">{t("Non-resident in Brazil")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Foreign tax identification number")}>
+                      <input maxLength={80} className={inputClass} value={investorForeignTaxId} onChange={event => setInvestorForeignTaxId(event.target.value)} placeholder={t("TIN / NIF / SSN (if applicable)")} />
+                    </Field>
+                    <Field label={t("Tax ID issuing country (ISO-2)")}>
+                      <input maxLength={2} pattern="[A-Za-z]{2}" className={inputClass} value={investorForeignTaxIdCountryCode} onChange={event => setInvestorForeignTaxIdCountryCode(event.target.value.toUpperCase())} placeholder="US, PT..." />
+                    </Field>
+                    <Field label={t("Tax jurisdiction classification")}>
+                      <select className={inputClass} value={investorTaxJurisdictionStatus} onChange={event => setInvestorTaxJurisdictionStatus(event.target.value)}>
+                        <option value="NON_FAVORED">{t("Non-favored jurisdiction")}</option><option value="FAVORED">{t("Favored tax jurisdiction")}</option><option value="UNVERIFIED">{t("Unverified jurisdiction")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Brazil non-resident investment regime")}>
+                      <select className={inputClass} value={investorNonResidentRegime} onChange={event => setInvestorNonResidentRegime(event.target.value)}>
+                        <option value="NOT_APPLICABLE">{t("Not applicable / not confirmed")}</option><option value="CMN_REGISTERED">{t("CMN-compliant non-resident")}</option><option value="STANDARD">{t("Standard non-resident")}</option>
+                      </select>
+                    </Field>
+                    {investorType === 'INSTITUTIONAL' && <Field label={t("Legal entity type")}>
+                      <select className={inputClass} value={investorLegalEntityType} onChange={event => setInvestorLegalEntityType(event.target.value)}>
+                        <option value="COMPANY">{t("Company")}</option><option value="FUND">{t("Investment fund")}</option><option value="TRUST">{t("Trust")}</option><option value="PENSION_FUND">{t("Pension fund")}</option><option value="SOVEREIGN_WEALTH_FUND">{t("Sovereign wealth fund")}</option><option value="OTHER">{t("Other legal entity")}</option>
+                      </select>
+                    </Field>}
+                    {investorType === 'INSTITUTIONAL' && investorTaxResidenceCountryCode === 'BR' && <Field label={t("Brazilian corporate tax regime")}>
+                      <select className={inputClass} value={investorBrazilianTaxRegime} onChange={event => setInvestorBrazilianTaxRegime(event.target.value)}>
+                        <option value="NOT_APPLICABLE">{t("Not informed / requires tax review")}</option><option value="LUCRO_REAL">{t("Actual profit (Lucro Real)")}</option><option value="LUCRO_PRESUMIDO">{t("Presumed profit (Lucro Presumido)")}</option><option value="SIMPLES_NACIONAL">{t("Simples Nacional")}</option><option value="OTHER">{t("Other corporate tax regime")}</option>
+                      </select>
+                    </Field>}
+                    <Field label={t("Tax profile effective from")}>
+                      <input required type="date" className={inputClass} value={investorTaxProfileEffectiveFrom} onChange={event => setInvestorTaxProfileEffectiveFrom(event.target.value)} />
+                    </Field>
+                    <div className="rounded-lg border border-slate-200 p-3 space-y-3">
+                      <h5 className="text-sm font-semibold text-slate-800">{t("Investor tax collection settings")}</h5>
+                      <p className="text-xs text-slate-500">{t("IR and IOF can be enabled independently. Changes create a dated history and do not rewrite prior periods. When a temporary period ends, the previous setting resumes.")}</p>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" checked={investorIncomeTaxEnabled} onChange={event => setInvestorIncomeTaxEnabled(event.target.checked)} />
+                        {t("Collect income tax (IR)")}
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" checked={investorIofEnabled} onChange={event => setInvestorIofEnabled(event.target.checked)} />
+                        {t("Collect IOF")}
+                      </label>
+                      <Field label={t("Tax settings effective from")}>
+                        <input required type="date" className={inputClass} value={investorTaxSettingsEffectiveFrom} onChange={event => setInvestorTaxSettingsEffectiveFrom(event.target.value)} />
+                      </Field>
+                      <Field label={t("Tax settings effective until (optional)")}>
+                        <input type="date" min={investorTaxSettingsEffectiveFrom} className={inputClass} value={investorTaxSettingsEffectiveTo} onChange={event => setInvestorTaxSettingsEffectiveTo(event.target.value)} />
+                      </Field>
+                      {(!investorIncomeTaxEnabled || !investorIofEnabled) && <Field label={t("Reason for tax exemption or non-collection")}>
+                        <input required maxLength={500} className={inputClass} value={investorTaxSettingsReason} onChange={event => setInvestorTaxSettingsReason(event.target.value)} placeholder={t("Legal basis, investor documentation or exemption reason")} />
+                      </Field>}
+                      <Field label={t("Tax exemption evidence reference (optional)")}>
+                        <input maxLength={1000} className={inputClass} value={investorTaxSettingsEvidence} onChange={event => setInvestorTaxSettingsEvidence(event.target.value)} placeholder={t("Secure document reference")} />
+                      </Field>
+                      {investorTaxSettingsHistory.length > 0 && <div className="border-t border-slate-100 pt-2">
+                        <p className="text-xs font-semibold text-slate-600">{t("Previous tax settings")}</p>
+                        <ul className="mt-1 space-y-1 text-xs text-slate-500">
+                          {investorTaxSettingsHistory.slice(0, 5).map(item => <li key={item.id}>{item.effectiveFrom} – {item.effectiveTo || t("No end date")}: IR {item.incomeTaxEnabled ? t("enabled") : t("exempt")}, IOF {item.iofEnabled ? t("enabled") : t("exempt")} {item.reason ? '· ' + item.reason : ''}</li>)}
+                        </ul>
+                      </div>}
+                    </div>
+                  </div>
+                  {investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED' && (
+                    <div className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+                      <p className="sm:col-span-2 text-xs text-slate-600">{t("CMN-compliant non-resident registration requires Brazilian CPF/CNPJ, local representative, custodian, settlement bank and registration reference.")}</p>
+                      <Field label={t("Brazilian representative")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianRepresentativeName} onChange={event => setInvestorBrazilianRepresentativeName(event.target.value)} />
+                      </Field>
+                      <Field label={t("Brazilian custodian")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianCustodianName} onChange={event => setInvestorBrazilianCustodianName(event.target.value)} />
+                      </Field>
+                      <Field label={t("Brazilian settlement bank")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianSettlementBankName} onChange={event => setInvestorBrazilianSettlementBankName(event.target.value)} />
+                      </Field>
+                      <Field label={t("CMN / CVM / BCB registration reference")}>
+                        <input required maxLength={100} className={inputClass} value={investorBrazilianRegistrationReference} onChange={event => setInvestorBrazilianRegistrationReference(event.target.value)} />
+                      </Field>
+                    </div>
+                  )}
+                  <Field label={t("Tax documentation reference (TIN evidence, tax residence certificate, W-8BEN, treaty documents)")}>
+                    <input maxLength={1000} required={investorTaxTreatyBenefitClaimed} className={inputClass}
+                      value={investorTaxDocumentationReference} onChange={event => setInvestorTaxDocumentationReference(event.target.value)}
+                      placeholder={t("Document ID, secure file reference or evidence location")} />
+                  </Field>
+                  <label className="flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" className="mt-1" checked={investorTaxTreatyBenefitClaimed} onChange={event => setInvestorTaxTreatyBenefitClaimed(event.target.checked)} />
+                    <span>{t("Investor claims tax treaty benefit (requires validation and supporting documents)")}</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <button disabled={submitting} className={buttonClass}>{t(editingInvestorId ? "Save investor changes" : "Create investor")}</button>
+                    {editingInvestorId && <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={resetInvestorForm}>{t("Cancel edit")}</button>}
+                  </div>
                 </form>
               </section>
             </div>
@@ -1783,6 +2090,7 @@ export default function PortfolioWorkspace({
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(limitDecimalPlaces(event.target.value))} placeholder="0.20" /></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("CNPJ")}><input inputMode="numeric" autoComplete="off" maxLength={14} pattern="[0-9]{14}" className={inputClass} value={instrumentCnpj} onChange={event => setInstrumentCnpj(event.target.value.replace(/\D/g, '').slice(0, 14))} placeholder="14 digits, numbers only" /><span className="mt-1 block text-xs text-slate-500">{t("Enter the fund's 14-digit CNPJ without punctuation.")}</span></Field>}
+                                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund domicile")}><select required className={inputClass} value={instrumentFundDomicile} onChange={event => setInstrumentFundDomicile(event.target.value as FundDomicile)}><option value="ONSHORE">{t("Onshore — Brazilian fund")}</option><option value="OFFSHORE">{t("Offshore — foreign fund")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Legal domicile of the fund. This is separate from currency, fund type and investor tax residence.")}</span></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
                                     {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
                                     <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>

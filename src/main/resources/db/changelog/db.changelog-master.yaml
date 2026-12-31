@@ -859,6 +859,83 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: 20261231-073-investor-tax-residency-and-international-bonds
+      author: ledgerflow
+      comment: Capture investor tax residence and legal status, and classify international bonds for investor-specific tax treatment.
+      changes:
+        - sqlFile:
+            path: sql/20261231-073-investor-tax-residency-and-international-bonds.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-074-bond-payment-event-investor-tax-snapshot-immutability
+      author: ledgerflow
+      comment: Protect the investor tax profile snapshot and resolved tax treatment on bond payment allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-074-bond-payment-event-investor-tax-snapshot-immutability.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-077-investor-effective-tax-settings
+      author: ledgerflow
+      comment: Store investor-level income-tax and IOF collection settings with effective dates and audit evidence.
+      changes:
+        - sqlFile:
+            path: sql/20261231-077-investor-effective-tax-settings.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-078-fund-income-investor-tax-snapshot
+      author: ledgerflow
+      comment: Preserve investor-level IR and IOF settings used by each fund income allocation.
+      changes:
+        - sqlFile:
+            path: sql/20261231-078-fund-income-investor-tax-snapshot.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-079-investor-tax-settings-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard for investor IR and IOF settings history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-079-investor-tax-settings-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-080-investor-tax-settings-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of investor tax settings history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-080-investor-tax-settings-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-081-fund-domicile-and-tax-profile-snapshot
+      author: ledgerflow
+      comment: Classify funds as onshore or offshore and preserve domicile and investor tax profile on income allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-081-fund-domicile-and-tax-profile-snapshot.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
 
   - changeSet:
       id: 20261231-075-fund-income-interest-percent-source

@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.fund;
 
 import com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates;
+import com.bracco.ledgerflow.investor.InvestorTaxSettingsService;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotOrigin;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
@@ -53,13 +54,16 @@ public class FundIncomeEventController {
     private final CurrentUserService users;
     private final InvestmentLotRepository lots;
     private final PortfolioCashLedgerService cashLedger;
+    private final InvestorTaxSettingsService investorTaxSettingsService;
 
     public FundIncomeEventController(JdbcTemplate jdbc, CurrentUserService users,
-            InvestmentLotRepository lots, PortfolioCashLedgerService cashLedger) {
+            InvestmentLotRepository lots, PortfolioCashLedgerService cashLedger,
+            InvestorTaxSettingsService investorTaxSettingsService) {
         this.jdbc = jdbc;
         this.users = users;
         this.lots = lots;
         this.cashLedger = cashLedger;
+        this.investorTaxSettingsService = investorTaxSettingsService;
     }
 
     @GetMapping
@@ -109,7 +113,14 @@ public class FundIncomeEventController {
                        p.calculated_income_tax AS "calculatedIncomeTax", p.calculated_iof AS "calculatedIof",
                        p.actual_income_tax AS "actualIncomeTax", p.actual_iof AS "actualIof",
                        p.tax_source AS "taxSource", p.tax_reason AS "taxReason",
-                       p.tax_evidence_reference AS "taxEvidenceReference"
+                       p.tax_evidence_reference AS "taxEvidenceReference",
+                       p.investor_tax_settings_id AS "investorTaxSettingsId",
+                       p.investor_income_tax_enabled AS "investorIncomeTaxEnabled",
+                       p.investor_iof_enabled AS "investorIofEnabled",
+                       p.investor_nationality_country_code AS "investorNationalityCountryCode",
+                       p.investor_type AS "investorType",
+                       p.investor_tax_residency_status AS "investorTaxResidencyStatus",
+                       p.investor_tax_residence_country_code AS "investorTaxResidenceCountryCode"
                   FROM public.fund_income_event_portfolios p
                   JOIN public.portfolios pf ON pf.id = p.portfolio_id
                  WHERE p.event_id = ? AND p.owner_id = ?
@@ -186,6 +197,43 @@ public class FundIncomeEventController {
         int portfoliosProcessed = 0;
         BigDecimal totalGross = BigDecimal.ZERO;
         for (UUID portfolioId : portfolioIds) {
+            List<Map<String, Object>> linkedInvestorProfiles = jdbc.queryForList("""
+                    SELECT i.id AS "investorId", i.nationality_country_code AS "nationalityCountryCode",
+                           i.type AS "investorType", i.tax_residency_status AS "taxResidencyStatus",
+                           i.tax_residence_country_code AS "taxResidenceCountryCode"
+                      FROM public.portfolios p
+                      JOIN public.investors i ON i.id = p.investor_id AND i.owner_id = p.owner_id
+                     WHERE p.id = ? AND p.owner_id = ? AND p.investor_id IS NOT NULL
+                    """, portfolioId, owner.getId());
+            Map<String, Object> investorProfile = linkedInvestorProfiles.isEmpty()
+                    ? Map.of() : linkedInvestorProfiles.getFirst();
+            UUID linkedInvestorId = investorProfile.isEmpty() ? null : (UUID) investorProfile.get("investorId");
+            InvestorTaxSettingsService.TaxSettings investorSettings = linkedInvestorId == null
+                    ? new InvestorTaxSettingsService.TaxSettings(null, true, true, null, null, null, null)
+                    : investorTaxSettingsService.effective(linkedInvestorId, owner.getId(), request.paymentDate());
+            Map<String, Object> fundProfile = jdbc.queryForMap("""
+                    SELECT fund_domicile AS "fundDomicile", fund_type AS "fundType"
+                      FROM public.investment_instruments WHERE id = ?
+                    """, request.instrumentId());
+            String fundDomicile = (String) fundProfile.get("fundDomicile");
+            if (!"ONSHORE".equals(fundDomicile) && !"OFFSHORE".equals(fundDomicile)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Classify the fund as onshore or offshore before recording taxable income");
+            }
+            ManualTaxInput manual = manualTaxes.get(portfolioId);
+            String investorType = (String) investorProfile.get("investorType");
+            String investorResidency = (String) investorProfile.get("taxResidencyStatus");
+            String investorResidenceCountry = (String) investorProfile.get("taxResidenceCountryCode");
+            boolean manualTaxReviewRequired = "OFFSHORE".equals(fundDomicile)
+                    || investorProfile.isEmpty()
+                    || !"INDIVIDUAL".equals(investorType)
+                    || !"BRAZIL_RESIDENT".equals(investorResidency)
+                    || !"BR".equals(investorResidenceCountry);
+            if (manualTaxReviewRequired && pu.interest().signum() > 0
+                    && (manual == null || (manual.actualIncomeTax() == null && manual.actualIof() == null))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This fund/investor combination requires manually confirmed actual IR/IOF and a reason; automatic Brazilian individual-resident rates are not assumed");
+            }
             List<InvestmentLot> portfolioLots = lots.findAllActiveForReprocessing(portfolioId, request.instrumentId())
                     .stream()
                     .filter(lot -> lot.getOrigin() != InvestmentLotOrigin.SHORT_OPENING)
@@ -244,7 +292,9 @@ public class FundIncomeEventController {
                     }
                 }
                 TaxAmounts tax = calculateTax(request.instrumentId(), request.paymentDate(),
-                        lot.getAcquisitionDate(), lotInterest, owner.getId(), lot.getId());
+                        lot.getAcquisitionDate(), lotInterest, owner.getId(), lot.getId(),
+                        investorSettings.incomeTaxEnabled(), investorSettings.iofEnabled(),
+                        manualTaxReviewRequired);
                 allocations.add(new LotCalculation(lot, eligibleLot.quantity(), lotInterest, lotAmortization,
                         costBefore, costAfter, tax.holdingDays(), tax.ruleId(), tax.rate(),
                         tax.comeCotasCredit(), tax.incomeTax(), tax.iof()));
@@ -254,8 +304,7 @@ public class FundIncomeEventController {
                 calculatedIr = calculatedIr.add(tax.incomeTax());
                 calculatedIof = calculatedIof.add(tax.iof());
             }
-            ManualTaxInput manual = manualTaxes.get(portfolioId);
-            if (manual != null && manual.reason().isBlank()) {
+            if (manual != null && (manual.reason() == null || manual.reason().isBlank())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Manual tax values require a reason for portfolio " + portfolioId);
             }
@@ -277,16 +326,34 @@ public class FundIncomeEventController {
                     INSERT INTO public.fund_income_event_portfolios (
                         id, event_id, owner_id, portfolio_id, eligible_quantity, gross_amount,
                         interest_amount, amortization_amount, come_cotas_credit, calculated_income_tax, calculated_iof,
-                        actual_income_tax, actual_iof, tax_source, tax_reason, tax_evidence_reference
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        actual_income_tax, actual_iof, tax_source, tax_reason, tax_evidence_reference,
+                        investor_tax_settings_id, investor_income_tax_enabled, investor_iof_enabled,
+                        investor_nationality_country_code, investor_type, investor_tax_residency_status,
+                        investor_tax_residence_country_code, fund_domicile, fund_type, fund_tax_profile_snapshot
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                     """, eventPortfolioId, eventId, owner.getId(), portfolioId, eligibleQuantity, gross,
                     interestAmount, amortizationAmount, comeCotasCreditTotal, calculatedIr, calculatedIof,
                     manual == null ? null : manual.actualIncomeTax(),
                     manual == null ? null : manual.actualIof(),
-                    manual == null || (manual.actualIncomeTax() == null && manual.actualIof() == null)
-                            ? "CALCULATED" : "MANUAL_ACTUAL",
+                    manualTaxReviewRequired && interestAmount.signum() > 0
+                            ? ("OFFSHORE".equals(fundDomicile) ? "MANUAL_OFFSHORE_REVIEW" : "MANUAL_PROFILE_REVIEW")
+                            : manual == null || (manual.actualIncomeTax() == null && manual.actualIof() == null)
+                                    ? "CALCULATED" : "MANUAL_ACTUAL",
                     manual == null ? null : manual.reason(),
-                    manual == null ? null : manual.evidenceReference());
+                    manual == null ? null : manual.evidenceReference(),
+                    investorSettings.id(), investorSettings.incomeTaxEnabled(), investorSettings.iofEnabled(),
+                    investorProfile.get("nationalityCountryCode"), investorProfile.get("investorType"),
+                    investorProfile.get("taxResidencyStatus"), investorProfile.get("taxResidenceCountryCode"),
+                    fundDomicile, fundProfile.get("fundType"),
+                    "{\"fundDomicile\":" + jsonNullable(fundDomicile)
+                            + ",\"fundType\":" + jsonNullable(fundProfile.get("fundType"))
+                            + ",\"investorType\":" + jsonNullable(investorProfile.get("investorType"))
+                            + ",\"nationalityCountryCode\":" + jsonNullable(investorProfile.get("nationalityCountryCode"))
+                            + ",\"taxResidencyStatus\":" + jsonNullable(investorProfile.get("taxResidencyStatus"))
+                            + ",\"taxResidenceCountryCode\":" + jsonNullable(investorProfile.get("taxResidenceCountryCode"))
+                            + ",\"investorTaxSettingsId\":" + jsonNullable(investorSettings.id())
+                            + ",\"incomeTaxEnabled\":" + investorSettings.incomeTaxEnabled()
+                            + ",\"iofEnabled\":" + investorSettings.iofEnabled() + "}");
 
             BigDecimal manualIrRemaining = manual == null || manual.actualIncomeTax() == null
                     ? null : manual.actualIncomeTax();
@@ -555,9 +622,16 @@ public class FundIncomeEventController {
         return Boolean.TRUE.equals(exists);
     }
 
-    private TaxAmounts calculateTax(UUID instrumentId, LocalDate paymentDate, LocalDate acquisitionDate,
-            BigDecimal interestAmount, UUID ownerId, UUID lotId) {
+    TaxAmounts calculateTax(UUID instrumentId, LocalDate paymentDate, LocalDate acquisitionDate,
+            BigDecimal interestAmount, UUID ownerId, UUID lotId,
+            boolean investorIncomeTaxEnabled, boolean investorIofEnabled, boolean manualReviewRequired) {
         long holdingDays = ChronoUnit.DAYS.between(acquisitionDate, paymentDate);
+        if (manualReviewRequired) {
+            // Offshore funds, institutional investors and non-residents need a specific tax
+            // determination; do not apply Brazilian individual-resident brackets by default.
+            return new TaxAmounts(holdingDays, null, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO);
+        }
         List<Map<String, Object>> rules = jdbc.queryForList("""
                 SELECT id, income_tax_rate, come_cotas_enabled, iof_enabled, tax_regime
                   FROM public.fund_tax_rules
@@ -565,7 +639,7 @@ public class FundIncomeEventController {
                    AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
                  ORDER BY version_number DESC LIMIT 1
                 """, instrumentId, paymentDate, paymentDate);
-        if (interestAmount.signum() == 0) {
+        if (interestAmount.signum() == 0 || (!investorIncomeTaxEnabled && !investorIofEnabled)) {
             return new TaxAmounts(holdingDays, rules.isEmpty() ? null : (UUID) rules.getFirst().get("id"),
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
@@ -576,17 +650,19 @@ public class FundIncomeEventController {
         Map<String, Object> rule = rules.getFirst();
         String regime = (String) rule.get("tax_regime");
         BigDecimal fallbackRate = (BigDecimal) rule.get("income_tax_rate");
-        BigDecimal rate = resolveTaxRate(regime, holdingDays, fallbackRate, paymentDate);
-        if (rate == null) {
+        BigDecimal rate = investorIncomeTaxEnabled
+                ? resolveTaxRate(regime, holdingDays, fallbackRate, paymentDate)
+                : BigDecimal.ZERO;
+        if (investorIncomeTaxEnabled && rate == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "No confirmed income-tax bracket applies to a fund lot's holding period");
         }
-        BigDecimal iof = Boolean.TRUE.equals(rule.get("iof_enabled"))
+        BigDecimal iof = investorIofEnabled && Boolean.TRUE.equals(rule.get("iof_enabled"))
                 ? BrazilianInvestmentTaxRates.calculateIof(interestAmount, holdingDays)
                 : BigDecimal.ZERO;
         BigDecimal grossIr = interestAmount.subtract(iof).max(BigDecimal.ZERO)
                 .multiply(rate).setScale(SCALE, RoundingMode.HALF_UP);
-        BigDecimal comeCotasCredit = Boolean.TRUE.equals(rule.get("come_cotas_enabled"))
+        BigDecimal comeCotasCredit = investorIncomeTaxEnabled && Boolean.TRUE.equals(rule.get("come_cotas_enabled"))
                 ? jdbc.queryForObject("""
                     SELECT COALESCE(SUM(amount), 0)
                       FROM public.investment_lot_tax_adjustments
@@ -594,9 +670,11 @@ public class FundIncomeEventController {
                        AND adjustment_type = 'COME_COTAS_CREDIT' AND adjustment_date <= ?
                     """, BigDecimal.class, ownerId, lotId, paymentDate)
                 : BigDecimal.ZERO;
-        BigDecimal dueIr = grossIr.subtract(comeCotasCredit).max(BigDecimal.ZERO)
-                .setScale(SCALE, RoundingMode.HALF_UP);
-        return new TaxAmounts(holdingDays, (UUID) rule.get("id"), rate,
+        BigDecimal dueIr = investorIncomeTaxEnabled
+                ? grossIr.subtract(comeCotasCredit).max(BigDecimal.ZERO).setScale(SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        return new TaxAmounts(holdingDays, (UUID) rule.get("id"),
+                investorIncomeTaxEnabled ? rate : BigDecimal.ZERO,
                 comeCotasCredit, dueIr, iof);
     }
 
@@ -657,8 +735,12 @@ public class FundIncomeEventController {
         }
     }
 
+    private String jsonNullable(Object value) {
+        return value == null ? "null" : "\"" + escapeJson(value.toString()) + "\"";
+    }
+
     private String escapeJson(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"")
+        return value == null ? "" : value.replace("\\", "\\").replace("\"", "\"")
                 .replace("\n", " ").replace("\r", " ");
     }
 

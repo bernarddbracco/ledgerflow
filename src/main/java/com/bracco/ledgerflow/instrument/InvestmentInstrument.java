@@ -71,6 +71,10 @@ public class InvestmentInstrument {
     private FundType fundType;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "fund_domicile", length = 20)
+    private FundDomicile fundDomicile;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private InstrumentStatus status = InstrumentStatus.ACTIVE;
 
@@ -120,6 +124,10 @@ public class InvestmentInstrument {
         this.maturityDate = maturityDate;
         this.futuresPointValue = futuresPointValue;
         this.fundType = fundType;
+        if (assetClass == AssetClass.INVESTMENT_FUND || assetClass == AssetClass.ETF
+                || assetClass == AssetClass.REAL_ESTATE_FUND) {
+            this.fundDomicile = FundDomicile.ONSHORE;
+        }
         this.status = InstrumentStatus.ACTIVE;
     }
     @PrePersist
@@ -171,6 +179,12 @@ public class InvestmentInstrument {
         this.maturityDate = maturityDate;
         this.futuresPointValue = futuresPointValue;
         this.fundType = fundType;
+        if (assetClass == AssetClass.INVESTMENT_FUND || assetClass == AssetClass.ETF
+                || assetClass == AssetClass.REAL_ESTATE_FUND) {
+            if (this.fundDomicile == null) this.fundDomicile = FundDomicile.ONSHORE;
+        } else {
+            this.fundDomicile = null;
+        }
     }
 
     public void deactivate() {
@@ -203,6 +217,14 @@ public class InvestmentInstrument {
     public LocalDate getMaturityDate() { return maturityDate; }
     public BigDecimal getFuturesPointValue() { return futuresPointValue; }
     public FundType getFundType() { return fundType; }
+    public FundDomicile getFundDomicile() { return fundDomicile; }
+    public void assignFundDomicile(FundDomicile domicile) {
+        boolean fund = assetClass == AssetClass.INVESTMENT_FUND
+                || assetClass == AssetClass.ETF || assetClass == AssetClass.REAL_ESTATE_FUND;
+        if (fund && domicile == null) throw new IllegalArgumentException("Fund domicile is required");
+        if (!fund && domicile != null) throw new IllegalArgumentException("Fund domicile only applies to fund instruments");
+        this.fundDomicile = domicile;
+    }
     public InstrumentStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

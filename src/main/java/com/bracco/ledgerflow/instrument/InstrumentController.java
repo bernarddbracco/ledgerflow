@@ -53,6 +53,7 @@ public class InstrumentController {
                 request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType());
+        created = instrumentService.updateFundDomicile(created.getId(), request.fundDomicile(), userId);
         applyIssuer(request.issuerId(), created.getId());
         applyCvmCnpj(request.cvmCnpj(), created.getId(), request.assetClass());
         unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));
@@ -103,6 +104,7 @@ public class InstrumentController {
                 id, request.code(), request.name(), request.assetClass(), request.currency(),
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType(), userId);
+        updated = instrumentService.updateFundDomicile(updated.getId(), request.fundDomicile(), userId);
         applyIssuer(request.issuerId(), id);
         applyCvmCnpj(request.cvmCnpj(), id, request.assetClass());
         unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));

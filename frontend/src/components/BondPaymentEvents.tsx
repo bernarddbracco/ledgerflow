@@ -35,6 +35,9 @@ type BondPortfolioAllocation = {
   taxSource: string | null
   taxReason: string | null
   taxEvidenceReference: string | null
+  taxTreatmentCode: string
+  taxCollectionMode: string
+  investorTaxProfileSnapshot?: Record<string, unknown>
 }
 
 type BondEvent = {
@@ -51,6 +54,8 @@ type BondEvent = {
   totalPu: number
   interestReincorporated: boolean
   taxRegime: string
+  fxRateToBrl?: number
+  fxRateSource?: string | null
   portfoliosAffected?: number
   eligibleQuantity?: number
   grossCashAmount?: number
@@ -106,8 +111,9 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
   const [interestPu, setInterestPu] = useState('')
   const [amortizedPu, setAmortizedPu] = useState('')
   const [maturityPu, setMaturityPu] = useState('')
+  const [fxRateToBrl, setFxRateToBrl] = useState('')
+  const [fxRateSource, setFxRateSource] = useState('')
   const [interestReincorporated, setInterestReincorporated] = useState(false)
-  const [taxRegime, setTaxRegime] = useState('STANDARD_REGRESSIVE')
   const [details, setDetails] = useState<Record<string, BondEvent>>({})
   const [taxForms, setTaxForms] = useState<Record<string, { ir: string; iof: string; source: string; reason: string; evidence: string }>>({})
   const [loading, setLoading] = useState(false)
@@ -193,6 +199,10 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
       setError(t('Enter the total maturity PU.'))
       return
     }
+    if (selectedBond?.instrument.currency !== 'BRL' && (!fxRateToBrl || Number(fxRateToBrl) <= 0 || !fxRateSource.trim())) {
+      setError(t('Enter a positive event-date exchange rate to BRL for foreign-currency bonds.'))
+      return
+    }
     setSubmitting(true)
     try {
       const response = await apiFetch(`${apiBaseUrl}/api/bond-payment-events`, {
@@ -208,7 +218,9 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
           amortizedPu: eventType === 'AMORTIZATION' ? (amortizedPu ? Number(amortizedPu) : null) : null,
           maturityPu: eventType === 'MATURITY' ? Number(maturityPu) : null,
           interestReincorporated: eventType === 'COUPON' ? interestReincorporated : false,
-          taxRegime,
+          taxRegime: 'STANDARD_REGRESSIVE',
+          fxRateToBrl: fxRateToBrl ? Number(fxRateToBrl) : null,
+          fxRateSource: fxRateSource.trim() || null,
         }),
       })
       if (!response.ok) throw new Error(await errorMessage(response, t('Unable to record bond payment event.')))
@@ -320,14 +332,17 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
             <input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={maturityPu} onChange={event => setMaturityPu(event.target.value)} />
           </label>
         )}
-        <label className="min-w-0">
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Tax regime')}</span>
-          <select className={inputClass} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}>
-            <option value="STANDARD_REGRESSIVE">{t('Regressive income tax + IOF')}</option>
-            <option value="INCOME_TAX_EXEMPT">{t('Income tax exempt')}</option>
-            <option value="EXEMPT">{t('Income tax and IOF exempt')}</option>
-          </select>
-        </label>
+        {selectedBond?.instrument.currency !== 'BRL' && (
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Event-date FX rate to BRL')}</span>
+            <input required type="number" min="0.000000000001" step="0.000000000001" className={inputClass} value={fxRateToBrl} onChange={event => setFxRateToBrl(event.target.value)} placeholder="e.g. 5.250000000000" />
+            <span className="mt-1 block text-[11px] text-slate-500">{t('BRL per one unit of bond currency. Used for Brazilian resident annual tax estimates; keep the rate and source with your event evidence.')}</span>
+            <input required maxLength={100} className={inputClass + ' mt-2'} value={fxRateSource} onChange={event => setFxRateSource(event.target.value)} placeholder={t('FX rate source (e.g. BCB PTAX, broker statement)')} />
+          </label>
+        )}
+        <div className="rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
+          {t('Tax treatment is resolved automatically for each portfolio from its linked investor tax profile and the bond issuer country/category. Unverified or unsupported cases are flagged for manual review.')}
+        </div>
         {eventType === 'COUPON' && (
           <label className="flex items-center gap-2 self-end rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
             <input type="checkbox" checked={interestReincorporated} onChange={event => setInterestReincorporated(event.target.checked)} />
@@ -358,6 +373,7 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
                 <p className="font-semibold text-slate-900">{item.nickname} · {item.bondCode}</p>
                 <p className="mt-1 text-xs text-slate-500">{item.bondName} · {item.paymentDate} · {t(item.eventType)}</p>
                 <p className="mt-1 text-xs text-slate-600">{t('Total PU')}: {pu(item.totalPu)} · {t('Portfolios')}: {item.portfoliosAffected ?? '—'} · {t('Eligible quantity')}: {pu(item.eligibleQuantity ?? 0)} · {t('Gross cash')}: {money(item.grossCashAmount ?? 0, item.currency)}</p>
+                {item.fxRateToBrl && item.currency !== 'BRL' && <p className="mt-1 text-xs text-slate-500">{t('Event-date FX rate to BRL')}: {item.fxRateToBrl.toFixed(8)} · {item.fxRateSource || '—'}</p>}
               </div>
               <button type="button" className={secondaryButtonClass} onClick={() => void toggleDetails(item.id)}>
                 {details[item.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -369,6 +385,7 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
                 {(details[item.id].portfolios ?? []).map(allocation => {
                   const key = `${item.id}:${allocation.portfolioId}`
                   const form = taxForms[key] ?? { ir: String(allocation.actualIr ?? allocation.calculatedIr), iof: String(allocation.actualIof ?? allocation.calculatedIof), source: 'BROKER_STATEMENT', reason: '', evidence: '' }
+                  const taxCurrency = allocation.taxCollectionMode === 'ANNUAL_TAX_ESTIMATE' ? 'BRL' : item.currency
                   return (
                     <div key={allocation.portfolioId} className="rounded-lg border border-slate-200 p-3">
                       <div className="flex flex-wrap justify-between gap-2">
@@ -378,14 +395,16 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
                       <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                         <p>{t('Interest')}: <strong>{money(allocation.interestAmount, item.currency)}</strong></p>
                         <p>{t('Principal amortized')}: <strong>{money(allocation.principalAmortizedAmount, item.currency)}</strong></p>
-                        <p>{t('Calculated IR / IOF')}: <strong>{money(allocation.calculatedIr, item.currency)} / {money(allocation.calculatedIof, item.currency)}</strong></p>
+                        <p>{t('Calculated IR / IOF')}: <strong>{money(allocation.calculatedIr, taxCurrency)} / {money(allocation.calculatedIof, taxCurrency)}</strong></p>
+                        <p>{t('Tax treatment')}: <strong>{t(allocation.taxTreatmentCode)}</strong></p>
+                        <p>{t('Tax collection')}: <strong>{t(allocation.taxCollectionMode)}</strong></p>
                         <p>{t('Net cash')}: <strong>{money(allocation.netCashAmount, item.currency)}</strong></p>
                       </div>
                       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
                         <input aria-label={t('Actual IR')} type="number" min="0" step="0.01" className={inputClass} value={form.ir}
-                          onChange={event => setTaxForms(current => ({ ...current, [key]: { ...form, ir: event.target.value } }))} placeholder={t('Actual IR')} />
+                          onChange={event => setTaxForms(current => ({ ...current, [key]: { ...form, ir: event.target.value } }))} placeholder={allocation.taxCollectionMode === 'ANNUAL_TAX_ESTIMATE' ? t('Actual IR (BRL)') : t('Actual IR')} />
                         <input aria-label={t('Actual IOF')} type="number" min="0" step="0.01" className={inputClass} value={form.iof}
-                          onChange={event => setTaxForms(current => ({ ...current, [key]: { ...form, iof: event.target.value } }))} placeholder={t('Actual IOF')} />
+                          onChange={event => setTaxForms(current => ({ ...current, [key]: { ...form, iof: event.target.value } }))} placeholder={allocation.taxCollectionMode === 'ANNUAL_TAX_ESTIMATE' ? t('Actual IOF (BRL)') : t('Actual IOF')} />
                         <select aria-label={t('Tax source')} className={inputClass} value={form.source}
                           onChange={event => setTaxForms(current => ({ ...current, [key]: { ...form, source: event.target.value } }))}>
                           <option value="BROKER_STATEMENT">{t('Broker statement')}</option>
