@@ -23,14 +23,17 @@ public interface PortfolioSnapshotPriceInvalidationRepository
             SELECT p.owner_id, s.portfolio_id, MIN(s.reference_date)
             FROM public.portfolio_position_snapshots s
             JOIN public.portfolios p ON p.id = s.portfolio_id
+            LEFT JOIN public.portfolio_position_snapshot_versions v ON v.id = s.current_version_id
             WHERE s.instrument_id = :instrumentId
               AND s.reference_date >= :effectiveDate
               AND (:ownerId IS NULL OR p.owner_id = :ownerId)
+              AND (:priceSource = 'PERSONAL' OR COALESCE(v.price_source, '') <> 'PERSONAL')
             GROUP BY p.owner_id, s.portfolio_id
             ORDER BY p.owner_id, s.portfolio_id
             """, nativeQuery = true)
     List<Object[]> findAffectedPortfolioScopes(
             @Param("instrumentId") UUID instrumentId,
             @Param("effectiveDate") java.time.LocalDate effectiveDate,
-            @Param("ownerId") UUID ownerId);
+            @Param("ownerId") UUID ownerId,
+            @Param("priceSource") String priceSource);
 }
