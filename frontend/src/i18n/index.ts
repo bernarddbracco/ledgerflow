@@ -1321,6 +1321,13 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Exercise rights": "Exercer direitos",
     "No remaining rights to exercise.": "Não há direitos restantes para exercer.",
     "rights": "direitos",
+    "Application version": "Versão da aplicação",
+    "LedgerFlow version": "Versão do LedgerFlow",
+    "Build and release information": "Informações da compilação e versão",
+    "Environment": "Ambiente",
+    "Production environment": "Ambiente de produção",
+    "Homologation environment": "Ambiente de homologação",
+    "Commit": "Commit",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -2662,4 +2669,11 @@ export function translate(key: string, values?: Record<string, string | number>)
 export function useI18n() {
   const locale = useSyncExternalStore(subscribe, getSnapshot, () => 'en' as Locale)
   return { locale, setLocale, t: translate }
-}
+
+    "Application version": "Version de l’application",
+    "LedgerFlow version": "Version de LedgerFlow",
+    "Build and release information": "Informations de compilation et de version",
+    "Environment": "Environnement",
+    "Production environment": "Environnement de production",
+    "Homologation environment": "Environnement de recette",
+    "Commit": "Commit",}
