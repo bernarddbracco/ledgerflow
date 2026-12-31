@@ -71,7 +71,7 @@ public class InvestmentTransactionController {
         if (request.side() == InvestmentTransactionSide.SELL) {
             taxCalculation = taxCalculationService.calculateFixedIncomeSale(
                     owner.getId(), request.portfolioId(), request.instrumentId(), request.quantity(),
-                    request.unitPrice(), request.fees(), request.tradeDate(), request.taxRegime());
+                    request.unitPrice(), request.fees(), request.tradeDate(), request.taxRegime(), request.allocationMethod());
         }
         InvestmentTransactionResult result = transactionService.createWithAccount(
                 request.portfolioId(),
