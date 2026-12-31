@@ -1022,3 +1022,17 @@ A primeira implementação do núcleo Java foi adicionada em `com.bracco.ledgerf
 
 Esta primeira etapa é somente o núcleo puro de reconstrução. Os adaptadores de dados reais, a integração com os serviços de preços, a orquestração concorrente, a publicação versionada e a geração/backfill diário serão implementados e testados em etapas seguintes. Não considerar o pipeline de snapshots completo até essas integrações existirem.
 
+# 18. Primeiro adaptador de transações
+
+O primeiro adaptador de origem foi implementado em `HistoricalPositionSourceRepository` com estas regras:
+
+- Somente transações `CONFIRMED` do proprietário e da carteira solicitados entram no replay.
+- A data efetiva da posição é `trade_date`, consistente com a ordenação usada pelo fluxo existente de correção/reprocessamento de transações. `settlement_date` continua pertencendo ao ledger de caixa, não ao reconhecimento da posição.
+- Operações do mesmo dia preservam a ordem de `created_at` e, em empate, o UUID estável. O motor aplica ainda a prioridade de domínio explícita do evento.
+- O adaptador consulta as alocações imutáveis de lotes na revisão de cálculo mais recente: vendas carregam custo de lotes long removido; compras que cobrem posições short carregam os proventos alocados dos lotes short; vendas que abrem short carregam o custo original do lote short de abertura ainda ativo.
+- O motor executa as regras long/short em Java, usando os fatos de alocação como entrada. Não usa custo médio da projeção atual para estimar custo histórico.
+- A consulta inclui operações anteriores ao início do intervalo solicitado até a data final, pois são necessárias para formar o saldo inicial da reconstrução parcial.
+- O adaptador é somente leitura e filtra proprietário/carteira; não altera lotes, transações ou alocações.
+
+Foi adicionado teste de integração PostgreSQL para validar a consulta, incluindo revisão de alocação, lote short supersedido, transação cancelada e isolamento de carteira. A integração ainda precisa passar no CI antes de ser considerada validada.
+
