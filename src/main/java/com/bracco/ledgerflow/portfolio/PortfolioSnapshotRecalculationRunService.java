@@ -46,8 +46,7 @@ public class PortfolioSnapshotRecalculationRunService {
                         && run.getReferenceDateTo().equals(referenceDateTo)
                         && run.getReason().equals(reason == null ? null : reason.trim())
                         && run.getTriggerType() == triggerType
-                        && run.getRequestedBy() == null ? requestedBy == null
-                                : run.getRequestedBy().equals(requestedBy)
+                        && java.util.Objects.equals(run.getRequestedBy(), requestedBy)
                         && run.getCalculationVersion() == calculationVersion
                         && run.getSourceWatermark().equals(sourceWatermark == null ? Map.of() : sourceWatermark);
                 if (!sameRequest) {
