@@ -72,9 +72,11 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         InvestmentInstrument instrument = createListedInstrument();
         Holding first = createHolding(owner, instrument, "CA portfolio one", "100", "10");
         Holding second = createHolding(owner, instrument, "CA portfolio two", "200", "8");
-        var request = request(
-                instrument, ListedAssetCorporateActionService.EventType.DIVIDEND,
-                "Dividend per share", new BigDecimal("0.50"), new BigDecimal("0.05"),
+        var request = new CreateListedAssetCorporateActionRequest(
+                instrument.getId(), ListedAssetCorporateActionService.EventType.DIVIDEND,
+                "Dividend per share", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 20), "BRL",
+                new BigDecimal("0.50"), new BigDecimal("0.05"), new BigDecimal("15"),
                 null, null);
         var principal = principal(owner);
 
@@ -83,6 +85,12 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         Map<String, Object> repeated = controller.create(principal, "listed-dividend-idempotency-001", request);
 
         assertThat(repeated.get("id")).isEqualTo(eventId);
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_percent FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("15.000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_amount_per_unit FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("0.07500000");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.listed_asset_corporate_action_portfolios
                  WHERE event_id = ?
