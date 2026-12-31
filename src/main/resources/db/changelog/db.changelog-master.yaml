@@ -958,3 +958,36 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-082-position-snapshot-versioning
+      author: ledgerflow
+      comment: Add immutable daily position snapshot versions, recalculation runs and daily flow fields.
+      changes:
+        - sqlFile:
+            path: sql/20261231-082-position-snapshot-versioning.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-083-position-snapshot-version-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard for immutable daily position snapshot versions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-083-position-snapshot-version-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-084-position-snapshot-version-immutability-trigger
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of daily position snapshot versions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-084-position-snapshot-version-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
