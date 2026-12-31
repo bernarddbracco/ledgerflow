@@ -188,6 +188,25 @@ public class InvestmentPositionProjectionService {
                         "Transaction correction/reprocessing is blocked while position-changing listed asset corporate actions exist for this portfolio and instrument. Reverse or replay the corporate action before correcting its transaction history.");
             }
         }
+        Boolean bondPaymentSchemaPresent = jdbcTemplate.queryForObject(
+                "SELECT to_regclass('public.bond_payment_event_portfolios') IS NOT NULL",
+                Boolean.class);
+        if (Boolean.TRUE.equals(bondPaymentSchemaPresent)) {
+            Boolean hasPositionChangingBondPayment = jdbcTemplate.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1
+                          FROM public.bond_payment_event_portfolios p
+                          JOIN public.bond_payment_events e ON e.id = p.event_id
+                         WHERE p.owner_id = ?
+                           AND p.portfolio_id = ?
+                           AND e.instrument_id = ?
+                    )
+                    """, Boolean.class, ownerId, portfolioId, instrumentId);
+            if (Boolean.TRUE.equals(hasPositionChangingBondPayment)) {
+                throw new IllegalStateException(
+                        "Transaction correction/reprocessing is blocked while principal amortization, maturity or reinvested bond interest events exist for this portfolio and instrument.");
+            }
+        }
         InvestmentTransaction targetTransaction = transactionRepository.findById(correctedTransactionId)
                 .orElseThrow(() -> new IllegalStateException("Investment transaction was not found"));
         if (!targetTransaction.getCreatedAt().isAfter(baselineAt)) {

@@ -67,6 +67,9 @@ public class InvestmentLot {
     @Column(name = "corporate_action_event_id", updatable = false)
     private UUID corporateActionEventId;
 
+    @Column(name = "bond_payment_event_id", updatable = false)
+    private UUID bondPaymentEventId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "baseline_lot_id", updatable = false)
     private InvestmentLot baselineLot;
@@ -269,6 +272,47 @@ public class InvestmentLot {
     }
 
 
+    public InvestmentLot copyAfterBondPayment(
+            UUID eventId, BigDecimal newQuantityRemaining, BigDecimal newRemainingCostBasis) {
+        if (eventId == null || origin == InvestmentLotOrigin.SHORT_OPENING || supersededAt != null
+                || newQuantityRemaining == null || newQuantityRemaining.signum() < 0
+                || newQuantityRemaining.compareTo(quantityRemaining) > 0
+                || newRemainingCostBasis == null || newRemainingCostBasis.signum() < 0) {
+            throw new IllegalArgumentException("A valid bond payment lot adjustment is required");
+        }
+        InvestmentLot copy = new InvestmentLot();
+        copy.owner = owner;
+        copy.portfolio = portfolio;
+        copy.instrument = instrument;
+        copy.purchaseTransaction = null;
+        copy.shortOpeningTransaction = null;
+        copy.origin = InvestmentLotOrigin.BOND_PAYMENT;
+        copy.calculationRevision = calculationRevision;
+        copy.parentLot = this;
+        copy.bondPaymentEventId = eventId;
+        copy.acquisitionDate = acquisitionDate;
+        copy.quantityOriginal = quantityRemaining.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.quantityRemaining = newQuantityRemaining.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.originalCostBasis = newRemainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.remainingCostBasis = newRemainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.acquisitionUnitPrice = copy.quantityOriginal.signum() == 0
+                ? BigDecimal.ZERO.setScale(SCALE)
+                : copy.originalCostBasis.divide(copy.quantityOriginal, SCALE, RoundingMode.HALF_UP);
+        copy.indexer = indexer;
+        copy.contractedRate = contractedRate;
+        copy.contractedRateUnit = contractedRateUnit;
+        copy.issueDate = issueDate;
+        copy.accrualStartDate = accrualStartDate;
+        copy.maturityDate = maturityDate;
+        copy.couponPaymentsPerYear = couponPaymentsPerYear;
+        copy.preFixedRatePercent = preFixedRatePercent;
+        copy.yieldDayBasis = yieldDayBasis;
+        copy.yieldRateConvention = yieldRateConvention;
+        copy.dayCountConvention = dayCountConvention;
+        copy.amortizationType = amortizationType;
+        return copy;
+    }
+
     public BigDecimal allocate(BigDecimal requestedQuantity) {
         if (requestedQuantity == null || requestedQuantity.signum() <= 0
                 || requestedQuantity.compareTo(quantityRemaining) > 0) {
@@ -358,6 +402,7 @@ public class InvestmentLot {
     public InvestmentLot getBaselineLot() { return baselineLot; }
     public InvestmentLot getParentLot() { return parentLot; }
     public UUID getCorporateActionEventId() { return corporateActionEventId; }
+    public UUID getBondPaymentEventId() { return bondPaymentEventId; }
     public LocalDate getAcquisitionDate() { return acquisitionDate; }
     public BigDecimal getQuantityOriginal() { return quantityOriginal; }
     public BigDecimal getQuantityRemaining() { return quantityRemaining; }

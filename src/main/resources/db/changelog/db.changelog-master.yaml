@@ -813,3 +813,49 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+
+  - changeSet:
+      id: 20261231-069-bond-payment-events
+      author: ledgerflow
+      comment: Record bond coupon, principal amortization and maturity payments with lot-level tax and cash allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-069-bond-payment-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-070-bond-payment-event-immutability-function
+      author: ledgerflow
+      comment: Install append-only protection for bond payment event source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-070-bond-payment-event-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-071-bond-payment-event-portfolio-function
+      author: ledgerflow
+      comment: Permit only audited actual-tax metadata updates on bond payment portfolio allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-071-bond-payment-event-portfolio-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-072-bond-payment-event-immutability-trigger
+      author: ledgerflow
+      comment: Protect bond payment events, lot allocations and audit history from mutation.
+      changes:
+        - sqlFile:
+            path: sql/20261231-071-bond-payment-event-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
