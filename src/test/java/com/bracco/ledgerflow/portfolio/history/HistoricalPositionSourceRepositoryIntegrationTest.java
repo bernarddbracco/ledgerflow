@@ -33,12 +33,15 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
 
     private JdbcTemplate jdbc;
     private HistoricalPositionSourceRepository repository;
+    private HistoricalPriceSourceRepository priceRepository;
 
     @BeforeEach
     void setUp() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP TABLE IF EXISTS user_instrument_prices");
+        jdbc.execute("DROP TABLE IF EXISTS instrument_prices");
         jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_action_portfolios");
         jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_actions");
         jdbc.execute("DROP TABLE IF EXISTS bond_payment_event_portfolios");
@@ -138,6 +141,22 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                     cost_basis_before numeric(24,8) NOT NULL, cost_basis_after numeric(24,8) NOT NULL
                 )
                 """);
+        jdbc.execute("""
+                CREATE TABLE instrument_prices (
+                    id uuid PRIMARY KEY, instrument_id uuid NOT NULL, effective_at timestamptz NOT NULL,
+                    price numeric(24,8) NOT NULL, currency varchar(3) NOT NULL, source varchar(40) NOT NULL,
+                    origin varchar(24) NOT NULL, price_type varchar(24) NOT NULL,
+                    status varchar(16) NOT NULL, recorded_at timestamptz NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE user_instrument_prices (
+                    id uuid PRIMARY KEY, user_id uuid NOT NULL, instrument_id uuid NOT NULL,
+                    reference_date date NOT NULL, price numeric(24,8) NOT NULL, currency varchar(3) NOT NULL,
+                    price_type varchar(24) NOT NULL, superseded_at timestamptz,
+                    origin varchar(40) NOT NULL, recorded_at timestamptz NOT NULL
+                )
+                """);
         insertTransaction(BUY_ID, PORTFOLIO, LocalDate.of(2026, 1, 2), "BUY", "2", "180", 1,
                 "2026-01-02T12:00:00Z", "CONFIRMED");
         insertTransaction(SELL_ID, PORTFOLIO, LocalDate.of(2026, 1, 3), "SELL", "4", "400", 2,
@@ -207,7 +226,17 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                 """, UUID.fromString("71000000-0000-0000-0000-000000000004"),
                 dividendEvent, OWNER, PORTFOLIO);
 
+        jdbc.update("""
+                INSERT INTO instrument_prices VALUES (?, ?, '2026-01-15T18:00:00Z', 100, 'BRL',
+                    'market-data-provider', 'OFFICIAL_PROVIDER', 'CLOSE', 'ACTIVE', '2026-01-15T19:00:00Z')
+                """, UUID.fromString("73000000-0000-0000-0000-000000000001"), INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO user_instrument_prices VALUES (?, ?, ?, '2026-01-14', 90, 'BRL',
+                    'MANUAL', NULL, 'MANUAL_ENTRY', '2026-01-14T19:00:00Z')
+                """, UUID.fromString("73000000-0000-0000-0000-000000000002"), OWNER, INSTRUMENT);
+
         repository = new HistoricalPositionSourceRepository(jdbc);
+        priceRepository = new HistoricalPriceSourceRepository(jdbc);
     }
 
     @Test
@@ -275,6 +304,31 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         assertThat(split.quantityDelta()).isEqualByComparingTo("2");
         assertThat(dividend.effectiveDate()).isEqualTo(LocalDate.of(2026, 1, 14));
         assertThat(dividend.otherCashDistribution()).isEqualByComparingTo("20");
+    }
+
+
+    @Test
+    void loadsOwnerPortfolioScopedOfficialAndPersonalPriceHistoryByPolicy() {
+        List<HistoricalPriceObservation> preferred = priceRepository.loadPriceObservations(
+                OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31),
+                com.bracco.ledgerflow.portfolio.ValuationPriceSelection.Policy.PREFER_PERSONAL);
+        List<HistoricalPriceObservation> personalOnly = priceRepository.loadPriceObservations(
+                OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31),
+                com.bracco.ledgerflow.portfolio.ValuationPriceSelection.Policy.PERSONAL_ONLY);
+        List<HistoricalPriceObservation> officialOnly = priceRepository.loadPriceObservations(
+                OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31),
+                com.bracco.ledgerflow.portfolio.ValuationPriceSelection.Policy.OFFICIAL_ONLY);
+
+        assertThat(preferred).hasSize(2);
+        assertThat(preferred).extracting(HistoricalPriceObservation::sourceType)
+                .containsExactlyInAnyOrder(HistoricalPriceObservation.SourceType.OFFICIAL,
+                        HistoricalPriceObservation.SourceType.PERSONAL);
+        assertThat(personalOnly).singleElement()
+                .extracting(HistoricalPriceObservation::price)
+                .isEqualTo(new BigDecimal("90.00000000"));
+        assertThat(officialOnly).singleElement()
+                .extracting(HistoricalPriceObservation::price)
+                .isEqualTo(new BigDecimal("100.00000000"));
     }
 
     private void insertTransaction(UUID id, UUID portfolioId, LocalDate tradeDate, String side,
