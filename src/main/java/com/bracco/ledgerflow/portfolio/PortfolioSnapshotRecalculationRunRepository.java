@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.portfolio;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
@@ -29,4 +30,7 @@ public interface PortfolioSnapshotRecalculationRunRepository
 
     List<PortfolioSnapshotRecalculationRun> findAllByOwnerIdAndPortfolioIdOrderByCreatedAtDesc(
             UUID ownerId, UUID portfolioId);
+
+    boolean existsByOwnerIdAndPortfolioIdAndStatusIn(
+            UUID ownerId, UUID portfolioId, Collection<PortfolioSnapshotRecalculationStatus> statuses);
 }
