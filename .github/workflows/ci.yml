@@ -322,7 +322,7 @@ jobs:
         env:
           VITE_APP_VERSION: ${{ needs.release-version.outputs.version }}
           VITE_GIT_COMMIT: ${{ github.sha }}
-          VITE_APP_ENV: production
+          VITE_APP_ENV: staging
 
       - name: Deploy Worker and static assets
         run: npx wrangler deploy --config wrangler.jsonc
