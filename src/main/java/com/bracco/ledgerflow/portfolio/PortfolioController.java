@@ -68,7 +68,8 @@ public class PortfolioController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return PortfolioResponse.from(portfolioService.update(
-                id, request.name(), request.description(), owner.getId()));
+                id, request.name(), request.description(), request.baseCurrency(),
+                request.countryCode(), request.investorId(), owner.getId()));
     }
 
     @PutMapping("/{id}/country")
