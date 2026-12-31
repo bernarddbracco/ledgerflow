@@ -67,7 +67,7 @@ public class FundIncomeEventController {
         User owner = users.getAuthenticatedUser(principal);
         return jdbc.queryForList("""
                 SELECT e.id, e.instrument_id AS "instrumentId", i.name AS "instrumentName",
-                       e.event_type AS "eventType", e.nickname, e.announced_date AS "announcedDate",
+                       e.currency AS "currency", e.event_type AS "eventType", e.nickname, e.announced_date AS "announcedDate",
                        e.record_date AS "recordDate", e.ex_date AS "exDate",
                        e.payment_date AS "paymentDate", e.total_pu AS "totalPu",
                        e.interest_pu AS "interestPu", e.amortization_pu AS "amortizationPu",
@@ -90,7 +90,7 @@ public class FundIncomeEventController {
             @AuthenticationPrincipal Object principal) {
         User owner = users.getAuthenticatedUser(principal);
         List<Map<String, Object>> events = jdbc.queryForList("""
-                SELECT id, instrument_id AS "instrumentId", event_type AS "eventType", nickname,
+                SELECT id, instrument_id AS "instrumentId", currency AS "currency", event_type AS "eventType", nickname,
                        announced_date AS "announcedDate", record_date AS "recordDate",
                        ex_date AS "exDate", payment_date AS "paymentDate", total_pu AS "totalPu",
                        interest_pu AS "interestPu", amortization_pu AS "amortizationPu",
@@ -151,11 +151,11 @@ public class FundIncomeEventController {
         UUID eventId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO public.fund_income_events (
-                    id, owner_id, instrument_id, event_type, nickname, announced_date,
+                    id, owner_id, instrument_id, currency, event_type, nickname, announced_date,
                     record_date, ex_date, payment_date, total_pu, interest_pu, amortization_pu,
                     interest_percent, amortization_percent, idempotency_key, request_fingerprint
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, eventId, owner.getId(), request.instrumentId(), request.eventType().name(),
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, eventId, owner.getId(), request.instrumentId(), currency, request.eventType().name(),
                 request.nickname().trim(), request.announcedDate(), request.recordDate(), request.exDate(),
                 request.paymentDate(), pu.total(), pu.interest(), pu.amortization(),
                 pu.interestPercent(), pu.amortizationPercent(), key, fingerprint);
