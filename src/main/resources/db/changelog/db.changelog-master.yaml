@@ -780,3 +780,14 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+
+  - changeSet:
+      id: 20261231-075-fund-income-interest-percent-source
+      author: ledgerflow
+      comment: Persist whether the fund income interest allocation was entered manually or sourced from a confirmed fund rule.
+      changes:
+        - sqlFile:
+            path: sql/20261231-075-fund-income-interest-percent-source.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
