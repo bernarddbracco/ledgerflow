@@ -362,6 +362,8 @@ export default function PortfolioWorkspace({
   const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
   const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
   const [cashCurrency, setCashCurrency] = useState('BRL')
+  const [cashHistoryFromDate, setCashHistoryFromDate] = useState('')
+  const [cashHistoryToDate, setCashHistoryToDate] = useState('')
   const [cashAmount, setCashAmount] = useState('')
   const [cashDescription, setCashDescription] = useState('')
   const [cashReason, setCashReason] = useState('')
@@ -745,6 +747,14 @@ export default function PortfolioWorkspace({
     return [item.code, item.name, item.personalName, item.isin, item.issuer]
       .some(value => value?.toLocaleLowerCase().includes(query))
   })
+  const filteredCashEntries = useMemo(() => cashEntries.filter(entry =>
+    (!cashHistoryFromDate || entry.effectiveDate >= cashHistoryFromDate)
+    && (!cashHistoryToDate || entry.effectiveDate <= cashHistoryToDate)),
+  [cashEntries, cashHistoryFromDate, cashHistoryToDate])
+  const filteredCashSnapshots = useMemo(() => cashSnapshots.filter(day =>
+    (!cashHistoryFromDate || day.referenceDate >= cashHistoryFromDate)
+    && (!cashHistoryToDate || day.referenceDate <= cashHistoryToDate)),
+  [cashSnapshots, cashHistoryFromDate, cashHistoryToDate])
   useEffect(() => {
     if (!transactionInstruments.some(item => item.id === transactionInstrumentId)) {
       setTransactionInstrumentId(transactionInstruments[0]?.id ?? '')
@@ -847,7 +857,9 @@ export default function PortfolioWorkspace({
     setInvestorIncomeTaxEnabled(active?.incomeTaxEnabled ?? true)
     setInvestorIofEnabled(active?.iofEnabled ?? true)
     setInvestorTaxSettingsEffectiveTo(active?.effectiveTo || '')
-    setInvestorTaxSettingsEffectiveFrom(today)
+    const activeEffectiveFrom = active?.effectiveFrom || today
+    setInitialInvestorTaxSettingsEffectiveFrom(activeEffectiveFrom)
+    setInvestorTaxSettingsEffectiveFrom(activeEffectiveFrom)
   }
 
   function resetInvestorForm() {
@@ -1955,6 +1967,7 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'instruments' && (
+            <>
             <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Instrument catalog")} subtitle={t("Separate views for each asset category.")} />
@@ -2101,6 +2114,15 @@ export default function PortfolioWorkspace({
                 
               </section>
             </div>
+            <FundAdministration
+              apiBaseUrl={apiBaseUrl}
+              preferredFundId={selectedInstrumentId}
+              instruments={instruments.map(item => ({
+                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                cvmCnpj: item.cvmCnpj,
+              }))}
+            />
+            </>
           )}
 
           {tab === 'transactions' && (
@@ -2469,9 +2491,11 @@ export default function PortfolioWorkspace({
           )}
           {tab === 'cash' && (
             <div className="space-y-5">
-              <CapitalFlows apiBaseUrl={apiBaseUrl} />
               {!selectedPortfolioId ? (
-                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+                <>
+                  <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+                  <CapitalFlows apiBaseUrl={apiBaseUrl} />
+                </>
               ) : (
                 <>
                   <div className="grid gap-4 sm:grid-cols-3">
@@ -2481,16 +2505,24 @@ export default function PortfolioWorkspace({
                   </div>
                   <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
                     <div className="space-y-5">
+                      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div className="min-w-[180px] flex-1"><Field label={t("From date")}><input type="date" max={cashHistoryToDate || undefined} className={inputClass} value={cashHistoryFromDate} onChange={event => setCashHistoryFromDate(event.target.value)} /></Field></div>
+                          <div className="min-w-[180px] flex-1"><Field label={t("To date")}><input type="date" min={cashHistoryFromDate || undefined} className={inputClass} value={cashHistoryToDate} onChange={event => setCashHistoryToDate(event.target.value)} /></Field></div>
+                          <button type="button" className={secondaryButtonClass} disabled={!cashHistoryFromDate && !cashHistoryToDate} onClick={() => { setCashHistoryFromDate(''); setCashHistoryToDate('') }}>{t("Clear period")}</button>
+                          <span className="pb-2 text-xs text-slate-500">{filteredCashEntries.length} / {cashEntries.length} {t("ledger entries shown")}</span>
+                        </div>
+                      </section>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                         <SectionHeading title={t("Daily cash history")} subtitle={t("Balances are rebuilt from the append-only cash ledger. Each calendar day carries forward the previous closing balance.")} />
                         <div className="overflow-x-auto">
                           <table className="w-full min-w-[760px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Opening")}</th><th className="px-5 py-3">{t("Inflows")}</th><th className="px-5 py-3">{t("Outflows")}</th><th className="px-5 py-3">{t("Closing")}</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
+                              {filteredCashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
                             </tbody>
                           </table>
-                          {cashSnapshots.length === 0 && <EmptyState text="No cash movements recorded for this currency yet." />}
+                          {filteredCashSnapshots.length === 0 && <EmptyState text={cashSnapshots.length === 0 ? "No cash movements recorded for this currency yet." : "No daily cash balances in the selected period."} />}
                         </div>
                       </section>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -2499,10 +2531,10 @@ export default function PortfolioWorkspace({
                           <table className="w-full min-w-[950px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Amount")}</th><th className="px-5 py-3">{t("Asset")}</th><th className="px-5 py-3">{t("Source account")}</th><th className="px-5 py-3">{t("Destination account")}</th><th className="px-5 py-3">{t("Description")}</th><th className="px-5 py-3">{t("Reason")}</th><th className="px-5 py-3">{t("Actor")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{t(entry.entryType)}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>{t("Edit")}</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>{t("Reverse")}</button></>}</div></td></tr>)}
+                              {filteredCashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{t(entry.entryType)}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>{t("Edit")}</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>{t("Reverse")}</button></>}</div></td></tr>)}
                             </tbody>
                           </table>
-                          {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
+                          {filteredCashEntries.length === 0 && <EmptyState text={cashEntries.length === 0 ? "No cash ledger entries yet." : "No ledger entries in the selected period."} />}
                         </div>
                         {reversingCashEntry && (
                           <form onSubmit={submitCashReversal} className="border-t border-slate-100 bg-amber-50/50 p-4">
@@ -2536,8 +2568,9 @@ export default function PortfolioWorkspace({
                         <Field label={t("Reason / source")}><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? t("Save correction") : t("Record movement")}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
-                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Use the External capital flows section above for owner-level Dinheiro Novo and Saída Definitiva events that are not assigned to a portfolio. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Use the External capital flows section below for owner-level Dinheiro Novo and Saída Definitiva events that are not assigned to a portfolio. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
+                    <CapitalFlows apiBaseUrl={apiBaseUrl} />
                   </div>
                 </>
               )}
