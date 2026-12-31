@@ -70,6 +70,9 @@ public class HistoricalSnapshotBatchPublisher {
             Map<String, Object> source = new LinkedHashMap<>();
             source.put("fingerprintVersion", 1);
             source.put("reconstruction", "historical-position-engine");
+            source.put("interestIncomeReceived", daily.interestIncomeReceived().toPlainString());
+            source.put("principalReturned", daily.principalReturned().toPlainString());
+            source.put("otherCashDistributionsReceived", daily.otherCashDistributionsReceived().toPlainString());
             source.put("priceObservationId", daily.priceObservationId() == null
                     ? null : daily.priceObservationId().toString());
             source.put("priceReferenceDate", daily.priceReferenceDate() == null
@@ -111,6 +114,9 @@ public class HistoricalSnapshotBatchPublisher {
                 decimal(value.unrealizedPnl()),
                 value.purchaseAmount().toPlainString(),
                 value.saleAmount().toPlainString(),
+                value.interestIncomeReceived().toPlainString(),
+                value.principalReturned().toPlainString(),
+                value.otherCashDistributionsReceived().toPlainString(),
                 value.cashDistributionsReceivedAmount().toPlainString(),
                 value.priceObservationId() == null ? "NO_PRICE" : value.priceObservationId().toString(),
                 value.priceSource() == null ? "" : value.priceSource(),
