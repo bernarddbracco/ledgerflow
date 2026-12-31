@@ -1140,6 +1140,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Historical values loaded into the rule list. Apply the shared date and save to create a new version.": "Valores históricos carregados na lista. Aplique a data comum e salve para criar uma nova versão.",
     "Version history": "Histórico de versões",
     "Load values": "Carregar valores",
+    "Rule name / identifier": "Nome / identificador da regra",
   },
   "fr-FR": {
     "Privacy warning — do not upload sensitive documents": "Avertissement de confidentialité — ne téléversez pas de documents sensibles",
@@ -2271,6 +2272,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Historical values loaded into the rule list. Apply the shared date and save to create a new version.": "Les valeurs historiques ont été chargées dans la liste. Appliquez la date commune et enregistrez pour créer une nouvelle version.",
     "Version history": "Historique des versions",
     "Load values": "Charger les valeurs",
+    "Rule name / identifier": "Nom / identifiant de la règle",
   }
 }
 function detectLocale(): Locale {
