@@ -65,13 +65,22 @@ public class HistoricalPositionSourceRepository {
                       JOIN public.investment_lots l ON l.id = a.investment_lot_id
                      GROUP BY a.investment_transaction_id
                 ),
+                latest_short_opening_revision AS (
+                    SELECT l.short_opening_transaction_id,
+                           MAX(l.calculation_revision) AS calculation_revision
+                      FROM public.investment_lots l
+                     WHERE l.origin = 'SHORT_OPENING'
+                       AND l.short_opening_transaction_id IS NOT NULL
+                     GROUP BY l.short_opening_transaction_id
+                ),
                 short_opening_proceeds AS (
                     SELECT l.short_opening_transaction_id AS transaction_id,
                            COALESCE(SUM(l.original_cost_basis), 0) AS short_proceeds
                       FROM public.investment_lots l
+                      JOIN latest_short_opening_revision latest
+                        ON latest.short_opening_transaction_id = l.short_opening_transaction_id
+                       AND latest.calculation_revision = l.calculation_revision
                      WHERE l.origin = 'SHORT_OPENING'
-                       AND l.superseded_at IS NULL
-                       AND l.short_opening_transaction_id IS NOT NULL
                      GROUP BY l.short_opening_transaction_id
                 )
                 SELECT tx.id,
