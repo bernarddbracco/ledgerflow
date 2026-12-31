@@ -44,6 +44,12 @@ public class TransferService {
 
     @Transactional
     public TransferResult transfer(UUID sourceAccountId, UUID destinationAccountId,
+                                   BigDecimal amount, User owner, String idempotencyKey) {
+        return transfer(sourceAccountId, destinationAccountId, null, null, amount, owner, idempotencyKey);
+    }
+
+    @Transactional
+    public TransferResult transfer(UUID sourceAccountId, UUID destinationAccountId,
                                    UUID sourcePortfolioId, UUID destinationPortfolioId,
                                    BigDecimal amount, User owner, String idempotencyKey) {
         if (owner == null || owner.getId() == null) {
@@ -52,8 +58,8 @@ public class TransferService {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 128) {
             throw new IllegalArgumentException("A valid Idempotency-Key header is required (1-128 characters)");
         }
-        if (sourcePortfolioId == null || destinationPortfolioId == null) {
-            throw new IllegalArgumentException("Source and destination portfolio IDs are required");
+        if ((sourcePortfolioId == null) != (destinationPortfolioId == null)) {
+            throw new IllegalArgumentException("Both source and destination portfolio IDs must be provided together");
         }
         if (sourceAccountId == null || destinationAccountId == null) {
             throw new IllegalArgumentException("Account IDs are required");
@@ -106,24 +112,26 @@ public class TransferService {
                 lockedOwner, idempotencyKey, fingerprint));
 
         // Reflect the bank movement in the selected portfolio cash ledgers within this transaction.
-        UUID firstPortfolioId = sourcePortfolioId.toString().compareTo(destinationPortfolioId.toString()) < 0
-                ? sourcePortfolioId : destinationPortfolioId;
-        UUID secondPortfolioId = firstPortfolioId.equals(sourcePortfolioId) ? destinationPortfolioId : sourcePortfolioId;
-        cashLedgerService.lockPortfolioForProjection(firstPortfolioId, lockedOwner.getId());
-        if (!firstPortfolioId.equals(secondPortfolioId)) {
-            cashLedgerService.lockPortfolioForProjection(secondPortfolioId, lockedOwner.getId());
+        if (sourcePortfolioId != null) {
+            UUID firstPortfolioId = sourcePortfolioId.toString().compareTo(destinationPortfolioId.toString()) < 0
+                    ? sourcePortfolioId : destinationPortfolioId;
+            UUID secondPortfolioId = firstPortfolioId.equals(sourcePortfolioId) ? destinationPortfolioId : sourcePortfolioId;
+            cashLedgerService.lockPortfolioForProjection(firstPortfolioId, lockedOwner.getId());
+            if (!firstPortfolioId.equals(secondPortfolioId)) {
+                cashLedgerService.lockPortfolioForProjection(secondPortfolioId, lockedOwner.getId());
+            }
+            LocalDate effectiveDate = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+            String transferDescription = "Bank transfer " + transfer.getId();
+            String transferReason = "Cash ledger impact generated from bank transfer " + transfer.getId();
+            cashLedgerService.createEntry(sourcePortfolioId, lockedOwner.getId(),
+                    new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.ADJUSTMENT, effectiveDate,
+                            sourceAccount.getCurrency(), amount.negate(), transferDescription, transferReason,
+                            null, sourceAccountId, null));
+            cashLedgerService.createEntry(destinationPortfolioId, lockedOwner.getId(),
+                    new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.ADJUSTMENT, effectiveDate,
+                            destinationAccount.getCurrency(), amount, transferDescription, transferReason,
+                            null, null, destinationAccountId));
         }
-        LocalDate effectiveDate = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
-        String transferDescription = "Bank transfer " + transfer.getId();
-        String transferReason = "Cash ledger impact generated from bank transfer " + transfer.getId();
-        cashLedgerService.createEntry(sourcePortfolioId, lockedOwner.getId(),
-                new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.ADJUSTMENT, effectiveDate,
-                        sourceAccount.getCurrency(), amount.negate(), transferDescription, transferReason,
-                        null, sourceAccountId, null));
-        cashLedgerService.createEntry(destinationPortfolioId, lockedOwner.getId(),
-                new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.ADJUSTMENT, effectiveDate,
-                        destinationAccount.getCurrency(), amount, transferDescription, transferReason,
-                        null, null, destinationAccountId));
 
         // The event is persisted in the same PostgreSQL transaction as the balance changes and transfer.
         outboxEventService.recordTransferCompleted(transfer);
