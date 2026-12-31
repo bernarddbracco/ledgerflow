@@ -596,13 +596,15 @@ public class BondPaymentEventService {
         String beforeState = "{\"actualIr\":\"" + allocation.get("actual_ir")
                 + "\",\"actualIof\":\"" + allocation.get("actual_iof")
                 + "\",\"postedTax\":\"" + oldPostedTax.toPlainString()
-                + "\",\"taxCashEntryId\":\"" + previousTaxEntryId + "\"}";
+                + "\",\"taxCashEntryId\":\"" + previousTaxEntryId
+                + "\",\"reversalEntryId\":\"" + reversalEntryId + "\"}";
         String afterState = "{\"actualIr\":\"" + actualIr.toPlainString()
                 + "\",\"actualIof\":\"" + actualIof.toPlainString()
                 + "\",\"taxSource\":\"" + source
                 + "\",\"taxReason\":\"" + escapeJson(request.reason().trim())
                 + "\",\"evidenceReference\":\"" + escapeJson(request.evidenceReference())
-                + "\",\"taxCashEntryId\":\"" + newTaxEntryId + "\"}";
+                + "\",\"taxCashEntryId\":\"" + newTaxEntryId
+                + "\",\"reversalEntryId\":\"" + reversalEntryId + "\"}";
         jdbc.update("""
                 INSERT INTO public.bond_payment_event_tax_audit_history (
                     id, owner_id, event_id, portfolio_id, actor_id, source_type,
