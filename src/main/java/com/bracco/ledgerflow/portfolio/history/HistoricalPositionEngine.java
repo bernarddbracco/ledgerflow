@@ -198,9 +198,11 @@ public class HistoricalPositionEngine {
                 .add(flows.otherCashDistributions).setScale(SCALE, RoundingMode.HALF_UP);
         // A carried-forward quote is useful for display but is not marked COMPLETE:
         // the market-data freshness policy has not yet been established.
-        PortfolioSnapshotQualityStatus quality = price != null && price.referenceDate().equals(date)
-                ? PortfolioSnapshotQualityStatus.COMPLETE
-                : PortfolioSnapshotQualityStatus.PARTIAL;
+        PortfolioSnapshotQualityStatus quality = price == null
+                ? PortfolioSnapshotQualityStatus.PARTIAL
+                : price.referenceDate().equals(date)
+                        ? PortfolioSnapshotQualityStatus.COMPLETE
+                        : PortfolioSnapshotQualityStatus.STALE;
 
         return new DailyPositionSnapshot(
                 instrumentId, date, state.currency, quantity, averageCost, costBasis,
