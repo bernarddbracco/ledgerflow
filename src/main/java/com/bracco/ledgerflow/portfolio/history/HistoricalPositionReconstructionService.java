@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.portfolio.history;
 
 import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,14 +20,17 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class HistoricalPositionReconstructionService {
+    private final PortfolioRepository portfolios;
     private final HistoricalPositionSourceRepository eventSources;
     private final HistoricalPriceSourceRepository priceSources;
     private final HistoricalPositionEngine engine;
 
     public HistoricalPositionReconstructionService(
+            PortfolioRepository portfolios,
             HistoricalPositionSourceRepository eventSources,
             HistoricalPriceSourceRepository priceSources,
             HistoricalPositionEngine engine) {
+        this.portfolios = portfolios;
         this.eventSources = eventSources;
         this.priceSources = priceSources;
         this.engine = engine;
@@ -54,6 +59,9 @@ public class HistoricalPositionReconstructionService {
         if (toDate.isBefore(fromDate)) {
             throw new IllegalArgumentException("To date cannot precede from date");
         }
+
+        portfolios.findByIdAndOwnerId(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
 
         List<HistoricalPositionEvent> events = new ArrayList<>();
         events.addAll(eventSources.loadLegacyOpeningMovements(ownerId, portfolioId, toDate));
