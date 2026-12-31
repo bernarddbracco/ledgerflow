@@ -122,35 +122,41 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 
 ### CI/CD and release pipeline
 
-The GitHub Actions workflow is the intended release orchestrator for LedgerFlow Core and the frontend.
+GitHub Actions is the release orchestrator for the Core API and frontend. The pipeline is being migrated in a staged way so that the existing frontend delivery remains active while Render-controlled backend deployment is configured.
 
-**Current pipeline**
+**Implemented in `.github/workflows/ci.yml`**
 - Backend Maven verification and frontend tests/build run as independent CI jobs.
-- The frontend deploy job runs on `main` only after both CI jobs succeed.
-- Backend deployment is currently managed by Render's Git-connected deployment configuration; it has not yet been moved into the GitHub Actions pipeline.
+- The Render backend deploy job and Cloudflare frontend deploy job are configured to run in parallel after both CI jobs succeed.
+- The backend job deploys the exact commit SHA validated by CI through the Render API, waits for the Render deploy to reach `live`, and checks the Core API liveness endpoint.
+- The frontend continues deploying to Cloudflare Workers after the same backend and frontend CI jobs pass.
+- A final validation job checks both the Core API and frontend after both deploy jobs succeed.
+- Production deploy jobs run only for pushes to `main` or a manual workflow dispatch on `main`; pull requests run verification only.
+- The workflow does not cancel an already-running pipeline on the same ref, avoiding interruption during deployment.
 
-**Target release flow**
-1. A pull request must pass backend tests, frontend tests/build, and the required database migration checks before it can be merged.
-2. After a merge to `main`, the pipeline runs the required post-merge migration upgrade validation when migration files have changed.
-3. Only after all required checks pass, GitHub Actions starts the Core API deployment on Render and the frontend deployment on Cloudflare Workers in parallel.
-4. The pipeline waits for both deployments to finish and validates the deployed services, including the Core API health endpoint.
-5. A release is recorded as published only after both services pass post-deployment validation. A failed check or deployment must not be marked as a published release.
+**One-time activation steps for coordinated deployments**
+1. In Render, open the `ledgerflow` Core API web service and disable **Auto-Deploy** only after the GitHub configuration below is complete. Keep the service running.
+2. Create a Render API key with the minimum permissions needed to trigger and inspect deploys (Deploys: Run and Deploys: Read, or the equivalent scopes shown by Render).
+3. In GitHub repository **Settings → Secrets and variables → Actions**, add:
+   - Repository secret `RENDER_API_KEY`: the Render API key.
+   - Repository variable `RENDER_SERVICE_ID`: the Core API service ID.
+   - Repository variable `CI_CD_DEPLOY_ENABLED`: set to `true` to activate the coordinated backend/frontend deployment jobs.
+4. Keep the existing Cloudflare repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` configured.
+5. After disabling Render Auto-Deploy and enabling the GitHub variable, manually run the CI workflow on `main` once to deploy and verify the current commit through the new pipeline.
 
-**Render configuration for GitHub Actions-controlled deployments**
-- The Core API Render service is named `ledgerflow` and is connected to the `main` branch.
-- Once the GitHub Actions backend deploy job is implemented and verified, disable Render's independent **Auto-Deploy** for this service. This prevents a push to `main` from deploying the API before the pipeline's migration checks have passed.
-- Keep the service running; disabling Auto-Deploy is not the same as suspending the service.
-- GitHub Actions will need a Render API credential stored as a repository secret, plus the service identifier, to request and monitor deployments.
-- Do not disable Auto-Deploy before the GitHub Actions backend deploy job is ready, or backend updates will stop deploying automatically.
+**Current rollout state**
+- The Core API Render service is named `ledgerflow`, connected to `main`, and uses `/actuator/health/liveness` as its health-check path.
+- Render Auto-Deploy was observed enabled with the `checksPass` trigger at the time this README section was updated. It has intentionally not been changed yet.
+- The backend deploy job is guarded by `CI_CD_DEPLOY_ENABLED == 'true'`; until the secret and repository variables are configured and Render Auto-Deploy is disabled, the existing Render deployment behavior remains in place.
+- The frontend deploy job remains active during this setup period. Once `CI_CD_DEPLOY_ENABLED` is enabled, backend and frontend deploys run in parallel.
+- The pipeline currently verifies deployment success and service availability. Automatic rollback and release-tag creation are not implemented yet.
 
 **Release versioning policy**
 - Distinguish the latest commit integrated into `main` from the latest version successfully published.
-- The published version is recorded only after successful deployment and health validation.
+- The published version should be recorded only after both deployments and post-deployment checks succeed.
 - The proposed sequential version format uses two digits after the decimal point: `1.00`, `1.01`, …, `1.99`, then `2.00`.
-- Failed CI checks or deployments do not consume a published version number.
-- Git tags (for example, `v1.25`) identify published releases; the tag must not be created before deployment validation succeeds.
+- Failed CI checks or deployments must not consume a published version number.
+- Git tags (for example, `v1.25`) should identify published releases and must be created only after deployment validation succeeds.
 
-This target flow is a release design, not a claim that backend deployment orchestration or automatic release tagging is already implemented.
 
 **Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
 
