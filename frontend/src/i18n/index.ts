@@ -1254,6 +1254,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "No confirmed income interest percentage rule is effective on the payment date.": "Não existe regra confirmada de percentual de juros vigente na data do pagamento.",
     "Following confirmed fund rule": "Seguindo regra confirmada do fundo",
     "FUND_RULE": "Regra do fundo",
+    "Amortization (interest + principal)": "Amortização (juros + principal)",
   },
 "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
