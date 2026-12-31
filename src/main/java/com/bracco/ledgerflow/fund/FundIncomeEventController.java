@@ -181,13 +181,8 @@ public class FundIncomeEventController {
                     .filter(lot -> lot.getOrigin() != InvestmentLotOrigin.SHORT_OPENING)
                     .filter(lot -> !lot.getAcquisitionDate().isAfter(request.recordDate()))
                     .toList();
-            List<LotCalculation> allocations = new ArrayList<>();
+            List<EligibleLot> eligibleLots = new ArrayList<>();
             BigDecimal eligibleQuantity = BigDecimal.ZERO;
-            BigDecimal interestAmount = BigDecimal.ZERO;
-            BigDecimal amortizationAmount = BigDecimal.ZERO;
-            BigDecimal calculatedIr = BigDecimal.ZERO;
-            BigDecimal calculatedIof = BigDecimal.ZERO;
-            BigDecimal comeCotasCreditTotal = BigDecimal.ZERO;
             for (InvestmentLot lot : portfolioLots) {
                 BigDecimal allocatedByRecordDate = allocatedQuantityThrough(lot.getId(), request.recordDate());
                 BigDecimal eligible = lot.getQuantityOriginal().subtract(allocatedByRecordDate)
@@ -203,8 +198,28 @@ public class FundIncomeEventController {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "Fund amortization requires the lot's current quantity to match its record-date eligible quantity");
                 }
-                BigDecimal lotInterest = eligible.multiply(pu.interest()).setScale(SCALE, RoundingMode.HALF_UP);
-                BigDecimal lotAmortization = eligible.multiply(pu.amortization()).setScale(SCALE, RoundingMode.HALF_UP);
+                eligibleLots.add(new EligibleLot(lot, eligible));
+                eligibleQuantity = eligibleQuantity.add(eligible);
+            }
+            if (eligibleQuantity.signum() <= 0) continue;
+            BigDecimal targetGross = eligibleQuantity.multiply(pu.total()).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal targetInterest = eligibleQuantity.multiply(pu.interest()).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal targetAmortization = targetGross.subtract(targetInterest).setScale(SCALE, RoundingMode.HALF_UP);
+            List<LotCalculation> allocations = new ArrayList<>();
+            BigDecimal interestAmount = BigDecimal.ZERO;
+            BigDecimal amortizationAmount = BigDecimal.ZERO;
+            BigDecimal calculatedIr = BigDecimal.ZERO;
+            BigDecimal calculatedIof = BigDecimal.ZERO;
+            BigDecimal comeCotasCreditTotal = BigDecimal.ZERO;
+            for (int index = 0; index < eligibleLots.size(); index++) {
+                EligibleLot eligibleLot = eligibleLots.get(index);
+                InvestmentLot lot = eligibleLot.lot();
+                BigDecimal lotInterest = index == eligibleLots.size() - 1
+                        ? targetInterest.subtract(interestAmount)
+                        : eligibleLot.quantity().multiply(pu.interest()).setScale(SCALE, RoundingMode.HALF_UP);
+                BigDecimal lotAmortization = index == eligibleLots.size() - 1
+                        ? targetAmortization.subtract(amortizationAmount)
+                        : eligibleLot.quantity().multiply(pu.amortization()).setScale(SCALE, RoundingMode.HALF_UP);
                 BigDecimal costBefore = lot.getRemainingCostBasis();
                 BigDecimal costAfter = costBefore;
                 if (lotAmortization.signum() > 0) {
@@ -220,17 +235,15 @@ public class FundIncomeEventController {
                 }
                 TaxAmounts tax = calculateTax(request.instrumentId(), request.paymentDate(),
                         lot.getAcquisitionDate(), lotInterest, owner.getId(), lot.getId());
-                allocations.add(new LotCalculation(lot, eligible, lotInterest, lotAmortization,
+                allocations.add(new LotCalculation(lot, eligibleLot.quantity(), lotInterest, lotAmortization,
                         costBefore, costAfter, tax.holdingDays(), tax.ruleId(), tax.rate(),
                         tax.comeCotasCredit(), tax.incomeTax(), tax.iof()));
-                eligibleQuantity = eligibleQuantity.add(eligible);
                 interestAmount = interestAmount.add(lotInterest);
                 amortizationAmount = amortizationAmount.add(lotAmortization);
                 comeCotasCreditTotal = comeCotasCreditTotal.add(tax.comeCotasCredit());
                 calculatedIr = calculatedIr.add(tax.incomeTax());
                 calculatedIof = calculatedIof.add(tax.iof());
             }
-            if (eligibleQuantity.signum() <= 0) continue;
             ManualTaxInput manual = manualTaxes.get(portfolioId);
             if (manual != null && manual.reason().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -243,7 +256,7 @@ public class FundIncomeEventController {
                         "Tax cannot be entered for an event without an interest component");
             }
             UUID eventPortfolioId = UUID.randomUUID();
-            BigDecimal gross = interestAmount.add(amortizationAmount).setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal gross = targetGross;
             jdbc.update("""
                     INSERT INTO public.fund_income_event_portfolios (
                         id, event_id, owner_id, portfolio_id, eligible_quantity, gross_amount,
@@ -263,20 +276,26 @@ public class FundIncomeEventController {
                     ? null : manual.actualIncomeTax();
             BigDecimal manualIofRemaining = manual == null || manual.actualIof() == null
                     ? null : manual.actualIof();
-                for (int index = 0; index < allocations.size(); index++) {
+            int lastInterestIndex = -1;
+            for (int i = 0; i < allocations.size(); i++) {
+                if (allocations.get(i).interestAmount().signum() > 0) lastInterestIndex = i;
+            }
+            for (int index = 0; index < allocations.size(); index++) {
                 LotCalculation allocation = allocations.get(index);
                 BigDecimal actualIr = null;
                 BigDecimal actualIof = null;
                 if (manualIrRemaining != null) {
-                    actualIr = interestAmount.signum() == 0 ? BigDecimal.ZERO
-                            : index == allocations.size() - 1 ? manualIrRemaining
+                    actualIr = interestAmount.signum() == 0 || allocation.interestAmount().signum() == 0
+                            ? BigDecimal.ZERO
+                            : index == lastInterestIndex ? manualIrRemaining
                             : manual.actualIncomeTax().multiply(allocation.interestAmount())
                                     .divide(interestAmount, SCALE, RoundingMode.HALF_UP);
                     manualIrRemaining = manualIrRemaining.subtract(actualIr);
                 }
                 if (manualIofRemaining != null) {
-                    actualIof = interestAmount.signum() == 0 ? BigDecimal.ZERO
-                            : index == allocations.size() - 1 ? manualIofRemaining
+                    actualIof = interestAmount.signum() == 0 || allocation.interestAmount().signum() == 0
+                            ? BigDecimal.ZERO
+                            : index == lastInterestIndex ? manualIofRemaining
                             : manual.actualIof().multiply(allocation.interestAmount())
                                     .divide(interestAmount, SCALE, RoundingMode.HALF_UP);
                     manualIofRemaining = manualIofRemaining.subtract(actualIof);
@@ -588,6 +607,7 @@ public class FundIncomeEventController {
             @DecimalMin("0.000000") BigDecimal amortizationPercent,
             List<@Valid ManualTaxInput> manualTaxes) {}
 
+    private record EligibleLot(InvestmentLot lot, BigDecimal quantity) {}
     private record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
             BigDecimal interestPercent, BigDecimal amortizationPercent) {}
     private record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
