@@ -32,6 +32,9 @@ type FundIncomeEvent = {
   recordDate: string
   paymentDate: string
   totalPu: number
+  interestPercent?: number
+  amortizationPercent?: number
+  interestPercentMode?: 'MANUAL' | 'FUND_RULE'
   grossAmount: number
   portfoliosAffected: number
 }
@@ -106,8 +109,10 @@ export default function FundIncomeEvents({
   const [splitComponent, setSplitComponent] = useState<'INTEREST' | 'AMORTIZATION'>('INTEREST')
   const [interestPu, setInterestPu] = useState('')
   const [amortizationPu, setAmortizationPu] = useState('')
-  const [interestPercent, setInterestPercent] = useState('100')
-  const [amortizationPercent, setAmortizationPercent] = useState('0')
+  const [interestPercent, setInterestPercent] = useState('15')
+  const [amortizationPercent, setAmortizationPercent] = useState('85')
+  const [interestPercentMode, setInterestPercentMode] = useState<'MANUAL' | 'FUND_RULE'>('MANUAL')
+  const [fundRuleInterestPercent, setFundRuleInterestPercent] = useState<number | null>(null)
   const [manualTaxRows, setManualTaxRows] = useState<ManualTaxRow[]>([])
   const [events, setEvents] = useState<FundIncomeEvent[]>([])
   const [loading, setLoading] = useState(false)
@@ -115,6 +120,28 @@ export default function FundIncomeEvents({
   const [error, setError] = useState<string | null>(null)
 
   const selectedInstrument = fundInstruments.find(item => item.id === instrumentId)
+
+  useEffect(() => {
+    if (!instrumentId) { setFundRuleInterestPercent(null); return }
+    let active = true
+    apiFetch(`${apiBaseUrl}/api/instruments/${instrumentId}/fund-rules`)
+      .then(async response => response.ok ? await response.json() as Array<{
+        id: string; ruleCode: string; valueNumeric: number | null; unit: string;
+        reviewStatus: string; effectiveFrom: string | null; effectiveTo: string | null
+      }> : [])
+      .then(rules => {
+        if (!active) return
+        const applicable = rules
+          .filter(rule => rule.ruleCode === 'income_interest_percent' && rule.unit === 'PERCENTAGE'
+            && rule.reviewStatus === 'CONFIRMED'
+            && (!rule.effectiveFrom || rule.effectiveFrom <= paymentDate)
+            && (!rule.effectiveTo || rule.effectiveTo >= paymentDate))
+          .sort((a, b) => (b.effectiveFrom ?? '').localeCompare(a.effectiveFrom ?? ''))[0]
+        setFundRuleInterestPercent(applicable?.valueNumeric ?? null)
+      })
+      .catch(() => { if (active) setFundRuleInterestPercent(null) })
+    return () => { active = false }
+  }, [apiBaseUrl, instrumentId, paymentDate])
 
   useEffect(() => {
     if (!instrumentId && fundInstruments.length > 0) {
@@ -146,31 +173,27 @@ export default function FundIncomeEvents({
     if (nextType === 'INTEREST') {
       setInterestPu(decimalText(total))
       setAmortizationPu('0')
-      setInterestPercent('100')
-      setAmortizationPercent('0')
+      setInterestPercent('15')
+      setAmortizationPercent('85')
+      setInterestPercentMode('MANUAL')
       return
     }
-    if (nextType === 'AMORTIZATION') {
-      setInterestPu('0')
-      setAmortizationPu(decimalText(total))
-      setInterestPercent('0')
-      setAmortizationPercent('100')
-      return
+    if (interestPercentMode === 'FUND_RULE' && fundRuleInterestPercent !== null) {
+      setInterestPercent(decimalText(fundRuleInterestPercent))
+      setAmortizationPercent(decimalText(100 - fundRuleInterestPercent))
     }
     if (nextMode === 'PERCENT') {
-      const selectedPercent = decimalValue(
-        nextComponent === 'INTEREST' ? interestPercent : amortizationPercent,
-      ) ?? 50
-      const interestRate = nextComponent === 'INTEREST' ? selectedPercent : 100 - selectedPercent
-      const interest = total * interestRate / 100
-      setInterestPercent(decimalText(interestRate))
-      setAmortizationPercent(decimalText(100 - interestRate))
+      const rate = interestPercentMode === 'FUND_RULE' && fundRuleInterestPercent !== null
+        ? fundRuleInterestPercent : (decimalValue(interestPercent) ?? 15)
+      const interest = total * rate / 100
+      setInterestPercent(decimalText(rate))
+      setAmortizationPercent(decimalText(100 - rate))
       setInterestPu(decimalText(interest))
       setAmortizationPu(decimalText(total - interest))
     } else {
       const selectedPu = decimalValue(
         nextComponent === 'INTEREST' ? interestPu : amortizationPu,
-      ) ?? 0
+      ) ?? (nextComponent === 'INTEREST' ? total * 0.15 : total * 0.85)
       const interest = nextComponent === 'INTEREST' ? selectedPu : total - selectedPu
       setInterestPu(decimalText(interest))
       setAmortizationPu(decimalText(total - interest))
@@ -184,14 +207,14 @@ export default function FundIncomeEvents({
 
   function changeEventType(value: FundIncomeEvent['eventType']) {
     setEventType(value)
-    if (value === 'DISTRIBUTION') {
+    if (value !== 'INTEREST') {
       setSplitMode('PERCENT')
       setSplitComponent('INTEREST')
-      setInterestPercent('50')
-      setAmortizationPercent('50')
-      const total = decimalValue(totalPu) ?? 0
-      setInterestPu(decimalText(total / 2))
-      setAmortizationPu(decimalText(total - total / 2))
+      setInterestPercent(interestPercentMode === 'FUND_RULE' && fundRuleInterestPercent !== null
+        ? decimalText(fundRuleInterestPercent) : '15')
+      setAmortizationPercent(interestPercentMode === 'FUND_RULE' && fundRuleInterestPercent !== null
+        ? decimalText(100 - fundRuleInterestPercent) : '85')
+      applyTotalPu(totalPu, value, 'PERCENT', 'INTEREST')
       return
     }
     applyTotalPu(totalPu, value, splitMode)
@@ -210,7 +233,7 @@ export default function FundIncomeEvents({
   function changePuComponent(value: string) {
     const total = decimalValue(totalPu)
     const selected = decimalValue(value)
-    if (total === null || selected === null || eventType !== 'DISTRIBUTION') return
+    if (total === null || selected === null || eventType === 'INTEREST') return
     const interest = splitComponent === 'INTEREST' ? selected : total - selected
     setInterestPu(decimalText(interest))
     setAmortizationPu(decimalText(total - interest))
@@ -224,7 +247,7 @@ export default function FundIncomeEvents({
   function changePercentageComponent(value: string) {
     const total = decimalValue(totalPu)
     const selected = decimalValue(value)
-    if (total === null || selected === null || eventType !== 'DISTRIBUTION') return
+    if (total === null || selected === null || eventType === 'INTEREST') return
     const interestRate = splitComponent === 'INTEREST' ? selected : 100 - selected
     const interest = total * interestRate / 100
     setInterestPercent(decimalText(interestRate))
@@ -232,6 +255,28 @@ export default function FundIncomeEvents({
     setInterestPu(decimalText(interest))
     setAmortizationPu(decimalText(total - interest))
   }
+
+  function changeInterestPercentMode(mode: 'MANUAL' | 'FUND_RULE') {
+    setInterestPercentMode(mode)
+    if (mode === 'FUND_RULE') setSplitMode('PERCENT')
+    const rate = mode === 'FUND_RULE' ? fundRuleInterestPercent : 15
+    if (rate === null || rate === undefined) return
+    const total = decimalValue(totalPu) ?? 0
+    setInterestPercent(decimalText(rate))
+    setAmortizationPercent(decimalText(100 - rate))
+    setInterestPu(decimalText(total * rate / 100))
+    setAmortizationPu(decimalText(total - (total * rate / 100)))
+  }
+
+  useEffect(() => {
+    if (interestPercentMode !== 'FUND_RULE' || fundRuleInterestPercent === null) return
+    const total = decimalValue(totalPu) ?? 0
+    const interest = total * fundRuleInterestPercent / 100
+    setInterestPercent(decimalText(fundRuleInterestPercent))
+    setAmortizationPercent(decimalText(100 - fundRuleInterestPercent))
+    setInterestPu(decimalText(interest))
+    setAmortizationPu(decimalText(total - interest))
+  }, [interestPercentMode, fundRuleInterestPercent, totalPu])
 
   function updateManualTax(id: string, patch: Partial<ManualTaxRow>) {
     setManualTaxRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row))
@@ -269,7 +314,7 @@ export default function FundIncomeEvents({
       setError(t('A reason is required for each manual actual tax value.'))
       return
     }
-    if (eventType === 'DISTRIBUTION') {
+    if (eventType !== 'INTEREST') {
       const interest = decimalValue(interestPu)
       const amortization = decimalValue(amortizationPu)
       if (interest === null || amortization === null || interest < 0 || amortization < 0
@@ -292,14 +337,11 @@ export default function FundIncomeEvents({
         paymentDate,
         currency: selectedInstrument.currency,
         totalPu,
-        interestPu: eventType === 'INTEREST' ? totalPu
-          : eventType === 'AMORTIZATION' ? '0'
-            : splitMode === 'PU' ? interestPu : null,
-        amortizationPu: eventType === 'AMORTIZATION' ? totalPu
-          : eventType === 'INTEREST' ? '0'
-            : splitMode === 'PU' ? amortizationPu : null,
-        interestPercent: eventType === 'DISTRIBUTION' && splitMode === 'PERCENT' ? interestPercent : null,
-        amortizationPercent: eventType === 'DISTRIBUTION' && splitMode === 'PERCENT' ? amortizationPercent : null,
+        interestPu: eventType === 'INTEREST' ? totalPu : splitMode === 'PU' ? interestPu : null,
+        amortizationPu: eventType === 'INTEREST' ? '0' : splitMode === 'PU' ? amortizationPu : null,
+        interestPercent: eventType === 'INTEREST' ? '100' : splitMode === 'PERCENT' ? interestPercent : null,
+        amortizationPercent: eventType === 'INTEREST' ? '0' : splitMode === 'PERCENT' ? amortizationPercent : null,
+        interestPercentMode: eventType === 'INTEREST' ? 'MANUAL' : interestPercentMode,
         manualTaxes: actualTaxRows.map(row => ({
           portfolioId: row.portfolioId,
           actualIncomeTax: row.actualIncomeTax.trim() || null,
@@ -361,7 +403,7 @@ export default function FundIncomeEvents({
                   <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t('Event type')}</span>
                   <select className={inputClass} value={eventType} onChange={event => changeEventType(event.target.value as FundIncomeEvent['eventType'])}>
                     <option value="INTEREST">{t('Interest only')}</option>
-                    <option value="AMORTIZATION">{t('Principal amortization only')}</option>
+                    <option value="AMORTIZATION">{t('Amortization (interest + principal)')}</option>
                     <option value="DISTRIBUTION">{t('Interest + amortization')}</option>
                   </select>
                 </label>
@@ -397,26 +439,43 @@ export default function FundIncomeEvents({
                     <input type="number" min="0.00000001" step="0.00000001" className={inputClass}
                       value={totalPu} onChange={event => applyTotalPu(event.target.value)} required />
                   </label>
-                  {eventType === 'DISTRIBUTION' && (
+                  {eventType !== 'INTEREST' && (
+                    <label className="block min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest percentage source')}</span>
+                      <select className={inputClass} value={interestPercentMode}
+                        onChange={event => changeInterestPercentMode(event.target.value as 'MANUAL' | 'FUND_RULE')}>
+                        <option value="MANUAL">{t('Manual percentage (15% default)')}</option>
+                        <option value="FUND_RULE">{t('Follow confirmed fund rule')}</option>
+                      </select>
+                    </label>
+                  )}
+                  {eventType !== 'INTEREST' && interestPercentMode === 'FUND_RULE' && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                      {fundRuleInterestPercent === null
+                        ? t('No confirmed income interest percentage rule is effective on the payment date.')
+                        : t('Following confirmed fund rule') + ': ' + decimalText(fundRuleInterestPercent) + '%'}
+                    </div>
+                  )}
+                  {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Split input mode')}</span>
-                      <select className={inputClass} value={splitMode} onChange={event => changeSplitMode(event.target.value as 'PU' | 'PERCENT')}>
+                      <select disabled={interestPercentMode === 'FUND_RULE'} className={inputClass} value={splitMode} onChange={event => changeSplitMode(event.target.value as 'PU' | 'PERCENT')}>
                         <option value="PU">{t('Enter by PU')}</option>
                         <option value="PERCENT">{t('Enter by percentage')}</option>
                       </select>
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && (
+                  {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Component to enter')}</span>
-                      <select className={inputClass} value={splitComponent}
+                      <select disabled={interestPercentMode === 'FUND_RULE'} className={inputClass} value={splitComponent}
                         onChange={event => changeSplitComponent(event.target.value as 'INTEREST' | 'AMORTIZATION')}>
                         <option value="INTEREST">{t('Interest component')}</option>
                         <option value="AMORTIZATION">{t('Amortization component')}</option>
                       </select>
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && splitMode === 'PU' && (
+                  {eventType !== 'INTEREST' && splitMode === 'PU' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">
                         {t(splitComponent === 'INTEREST' ? 'Interest PU' : 'Amortization PU')}
@@ -426,17 +485,18 @@ export default function FundIncomeEvents({
                         onChange={event => changePuComponent(event.target.value)} />
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && splitMode === 'PERCENT' && (
+                  {eventType !== 'INTEREST' && splitMode === 'PERCENT' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">
                         {t(splitComponent === 'INTEREST' ? 'Interest percentage' : 'Amortization percentage')}
                       </span>
                       <input type="number" min="0" max="100" step="0.000001" className={inputClass}
+                        disabled={interestPercentMode === 'FUND_RULE'}
                         value={splitComponent === 'INTEREST' ? interestPercent : amortizationPercent}
                         onChange={event => changePercentageComponent(event.target.value)} />
                     </label>
                   )}
-                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'AMORTIZATION') && (
+                  {(eventType === 'INTEREST' || splitMode === 'PERCENT' || splitComponent === 'AMORTIZATION') && (
                     <div className="min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
                       <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
@@ -444,7 +504,7 @@ export default function FundIncomeEvents({
                       </div>
                     </div>
                   )}
-                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'INTEREST') && (
+                  {(eventType === 'INTEREST' || splitMode === 'PERCENT' || splitComponent === 'INTEREST') && (
                     <div className="min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Amortization PU')}</span>
                       <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
@@ -545,6 +605,7 @@ export default function FundIncomeEvents({
                   <p className="truncate text-sm font-semibold text-slate-800">{item.nickname}</p>
                   <p className="mt-1 text-xs text-slate-500">{item.instrumentName} · {t(item.eventType)} · {t('Record date')}: {item.recordDate} · {t('Payment date')}: {item.paymentDate}</p>
                   <p className="mt-1 text-xs text-slate-500">{t('Affected portfolios')}: {item.portfoliosAffected} · {t('Total PU')}: {formatPu(Number(item.totalPu))}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t('Interest percentage')}: {item.interestPercent == null ? '—' : `${formatPu(Number(item.interestPercent))}%`} · {t(item.interestPercentMode ?? 'MANUAL')}</p>
                 </div>
                 <p className="text-sm font-bold tabular-nums text-slate-900">{formatMoney(Number(item.grossAmount), item.currency)}</p>
               </div>

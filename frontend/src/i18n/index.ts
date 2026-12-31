@@ -1389,6 +1389,14 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Production environment": "Ambiente de produção",
     "Homologation environment": "Ambiente de homologação",
     "Commit": "Commit",
+    "Interest percentage source": "Origem do percentual de juros",
+    "Manual percentage (15% default)": "Percentual manual (15% por padrão)",
+    "Follow confirmed fund rule": "Seguir regra confirmada do fundo",
+    "No confirmed income interest percentage rule is effective on the payment date.": "Não existe regra confirmada de percentual de juros vigente na data do pagamento.",
+    "Following confirmed fund rule": "Seguindo regra confirmada do fundo",
+    "FUND_RULE": "Regra do fundo",
+    "Amortization (interest + principal)": "Amortização (juros + principal)",
+
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -2799,4 +2807,6 @@ export function useI18n() {
     "Environment": "Environnement",
     "Production environment": "Environnement de production",
     "Homologation environment": "Environnement de recette",
-    "Commit": "Commit",}
+    "Commit": "Commit",
+
+}

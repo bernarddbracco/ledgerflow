@@ -55,6 +55,20 @@ class FundIncomeEventControllerTest {
     }
 
     @Test
+    void shouldDefaultFundAmortizationToFifteenPercentInterestAndEightyFivePercentPrincipal() {
+        var request = request(FundIncomeEventController.FundIncomeEventType.AMORTIZATION,
+                new BigDecimal("2.00"), null, null, null, null);
+
+        var result = controller.resolvePu(request);
+
+        assertEquals(new BigDecimal("0.30000000"), result.interest());
+        assertEquals(new BigDecimal("1.70000000"), result.amortization());
+        assertEquals(new BigDecimal("15.000000"), result.interestPercent());
+        assertEquals(new BigDecimal("85.000000"), result.amortizationPercent());
+        assertEquals("MANUAL", result.interestPercentMode());
+    }
+
+    @Test
     void shouldRejectPuComponentsThatDoNotReconcileToTotalPu() {
         var request = request(FundIncomeEventController.FundIncomeEventType.DISTRIBUTION,
                 new BigDecimal("2.00"), new BigDecimal("0.80"), new BigDecimal("1.30"), null, null);

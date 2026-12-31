@@ -37,6 +37,8 @@ type CorporateActionEvent = {
   currency: string
   amountPerUnit: number | null
   taxPerUnit: number
+  interestPercent: number | null
+  interestAmountPerUnit: number | null
   quantityFactor: number | null
   subscriptionPricePerUnit: number | null
   portfoliosAffected: number
@@ -181,6 +183,7 @@ export default function ListedAssetCorporateActions({
   const [paymentDate, setPaymentDate] = useState(todayInBrazil)
   const [amountPerUnit, setAmountPerUnit] = useState('')
   const [taxPerUnit, setTaxPerUnit] = useState('0')
+  const [interestPercent, setInterestPercent] = useState('15')
   const [quantityFactor, setQuantityFactor] = useState('')
   const [subscriptionPrice, setSubscriptionPrice] = useState('')
   const [events, setEvents] = useState<CorporateActionEvent[]>([])
@@ -333,6 +336,11 @@ export default function ListedAssetCorporateActions({
       setError(t('Reverse split requires a factor below one.'))
       return
     }
+    if (cashEvent && interestPercent.trim() !== ''
+        && (!Number.isFinite(Number(interestPercent)) || Number(interestPercent) < 0 || Number(interestPercent) > 100)) {
+      setError(t('Interest percentage must be between 0 and 100.'))
+      return
+    }
     if (cashEvent && Number(taxPerUnit || 0) > Number(amountPerUnit)) {
       setError(t('Tax per unit cannot exceed gross amount per unit.'))
       return
@@ -351,6 +359,7 @@ export default function ListedAssetCorporateActions({
         currency: selectedInstrument.currency,
         amountPerUnit: cashEvent ? Number(amountPerUnit) : null,
         taxPerUnit: cashEvent ? Number(taxPerUnit || 0) : 0,
+        interestPercent: cashEvent && interestPercent.trim() !== '' ? Number(interestPercent) : null,
         quantityFactor: needsFactor(eventType) ? Number(quantityFactor) : null,
         subscriptionPricePerUnit: eventType === 'SUBSCRIPTION_RIGHT' ? Number(subscriptionPrice) : null,
       }
@@ -368,6 +377,7 @@ export default function ListedAssetCorporateActions({
       setNickname('')
       setAmountPerUnit('')
       setTaxPerUnit('0')
+      setInterestPercent('15')
       setQuantityFactor('')
       setSubscriptionPrice('')
       await loadEvents()
@@ -401,7 +411,11 @@ export default function ListedAssetCorporateActions({
           </label>
           <label className="block min-w-0 sm:col-span-2">
             <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Event type')}</span>
-            <select className={inputClass} value={eventType} onChange={event => setEventType(event.target.value as EventType)}>
+            <select className={inputClass} value={eventType} onChange={event => {
+              const nextType = event.target.value as EventType
+              setEventType(nextType)
+              setInterestPercent(isCashEvent(nextType) ? '15' : '')
+            }}>
               {(['DIVIDEND', 'JCP', 'BONUS_SHARES', 'BONUS_CASH', 'SUBSCRIPTION_RIGHT', 'SPLIT', 'REVERSE_SPLIT', 'CAPITAL_REDUCTION'] as EventType[])
                 .map(type => <option key={type} value={type}>{eventTypeLabel(type, t)}</option>)}
             </select>
@@ -439,6 +453,13 @@ export default function ListedAssetCorporateActions({
                 <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Tax charged per unit')}</span>
                 <input type="number" min="0" step="0.00000001" className={inputClass}
                   value={taxPerUnit} onChange={event => setTaxPerUnit(event.target.value)} />
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest portion of this event (%)')}</span>
+                <input type="number" min="0" max="100" step="0.000001" className={inputClass}
+                  disabled={!isCashEvent(eventType)} value={interestPercent} onChange={event => setInterestPercent(event.target.value)}
+                  placeholder={t('Optional; starts at 15%')} />
+                <span className="mt-1 block text-[11px] text-slate-500">{t('Optional composition field. It does not change the cash amount or tax charged. Disabled for split, reverse split and non-cash events.')}</span>
               </label>
               <div className="sm:col-span-2 xl:col-span-4 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
                 {t('Gross proceeds = eligible quantity × amount per unit.')}
@@ -526,6 +547,8 @@ export default function ListedAssetCorporateActions({
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                           <div><p className="text-xs text-slate-500">{t('Amount per unit')}</p><p className="font-semibold">{item.amountPerUnit == null ? '—' : formatMoney(item.amountPerUnit, item.currency)}</p></div>
                           <div><p className="text-xs text-slate-500">{t('Tax per unit')}</p><p className="font-semibold">{formatMoney(item.taxPerUnit, item.currency)}</p></div>
+                          <div><p className="text-xs text-slate-500">{t('Interest portion of this event (%)')}</p><p className="font-semibold">{item.interestPercent == null ? '—' : `${formatQuantity(item.interestPercent)}%`}</p></div>
+                          <div><p className="text-xs text-slate-500">{t('Interest amount per unit')}</p><p className="font-semibold">{item.interestAmountPerUnit == null ? '—' : formatMoney(item.interestAmountPerUnit, item.currency)}</p></div>
                           <div><p className="text-xs text-slate-500">{t('Quantity factor / rights ratio')}</p><p className="font-semibold">{item.quantityFactor == null ? '—' : formatQuantity(item.quantityFactor)}</p></div>
                           <div><p className="text-xs text-slate-500">{t('Subscription price')}</p><p className="font-semibold">{item.subscriptionPricePerUnit == null ? '—' : formatMoney(item.subscriptionPricePerUnit, item.currency)}</p></div>
                         </div>

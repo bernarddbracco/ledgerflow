@@ -72,9 +72,11 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         InvestmentInstrument instrument = createListedInstrument();
         Holding first = createHolding(owner, instrument, "CA portfolio one", "100", "10");
         Holding second = createHolding(owner, instrument, "CA portfolio two", "200", "8");
-        var request = request(
-                instrument, ListedAssetCorporateActionService.EventType.DIVIDEND,
-                "Dividend per share", new BigDecimal("0.50"), new BigDecimal("0.05"),
+        var request = new CreateListedAssetCorporateActionRequest(
+                instrument.getId(), ListedAssetCorporateActionService.EventType.DIVIDEND,
+                "Dividend per share", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 20), "BRL",
+                new BigDecimal("0.50"), new BigDecimal("0.05"), new BigDecimal("15"),
                 null, null);
         var principal = principal(owner);
 
@@ -83,6 +85,12 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         Map<String, Object> repeated = controller.create(principal, "listed-dividend-idempotency-001", request);
 
         assertThat(repeated.get("id")).isEqualTo(eventId);
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_percent FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("15.000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_amount_per_unit FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("0.07500000");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.listed_asset_corporate_action_portfolios
                  WHERE event_id = ?
@@ -173,14 +181,26 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         User owner = users.saveAndFlush(new User("Capital reduction owner", null));
         InvestmentInstrument instrument = createListedInstrument();
         Holding holding = createHolding(owner, instrument, "Capital reduction portfolio", "100", "10");
-        var request = request(
-                instrument, ListedAssetCorporateActionService.EventType.CAPITAL_REDUCTION,
-                "Return of capital", new BigDecimal("2.00"), BigDecimal.ZERO,
+        var request = new CreateListedAssetCorporateActionRequest(
+                instrument.getId(), ListedAssetCorporateActionService.EventType.CAPITAL_REDUCTION,
+                "Return of capital", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 20), "BRL",
+                new BigDecimal("2.00"), BigDecimal.ZERO, new BigDecimal("15"),
                 null, null);
 
         Map<String, Object> created = controller.create(
                 principal(owner), "listed-capital-reduction-idempotency-001", request);
         UUID eventId = (UUID) created.get("id");
+
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_percent FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("15.000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT interest_amount_per_unit FROM public.listed_asset_corporate_actions WHERE id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("0.30000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT gross_amount FROM public.listed_asset_corporate_action_portfolios WHERE event_id = ?
+                """, BigDecimal.class, eventId)).isEqualByComparingTo("200.00000000");
 
         Map<String, Object> activeLot = jdbc.queryForMap("""
                 SELECT quantity_remaining, remaining_cost_basis, origin,
@@ -189,7 +209,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
                  WHERE portfolio_id = ? AND instrument_id = ? AND superseded_at IS NULL
                 """, holding.portfolio().getId(), instrument.getId());
         assertThat(activeLot.get("quantity_remaining")).isEqualTo(new BigDecimal("100.00000000"));
-        assertThat(activeLot.get("remaining_cost_basis")).isEqualTo(new BigDecimal("800.00000000"));
+        assertThat(activeLot.get("remaining_cost_basis")).isEqualTo(new BigDecimal("850.00000000"));
         assertThat(activeLot.get("origin")).isEqualTo("CORPORATE_ACTION");
         assertThat(activeLot.get("parent_lot_id")).isEqualTo(holding.lot().getId());
         assertThat(activeLot.get("corporate_action_event_id")).isEqualTo(eventId);
@@ -203,7 +223,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
                 .isEqualByComparingTo("200.00000000");
         PortfolioPosition position = positions.findByPortfolioIdAndInstrumentIdForUpdate(
                 holding.portfolio().getId(), instrument.getId()).orElseThrow();
-        assertThat(position.getCostBasis()).isEqualByComparingTo("800.00000000");
+        assertThat(position.getCostBasis()).isEqualByComparingTo("850.00000000");
     }
 
     @Test
