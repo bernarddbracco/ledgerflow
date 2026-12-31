@@ -64,7 +64,7 @@ public class HistoricalSnapshotProcessingService {
 
     @Async("historicalSnapshotExecutor")
     public void executeInstrument(UUID ownerId, UUID portfolioId, UUID instrumentId, UUID runId,
-            LocalDate fromDate, LocalDate endDate) {
+            UUID changedPriceId, LocalDate fromDate, LocalDate endDate) {
         try {
             runs.start(ownerId, runId);
             HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
@@ -78,7 +78,7 @@ public class HistoricalSnapshotProcessingService {
             HistoricalSnapshotBatchPublisher.PublicationResult published = consumer.result();
             runs.complete(ownerId, runId, Math.toIntExact(reconstructed.snapshotsEmitted()),
                     published.createdVersions());
-            invalidations.complete(ownerId, portfolioId, instrumentId, runId);
+            invalidations.complete(ownerId, portfolioId, instrumentId, runId, changedPriceId);
         } catch (Exception failure) {
             try {
                 runs.fail(ownerId, runId, failure.getMessage() == null
