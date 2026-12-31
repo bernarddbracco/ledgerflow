@@ -277,8 +277,7 @@ public class InvestmentLot {
         if (eventId == null || origin == InvestmentLotOrigin.SHORT_OPENING || supersededAt != null
                 || newQuantityRemaining == null || newQuantityRemaining.signum() < 0
                 || newQuantityRemaining.compareTo(quantityRemaining) > 0
-                || newRemainingCostBasis == null || newRemainingCostBasis.signum() < 0
-                || newRemainingCostBasis.compareTo(remainingCostBasis) > 0) {
+                || newRemainingCostBasis == null || newRemainingCostBasis.signum() < 0) {
             throw new IllegalArgumentException("A valid bond payment lot adjustment is required");
         }
         InvestmentLot copy = new InvestmentLot();
