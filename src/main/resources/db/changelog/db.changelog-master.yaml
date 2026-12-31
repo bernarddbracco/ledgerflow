@@ -1013,3 +1013,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-087-carried-forward-snapshot-quality
+      author: ledgerflow
+      comment: Distinguish carried-forward prices from missing prices and verified stale observations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-087-carried-forward-snapshot-quality.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
