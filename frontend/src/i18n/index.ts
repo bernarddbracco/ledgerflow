@@ -7,6 +7,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "pt-BR": {
     "Privacy warning — do not upload sensitive documents": "Aviso de privacidade — não envie documentos sensíveis",
     "This Smart Import configuration uses the free Gemini API tier. Do not upload real financial statements or files containing personal, banking or other sensitive information. Use synthetic or anonymized files only.": "Esta configuração do Smart Import utiliza a modalidade gratuita da API Gemini. Não envie extratos financeiros reais nem arquivos com dados pessoais, bancários ou outras informações sensíveis. Utilize somente arquivos fictícios ou anonimizados.",
+    "Privacy warning — do not share sensitive information": "Aviso de privacidade — não compartilhe informações sensíveis",
+    "Your prompts and selected portfolio context are sent to Google Gemini. Do not enter passwords, CPF, account numbers or banking credentials, and do not share real financial statements or other sensitive documents. Use synthetic or anonymized details in your messages.": "Suas mensagens e o contexto da carteira selecionada são enviados ao Google Gemini. Não informe senhas, CPF, números de conta ou credenciais bancárias, nem compartilhe extratos financeiros reais ou outros documentos sensíveis. Utilize informações fictícias ou anonimizadas nas mensagens.",
     "Lines registered": "linhas registradas",
     "Search fund by name or code": "Pesquisar fundo por nome ou código",
     "Type the fund name or ticker": "Digite o nome do fundo ou ticker",
@@ -1128,6 +1130,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "fr-FR": {
     "Privacy warning — do not upload sensitive documents": "Avertissement de confidentialité — ne téléversez pas de documents sensibles",
     "This Smart Import configuration uses the free Gemini API tier. Do not upload real financial statements or files containing personal, banking or other sensitive information. Use synthetic or anonymized files only.": "Cette configuration de Smart Import utilise l’offre gratuite de l’API Gemini. Ne téléversez pas de relevés financiers réels ni de fichiers contenant des données personnelles, bancaires ou toute autre information sensible. Utilisez uniquement des fichiers fictifs ou anonymisés.",
+    "Privacy warning — do not share sensitive information": "Avertissement de confidentialité — ne partagez pas d’informations sensibles",
+    "Your prompts and selected portfolio context are sent to Google Gemini. Do not enter passwords, CPF, account numbers or banking credentials, and do not share real financial statements or other sensitive documents. Use synthetic or anonymized details in your messages.": "Vos messages et le contexte du portefeuille sélectionné sont envoyés à Google Gemini. Ne saisissez pas de mots de passe, de CPF, de numéros de compte ou d’identifiants bancaires, et ne partagez pas de relevés financiers réels ni d’autres documents sensibles. Utilisez des informations fictives ou anonymisées dans vos messages.",
     "Lines registered": "lignes enregistrées",
     "Search fund by name or code": "Rechercher un fonds par nom ou code",
     "Type the fund name or ticker": "Saisissez le nom du fonds ou son ticker",
