@@ -421,6 +421,13 @@ public class ListedAssetCorporateActionService {
             }
             return detail(owner, eventId);
         }
+        List<Map<String, Object>> identical = jdbc.queryForList("""
+                SELECT id FROM public.listed_asset_subscription_exercises
+                 WHERE owner_id = ? AND request_fingerprint = ?
+                """, owner.getId(), fingerprint);
+        if (!identical.isEmpty()) {
+            return detail(owner, eventId);
+        }
 
         List<Map<String, Object>> entitlementRows = jdbc.queryForList("""
                 SELECT rights_quantity
