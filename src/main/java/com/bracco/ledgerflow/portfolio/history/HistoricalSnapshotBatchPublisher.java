@@ -4,6 +4,7 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotType;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersion;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersionRepository;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotService;
+import com.bracco.ledgerflow.portfolio.PortfolioSnapshotRecalculationRunService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -34,16 +35,19 @@ public class HistoricalSnapshotBatchPublisher {
     private final PortfolioPositionSnapshotVersionRepository versionRepository;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final PortfolioSnapshotRecalculationRunService runs;
 
     public HistoricalSnapshotBatchPublisher(
             PortfolioPositionSnapshotService snapshotService,
             PortfolioPositionSnapshotVersionRepository versionRepository,
             JdbcTemplate jdbcTemplate,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            PortfolioSnapshotRecalculationRunService runs) {
         this.snapshotService = snapshotService;
         this.versionRepository = versionRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.runs = runs;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -109,6 +113,7 @@ public class HistoricalSnapshotBatchPublisher {
             }
             offset += page.size();
         }
+        runs.complete(ownerId, runId, processed, created);
         jdbcTemplate.update("""
                 DELETE FROM public.portfolio_position_snapshot_staging
                 WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
