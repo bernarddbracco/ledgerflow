@@ -21,7 +21,7 @@ CREATE TABLE public.listed_asset_corporate_actions (
     request_fingerprint varchar(64) NOT NULL,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_listed_asset_corporate_actions_dates
-        CHECK (date_com <= ex_date AND (payment_date IS NULL OR payment_date >= ex_date)),
+        CHECK (date_com < ex_date AND (payment_date IS NULL OR payment_date >= ex_date)),
     CONSTRAINT ck_listed_asset_corporate_actions_tax
         CHECK (tax_per_unit >= 0),
     CONSTRAINT ck_listed_asset_corporate_actions_amount
