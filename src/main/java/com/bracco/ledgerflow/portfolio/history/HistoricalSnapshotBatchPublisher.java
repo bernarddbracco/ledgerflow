@@ -5,8 +5,8 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersion;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersionRepository;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotService;
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotRecalculationRunService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,19 +34,19 @@ public class HistoricalSnapshotBatchPublisher {
     private final PortfolioPositionSnapshotService snapshotService;
     private final PortfolioPositionSnapshotVersionRepository versionRepository;
     private final JdbcTemplate jdbcTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final PortfolioSnapshotRecalculationRunService runs;
 
     public HistoricalSnapshotBatchPublisher(
             PortfolioPositionSnapshotService snapshotService,
             PortfolioPositionSnapshotVersionRepository versionRepository,
             JdbcTemplate jdbcTemplate,
-            ObjectMapper objectMapper,
+            JsonMapper jsonMapper,
             PortfolioSnapshotRecalculationRunService runs) {
         this.snapshotService = snapshotService;
         this.versionRepository = versionRepository;
         this.jdbcTemplate = jdbcTemplate;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.runs = runs;
     }
 
@@ -60,8 +60,8 @@ public class HistoricalSnapshotBatchPublisher {
         for (DailyPositionSnapshot snapshot : snapshots) {
             try {
                 batch.add(new Object[]{ownerId, portfolioId, runId, snapshot.instrumentId(),
-                        snapshot.referenceDate(), objectMapper.writeValueAsString(snapshot)});
-            } catch (JsonProcessingException exception) {
+                        snapshot.referenceDate(), jsonMapper.writeValueAsString(snapshot)});
+            } catch (JacksonException exception) {
                 throw new IllegalStateException("Historical snapshot could not be staged", exception);
             }
         }
@@ -122,7 +122,7 @@ public class HistoricalSnapshotBatchPublisher {
             for (StagedRow row : page) {
                 DailyPositionSnapshot snapshot;
                 try {
-                    snapshot = objectMapper.readValue(row.snapshotData(), DailyPositionSnapshot.class);
+                    snapshot = jsonMapper.readValue(row.snapshotData(), DailyPositionSnapshot.class);
                 } catch (JsonProcessingException exception) {
                     throw new IllegalStateException("Staged historical snapshot could not be read", exception);
                 }
