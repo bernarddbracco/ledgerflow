@@ -873,7 +873,7 @@ export default function PortfolioWorkspace({
       }
       const isFund = ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass)
       let fundRulesMessage = ''
-      if (!editingInstrumentId && isFund && instrumentCnpj.replace(/\\D/g, '').length === 14) {
+      if (!editingInstrumentId && isFund && instrumentCnpj.replace(/\D/g, '').length === 14) {
         try {
           const rulesResponse = await apiFetch(`${apiBaseUrl}/api/market-data/cvm/funds/${saved.id}/import-rules`, { method: 'POST' })
           if (rulesResponse.ok) {
