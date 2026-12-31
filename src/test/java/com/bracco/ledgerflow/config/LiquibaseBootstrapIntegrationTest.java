@@ -77,7 +77,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(81, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(
@@ -164,7 +164,10 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-071-bond-payment-event-portfolio-function",
             "20261231-072-bond-payment-event-immutability-trigger",
             "20261231-075-fund-income-interest-percent-source",
-            "20261231-076-listed-asset-corporate-action-interest-percent");
+            "20261231-076-listed-asset-corporate-action-interest-percent",
+            "20261231-082-position-snapshot-versioning",
+            "20261231-083-position-snapshot-version-immutability-function",
+            "20261231-084-position-snapshot-version-immutability-trigger");
 
     @Test
     void shouldReapplyLiquibaseWithoutChangingSchemaOrMigrationHistory() throws Exception {
@@ -454,7 +457,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(81, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(
