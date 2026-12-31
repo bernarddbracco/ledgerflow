@@ -838,7 +838,7 @@ class TransferServiceIntegrationTest {
                         1, InvestmentTransactionSide.SELL,
                         new BigDecimal("3.00000000"), new BigDecimal("25.00000000"),
                         BigDecimal.ZERO, LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
-                        LotAllocationMethod.FIFO, "Corrected sale quantity and price", null, null, null, null));
+                        LotAllocationMethod.FIFO, "Corrected sale quantity and price", null, null, null, null, false));
 
         PortfolioPosition afterCorrection = positionProjectionService
                 .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
@@ -872,7 +872,7 @@ class TransferServiceIntegrationTest {
                 1, InvestmentTransactionSide.BUY, new BigDecimal("11.00000000"),
                 new BigDecimal("20.00000000"), BigDecimal.ZERO,
                 LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 29),
-                null, "Corrected purchase quantity", null, null, null, null);
+                null, "Corrected purchase quantity", null, null, null, null, false);
         DependentInvestmentTransactionsException dependency = assertThrows(
                 DependentInvestmentTransactionsException.class,
                 () -> investmentTransactionCorrectionService.correct(
