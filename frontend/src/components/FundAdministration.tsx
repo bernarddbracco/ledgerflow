@@ -32,6 +32,7 @@ type FundRule = {
 type FundRuleDraft = {
   id?: string
   ruleCode: string
+  effectiveFrom: string
   valueNumeric: string
   valueText: string
   unit: string
@@ -108,6 +109,7 @@ export default function FundAdministration({
   const [rulesList, setRulesList] = useState<FundRule[]>([])
   const [ruleDrafts, setRuleDrafts] = useState<FundRuleDraft[]>([])
   const [bulkEffectiveFrom, setBulkEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
+  const [dateAppliedToAll, setDateAppliedToAll] = useState(false)
   const [newRuleOpen, setNewRuleOpen] = useState(false)
   const [newRuleCode, setNewRuleCode] = useState('applicationSettlement')
   const [newRuleNumeric, setNewRuleNumeric] = useState('')
@@ -116,21 +118,6 @@ export default function FundAdministration({
   const [providers, setProviders] = useState<FundProvider[]>([])
   const [selectedProviderId, setSelectedProviderId] = useState('')
   const [providerRole, setProviderRole] = useState('ADMINISTRATOR')
-  const [editingRuleId, setEditingRuleId] = useState('')
-  const [ruleCode, setRuleCode] = useState('applicationSettlement')
-  const [valueNumeric, setValueNumeric] = useState('')
-  const [valueText, setValueText] = useState('')
-  const [unit, setUnit] = useState('BUSINESS_DAYS')
-  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
-  const [effectiveTo, setEffectiveTo] = useState('')
-  const [sourceUrl, setSourceUrl] = useState('')
-  const [sourceHash, setSourceHash] = useState('')
-  const [sourcePage, setSourcePage] = useState('')
-  const [evidenceText, setEvidenceText] = useState('')
-  const [extractionMethod, setExtractionMethod] = useState('MANUAL')
-  const [confidence, setConfidence] = useState('')
-  const [sourceType, setSourceType] = useState('MANUAL')
-  const [reviewStatus, setReviewStatus] = useState('CONFIRMED')
   const [providerName, setProviderName] = useState('')
   const [providerCnpj, setProviderCnpj] = useState('')
   const [providerCvmCode, setProviderCvmCode] = useState('')
@@ -168,7 +155,7 @@ export default function FundAdministration({
     const latest = [...latestByCode.values()].sort((a, b) =>
       Number(b.essential) - Number(a.essential) || a.ruleCode.localeCompare(b.ruleCode))
     setRuleDrafts(latest.map(rule => ({
-      id: rule.id, ruleCode: rule.ruleCode,
+      id: rule.id, ruleCode: rule.ruleCode, effectiveFrom: rule.effectiveFrom,
       valueNumeric: rule.valueNumeric === '' || rule.valueNumeric == null ? '' : String(rule.valueNumeric),
       valueText: rule.valueText || '', unit: rule.unit,
       sourceType: rule.sourceType || 'MANUAL', sourceDocumentUrl: rule.sourceDocumentUrl || '',
@@ -179,6 +166,7 @@ export default function FundAdministration({
       reviewStatus: rule.reviewStatus || 'PENDING_REVIEW',
     })))
     if (latest[0]?.effectiveFrom) setBulkEffectiveFrom(latest[0].effectiveFrom)
+    setDateAppliedToAll(false)
   }
 
   async function loadProviders(query = providerSearch) {
@@ -262,7 +250,7 @@ export default function FundAdministration({
   }
 
   async function saveRulesBatch() {
-    if (!selectedFundId || !bulkEffectiveFrom || ruleDrafts.length === 0) return
+    if (!selectedFundId || !bulkEffectiveFrom || ruleDrafts.length === 0 || !dateAppliedToAll) return
     const configuredRules = ruleDrafts.filter(rule => rule.valueNumeric.trim() !== '' || rule.valueText.trim() !== '')
     if (configuredRules.length === 0) {
       setError(t('Enter a value for at least one fund rule.'))
@@ -307,7 +295,7 @@ export default function FundAdministration({
       return
     }
     setRuleDrafts(current => [...current, {
-      ruleCode: newRuleCode, valueNumeric: newRuleNumeric, valueText: newRuleText,
+      ruleCode: newRuleCode, effectiveFrom: '', valueNumeric: newRuleNumeric, valueText: newRuleText,
       unit: newRuleUnit, sourceType: 'MANUAL', sourceDocumentUrl: '',
       sourceDocumentSha256: '', sourcePage: '', evidenceText: '',
       extractionMethod: 'MANUAL', confidence: '', reviewStatus: 'CONFIRMED',
@@ -315,68 +303,27 @@ export default function FundAdministration({
     setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setError('')
   }
 
-  async function saveRule(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedFundId) return
-    setBusy(true); setError(''); setNotice('')
-    try {
-      const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/fund-rules${editingRuleId ? `/${editingRuleId}` : ''}`, {
-        method: editingRuleId ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ruleCode, valueNumeric: valueNumeric.trim() ? Number(valueNumeric) : null,
-          valueText: valueText.trim() || null, unit, effectiveFrom: effectiveFrom || null,
-          effectiveTo: effectiveTo || null, sourceType: editingRuleId ? sourceType : (sourceUrl ? 'CVM_REGULATION' : 'MANUAL'),
-          sourceDocumentUrl: sourceUrl || null, sourceDocumentSha256: sourceHash || null,
-          sourcePage: sourcePage ? Number(sourcePage) : null, evidenceText: evidenceText || null,
-          extractionMethod, confidence: confidence ? Number(confidence) : null, reviewStatus,
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      setEditingRuleId(''); setValueNumeric(''); setValueText(''); setEffectiveTo(''); setSourceUrl(''); setSourceHash(''); setSourcePage(''); setEvidenceText(''); setExtractionMethod('MANUAL'); setConfidence(''); setSourceType('MANUAL'); setReviewStatus('CONFIRMED')
-      await loadRules(selectedFundId)
-      setNotice(t('Fund rule saved with its validity period.'))
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to save fund rule.')
-    } finally { setBusy(false) }
-  }
-
   function editRule(rule: FundRule) {
-    setEditingRuleId(rule.id)
-    setRuleCode(rule.ruleCode)
-    setValueNumeric(rule.valueNumeric === '' ? '' : String(rule.valueNumeric))
-    setValueText(rule.valueText || '')
-    setUnit(rule.unit)
-    setEffectiveFrom(rule.effectiveFrom || '')
-    setEffectiveTo(rule.effectiveTo || '')
-    setSourceUrl(rule.sourceDocumentUrl || '')
-    setSourceHash(rule.sourceDocumentSha256 || '')
-    setSourcePage(rule.sourcePage === '' ? '' : String(rule.sourcePage))
-    setEvidenceText(rule.evidenceText || '')
-    setExtractionMethod(rule.extractionMethod || 'MANUAL')
-    setConfidence(rule.confidence === '' ? '' : String(rule.confidence))
-    setSourceType(rule.sourceType || 'MANUAL')
-    setReviewStatus(rule.reviewStatus || 'PENDING_REVIEW')
+    const latestId = ruleDrafts.find(item => item.ruleCode === rule.ruleCode)?.id
+    setRuleDrafts(current => {
+      const index = current.findIndex(item => item.ruleCode === rule.ruleCode)
+      const draft: FundRuleDraft = {
+        id: latestId, ruleCode: rule.ruleCode, effectiveFrom: '',
+        valueNumeric: rule.valueNumeric === '' || rule.valueNumeric == null ? '' : String(rule.valueNumeric),
+        valueText: rule.valueText || '', unit: rule.unit,
+        sourceType: rule.sourceType || 'MANUAL', sourceDocumentUrl: rule.sourceDocumentUrl || '',
+        sourceDocumentSha256: rule.sourceDocumentSha256 || '',
+        sourcePage: rule.sourcePage === '' || rule.sourcePage == null ? '' : String(rule.sourcePage),
+        evidenceText: rule.evidenceText || '', extractionMethod: rule.extractionMethod || 'MANUAL',
+        confidence: rule.confidence === '' || rule.confidence == null ? '' : String(rule.confidence),
+        reviewStatus: rule.reviewStatus || 'PENDING_REVIEW',
+      }
+      if (index < 0) return [...current, draft]
+      return current.map((item, i) => i === index ? { ...draft, id: item.id } : item)
+    })
+    setDateAppliedToAll(false)
     setError('')
-    setNotice('')
-  }
-
-  function cancelRuleEdit() {
-    setEditingRuleId('')
-    setRuleCode('applicationSettlement')
-    setValueNumeric('')
-    setValueText('')
-    setUnit('BUSINESS_DAYS')
-    setEffectiveFrom(new Date().toISOString().slice(0, 10))
-    setEffectiveTo('')
-    setSourceUrl('')
-    setSourceHash('')
-    setSourcePage('')
-    setEvidenceText('')
-    setExtractionMethod('MANUAL')
-    setConfidence('')
-    setSourceType('MANUAL')
-    setReviewStatus('CONFIRMED')
+    setNotice(t('Historical values loaded into the rule list. Apply the shared date and save to create a new version.'))
   }
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
@@ -463,10 +410,10 @@ export default function FundAdministration({
                   <label className="block flex-1 text-xs font-semibold text-slate-700">
                     {t('Shared start date for this batch')}
                     <input type="date" required className={inputClass + ' mt-1'} value={bulkEffectiveFrom}
-                      onChange={event => setBulkEffectiveFrom(event.target.value)} />
+                      onChange={event => { setBulkEffectiveFrom(event.target.value); setDateAppliedToAll(false) }} />
                   </label>
                   <button type="button" className={secondaryButtonClass} disabled={!bulkEffectiveFrom || ruleDrafts.length === 0}
-                    onClick={() => setNotice(t('The shared date will be applied to every rule when you save.'))}>
+                    onClick={() => { setRuleDrafts(current => current.map(rule => ({ ...rule, effectiveFrom: bulkEffectiveFrom }))); setDateAppliedToAll(true); setNotice(t('The shared start date was applied to every rule.')) }}>
                     {t('Apply date to all rules')}
                   </button>
                 </div>
@@ -483,7 +430,7 @@ export default function FundAdministration({
                         {t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)}
                         {essentialRules.some(item => item.value === rule.ruleCode) && <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{t('ESSENTIAL')}</span>}
                       </div>
-                      <span className="text-xs text-slate-500">{t('Starts on')}: {fmtDate(bulkEffectiveFrom)}</span>
+                      <span className="text-xs text-slate-500">{t('Starts on')}: {fmtDate(rule.effectiveFrom)}</span>
                     </div>
                     <div className="grid gap-3 md:grid-cols-3">
                       <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}
@@ -513,7 +460,7 @@ export default function FundAdministration({
                 <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(value => !value)}>
                   {newRuleOpen ? t('Close') : '+ ' + t('Add another rule')}
                 </button>
-                <button type="button" className={buttonClass} disabled={busy || !bulkEffectiveFrom || ruleDrafts.length === 0}
+                <button type="button" className={buttonClass} disabled={busy || !bulkEffectiveFrom || ruleDrafts.length === 0 || !dateAppliedToAll}
                   onClick={() => void saveRulesBatch()}>
                   {busy ? t('Saving...') : t('Save all rules')}
                 </button>
@@ -565,7 +512,7 @@ export default function FundAdministration({
                         <td className="px-3 py-2">{rule.valueNumeric !== '' && rule.valueNumeric != null ? rule.valueNumeric : rule.valueText || '—'}</td>
                         <td className="px-3 py-2">{fmtDate(rule.effectiveFrom)}</td><td className="px-3 py-2">{fmtDate(rule.effectiveTo)}</td>
                         <td className="px-3 py-2">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td>
-                        <td className="px-3 py-2"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Review / edit')}</button></td>
+                        <td className="px-3 py-2"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Load values')}</button></td>
                       </tr>)}
                     </tbody>
                   </table>
