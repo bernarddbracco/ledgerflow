@@ -265,7 +265,7 @@ public class HistoricalPositionSourceRepository {
                         componentId(portfolioEventId, "cash"), instrumentId, paymentDate,
                         40, 1, currency,
                         "CAPITAL_REDUCTION".equals(eventType)
-                                ? HistoricalPositionMovement.MovementKind.FUND_AMORTIZATION
+                                ? HistoricalPositionMovement.MovementKind.CAPITAL_REDUCTION
                                 : HistoricalPositionMovement.MovementKind.CASH_DISTRIBUTION,
                         ZERO, ZERO, ZERO, ZERO, interestCash, principalCash, otherCash, ZERO, recordedAt));
             }
