@@ -253,6 +253,27 @@ export default function FundIncomeEvents({
     setAmortizationPu(decimalText(total - interest))
   }
 
+  function changeInterestPercentMode(mode: 'MANUAL' | 'FUND_RULE') {
+    setInterestPercentMode(mode)
+    const rate = mode === 'FUND_RULE' ? fundRuleInterestPercent : 15
+    if (rate === null || rate === undefined) return
+    const total = decimalValue(totalPu) ?? 0
+    setInterestPercent(decimalText(rate))
+    setAmortizationPercent(decimalText(100 - rate))
+    setInterestPu(decimalText(total * rate / 100))
+    setAmortizationPu(decimalText(total - (total * rate / 100)))
+  }
+
+  useEffect(() => {
+    if (interestPercentMode !== 'FUND_RULE' || fundRuleInterestPercent === null) return
+    const total = decimalValue(totalPu) ?? 0
+    const interest = total * fundRuleInterestPercent / 100
+    setInterestPercent(decimalText(fundRuleInterestPercent))
+    setAmortizationPercent(decimalText(100 - fundRuleInterestPercent))
+    setInterestPu(decimalText(interest))
+    setAmortizationPu(decimalText(total - interest))
+  }, [interestPercentMode, fundRuleInterestPercent, totalPu])
+
   function updateManualTax(id: string, patch: Partial<ManualTaxRow>) {
     setManualTaxRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row))
   }
@@ -414,7 +435,24 @@ export default function FundIncomeEvents({
                     <input type="number" min="0.00000001" step="0.00000001" className={inputClass}
                       value={totalPu} onChange={event => applyTotalPu(event.target.value)} required />
                   </label>
-                  {eventType === 'DISTRIBUTION' && (
+                  {eventType !== 'INTEREST' && (
+                    <label className="block min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest percentage source')}</span>
+                      <select className={inputClass} value={interestPercentMode}
+                        onChange={event => changeInterestPercentMode(event.target.value as 'MANUAL' | 'FUND_RULE')}>
+                        <option value="MANUAL">{t('Manual percentage (15% default)')}</option>
+                        <option value="FUND_RULE">{t('Follow confirmed fund rule')}</option>
+                      </select>
+                    </label>
+                  )}
+                  {eventType !== 'INTEREST' && interestPercentMode === 'FUND_RULE' && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                      {fundRuleInterestPercent === null
+                        ? t('No confirmed income interest percentage rule is effective on the payment date.')
+                        : t('Following confirmed fund rule') + ': ' + decimalText(fundRuleInterestPercent) + '%'}
+                    </div>
+                  )}
+                  {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Split input mode')}</span>
                       <select className={inputClass} value={splitMode} onChange={event => changeSplitMode(event.target.value as 'PU' | 'PERCENT')}>
@@ -423,7 +461,7 @@ export default function FundIncomeEvents({
                       </select>
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && (
+                  {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Component to enter')}</span>
                       <select className={inputClass} value={splitComponent}
@@ -433,7 +471,7 @@ export default function FundIncomeEvents({
                       </select>
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && splitMode === 'PU' && (
+                  {eventType !== 'INTEREST' && splitMode === 'PU' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">
                         {t(splitComponent === 'INTEREST' ? 'Interest PU' : 'Amortization PU')}
@@ -443,17 +481,18 @@ export default function FundIncomeEvents({
                         onChange={event => changePuComponent(event.target.value)} />
                     </label>
                   )}
-                  {eventType === 'DISTRIBUTION' && splitMode === 'PERCENT' && (
+                  {eventType !== 'INTEREST' && splitMode === 'PERCENT' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">
                         {t(splitComponent === 'INTEREST' ? 'Interest percentage' : 'Amortization percentage')}
                       </span>
                       <input type="number" min="0" max="100" step="0.000001" className={inputClass}
+                        disabled={interestPercentMode === 'FUND_RULE'}
                         value={splitComponent === 'INTEREST' ? interestPercent : amortizationPercent}
                         onChange={event => changePercentageComponent(event.target.value)} />
                     </label>
                   )}
-                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'AMORTIZATION') && (
+                  {(eventType === 'INTEREST' || splitMode === 'PERCENT' || splitComponent === 'AMORTIZATION') && (
                     <div className="min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
                       <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
@@ -461,7 +500,7 @@ export default function FundIncomeEvents({
                       </div>
                     </div>
                   )}
-                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'INTEREST') && (
+                  {(eventType === 'INTEREST' || splitMode === 'PERCENT' || splitComponent === 'INTEREST') && (
                     <div className="min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Amortization PU')}</span>
                       <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
