@@ -86,6 +86,7 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 - The release version is calculated from the latest immutable Git release tag; the first successful production release starts at `1.00`.
 - The sequential format is `1.00`, `1.01`, …, `1.99`, then `2.00`. A major release can be selected for a significant product or compatibility milestone without publishing every intermediate minor version.
 - The Settings screen displays the deployed application version, environment and short Git commit.
+- The current single Render/Cloudflare deployment uses the Neon development database and is identified as homologation; a true production environment requires its own Render service, Neon branch/database and frontend deployment configuration.
 - Feature branches and pull requests display a development marker and never create production release tags.
 - The coordinated main deployment calculates the next version, deploys the backend and frontend, and creates the matching annotated Git tag only after post-deployment health checks succeed.
 - Failed CI checks, deployments or post-deployment validation do not consume a published version number.
