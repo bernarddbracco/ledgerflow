@@ -47,15 +47,20 @@ public class FundTaxController {
     public List<Map<String, Object>> rules(@PathVariable UUID instrumentId) {
         requireFund(instrumentId);
         return jdbc.queryForList("""
-                SELECT id, instrument_id AS "instrumentId", version_number AS version,
-                       effective_from AS "effectiveFrom", effective_to AS "effectiveTo",
+                SELECT r.id, r.instrument_id AS "instrumentId", r.version_number AS version,
+                       r.effective_from AS "effectiveFrom",
+                       COALESCE(r.effective_to, (
+                           SELECT MIN(next_rule.effective_from - 1) FROM fund_tax_rules next_rule
+                            WHERE next_rule.instrument_id = r.instrument_id
+                              AND next_rule.version_number > r.version_number
+                              AND next_rule.effective_from > r.effective_from)) AS "effectiveTo",
                        come_cotas_enabled AS "comeCotasEnabled", come_cotas_rate AS "comeCotasRate",
                        come_cotas_months AS "comeCotasMonths", income_tax_rate AS "incomeTaxRate",
                        tax_regime AS "taxRegime", source_type AS "sourceType",
                        source_reference AS "sourceReference", evidence_text AS "evidenceText",
                        review_status AS "reviewStatus", created_at AS "createdAt"
-                  FROM fund_tax_rules WHERE instrument_id = ?
-                 ORDER BY version_number DESC
+                  FROM fund_tax_rules r WHERE r.instrument_id = ?
+                 ORDER BY r.version_number DESC
                 """, instrumentId);
     }
 
@@ -77,15 +82,7 @@ public class FundTaxController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Enabled come-cotas requires a rate and at least one calendar month");
         }
-        Boolean overlap = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM fund_tax_rules
-                 WHERE instrument_id = ? AND effective_from <= COALESCE(?, DATE '9999-12-31')
-                   AND COALESCE(effective_to, DATE '9999-12-31') >= ?)
-                """, Boolean.class, instrumentId, request.effectiveTo(), request.effectiveFrom());
-        if (Boolean.TRUE.equals(overlap)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "A tax rule already covers part of this validity interval; create a non-overlapping version");
-        }
+        // Versions may overlap in calendar coverage; the highest applicable version wins for each date.
         int version = jdbc.queryForObject(
                 "SELECT COALESCE(MAX(version_number), 0) + 1 FROM fund_tax_rules WHERE instrument_id = ?",
                 Integer.class, instrumentId);
