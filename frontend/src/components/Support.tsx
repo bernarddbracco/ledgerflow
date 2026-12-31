@@ -242,6 +242,13 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
             {draftLoading ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />}
             {draftLoading ? t('Drafting email...') : t('Generate email draft')}
           </button>
+          <button type="button" onClick={() => {
+            setSubject(t('Support request - LedgerFlow'))
+            setEmailBody('')
+            setError('')
+          }} className="mt-2 min-h-10 w-full rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+            {t('Write email manually')}
+          </button>
           <p className="mt-3 text-xs leading-5 text-slate-500">{t('Your email will be sent to the support address configured by LedgerFlow.')}</p>
         </section>
 
