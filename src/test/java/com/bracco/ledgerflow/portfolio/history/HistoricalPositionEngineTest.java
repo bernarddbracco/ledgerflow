@@ -44,6 +44,23 @@ class HistoricalPositionEngineTest {
     }
 
     @Test
+    void snapshotsCarryDeterministicCumulativeSourceEventFingerprint() {
+        LocalDate day = LocalDate.of(2026, 1, 5);
+        HistoricalPositionMovement original = movement("00000000-0000-0000-0000-000000000005",
+                day, 10, "2", "20", "20", "0", "0", "0", "0", "0");
+        HistoricalPositionMovement revisedSource = movement("00000000-0000-0000-0000-000000000006",
+                day, 10, "2", "20", "20", "0", "0", "0", "0", "0");
+
+        DailyPositionSnapshot first = collect(List.of(original), List.of(price(day, "10")), day, day).getFirst();
+        DailyPositionSnapshot second = collect(List.of(revisedSource), List.of(price(day, "10")), day, day).getFirst();
+
+        assertThat(first.sourceEventCount()).isEqualTo(1);
+        assertThat(first.lastSourceEventId()).isEqualTo(original.id());
+        assertThat(first.sourceEventFingerprint()).hasSize(64);
+        assertThat(second.sourceEventFingerprint()).isNotEqualTo(first.sourceEventFingerprint());
+    }
+
+    @Test
     void separatesInterestFromReturnedPrincipalAndDoesNotChangeUnitsForFundAmortization() {
         LocalDate day = LocalDate.of(2026, 2, 10);
         HistoricalPositionMovement purchase = movement("00000000-0000-0000-0000-000000000011",
