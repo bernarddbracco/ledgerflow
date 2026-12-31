@@ -81,7 +81,7 @@ public class HistoricalSnapshotPreflightService {
             while (!date.isAfter(endDate)) {
                 if (isWeekday(date) && !exactDates.contains(date)) {
                     candidateDays++;
-                    boolean hasPrior = dates.stream().anyMatch(priceDate -> !priceDate.isAfter(date));
+                    boolean hasPrior = hasPriorPrice(dates, date);
                     if (hasPrior) carried++; else noPrior++;
                     if (unverified.size() < MAX_DATES_PER_INSTRUMENT) unverified.add(date);
                 }
@@ -98,7 +98,7 @@ public class HistoricalSnapshotPreflightService {
                 noPriorPriceCandidates, false, coverage);
     }
 
-    private boolean isWeekday(LocalDate date) {
+    private boolean hasPriorPrice(List<LocalDate> dates, LocalDate date) {\n        for (LocalDate priceDate : dates) {\n            if (!priceDate.isAfter(date)) return true;\n            break;\n        }\n        return false;\n    }\n\n    private boolean isWeekday(LocalDate date) {
         return date.getDayOfWeek() != DayOfWeek.SATURDAY
                 && date.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
