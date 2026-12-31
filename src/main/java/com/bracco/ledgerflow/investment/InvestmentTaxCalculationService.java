@@ -29,16 +29,22 @@ public class InvestmentTaxCalculationService {
         if (!List.of("STANDARD_REGRESSIVE", "EXEMPT").contains(regime)) {
             throw new IllegalArgumentException("Unsupported fixed-income tax regime");
         }
-        String assetClass = jdbc.queryForObject(
-                "SELECT asset_class FROM investment_instruments WHERE id = ?", String.class, instrumentId);
+        List<Map<String, Object>> instrumentRows = jdbc.queryForList(
+                "SELECT asset_class FROM investment_instruments WHERE id = ?", instrumentId);
+        if (instrumentRows.isEmpty()) {
+            return TaxCalculation.unavailable(regime, "Instrument was not found; normal transaction validation will report the error.");
+        }
+        String assetClass = (String) instrumentRows.getFirst().get("asset_class");
         if (!"FIXED_INCOME".equals(assetClass)) {
             return TaxCalculation.unavailable(regime, "Tax estimate only applies to fixed-income instruments.");
         }
         LotAllocationMethod effectiveMethod = allocationMethod;
         if (effectiveMethod == null) {
-            String defaultMethod = jdbc.queryForObject(
+            List<Map<String, Object>> portfolioRows = jdbc.queryForList(
                     "SELECT default_lot_allocation_method FROM portfolios WHERE id = ? AND owner_id = ?",
-                    String.class, portfolioId, ownerId);
+                    portfolioId, ownerId);
+            String defaultMethod = portfolioRows.isEmpty() ? null
+                    : (String) portfolioRows.getFirst().get("default_lot_allocation_method");
             effectiveMethod = defaultMethod == null ? LotAllocationMethod.FIFO : LotAllocationMethod.valueOf(defaultMethod);
         }
         if (effectiveMethod == LotAllocationMethod.MANUAL) {
