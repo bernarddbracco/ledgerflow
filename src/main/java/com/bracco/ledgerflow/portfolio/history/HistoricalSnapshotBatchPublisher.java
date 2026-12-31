@@ -68,7 +68,10 @@ public class HistoricalSnapshotBatchPublisher {
                     ? PortfolioPositionSnapshotType.RESTATED : PortfolioPositionSnapshotType.ORIGINAL;
             UUID supersedesId = latest.map(value -> value.getId()).orElse(null);
             Map<String, Object> source = new LinkedHashMap<>();
-            source.put("fingerprintVersion", 1);
+            source.put("fingerprintVersion", 2);
+            source.put("sourceEventCount", daily.sourceEventCount());
+            source.put("lastSourceEventId", daily.lastSourceEventId() == null ? null : daily.lastSourceEventId().toString());
+            source.put("sourceEventFingerprint", daily.sourceEventFingerprint());
             source.put("reconstruction", "historical-position-engine");
             source.put("interestIncomeReceived", daily.interestIncomeReceived().toPlainString());
             source.put("principalReturned", daily.principalReturned().toPlainString());
@@ -123,7 +126,10 @@ public class HistoricalSnapshotBatchPublisher {
                 value.priceReferenceDate() == null ? "" : value.priceReferenceDate().toString(),
                 value.priceEffectiveAt() == null ? "" : value.priceEffectiveAt().toString(),
                 value.priceRecordedAt() == null ? "" : value.priceRecordedAt().toString(),
-                value.qualityStatus().name());
+                value.qualityStatus().name(),
+                Integer.toString(value.sourceEventCount()),
+                value.lastSourceEventId() == null ? "NO_SOURCE_EVENT" : value.lastSourceEventId().toString(),
+                value.sourceEventFingerprint());
         try {
             return HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
