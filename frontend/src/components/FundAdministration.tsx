@@ -429,7 +429,7 @@ export default function FundAdministration({
                 </p>
               </div>
 
-              <div className="space-y-3">
+              <div className="grid gap-3 lg:grid-cols-2">
                 {ruleDrafts.map((rule, index) => (
                   <div key={rule.id || rule.ruleCode} className="rounded-xl border border-slate-200 p-3 sm:p-4">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -439,7 +439,7 @@ export default function FundAdministration({
                       </div>
                       <span className="text-xs text-slate-500">{t('Starts on')}: {fmtDate(rule.effectiveFrom)}</span>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}
                         <input type="number" step="any" className={inputClass + ' mt-1'} value={rule.valueNumeric}
                           onChange={event => setRuleDrafts(current => current.map((item, i) => i === index ? { ...item, valueNumeric: event.target.value } : item))} />
