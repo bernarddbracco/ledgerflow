@@ -1,14 +1,14 @@
 # LedgerFlow
 
-**Open-source financial platform for investment portfolio management and financial operations.**
+**Open-source financial platform for investment portfolio management, accounting, market data and financial operations.**
 
-LedgerFlow is an independent engineering project for organizing investment portfolios, recording financial operations, tracking positions and cash balances, integrating market data, and analyzing portfolio information.
+LedgerFlow is an independent engineering project focused on organizing investment portfolios, recording financial operations, maintaining auditable positions and cash balances, integrating official market data, and providing analytical assistance.
 
-Built with Java 25, Spring Boot 4, React, TypeScript, PostgreSQL, Apache Kafka, and Python/FastAPI, the project emphasizes financial correctness, accounting integrity, auditability, security, event-driven processing, and clear domain boundaries.
+Built with Java 25, Spring Boot 4, Spring AI, React, TypeScript, PostgreSQL, Apache Kafka and Python/FastAPI, the project emphasizes financial correctness, accounting integrity, auditability, security, event-driven processing and explicit domain boundaries.
 
-The current implementation provides owner-scoped investor and portfolio workflows. Broader institutional capabilities—such as organization administration, delegated access, and role-based operational workflows—remain part of the product evolution and are not represented as completed features.
+The current implementation provides owner-scoped investor and portfolio workflows. Broader institutional capabilities—such as organization administration, delegated access and role-based operational workflows—remain part of the product roadmap and are not represented as completed features.
 
-> **Disclaimer:** LedgerFlow is an educational and open-source project. It does not execute real financial transactions, custody assets, or provide investment advice. Do not use it with real financial data or credentials.
+> **Disclaimer:** LedgerFlow is an educational and open-source test application. It does not execute real financial transactions, custody assets or provide investment advice. Financial, tax and redemption calculations are experimental and must not be used to make real investment or tax decisions. Do not submit real personal, banking or financial data.
 
 ## Live Demo
 
@@ -16,117 +16,227 @@ The current implementation provides owner-scoped investor and portfolio workflow
 - **Core API:** https://ledgerflow-x1x4.onrender.com/
 - **Repository:** https://github.com/bernarddbracco/ledgerflow
 
-## Project Status
+## Project status
 
 LedgerFlow currently consists of three independently deployable services:
 
-1. **LedgerFlow Core** — Java 25 / Spring Boot application responsible for authentication, users, portfolios, transactions, accounting, valuation, and the financial assistant.
-2. **Market Data** — independent Java 25 / Spring Boot microservice with its own PostgreSQL database. It integrates external data providers and publishes market-data events consumed by Core through Kafka.
-3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini, deployed privately on Google Cloud Run. The Core integration adds an authenticated proxy, owner-scoped extraction drafts, and the initial upload/preview/history UI; this integration has been merged into `main`. The complete portfolio-import workflow is not yet implemented or released.
+1. **LedgerFlow Core** — Java 25 / Spring Boot application responsible for authentication, users, investors, portfolios, instruments, transactions, accounting, valuation, fund administration, tax workflows and the financial assistant.
+2. **Market Data** — independent Java 25 / Spring Boot microservice with its own PostgreSQL database. It integrates external data providers, maintains official catalogues and observations, and publishes market-data events consumed by Core through Kafka.
+3. **Smart Import** — Python / FastAPI document-extraction service using Google Gemini, deployed privately on Google Cloud Run. Core provides an authenticated proxy and owner-scoped extraction drafts. The initial upload, preview and history integration is implemented; the complete workflow that converts extracted candidates into reviewed financial records remains unfinished.
 
-Core and Market Data have separate data ownership. Market Data → Kafka → Core projection delivery has been tested successfully.
+Core and Market Data have separate data ownership. Market Data → Kafka → Core projection delivery has been exercised successfully.
 
-### Implemented
+## Implemented capabilities
 
-**Authentication and security**
-- Email and password authentication.
+### Authentication, authorization and security
+
+- Email/password authentication.
 - Email verification and password recovery.
 - Google OAuth 2.0 / OpenID Connect.
 - Session-based authentication and CSRF protection.
-- Authenticated API endpoints and user ownership controls.
+- Authenticated API endpoints and owner-scoped data access.
+- Ownership validation for investors, portfolios, instruments, accounts and financial operations.
+- Shared-instrument edit protection when another user's portfolio history depends on the instrument.
+- Masked CPF/CNPJ values in API responses and duplicate-error messages that avoid exposing document digits.
+- Explicit consent before AI requests are sent to Google Gemini.
+- AI privacy warnings explaining that prompts and selected portfolio context are sent to Google Gemini.
+- Support endpoints require authentication; the support assistant does not receive portfolio context and email delivery requires a separate explicit send action.
 
-**Financial assistant with Spring AI and Gemini**
-- Functional financial assistant integrated into the LedgerFlow Core.
-- Spring AI with Google Gemini, using ChatClient to orchestrate model interactions.
-- Tool calling to let the model request supported application capabilities through backend tools.
-- User-scoped context and portfolio information, keeping each user's data context isolated.
-- Portfolio context built from Core projections, including market value by currency, asset-class and issuer concentration, and fixed-income indexer exposure based on residual cost basis.
-- CDI and IPCA observations consumed from Core's Kafka-fed Market Data projection; deterministic calculations remain in Java.
-- The model interprets requests and explains results; authoritative financial data access and business rules remain in backend services.
+**Known security limitation:** normalized CPF/CNPJ digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and managed key lifecycle are roadmap items. Do not use real personal or financial data.
 
-**Investment and portfolio management**
+### Investors, portfolios and instruments
+
 - Owner-scoped investor registry with CPF/CNPJ check-digit validation.
-- Duplicate identity protection and masked CPF/CNPJ values in API responses.
-- Owner-scoped portfolio management, including creation, listing, retrieval, update, and archive.
+- Duplicate identity protection.
+- Owner-scoped portfolio creation, listing, retrieval, update and archive.
 - Portfolio base-currency validation using ISO 4217 codes.
-- Investment instrument catalog, search, and lifecycle management.
-- Instrument metadata including asset class, currency, issuer, ISIN, and maturity.
-- Owner-scoped BUY/SELL transaction history with fees, trade and settlement dates, and 8-decimal quantity precision.
-- Idempotent investment transaction creation with portfolio-level locking.
-- Mandatory owner-owned settlement account for new BUY/SELL operations, validated against the instrument currency.
-- Settlement account details included in investment transaction history.
-- Short-selling support with explicit quantity confirmation.
-- FIFO lot accounting, realized P&L, and consolidated cost basis.
-- Short-opening lots, short coverage, per-sale strategy snapshots, and immutable versioned FIFO allocation history.
-- Audited corrections of confirmed investment transactions, including revision checks, mandatory reason, actor ID, before/after values, and deterministic downstream projection rebuild.
-- Portfolio position projections and owner-scoped position APIs.
-- Securities lending contracts for stocks and ETFs, with explicit portfolio and settlement-account links, collateral terms, counterparties, lifecycle status, and auditable closure.
+- Instrument catalogue, search and lifecycle management.
+- Instrument metadata including asset class, currency, issuer, ISIN, maturity and provider identifiers.
+- Separate official instrument names and user-specific personal names/aliases.
+- Ownership-aware instrument editing.
+- Manual registration of funds, ETFs, real-estate funds and other instruments, including optional CNPJ.
+- Dedicated fund administration workspace.
+- CVM fund, class and subclass discovery by name or CNPJ, with on-demand onboarding: the complete official catalogue remains in Market Data and Core creates only the record explicitly selected by the user.
+- Official CVM registration identifiers (ID_Registro_Fundo, ID_Registro_Classe, ID_Subclasse) preserved independently from CNPJ, which is searchable fiscal metadata and is not assumed to be unique.
+- Issuer catalogue and issuer assignment for instruments.
+- Automatic Core onboarding of the titles present in the latest official Tesouro Direto offer dataset, including titles without a daily price observation.
+- Bond master data for indexer, index participation, fixed annual spread, maturity and coupon characteristics.
+- Commodity instruments included in the relevant instrument and transaction selectors.
 
-**Cash management and accounting**
-- Cash ledger for investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes, and signed adjustments.
-- Investment BUY/SELL cash effects automatically linked to the transaction's settlement account.
+### Investment operations and portfolio accounting
+
+- Owner-scoped BUY/SELL transaction history.
+- Trade date, settlement date, fees and quantity precision up to eight decimal places.
+- Mandatory owner-owned settlement account for new BUY/SELL operations; account currency must match the instrument currency.
+- Idempotent investment transaction creation with portfolio-level locking.
+- Short-selling support with explicit quantity confirmation.
+- FIFO lot accounting, realized profit/loss and consolidated cost basis.
+- Short-opening lots, short coverage and per-sale strategy snapshots.
+- Immutable, versioned FIFO allocation history.
+- Audited corrections of confirmed investment transactions, including revision checks, mandatory reason, actor ID, before/after values and deterministic downstream projection rebuild.
+- Audited soft cancellation: cancelled transactions remain in history and are never physically deleted.
+- Dependency detection for backdated operations and corrections. When later confirmed operations depend on the affected history, the application presents the affected operations and requires explicit authorization and a reason before cancelling them in reverse chronological order.
+- Atomic correction/cancellation workflows with cash-ledger reversals, audit records and outbox events.
+- Portfolio position projections and owner-scoped position APIs.
+
+### Cash management and accounting
+
+- Cash ledger for investment settlements, contributions, withdrawals, dividends, interest, amortization, fees, taxes and signed adjustments.
+- BUY/SELL cash effects automatically linked to the transaction settlement account.
 - Manual cash movements require at least one owner-owned source or destination account; linked account currencies must match the ledger currency.
-- Source and destination account links are preserved in reversals and audited corrections.
+- Source and destination account links preserved in reversals and audited corrections.
 - Append-only cash ledger with compensating reversal entries.
 - Daily per-currency closing-balance snapshots.
-- Cash history calculated independently per currency; no FX conversion is implied.
+- Cash history calculated independently per currency; no foreign-exchange conversion is implied.
 
-**Market Data microservice**
+### Fixed-income taxation and fund taxation
+
+- Versioned, immutable fund tax rules with effective dates and per-fund applicability.
+- Configurable tax regime, IR rate behavior, come-cotas applicability and IOF applicability.
+- Regressive IR calculation for fixed income using the standard holding-period bands: 22.5%, 20%, 17.5% and 15%.
+- Daily regressive IOF table for redemptions within the first 30 days, including same-day and 30-day boundary behavior.
+- Fixed-income sale tax calculation based on acquisition date, allocated cost, fees and the portfolio's lot-selection policy.
+- Fixed-income tax regimes for standard taxation, IR exemption with IOF still applicable, and exemption from both IR and IOF.
+- Fund redemption preview calculated by lot, applying IOF to the taxable gain before calculating IR.
+- Come-cotas credit offsets IR, not IOF.
+- Independent manual entry of actual IR and IOF values for funds and fixed income when a broker/bank statement differs from the calculated amount.
+- Calculated values and user-entered actual values remain separate; manual values do not silently overwrite the calculation.
+- Manual tax entries preserve reason/evidence, actor and append-only version history.
+- Users can remove a manual override and return to the automatic calculation.
+- Operation history exposes current tax values, tax-version history and per-lot calculation details.
+- Tax recalculation during operation corrections uses reconstructed lot allocations.
+- Tax-only corrections do not change positions or cash and do not cancel later operations.
+- Financial corrections that affect dependent operations identify those operations and require explicit authorization before a reverse-chronological cancellation cascade.
+- Special come-cotas events can be registered separately with event date, description/justification/evidence and explicit fund selection.
+- Special-event fund selection uses a searchable multi-select dialog, supporting fund name, code and CNPJ; selections are staged and saved together.
+- Regressive regimes do not ask users to enter a fixed IR rate; fixed rates are entered only for fixed/custom regimes.
+
+> **Tax disclaimer:** these implementations are experimental software behavior, not tax advice. Validate all tax rules and calculations against applicable legislation and professional guidance before any real-world use.
+
+### CVM fund catalogue and operational rules
+
+- Complete CVM fund/class/subclass catalogue maintained in Market Data, including active and inactive registrations and source payloads.
+- Official CVM registration IDs used as canonical identities; CNPJ is not treated as a unique registration key.
+- Historical CVM Informe Diário observations, including available NAV, net assets, subscriptions, redemptions and shareholder-count fields.
+- Incremental refresh of recent history and scheduled catalogue/history/document metadata refreshes.
+- Official CVM document-resource catalogue for Lâmina, Perfil Mensal, Eventuais, Balancete, Entrega, Extrato and CDA resources.
+- Deterministic PDF text extraction and Java-based rule extraction from available Lâmina documents; no AI-generated rule inference.
+- Extracted rules retain source document URL/hash, page, evidence, confidence and review state.
+- Core fund rules are versioned with validity dates, day basis, evidence and review metadata.
+- Imported rules remain pending review; missing validity dates or ambiguous day bases are not invented.
+- Operational rule projection separates conversion, settlement and grace-period durations and their business/calendar-day basis.
+- Application/redemption cutoff times are extracted only when explicitly stated.
+- Core can search the Market Data CVM catalogue and onboard a selected active record on demand.
+- A selected fund's extracted Lâmina rules can be imported idempotently into Core for review and confirmation.
+- Fund administrators, managers and custodians can be maintained and assigned to funds.
+- CVM fund catalogue import and other long-running import workflows expose persistent progress, including a visible “X linhas registradas” counter that updates while running and remains available after completion or failure.
+- Import executions retain heartbeats and stale-running protection.
+
+**Data coverage limitation:** not every fund has a Lâmina document, and not every document contains every operational term. Other CVM document datasets are catalogued, but format-specific extraction is not complete for every document type.
+
+### Market Data microservice and imports
+
 - Independent Spring Boot 4 / Java 25 application with its own PostgreSQL database and Liquibase-managed schema.
-- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS, and the U.S. Bureau of Labor Statistics CPI-U.
-- BCB SGS series support for CDI annualized and IPCA monthly observations.
+- Provider adapters for Tesouro Direto, CVM, Banco Central do Brasil SGS, U.S. Bureau of Labor Statistics CPI-U and B3 COTAHIST.
+- BCB SGS support for CDI annualized and IPCA monthly observations.
 - Authenticated manual import endpoints protected by a dedicated import token.
+- Dedicated CVM catalogue, historical NAV, daily NAV, document catalogue and Lâmina extraction import flows.
 - B3 COTAHIST authorized-file import through multipart TXT or ZIP upload.
-- ISIN-aware instrument matching, import provenance, audit history, and idempotent price imports for B3 files.
-- Transactional Outbox for reliable publication of market-data events to Kafka.
-- Market Data deployed on Google Cloud Run, with its dedicated Neon database and Liquibase migrations operational.
-- A Tesouro Direto import persisted 58 of 58 prices with zero failures; Market Data Outbox → Kafka → Core projection delivery has been tested successfully.
+- ISIN-aware instrument matching, provider provenance, audit history and idempotent price imports.
+- Persistent import execution history, batch-level progress, record counters, failure summaries and heartbeat monitoring.
+- Import progress is available for CVM, COTAHIST, BCB SGS, BLS CPI and Tesouro Direto workflows.
+- Market Data transactional Outbox for reliable publication of market-data events to Kafka.
+- Provider observations and event payloads retain identifier type, provider identifier, provider reference and methodology where applicable.
+- Market Data price observations are projected into Core instrument-price history, including instruments without current portfolio positions.
+- Same-day provider revisions supersede prior active observations with an audit entry; active manual prices and other providers' observations are not silently overwritten.
+- Unmatched price events are quarantined rather than falsely acknowledged as processed.
+- Quarantine distinguishes instruments awaiting onboarding from identifier mismatches requiring review.
+- Authenticated operations UI displays pending events, provider identifiers, reason, status, timestamps and delivery count.
+- Safe replay is available after instrument mapping; identifier mismatches require explicit review confirmation.
+- Tesouro Direto imports can replay unchanged latest quotes to recover earlier failed deliveries.
+- A Tesouro Direto import previously persisted 58 of 58 prices with zero failures; Market Data Outbox → Kafka → Core projection delivery has been tested successfully.
+- Market Data is deployed on Google Cloud Run with a dedicated Neon database and Liquibase migrations.
 
-**Smart Import — extraction drafts (initial integration)**
-- Accepts PDF, JPEG, PNG, WebP, CSV, and XLSX documents up to 15 MiB.
-- Browser sends the document only to the authenticated Core API; Core verifies portfolio ownership before invoking the private Cloud Run service.
-- Core uses Render-managed OIDC / Google Workload Identity Federation through Application Default Credentials, then obtains a short-lived Cloud Run ID token. A separate shared service token is sent server-to-server; neither credential is exposed to the browser.
-- Core verifies the SHA-256 reported by the extraction service against the uploaded bytes and stores extraction metadata, candidate counts, and the JSON extraction payload in the owner-scoped `smart_import_jobs` table.
-- The original uploaded file is not retained by Core. Extraction drafts are not financial records and do not create positions, investment transactions, or cash-ledger entries.
-- **Implementation status:** the initial Core integration is implemented in `main`: authenticated upload, portfolio-ownership checks, private Cloud Run invocation, SHA-256 verification, owner-scoped extraction-draft persistence, extraction preview, and recent-draft history. **Deployment validation status:** the complete browser-to-Core-to-Cloud-Run-to-Core flow still requires a successful end-to-end verification in the deployed environment. This is a finite verification milestone, not an indication that implementation is still being developed; update this status once the deployed flow has been exercised successfully and its evidence recorded.
-- The complete portfolio-import workflow is still under development. Deterministic normalization, instrument matching, duplicate detection, position/transaction reconciliation, correction/review, explicit confirmation, and transactional/idempotent financial persistence remain outstanding.
-- **Privacy restriction:** the current Smart Import configuration uses the Gemini Developer API free tier. Do not submit real financial statements or documents containing personal, banking, or other sensitive information. Use synthetic or anonymized fixtures only until the Gemini plan and data-protection controls have been reviewed and approved.
+**COTAHIST limitation:** the currently documented user-facing authorized-file import is supported. A fully detached, durable large-file processing worker with object storage and queue-based execution remains a separate roadmap item unless explicitly validated in the deployed environment.
 
-**Event-driven architecture and transaction processing**
+### Event-driven architecture and transaction processing
+
 - Apache Kafka producer and consumer integration.
 - PostgreSQL Transactional Outbox and Consumer Inbox with event-ID deduplication and payload-collision detection.
-- Versioned event envelopes, idempotent event processing, retry scheduling, and Dead Letter Topic handling.
-- Scheduled outbox publisher with batch row locking using SKIP LOCKED.
+- Versioned event envelopes and idempotent event processing.
+- Retry scheduling and Dead Letter Topic handling.
+- Scheduled Outbox publisher using short database transactions, row claims and SKIP LOCKED; network publication occurs outside the claim transaction.
+- Claim leases and recovery of abandoned claims.
 - Investment transaction and market-price events update portfolio projections transactionally.
+- Core consumes Market Data events and stores local projections required for its own business operations.
 - Account creation and retrieval; atomic internal transfers.
-- Transaction management with @Transactional, pessimistic locking, and consistent account-locking order.
+- Transaction management with @Transactional, pessimistic locking and consistent account-locking order.
 - Transfer idempotency using request keys and payload fingerprints.
 - Paginated transaction history.
 
-**Observability and reliability**
+### Financial assistant and Spring AI
+
+- Functional financial assistant integrated into LedgerFlow Core.
+- Spring AI with Google Gemini, using ChatClient to orchestrate model interactions.
+- Spring Boot auto-configuration supplies the Spring AI model/client integration based on the configured provider starter and credentials.
+- Tool calling lets the model request supported application capabilities through backend tools.
+- User-scoped context and portfolio information, keeping each user's data context isolated.
+- Portfolio context built from Core projections, including market value by currency, asset-class and issuer concentration, and fixed-income indexer exposure based on residual cost basis.
+- CDI and IPCA observations consumed from Core's Kafka-fed Market Data projection; deterministic calculations remain in Java.
+- The model interprets requests and explains results; authoritative financial data access, authorization and business rules remain in backend services.
+- Localized interface and response-language selection for English, Brazilian Portuguese and French.
+- Explicit consent and a prominent privacy warning before sending prompts and selected portfolio context to Gemini.
+
+**AI privacy:** prompts and selected portfolio context are sent to Google Gemini. Do not submit credentials, personal identifiers, real statements, banking information or sensitive documents. Use synthetic or anonymized data only.
+
+### Support assistant and email escalation
+
+- Dedicated Support section with an AI assistant for LedgerFlow product questions.
+- Users can classify unresolved questions, bug reports and feature suggestions.
+- AI-assisted generation of an editable email subject and body from the support conversation.
+- Draft generation does not send an email; the user must explicitly choose the send action.
+- Email delivery through the configured Brevo integration.
+- Authenticated user's email is used as Reply-To; the recipient is configured server-side and cannot be arbitrarily selected by the browser.
+- Explicit backend consent before support questions or email-draft requests are sent to Gemini.
+- No portfolio context is sent to the support assistant.
+- Support API endpoints: POST /api/support/chat, POST /api/support/draft-email and POST /api/support/email.
+
+### Smart Import — extraction drafts (initial integration)
+
+- Private Python / FastAPI extraction service deployed on Google Cloud Run, using Google Gemini.
+- Accepts PDF, JPEG, PNG, WebP, CSV and XLSX documents up to 15 MiB.
+- Browser sends the document only to authenticated Core API; Core verifies portfolio ownership before invoking the private Cloud Run service.
+- Core uses Render-managed OIDC / Google Workload Identity Federation through Application Default Credentials, then obtains a short-lived Cloud Run ID token. A separate shared service token is sent server-to-server; neither credential is exposed to the browser.
+- Core verifies the SHA-256 reported by the extraction service against the uploaded bytes.
+- Core stores extraction metadata, candidate counts and JSON extraction payload in the owner-scoped smart_import_jobs table.
+- The original uploaded file is not retained by Core.
+- Users can preview extraction candidates and revisit recent owner/portfolio drafts.
+- Extraction drafts are not financial records and do not create positions, investment transactions or cash-ledger entries.
+- MIME allowlisting is not malware scanning or deep file-content validation.
+- No automatic retention/deletion policy currently exists for extracted JSON drafts.
+
+**Smart Import status:** the initial Core integration, authenticated upload, private service invocation, SHA-256 verification, owner-scoped draft persistence, preview and history are implemented. The complete portfolio-import workflow is not complete. Do not submit real financial documents; use synthetic/anonymized fixtures only.
+
+### Observability, testing and delivery
+
 - OpenTelemetry instrumentation for traces and metrics.
 - Jaeger for local distributed-trace investigation.
 - Prometheus metrics and alert rules.
 - Grafana dashboards and Grafana Cloud hosted telemetry.
-- HTTP, JDBC, and Kafka observations, trace-context propagation, and trace/span correlation in application logs.
-- Production traces verified end to end in Grafana Cloud. Alert notification delivery through Alertmanager and further operational hardening remain future work.
-
-**Frontend, testing, and delivery**
-- Responsive React and TypeScript frontend.
-- Financial dashboard, investor and portfolio workflows, account management, transfers, and transaction history.
-- Authenticated Market Data Import Center for supported providers and authorized B3 COTAHIST files.
-- Smart Import initial integration: authenticated upload, extraction preview, and owner-scoped draft history are implemented in `main`; deployed end-to-end verification remains an explicit release-check milestone.
-- JUnit and Testcontainers unit and integration tests.
-- GitHub Actions CI for backend verification, frontend tests/build, and service-specific workflows.
-- Docker-based builds and deployments to Render, Google Cloud Run, Neon, and Cloudflare Workers.
-
-**Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
+- HTTP, JDBC and Kafka observations, trace-context propagation and trace/span correlation in application logs.
+- Production traces verified end to end in Grafana Cloud.
+- JUnit unit and integration tests.
+- Testcontainers with PostgreSQL integration tests.
+- GitHub Actions CI for backend verification, frontend tests/build and service-specific workflows.
+- Docker-based builds and deployments to Render, Google Cloud Run, Neon and Cloudflare Workers.
+- Responsive React and TypeScript frontend with localized English, Brazilian Portuguese and French interfaces.
+- Financial dashboard, investor and portfolio workflows, account management, transfers, investment operations, fund administration, market-data import center and support.
 
 ## Architecture
 
 LedgerFlow uses independently deployable services with separate data ownership and asynchronous Kafka communication.
 
-```text
+~~~text
 React + TypeScript Frontend
           |
        HTTPS / REST
@@ -134,7 +244,8 @@ React + TypeScript Frontend
     LedgerFlow Core ---------------------> Private Smart Import
     Java 25 / Spring Boot                  Python / FastAPI
     - Auth and portfolios                  Cloud Run + Gemini
-    - Transactions/accounting              Extraction only
+    - Transactions/accounting              Extraction drafts
+    - Funds and tax workflows
     - Financial assistant
           |
     Core PostgreSQL
@@ -150,44 +261,130 @@ React + TypeScript Frontend
    Market Data PostgreSQL
 
 Core -> Smart Import: Cloud Run ID token + server-side shared token
-```
+~~~
 
-**Core owns**
-- Users, authentication, investors, portfolios, instruments, transactions, cash ledger, positions, valuation, and financial-assistant orchestration.
+### Core owns
+
+- Users, authentication, investors, portfolios, instruments, transactions, cash ledger, positions, valuation, fund administration, tax rules and financial-assistant orchestration.
 - Canonical instrument records and portfolio-specific context.
 - Local projections of official market prices and economic indicators required for valuation.
+- User-scoped extraction drafts created through the Smart Import integration.
 
-**Market Data owns**
+### Market Data owns
+
 - External provider integrations and provider-specific access.
-- Provider identifiers and external instrument mappings.
+- Official CVM catalogue records and provider identifiers.
+- External instrument mappings.
 - Official market-price and economic-indicator observations.
-- Import executions, source provenance, corrections, and import audit history.
+- Import executions, source provenance, corrections and import audit history.
+- Extracted CVM document metadata and candidate operational rules, retaining their source evidence.
 
-**Smart Import owns**
+### Smart Import owns
+
 - Document extraction and candidate-data generation only.
-- The Core integration in `main` invokes the private service, verifies the uploaded-file SHA-256, and stores owner-scoped extraction drafts; original files are not retained by Core. The deployed end-to-end flow must be verified before describing the integration as deployment-validated.
-- Extraction drafts are not financial records. Core remains responsible for deterministic validation, reconciliation, explicit user confirmation, and final transactional persistence.
+- Core integration invokes the private service, verifies uploaded-file SHA-256 and stores owner-scoped extraction drafts; original files are not retained by Core.
+- Extraction drafts are not financial records. Core remains responsible for deterministic validation, reconciliation, explicit user confirmation and final transactional persistence.
 
-**Data ownership rules**
+### Data ownership rules
+
 - Each service owns its database; services do not share tables or schemas.
 - Core does not call external market-data providers synchronously.
 - Market Data publishes versioned domain events through its transactional Outbox.
 - Core consumes events idempotently and stores local copies needed for its own business operations.
 - AI-generated output does not replace deterministic financial calculations or backend authorization.
+- Official catalogues remain in Market Data when they represent external provider datasets; Core onboards only the records required by the user's explicit workflows.
 
-## Planned — Next Development Phases
+## Detailed roadmap
 
-- Complete Smart Import normalization, instrument matching, reconciliation, duplicate detection, review/confirmation, transactional/idempotent financial persistence, retention controls, malware scanning, and usage metering.
-- Expand document identification, preview, institution-specific statement adapters, reconciliation, and incremental synchronization.
-- Add richer portfolio analytics, including historical performance, benchmarks, volatility, drawdown, and scenario analysis.
-- Extend the financial assistant with richer reporting and analytical workflows, while keeping financial calculations deterministic and traceable.
-- Add application-level encryption for selected sensitive fields, managed key lifecycle, and stronger data-protection controls.
-- Continue performance, contract, load, security, and operational testing.
+The roadmap distinguishes completed capabilities from work that is still required. A completed feature should not remain listed as future work; unfinished hardening and broader product capabilities remain explicit below.
 
-## Engineering Principles
+### 1. Smart Import — complete the financial import workflow
+
+- [ ] Deterministic normalization of extracted candidates into canonical instruments, transactions, positions and cash movements.
+- [ ] Instrument matching against Core and Market Data catalogues, with confidence and provenance.
+- [ ] Duplicate detection across previously imported statements and existing portfolio history.
+- [ ] Reconciliation of opening/closing balances, positions, quantities, cash and transaction totals.
+- [ ] Editable review/correction interface with field-level source evidence and warnings.
+- [ ] Explicit user confirmation before creating any financial record.
+- [ ] Transactional and idempotent persistence of confirmed imports.
+- [ ] Import preview of the resulting position, transaction and cash-ledger changes before confirmation.
+- [ ] Support for institution-specific statement layouts and incremental synchronization.
+- [ ] Retention/deletion policy for extraction drafts and extracted JSON payloads.
+- [ ] Malware scanning and deep file-content validation.
+- [ ] Usage metering, quotas, request correlation and cost controls.
+- [ ] End-to-end synthetic fixtures for supported document types and institutions.
+- [ ] Re-evaluate Gemini plan, data-processing terms and privacy controls before any real financial-document use.
+
+### 2. Portfolio analytics and reporting
+
+- [ ] Historical portfolio performance and time-weighted / money-weighted return calculations.
+- [ ] Benchmark comparison and attribution.
+- [ ] Volatility, drawdown, risk-adjusted metrics and exposure analysis.
+- [ ] Scenario analysis and stress testing.
+- [ ] Historical asset allocation and concentration trends.
+- [ ] Consolidated multi-currency reporting with explicit FX source, timestamp and conversion methodology.
+- [ ] Custom reports, export formats and scheduled reporting.
+
+### 3. Financial accounting and investment lifecycle
+
+- [ ] Expand reconciliation between investment operations, cash ledger and external broker/custodian statements.
+- [ ] Add configurable corporate-action workflows and richer lifecycle support where required.
+- [ ] Extend accounting and audit reports for corrections, cancellations, reversals and lot reconstruction.
+- [ ] Add formal accounting invariants and property-based tests for positions, cash and realized P&L.
+- [ ] Expand securities-lending lifecycle, collateral valuation and settlement reconciliation.
+- [ ] Validate all tax regimes, edge cases and effective-date transitions against authoritative legal/tax sources before any real-world use.
+- [ ] Add regression fixtures for tax-rule changes and historical recalculation.
+- [ ] Expand tax reporting and exportable calculation evidence without replacing professional tax review.
+
+### 4. Market Data coverage and operations
+
+- [ ] Add format-specific parsers for the remaining indexed CVM document datasets (Perfil Mensal, Eventuais, Balancete, Entrega, Extrato and CDA).
+- [ ] Improve provider coverage, source-health monitoring and stale-price detection.
+- [ ] Add formal data-quality checks for missing, duplicate, outlier and conflicting observations.
+- [ ] Expand quarantine operations with bulk review workflows and operational audit reporting.
+- [ ] Implement durable detached processing for large COTAHIST uploads using object storage and a queue/worker, with retry, lease and dead-letter handling.
+- [ ] Add replay/reconciliation runbooks for failed Market Data → Kafka → Core deliveries.
+- [ ] Add retention and archival policies for raw provider files, import history and source payloads.
+- [ ] Expand provider contract tests and reproducible historical fixtures.
+
+### 5. AI assistant and support
+
+- [ ] Expand analytical workflows while keeping all authoritative calculations deterministic and traceable.
+- [ ] Add source references and calculation provenance to assistant explanations.
+- [ ] Improve tool-level authorization, timeouts, rate limits and observability.
+- [ ] Add evaluation datasets for financial question answering, tool selection and refusal behavior.
+- [ ] Add configurable model/provider abstraction and documented fallback behavior.
+- [ ] Review provider data-processing terms, privacy controls and user consent before expanding real-data use.
+- [ ] Add support-email delivery monitoring, retry policy and operational audit trail.
+
+### 6. Security, privacy and institutional capabilities
+
+- [ ] Application-level encryption for selected sensitive fields, including CPF/CNPJ, with managed key lifecycle and rotation.
+- [ ] Define retention, deletion, export and data-subject request workflows.
+- [ ] Strengthen secret rotation, dependency scanning, threat modeling and security testing.
+- [ ] Add organization/workspace administration.
+- [ ] Add delegated access, role-based permissions and operational approval workflows.
+- [ ] Add organization-level audit trails and separation of duties.
+- [ ] Define backup, restore and disaster-recovery procedures and regularly test them.
+- [ ] Review rate limiting, abuse prevention and session/device management.
+
+### 7. Reliability, performance and delivery
+
+- [ ] Load and stress testing for Core APIs, Kafka consumers and Market Data imports.
+- [ ] Performance baselines and capacity planning for PostgreSQL and service runtimes.
+- [ ] Expand alerting, Alertmanager notification delivery and incident runbooks.
+- [ ] Add service-level objectives for API availability, event lag and import completion.
+- [ ] Add end-to-end tests across Core, Market Data, Kafka and frontend.
+- [ ] Strengthen CI with security scans, migration checks and deployment gates.
+- [ ] Document environment provisioning, rollback, recovery and release procedures.
+
+## Engineering principles
 
 - Financial correctness over model-generated assumptions.
 - Explicit ownership boundaries and authorization.
 - Idempotent processing and auditable changes.
 - Deterministic business rules and calculations.
-- Observable, testable, and independently deployable services.
+- Immutable history for financial corrections and tax overrides.
+- Source evidence and provenance for external data and extracted rules.
+- Observable, testable and independently deployable services.
+- Never represent an experimental calculation or an unverified integration as production-ready.
