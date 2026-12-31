@@ -26,7 +26,7 @@ public class InvestmentTaxCalculationService {
             BigDecimal unitPrice, BigDecimal fees, LocalDate tradeDate, String taxRegime,
             LotAllocationMethod allocationMethod) {
         String regime = taxRegime == null || taxRegime.isBlank() ? "STANDARD_REGRESSIVE" : taxRegime;
-        if (!List.of("STANDARD_REGRESSIVE", "EXEMPT").contains(regime)) {
+        if (!List.of("STANDARD_REGRESSIVE", "INCOME_TAX_EXEMPT", "EXEMPT").contains(regime)) {
             throw new IllegalArgumentException("Unsupported fixed-income tax regime");
         }
         List<Map<String, Object>> instrumentRows = jdbc.queryForList(
@@ -94,9 +94,11 @@ public class InvestmentTaxCalculationService {
             if (holdingDays < 0) {
                 return TaxCalculation.unavailable(regime, "Trade date precedes an acquisition date.");
             }
-            BigDecimal iof = "EXEMPT".equals(regime) ? BigDecimal.ZERO.setScale(SCALE)
+            boolean iofExempt = "EXEMPT".equals(regime);
+            boolean incomeTaxExempt = "EXEMPT".equals(regime) || "INCOME_TAX_EXEMPT".equals(regime);
+            BigDecimal iof = iofExempt ? BigDecimal.ZERO.setScale(SCALE)
                     : BrazilianInvestmentTaxRates.calculateIof(gain, holdingDays);
-            BigDecimal ir = "EXEMPT".equals(regime) ? BigDecimal.ZERO.setScale(SCALE)
+            BigDecimal ir = incomeTaxExempt ? BigDecimal.ZERO.setScale(SCALE)
                     : BrazilianInvestmentTaxRates.calculateIncomeTax(gain, iof, holdingDays);
             totalIof = totalIof.add(iof);
             totalIr = totalIr.add(ir);
@@ -106,9 +108,9 @@ public class InvestmentTaxCalculationService {
                     + ",\"allocatedCostBasis\":" + costBasis.toPlainString()
                     + ",\"netProceeds\":" + netProceeds.toPlainString()
                     + ",\"taxableGain\":" + gain.toPlainString()
-                    + ",\"iofRate\":" + ("EXEMPT".equals(regime) ? "0" : BrazilianInvestmentTaxRates.iofRate(holdingDays).toPlainString())
+                    + ",\"iofRate\":" + (iofExempt ? "0" : BrazilianInvestmentTaxRates.iofRate(holdingDays).toPlainString())
                     + ",\"calculatedIof\":" + iof.toPlainString()
-                    + ",\"incomeTaxRate\":" + ("EXEMPT".equals(regime) ? "0" : BrazilianInvestmentTaxRates.fixedIncomeIncomeTaxRate(holdingDays).toPlainString())
+                    + ",\"incomeTaxRate\":" + (incomeTaxExempt ? "0" : BrazilianInvestmentTaxRates.fixedIncomeIncomeTaxRate(holdingDays).toPlainString())
                     + ",\"calculatedIncomeTax\":" + ir.toPlainString() + "}");
             remaining = remaining.subtract(selected);
         }
