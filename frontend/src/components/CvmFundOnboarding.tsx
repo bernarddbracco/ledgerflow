@@ -40,6 +40,7 @@ export default function CvmFundOnboarding({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const searchSequence = useRef(0)
+  const searchTimeout = useRef<number | null>(null)
 
   const searchCatalog = useCallback(async (searchTerm: string) => {
     const normalizedQuery = searchTerm.trim()
@@ -79,12 +80,29 @@ export default function CvmFundOnboarding({
       setError('')
       return
     }
-    const timeout = window.setTimeout(() => { void searchCatalog(normalizedQuery) }, 350)
-    return () => window.clearTimeout(timeout)
+
+    searchTimeout.current = window.setTimeout(() => {
+      searchTimeout.current = null
+      void searchCatalog(normalizedQuery)
+    }, 350)
+
+    return () => {
+      if (searchTimeout.current !== null) {
+        window.clearTimeout(searchTimeout.current)
+        searchTimeout.current = null
+      }
+      // Invalidate an in-flight request as soon as the query changes,
+      // not only when the next debounced request starts.
+      searchSequence.current += 1
+    }
   }, [query, searchCatalog])
 
   function search(event: FormEvent) {
     event.preventDefault()
+    if (searchTimeout.current !== null) {
+      window.clearTimeout(searchTimeout.current)
+      searchTimeout.current = null
+    }
     void searchCatalog(query)
   }
 
