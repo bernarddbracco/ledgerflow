@@ -367,13 +367,22 @@ public class FundTaxController {
         }
         audit(owner.getId(), "REDEMPTION_PREVIEW", previewId, "CALCULATED",
                 "strategy=" + request.strategy() + "; quantity=" + request.quantity());
-        return Map.of("id", previewId, "strategy", request.strategy(), "quantity", allocatedQuantity,
-                "grossAmount", gross, "allocatedCostBasis", costTotal, "taxableGain", gain,
-                "incomeTaxRate", displayedRate, "estimatedIncomeTax", tax,
-                "comeCotasCredit", credit, "estimatedTaxDue", due, "allocations", allocations,
-                "taxEstimateAvailable", taxEstimateAvailable,
-                "warnings", !taxEstimateAvailable ? List.of("No confirmed tax rule or holding-period bracket covers every selected lot; tax estimate is incomplete.")
-                        : List.of("Rates are selected by fund classification and calendar holding days. Preview only; confirm current legal treatment before recording a redemption."));
+        return Map.ofEntries(
+                Map.entry("id", previewId),
+                Map.entry("strategy", request.strategy()),
+                Map.entry("quantity", allocatedQuantity),
+                Map.entry("grossAmount", gross),
+                Map.entry("allocatedCostBasis", costTotal),
+                Map.entry("taxableGain", gain),
+                Map.entry("incomeTaxRate", displayedRate),
+                Map.entry("estimatedIncomeTax", tax),
+                Map.entry("comeCotasCredit", credit),
+                Map.entry("estimatedTaxDue", due),
+                Map.entry("allocations", allocations),
+                Map.entry("taxEstimateAvailable", taxEstimateAvailable),
+                Map.entry("warnings", !taxEstimateAvailable
+                        ? List.of("No confirmed tax rule or holding-period bracket covers every selected lot; tax estimate is incomplete.")
+                        : List.of("Rates are selected by fund classification and calendar holding days. Preview only; confirm current legal treatment before recording a redemption.")));
     }
 
 
@@ -656,15 +665,14 @@ public class FundTaxController {
         if ("EXEMPT".equals(taxRegime)) return BigDecimal.ZERO;
         if ("FIXED".equals(taxRegime) || "CUSTOM".equals(taxRegime)) return fallbackRate;
         String bracketRegime = "SHORT_TERM".equals(taxRegime) ? "SHORT_TERM" : "LONG_TERM";
-        List<BigDecimal> rates = jdbc.query("""
+        List<BigDecimal> rates = jdbc.queryForList("""
                 SELECT income_tax_rate FROM fund_tax_rate_brackets
                  WHERE tax_regime = ? AND min_holding_days <= ?
                    AND (max_holding_days IS NULL OR max_holding_days >= ?)
                    AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
                    AND review_status = 'CONFIRMED'
                  ORDER BY effective_from DESC LIMIT 1
-                """, (rs, rowNum) -> rs.getBigDecimal("income_tax_rate"),
-                bracketRegime, holdingDays, holdingDays, referenceDate, referenceDate);
+                """, BigDecimal.class, bracketRegime, holdingDays, holdingDays, referenceDate, referenceDate);
         if (rates.isEmpty() && "REGRESSIVE".equals(taxRegime)) {
             return resolveIncomeTaxRate("LONG_TERM", holdingDays, fallbackRate, referenceDate);
         }
