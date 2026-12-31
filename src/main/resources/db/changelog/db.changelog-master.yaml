@@ -838,7 +838,18 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: 20261231-071-bond-payment-event-immutability-trigger
+      id: 20261231-071-bond-payment-event-portfolio-function
+      author: ledgerflow
+      comment: Permit only audited actual-tax metadata updates on bond payment portfolio allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-071-bond-payment-event-portfolio-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-072-bond-payment-event-immutability-trigger
       author: ledgerflow
       comment: Protect bond payment events, lot allocations and audit history from mutation.
       changes:
