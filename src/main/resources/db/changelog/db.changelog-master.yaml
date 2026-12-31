@@ -813,3 +813,15 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+
+  - changeSet:
+      id: 20261231-069-bond-payment-events
+      author: ledgerflow
+      comment: Record bond coupon, principal amortization and maturity payments with lot-level tax and cash allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-069-bond-payment-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
