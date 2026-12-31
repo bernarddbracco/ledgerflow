@@ -140,6 +140,7 @@ public class HistoricalSnapshotBatchPublisher {
         private final UUID runId;
         private final int calculationVersion;
         private final HistoricalSnapshotBatchPublisher publisher;
+        private final java.util.function.BiConsumer<Integer, Integer> progressListener;
         private final List<DailyPositionSnapshot> batch = new ArrayList<>(DEFAULT_BATCH_SIZE);
         private int processed;
         private int created;
@@ -147,11 +148,18 @@ public class HistoricalSnapshotBatchPublisher {
 
         public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion,
                 HistoricalSnapshotBatchPublisher publisher) {
+            this(ownerId, portfolioId, runId, calculationVersion, publisher, (processed, created) -> { });
+        }
+
+        public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion,
+                HistoricalSnapshotBatchPublisher publisher,
+                java.util.function.BiConsumer<Integer, Integer> progressListener) {
             this.ownerId = ownerId;
             this.portfolioId = portfolioId;
             this.runId = runId;
             this.calculationVersion = calculationVersion;
             this.publisher = publisher;
+            this.progressListener = progressListener;
         }
 
         @Override
@@ -168,6 +176,7 @@ public class HistoricalSnapshotBatchPublisher {
             created += result.createdVersions();
             unchanged += result.unchanged();
             batch.clear();
+            progressListener.accept(processed, created);
         }
 
         public PublicationResult result() {
