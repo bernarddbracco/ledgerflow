@@ -3,6 +3,7 @@ CREATE TABLE public.fund_income_events (
     id uuid PRIMARY KEY,
     owner_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE RESTRICT,
     instrument_id uuid NOT NULL REFERENCES public.investment_instruments(id) ON DELETE RESTRICT,
+    currency varchar(3) NOT NULL,
     event_type varchar(24) NOT NULL CHECK (event_type IN ('INTEREST', 'AMORTIZATION', 'DISTRIBUTION')),
     nickname varchar(200) NOT NULL,
     announced_date date,
