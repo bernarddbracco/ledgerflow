@@ -18,7 +18,7 @@ type Preflight = {
   unverifiedWeekdayCount: number; carriedForwardCandidateDays: number; noPriorPriceCandidateDays: number
   exchangeHolidayCalendarVerified: boolean; instruments: Coverage[]
 }
-type Snapshot = {
+type Invalidation = { instrumentId: string; instrumentCode: string | null; instrumentName: string | null; earliestReferenceDate: string; latestPriceReferenceDate: string; priceSource: string; reason: string }\ntype Snapshot = {
   id: string; instrumentId: string; instrumentCode: string | null; instrumentName: string | null; assetClass: string | null; referenceDate: string; quantity: number; averageCost: number
   costBasis: number; closingPrice: number | null; marketValue: number | null; realizedPnl: number
   unrealizedPnl: number | null; purchaseAmount: number; saleAmount: number
@@ -62,7 +62,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
   const [fromDate, setFromDate] = useState(shiftDate(today, -1))
   const [preflight, setPreflight] = useState<Preflight | null>(null)
   const [acceptedCalendarWarning, setAcceptedCalendarWarning] = useState(false)
-  const [runs, setRuns] = useState<Run[]>([])
+  const [runs, setRuns] = useState<Run[]>([])\n  const [invalidations, setInvalidations] = useState<Invalidation[]>([])
   const [snapshots, setSnapshots] = useState<Snapshot[]>([])
   const [versions, setVersions] = useState<Version[]>([])
   const [selectedSnapshot, setSelectedSnapshot] = useState<Snapshot | null>(null)
@@ -87,6 +87,13 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
     setSnapshots(await response.json() as Snapshot[])
   }, [base, endDate, fromDate, portfolioId, t])
 
+  const loadInvalidations = useCallback(async () => {
+    if (!portfolioId) return
+    const response = await apiFetch(`${base}/invalidations`)
+    if (!response.ok) throw new Error(t('Unable to load pending price recalculations.'))
+    setInvalidations(await response.json() as Invalidation[])
+  }, [base, portfolioId, t])
+
   useEffect(() => {
     let active = true
     apiFetch(`${apiBaseUrl}/api/portfolios`)
@@ -108,11 +115,11 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
     if (!portfolioId) return
     let active = true
     setLoading(true)
-    Promise.all([loadRuns(), loadSnapshots()])
+    Promise.all([loadRuns(), loadSnapshots(), loadInvalidations()])
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : t('An unexpected error occurred.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [portfolioId, loadRuns, loadSnapshots, t])
+  }, [portfolioId, loadRuns, loadSnapshots, loadInvalidations, t])
 
   useEffect(() => {
     const activeRun = runs.some(run => run.status === 'PENDING' || run.status === 'RUNNING')
@@ -121,7 +128,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
       void loadRuns().then(() => loadSnapshots()).catch(() => undefined)
     }, 2500)
     return () => window.clearInterval(timer)
-  }, [runs, loadRuns, loadSnapshots])
+  }, [runs, loadRuns, loadSnapshots, loadInvalidations])
 
   async function runPreflight() {
     if (!portfolioId || !endDate) return
@@ -166,6 +173,34 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
     }
   }
 
+
+  async function reprocessInstrument(invalidation: Invalidation) {
+    if (!portfolioId) return
+    if (!preflight) {
+      await runPreflight()
+      return
+    }
+    setProcessing(true)
+    setError(null)
+    try {
+      const response = await apiFetch(`${base}/invalidations/${invalidation.instrumentId}/reprocess`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endDate, acceptUnverifiedCalendar: acceptedCalendarWarning }),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(payload?.message || t('Unable to start targeted recalculation.'))
+      }
+      const run = await response.json() as Run
+      setRuns(current => [run, ...current.filter(item => item.id !== run.id)])
+      await Promise.all([loadRuns(), loadInvalidations()])
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('An unexpected error occurred.'))
+    } finally {
+      setProcessing(false)
+    }
+  }
+
   async function showVersions(snapshot: Snapshot) {
     setSelectedSnapshot(snapshot)
     setVersions([])
@@ -189,7 +224,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
             <div className="flex items-center gap-2"><History className="text-blue-600" size={21} /><h3 className="text-lg font-bold">{t('Historical snapshots')}</h3></div>
             <p className="mt-1 text-sm text-slate-500">{t('Review daily position history, inspect data quality and run manual recalculations.')}</p>
           </div>
-          <button type="button" onClick={() => { void Promise.all([loadRuns(), loadSnapshots()]) }} disabled={loading || !portfolioId}
+          <button type="button" onClick={() => { void Promise.all([loadRuns(), loadSnapshots(), loadInvalidations()]) }} disabled={loading || !portfolioId}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">
             <RefreshCw size={16} />{t('Refresh')}
           </button>
@@ -247,6 +282,17 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
             </button>
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-100 p-5"><h3 className="font-bold">{t('Pending price recalculations')}</h3><p className="mt-1 text-xs text-slate-500">{t('A historical price change can affect this asset from the first published snapshot on or after the changed price date.')}</p></div>
+        {invalidations.length === 0 ? <p className="p-5 text-sm text-slate-500">{t('No pending price recalculations.')}</p> : <div className="divide-y divide-slate-100">
+          {invalidations.map(item => <div key={item.instrumentId} className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0"><p className="font-semibold">{item.instrumentCode ?? item.instrumentId} · {item.instrumentName ?? item.instrumentId}</p><p className="mt-1 text-xs text-slate-500">{t('Reprocess from')} {dateLabel(item.earliestReferenceDate, moneyLocale)} · {t('Price reference date')}: {dateLabel(item.latestPriceReferenceDate, moneyLocale)} · {item.priceSource}</p><p className="mt-1 text-xs text-slate-500">{t(item.reason)}</p></div>
+            <button type="button" onClick={() => void reprocessInstrument(item)} disabled={processing || !preflight || !acceptedCalendarWarning}
+              className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{t('Reprocess from')} {dateLabel(item.earliestReferenceDate, moneyLocale)}</button>
+          </div>)}
+        </div>}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white">
