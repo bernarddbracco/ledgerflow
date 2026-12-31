@@ -454,7 +454,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(62, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(
