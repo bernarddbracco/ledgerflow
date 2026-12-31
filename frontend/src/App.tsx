@@ -49,6 +49,7 @@ import Assistant from './components/Assistant'
 import SmartImport from './components/SmartImport'
 import FundTaxSection from './components/FundTaxSection'
 import Support from './components/Support'
+import HistoricalSnapshots from './components/HistoricalSnapshots'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -1059,7 +1060,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Dashboard', icon: <LayoutDashboard size={19} /> },
     { label: 'Accounts', icon: <Wallet size={19} /> },
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
-    { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
+    { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },\n    { label: 'Historical snapshots', icon: <History size={19} /> },
     { label: 'Market Data', icon: <Database size={19} /> },
     { label: 'Tax & Redemptions', icon: <ReceiptText size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
@@ -1075,7 +1076,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Dashboard: "Welcome back! Here's your financial overview.",
     Accounts: 'Manage accounts registered in LedgerFlow.',
     Transfers: 'Move funds securely between accounts.',
-    Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
+    Portfolios: 'Manage investment portfolios, instruments, operations and positions.',\n    'Historical snapshots': 'Review daily position history, inspect data quality and run manual recalculations.',
     'Market Data': 'Import official market data and review provider execution history.',
     'Tax & Redemptions': 'Manage fund tax rules, come-cotas, redemption strategies and tax previews.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
@@ -1086,7 +1087,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
   }
 
   const globalSearchSections: Section[] = [
-    'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data', 'Tax & Redemptions',
+    'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Historical snapshots', 'Market Data', 'Tax & Redemptions',
     'Transactions', 'Assistant', 'Support', 'Smart Import', 'Settings',
   ]
   const globalSearchResults = globalSearch.trim()
