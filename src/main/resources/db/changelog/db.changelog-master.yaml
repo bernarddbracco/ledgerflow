@@ -813,3 +813,14 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+
+  - changeSet:
+      id: 20261231-076-listed-asset-corporate-action-interest-percent
+      author: ledgerflow
+      comment: Store the optional interest component percentage for cash listed-asset corporate actions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-076-listed-asset-corporate-action-interest-percent.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
