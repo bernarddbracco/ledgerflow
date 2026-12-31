@@ -152,7 +152,8 @@ public class InvestmentTransactionController {
                     """, UUID.randomUUID(), id, owner.getId(), version,
                     previous.get("calculated_income_tax_amount"), previous.get("calculated_iof_amount"),
                     previous.get("calculation_details"), previous.get("income_tax_regime"),
-                    request.manualIncomeTaxAmount(), request.manualIofAmount(),
+                    request.clearManualTaxOverride() ? null : request.manualIncomeTaxAmount(),
+                    request.clearManualTaxOverride() ? null : request.manualIofAmount(),
                     request.reason(), request.taxEvidenceReference());
         }
         return response;
