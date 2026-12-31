@@ -120,6 +120,38 @@ Core and Market Data have separate data ownership. Market Data → Kafka → Cor
 - GitHub Actions CI for backend verification, frontend tests/build, and service-specific workflows.
 - Docker-based builds and deployments to Render, Google Cloud Run, Neon, and Cloudflare Workers.
 
+### CI/CD and release pipeline
+
+The GitHub Actions workflow is the intended release orchestrator for LedgerFlow Core and the frontend.
+
+**Current pipeline**
+- Backend Maven verification and frontend tests/build run as independent CI jobs.
+- The frontend deploy job runs on `main` only after both CI jobs succeed.
+- Backend deployment is currently managed by Render's Git-connected deployment configuration; it has not yet been moved into the GitHub Actions pipeline.
+
+**Target release flow**
+1. A pull request must pass backend tests, frontend tests/build, and the required database migration checks before it can be merged.
+2. After a merge to `main`, the pipeline runs the required post-merge migration upgrade validation when migration files have changed.
+3. Only after all required checks pass, GitHub Actions starts the Core API deployment on Render and the frontend deployment on Cloudflare Workers in parallel.
+4. The pipeline waits for both deployments to finish and validates the deployed services, including the Core API health endpoint.
+5. A release is recorded as published only after both services pass post-deployment validation. A failed check or deployment must not be marked as a published release.
+
+**Render configuration for GitHub Actions-controlled deployments**
+- The Core API Render service is named `ledgerflow` and is connected to the `main` branch.
+- Once the GitHub Actions backend deploy job is implemented and verified, disable Render's independent **Auto-Deploy** for this service. This prevents a push to `main` from deploying the API before the pipeline's migration checks have passed.
+- Keep the service running; disabling Auto-Deploy is not the same as suspending the service.
+- GitHub Actions will need a Render API credential stored as a repository secret, plus the service identifier, to request and monitor deployments.
+- Do not disable Auto-Deploy before the GitHub Actions backend deploy job is ready, or backend updates will stop deploying automatically.
+
+**Release versioning policy**
+- Distinguish the latest commit integrated into `main` from the latest version successfully published.
+- The published version is recorded only after successful deployment and health validation.
+- The proposed sequential version format uses two digits after the decimal point: `1.00`, `1.01`, …, `1.99`, then `2.00`.
+- Failed CI checks or deployments do not consume a published version number.
+- Git tags (for example, `v1.25`) identify published releases; the tag must not be created before deployment validation succeeds.
+
+This target flow is a release design, not a claim that backend deployment orchestration or automatic release tagging is already implemented.
+
 **Data protection note:** CPF/CNPJ values are masked in API responses and duplicate-error messages avoid exposing document digits. Normalized document digits are currently stored in PostgreSQL without application-level field encryption. Application-level encryption and secure key management are roadmap items and are required before production use with real personal or financial data.
 
 ## Architecture
