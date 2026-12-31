@@ -133,6 +133,13 @@ class BondPaymentEventControllerIntegrationTest {
                 SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
                  WHERE portfolio_id = ? AND instrument_id = ? AND entry_type = 'TAX'
                 """, Integer.class, holding.portfolio().getId(), fixture.instrument().getId())).isEqualTo(1);
+
+        assertThatThrownBy(() -> controller.updateActualTax(
+                principal(owner), eventId, holding.portfolio().getId(),
+                new UpdateBondPaymentActualTaxRequest(
+                        new BigDecimal("50.01"), BigDecimal.ZERO,
+                        "BROKER_STATEMENT", "Invalid tax exceeds interest", "invalid-statement.pdf")))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
     @Test
