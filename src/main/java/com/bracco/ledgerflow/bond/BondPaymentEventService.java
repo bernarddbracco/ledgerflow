@@ -555,7 +555,7 @@ public class BondPaymentEventService {
         List<Map<String, Object>> allocations = jdbc.queryForList("""
                 SELECT id, calculated_ir, calculated_iof, actual_ir, actual_iof,
                        tax_source, tax_reason, tax_evidence_reference,
-                       gross_cash_amount, tax_cash_entry_id
+                       interest_amount, gross_cash_amount, tax_cash_entry_id
                   FROM public.bond_payment_event_portfolios
                  WHERE event_id = ? AND owner_id = ? AND portfolio_id = ?
                  FOR UPDATE
@@ -572,6 +572,12 @@ public class BondPaymentEventService {
                 && Objects.equals(request.evidenceReference(), allocation.get("tax_evidence_reference"))) {
             return detail(owner, eventId);
         }
+        BigDecimal actualTotal = actualIr.add(actualIof).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal taxableInterest = (BigDecimal) allocation.get("interest_amount");
+        if (actualTotal.compareTo(taxableInterest) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Actual IR and IOF cannot exceed the event's taxable interest amount");
+        }
         BigDecimal oldPostedTax = allocation.get("actual_ir") == null
                 ? ((BigDecimal) allocation.get("calculated_ir")).add((BigDecimal) allocation.get("calculated_iof"))
                 : ((BigDecimal) allocation.get("actual_ir")).add((BigDecimal) allocation.get("actual_iof"));
@@ -584,7 +590,6 @@ public class BondPaymentEventService {
                             "Actual bond tax override: " + request.reason().trim()));
             reversalEntryId = reversal.id();
         }
-        BigDecimal actualTotal = actualIr.add(actualIof).setScale(SCALE, RoundingMode.HALF_UP);
         UUID newTaxEntryId = createCashEntry(
                 portfolioId, owner.getId(),
                 instruments.findById((UUID) event.get("instrument_id")).orElseThrow(),
