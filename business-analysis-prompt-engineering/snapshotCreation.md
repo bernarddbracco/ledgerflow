@@ -1055,5 +1055,30 @@ Os adaptadores de eventos convertem fatos persistidos em movimentos normalizados
 - Preços oficiais/licenciados vêm de `instrument_prices` ativos e preços pessoais de `user_instrument_prices` não supersedidos do proprietário. A política é aplicada em cada data histórica segundo o contrato existente: `PREFER_PERSONAL` escolhe preço pessoal elegível antes do oficial, mesmo quando o oficial é mais recente; `OFFICIAL_ONLY` e `PERSONAL_ONLY` respeitam seus escopos.
 - Cada observação mantém ID, moeda, origem/tipo, timestamp efetivo e timestamp de gravação. Preço carregado de dia anterior pode ser exibido, mas deixa a qualidade como PARTIAL até uma política de frescor ser aprovada. Sem observação válida, preço e valor de mercado ficam nulos.
 - Conversão cambial não é inventada: até existir uma fonte histórica de FX e política de conversão, cada posição permanece em sua moeda nativa e não se publica agregado multi-moeda como se fosse BRL.
-- A orquestração atual é somente de leitura e não publica snapshots. O próximo estágio é transformar cada resultado em versão imutável com fingerprint e referências de origem, persistir em lotes limitados e avançar o progresso do run sem manter todos os dias/ativos na memória.
+- A reconstrução lê as fontes em `REPEATABLE_READ`; cada saída é publicada em lotes de até 100 snapshots, em transações independentes, com progresso atualizado por lote. A versão imutável preserva fingerprint encadeado dos eventos de origem, último evento, contagem de eventos e proveniência do preço. O buffer de saída é limitado ao lote atual.
 
+
+
+# 21. Processamento manual e consulta de snapshots
+
+- A área **Historical snapshots** permite selecionar carteira, data final, executar preflight e iniciar manualmente a geração. Não existe agendamento automático nesta fase.
+- O preflight é executado no backend e identifica a primeira data de posição por ativo, a quantidade de eventos e observações de preço, dias úteis candidatos sem cotação exata, dias com preço anterior carregável e dias sem preço anterior.
+- Sábados e domingos são excluídos da lista de candidatos de negociação. Ainda não existe calendário oficial por bolsa/país no domínio; por isso, dias úteis sem cotação são apresentados como **não verificados**, nunca afirmados como pregões ausentes. O usuário precisa reconhecer explicitamente esse aviso antes do processamento. A integração de calendários oficiais é uma pendência, especialmente para feriados locais e mercados estrangeiros.
+- Snapshot com preço carregado em dia útil é `STALE`; snapshot sem preço válido é `PARTIAL`; cotação exata ou preço carregado em fim de semana mantém qualidade `COMPLETE`. Feriados ainda não podem ser classificados automaticamente até existir calendário da bolsa.
+- A tela consulta snapshots por intervalo, apresenta quantidade, custo, preço, valor de mercado e qualidade, e permite abrir a linhagem imutável de versões com origem e timestamps do preço.
+- A API é owner-scoped e permite consultar snapshots, runs, versões e preflight; o processamento é assíncrono e atualiza os contadores após cada lote.
+
+# 22. Invalidação por alteração de preço e reprocessamento direcionado
+
+- A inclusão ou correção de preço pessoal invalida apenas snapshots das carteiras do proprietário que utilizou aquele preço. Inclusão/correção de preço oficial/licenciado pode invalidar snapshots de todas as carteiras que usam o ativo.
+- A invalidação considera snapshots já publicados do ativo com data igual ou posterior à data efetiva/referência do preço. A data inicial armazenada é a primeira data de snapshot realmente afetada; se houver várias alterações pendentes, prevalece a menor data inicial.
+- A tela apresenta, ao lado do ativo na lista de pendências, a ação **Reprocessar desde DD/MM/AAAA**. O usuário informa/seleciona a data final atual; o backend reconstitui somente o ativo afetado desde a data inicial, preservando os fatos anteriores necessários para reconstruir saldo e custo.
+- O reprocessamento usa o motivo de alteração de preço, cria versões `RESTATED` ligadas à versão anterior, mantém o histórico append-only e limpa a pendência somente após conclusão do run. Nenhum reprocessamento automático ocorre nesta fase.
+- O preflight também é exigido no reprocessamento direcionado. Enquanto o calendário oficial não estiver disponível, os dias úteis sem cotação continuam explicitamente não verificados e exigem confirmação.
+
+# 23. Fingerprint e qualidade da proveniência
+
+- Cada ativo mantém uma cadeia determinística de hash dos eventos históricos efetivamente aplicados, incluindo ID, revisão, data efetiva, prioridade, moeda, timestamp de gravação e valores normalizados do movimento.
+- Cada snapshot combina esse fingerprint acumulado com os valores financeiros do dia e a observação de preço selecionada. Assim, uma correção de evento com mesmo saldo final ainda pode gerar nova versão quando a proveniência do evento mudou.
+- A referência JSON mantém contagem e ID do último evento, fingerprint de eventos, componentes de juros/principal/outras distribuições e proveniência completa do preço.
+- A qualidade não deve ser apresentada como "completa" quando faltarem preços; a tela diferencia preço ausente de preço carregado/desatualizado e informa a limitação atual de calendário.
