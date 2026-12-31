@@ -233,6 +233,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
       }
       const result = await response.json() as { transactionId: string; replayed: boolean }
       setNotice(`Resgate registrado. Transação: ${result.transactionId}${result.replayed ? ' (reprocessamento idempotente)' : ''}.`)
+      setManualIncomeTaxAmount(''); setManualIofAmount(''); setManualTaxReason(''); setTaxEvidenceReference('')
       await loadDetails()
       await loadLots()
     } catch (reason) {
