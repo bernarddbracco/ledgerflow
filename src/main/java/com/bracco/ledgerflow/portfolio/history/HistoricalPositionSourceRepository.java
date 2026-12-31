@@ -120,6 +120,43 @@ public class HistoricalPositionSourceRepository {
                 }, ownerId, portfolioId, ownerId, portfolioId, throughDate));
     }
     /**
+     * Legacy opening lots are the historical starting balance for instruments
+     * that predate the transaction ledger. Only original root baselines are
+     * included; copied baselines created during transaction reprocessing are
+     * excluded through baseline_lot_id.
+     */
+    public List<HistoricalPositionMovement> loadLegacyOpeningMovements(
+            UUID ownerId, UUID portfolioId, LocalDate throughDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(throughDate, "Through date is required");
+        return List.copyOf(jdbcTemplate.query("""
+                SELECT l.id, l.instrument_id, l.acquisition_date, l.quantity_original,
+                       l.original_cost_basis, l.calculation_revision, l.created_at,
+                       i.currency
+                  FROM public.investment_lots l
+                  JOIN public.investment_instruments i ON i.id = l.instrument_id
+                 WHERE l.owner_id = ? AND l.portfolio_id = ?
+                   AND l.origin = 'LEGACY_OPENING'
+                   AND l.baseline_lot_id IS NULL
+                   AND l.acquisition_date <= ?
+                 ORDER BY l.acquisition_date, l.created_at, l.id
+                """, (rs, rowNumber) -> new HistoricalPositionMovement(
+                rs.getObject("id", UUID.class),
+                rs.getObject("instrument_id", UUID.class),
+                rs.getObject("acquisition_date", LocalDate.class),
+                90,
+                Math.max(1, rs.getInt("calculation_revision")),
+                rs.getString("currency"),
+                HistoricalPositionMovement.MovementKind.OTHER,
+                rs.getBigDecimal("quantity_original"),
+                rs.getBigDecimal("original_cost_basis"),
+                ZERO, ZERO, ZERO, ZERO, ZERO, ZERO,
+                rs.getTimestamp("created_at").toInstant()),
+                ownerId, portfolioId, throughDate));
+    }
+
+    /**
      * Fund distributions are recognized in the position history on payment date.
      * Record date determines the persisted entitlement allocation; payment date
      * determines when principal is returned and interest is received.
