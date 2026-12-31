@@ -1755,7 +1755,7 @@ export default function PortfolioWorkspace({
                   <Field label={t("Unit price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Fees")}><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   {transactionSide === 'SELL' && transactionAssetGroup === 'FIXED_INCOME' && <>
-                    <Field label="Regime tributário"><select className={inputClass} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}><option value="STANDARD_REGRESSIVE">IR regressivo + IOF (padrão)</option><option value="EXEMPT">Isento de IR e IOF</option></select></Field>
+                    <Field label="Regime tributário"><select className={inputClass} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}><option value="STANDARD_REGRESSIVE">IR regressivo + IOF (padrão)</option><option value="INCOME_TAX_EXEMPT">Isento de IR; IOF conforme prazo</option><option value="EXEMPT">Isento de IR e IOF</option></select></Field>
                     <p className="text-xs text-slate-500 sm:col-span-2">O cálculo automático usa os lotes de aquisição, o prazo de cada lote e considera o IOF antes do IR. Selecione isenção apenas quando confirmada para o título.</p>
                   </>}
                   {transactionSide === 'SELL' && <>
