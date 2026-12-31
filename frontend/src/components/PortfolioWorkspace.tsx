@@ -376,6 +376,7 @@ export default function PortfolioWorkspace({
   const [cashReversalReason, setCashReversalReason] = useState('')
   const [selectedPortfolioId, setSelectedPortfolioId] = useState('')
   const [selectedInvestorId, setSelectedInvestorId] = useState('')
+  const [selectedIncomeEventCategory, setSelectedIncomeEventCategory] = useState<'funds' | 'fixedIncome' | 'listedAssets' | null>(null)
   const [selectedInstrumentId, setSelectedInstrumentId] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingTransactions, setLoadingTransactions] = useState(false)
@@ -1604,7 +1605,7 @@ export default function PortfolioWorkspace({
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
     { id: 'funds', label: 'Funds - CVM', icon: <BriefcaseBusiness size={17} /> },
-    { id: 'corporateActions', label: 'Corporate actions', icon: <CalendarDays size={17} /> },
+    { id: 'corporateActions', label: 'Income / events / proceeds', icon: <CalendarDays size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1909,64 +1910,96 @@ export default function PortfolioWorkspace({
           )}
 
           {tab === 'corporateActions' && (
-            <div className="space-y-8">
-              <section className="space-y-3">
-                <h3 className="text-lg font-bold text-slate-900">{t("Bond coupons, amortizations and maturities")}</h3>
-                <BondPaymentEvents
-                  apiBaseUrl={apiBaseUrl}
-                  onSuccess={message => {
-                    onSuccess(message)
-                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
-                  }}
-                />
+            <div className="space-y-5">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="max-w-3xl">
+                  <h3 className="text-lg font-bold text-slate-900">{t("Income, events & proceeds")}</h3>
+                  <p className="mt-1 text-sm text-slate-500">{t("Choose the investment category to see only its relevant income and event workflows.")}</p>
+                </div>
+                <div className="mt-4 grid gap-3 lg:grid-cols-3">
+                  <button type="button" onClick={() => setSelectedIncomeEventCategory('funds')} aria-pressed={selectedIncomeEventCategory === 'funds'} className={`flex min-h-24 flex-col items-start justify-center rounded-xl border p-4 text-left transition ${selectedIncomeEventCategory === 'funds' ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-100' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50'}`}>
+                    <span className="font-semibold">{t("Fund interest and amortizations")}</span>
+                    <span className="mt-1 text-xs opacity-75">{t("Interest, principal amortization and combined fund distributions.")}</span>
+                  </button>
+                  <button type="button" onClick={() => setSelectedIncomeEventCategory('fixedIncome')} aria-pressed={selectedIncomeEventCategory === 'fixedIncome'} className={`flex min-h-24 flex-col items-start justify-center rounded-xl border p-4 text-left transition ${selectedIncomeEventCategory === 'fixedIncome' ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-100' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50'}`}>
+                    <span className="font-semibold">{t("Fixed income interest, amortizations & maturities")}</span>
+                    <span className="mt-1 text-xs opacity-75">{t("Coupons, principal amortizations and bond maturities.")}</span>
+                  </button>
+                  <button type="button" onClick={() => setSelectedIncomeEventCategory('listedAssets')} aria-pressed={selectedIncomeEventCategory === 'listedAssets'} className={`flex min-h-24 flex-col items-start justify-center rounded-xl border p-4 text-left transition ${selectedIncomeEventCategory === 'listedAssets' ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-100' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50'}`}>
+                    <span className="font-semibold">{t("Listed market proceeds & events")}</span>
+                    <span className="mt-1 text-xs opacity-75">{t("Dividends, JCP, bonuses, subscription rights, splits and capital reductions.")}</span>
+                  </button>
+                </div>
               </section>
-              <section className="space-y-3">
-                <h3 className="text-lg font-bold text-slate-900">{t("Fund income and amortization")}</h3>
-                <FundIncomeEvents
-                  apiBaseUrl={apiBaseUrl}
-                  instruments={instruments
-                    .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
-                    .map(item => ({
-                      id: item.id,
-                      code: item.code,
-                      name: item.name,
-                      assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
-                      currency: item.currency,
+              {selectedIncomeEventCategory === null && (
+                <section className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                  <CalendarDays className="mx-auto text-slate-400" size={28} />
+                  <p className="mt-3 text-sm font-semibold text-slate-700">{t("Select a category to continue")}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t("The matching registration form and event history will appear here.")}</p>
+                </section>
+              )}
+              {selectedIncomeEventCategory === 'funds' && (
+                <section className="space-y-3">
+                  <h3 className="text-lg font-bold text-slate-900">{t("Fund interest and amortizations")}</h3>
+                  <FundIncomeEvents
+                    apiBaseUrl={apiBaseUrl}
+                    instruments={instruments
+                      .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                      .map(item => ({
+                        id: item.id,
+                        code: item.code,
+                        name: item.name,
+                        assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
+                        currency: item.currency,
+                      }))}
+                    portfolios={portfolios.map(item => ({
+                      id: item.id, name: item.name, baseCurrency: item.baseCurrency,
                     }))}
-                  portfolios={portfolios.map(item => ({
-                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
-                  }))}
-                  onSuccess={message => {
-                    onSuccess(message)
-                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
-                  }}
-                />
-              </section>
-              <section className="space-y-3">
-                <h3 className="text-lg font-bold text-slate-900">{t("Listed asset corporate actions")}</h3>
-                <ListedAssetCorporateActions
-                  apiBaseUrl={apiBaseUrl}
-                  instruments={instruments
-                    .filter(item => ['EQUITY', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
-                    .map(item => ({
-                      id: item.id,
-                      code: item.code,
-                      name: item.name,
-                      assetClass: item.assetClass as 'EQUITY' | 'ETF' | 'REAL_ESTATE_FUND',
-                      currency: item.currency,
+                    onSuccess={message => {
+                      onSuccess(message)
+                      void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                    }}
+                  />
+                </section>
+              )}
+              {selectedIncomeEventCategory === 'fixedIncome' && (
+                <section className="space-y-3">
+                  <h3 className="text-lg font-bold text-slate-900">{t("Fixed income interest, amortizations & maturities")}</h3>
+                  <BondPaymentEvents
+                    apiBaseUrl={apiBaseUrl}
+                    onSuccess={message => {
+                      onSuccess(message)
+                      void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                    }}
+                  />
+                </section>
+              )}
+              {selectedIncomeEventCategory === 'listedAssets' && (
+                <section className="space-y-3">
+                  <h3 className="text-lg font-bold text-slate-900">{t("Listed market proceeds & events")}</h3>
+                  <ListedAssetCorporateActions
+                    apiBaseUrl={apiBaseUrl}
+                    instruments={instruments
+                      .filter(item => ['EQUITY', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                      .map(item => ({
+                        id: item.id,
+                        code: item.code,
+                        name: item.name,
+                        assetClass: item.assetClass as 'EQUITY' | 'ETF' | 'REAL_ESTATE_FUND',
+                        currency: item.currency,
+                      }))}
+                    portfolios={portfolios.map(item => ({
+                      id: item.id, name: item.name, baseCurrency: item.baseCurrency,
                     }))}
-                  portfolios={portfolios.map(item => ({
-                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
-                  }))}
-                  onSuccess={message => {
-                    onSuccess(message)
-                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
-                  }}
-                />
-              </section>
+                    onSuccess={message => {
+                      onSuccess(message)
+                      void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                    }}
+                  />
+                </section>
+              )}
             </div>
           )}
-
           {tab === 'instruments' && (
             <>
             <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -2493,10 +2526,7 @@ export default function PortfolioWorkspace({
           {tab === 'cash' && (
             <div className="space-y-5">
               {!selectedPortfolioId ? (
-                <>
-                  <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
-                  <CapitalFlows apiBaseUrl={apiBaseUrl} />
-                </>
+                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
               ) : (
                 <>
                   <div className="grid gap-4 sm:grid-cols-3">
@@ -2546,6 +2576,7 @@ export default function PortfolioWorkspace({
                         )}
                       </section>
                     </div>
+                    <div className="space-y-5">
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">{editingCashEntry ? t("Correct cash movement") : t("Record cash movement")}</h3>
                       <p className="mt-1 text-xs text-slate-500">{t("Manual entry: select an asset when relevant and enter the amount yourself. No yield, price, tax or payment is calculated automatically. Bank accounts are optional; leave both blank for an unallocated cash movement. Use Source for cash leaving an account and Destination for cash entering an account. Account currency must match the ledger currency.")}</p>
@@ -2572,6 +2603,7 @@ export default function PortfolioWorkspace({
                       <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Use the External capital flows section below for owner-level Dinheiro Novo and Saída Definitiva events that are not assigned to a portfolio. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
                     <CapitalFlows apiBaseUrl={apiBaseUrl} />
+                    </div>
                   </div>
                 </>
               )}
