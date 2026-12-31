@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.corporateaction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.bracco.ledgerflow.account.Account;
 import com.bracco.ledgerflow.account.AccountRepository;
@@ -225,6 +226,52 @@ class ListedAssetCorporateActionControllerIntegrationTest {
                 SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
                  WHERE portfolio_id = ? AND instrument_id = ?
                 """, Integer.class, holding.portfolio().getId(), instrument.getId())).isZero();
+    }
+
+    @Test
+    void shouldExerciseSubscriptionRightsAsBuyTransactionAndCashOutflowIdempotently() {
+        User owner = users.saveAndFlush(new User("Subscription exercise owner", null));
+        InvestmentInstrument instrument = createListedInstrument();
+        Holding holding = createHolding(owner, instrument, "Subscription exercise portfolio", "100", "10");
+        var eventRequest = request(
+                instrument, ListedAssetCorporateActionService.EventType.SUBSCRIPTION_RIGHT,
+                "Subscription offer", null, BigDecimal.ZERO,
+                new BigDecimal("0.10"), new BigDecimal("8.00"));
+        UUID eventId = (UUID) controller.create(
+                principal(owner), "listed-right-exercise-event-001", eventRequest).get("id");
+
+        ExerciseSubscriptionRightsRequest exerciseRequest = new ExerciseSubscriptionRightsRequest(
+                holding.portfolio().getId(), new BigDecimal("5"), new BigDecimal("1.00"),
+                LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 17));
+        Map<String, Object> first = controller.exercise(
+                principal(owner), eventId, "listed-right-exercise-idempotency-001", exerciseRequest);
+        Map<String, Object> repeated = controller.exercise(
+                principal(owner), eventId, "listed-right-exercise-idempotency-001", exerciseRequest);
+
+        assertThat(repeated.get("id")).isEqualTo(eventId);
+        assertThat((List<?>) first.get("subscriptionExercises")).hasSize(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.listed_asset_subscription_exercises
+                 WHERE event_id = ? AND portfolio_id = ?
+                """, Integer.class, eventId, holding.portfolio().getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT SUM(signed_amount) FROM public.portfolio_cash_ledger_entries
+                 WHERE portfolio_id = ? AND instrument_id = ?
+                """, BigDecimal.class, holding.portfolio().getId(), instrument.getId()))
+                .isEqualByComparingTo("-41.00000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.investment_transactions
+                 WHERE portfolio_id = ? AND instrument_id = ? AND trade_date = ?
+                   AND side = 'BUY'
+                """, Integer.class, holding.portfolio().getId(), instrument.getId(),
+                LocalDate.of(2026, 12, 15))).isEqualTo(1);
+
+        assertThatThrownBy(() -> controller.exercise(
+                principal(owner), eventId, "listed-right-exercise-idempotency-002",
+                new ExerciseSubscriptionRightsRequest(
+                        holding.portfolio().getId(), new BigDecimal("6"), BigDecimal.ZERO,
+                        LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 17))))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
     private InvestmentInstrument createListedInstrument() {
