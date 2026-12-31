@@ -356,7 +356,7 @@ export default function PortfolioWorkspace({
     reason: string
   } | null>(null)
   const [correctionSide, setCorrectionSide] = useState<TransactionSide>('BUY')
-  const [correctionAllocationMethod, setCorrectionAllocationMethod] = useState<'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL'>('FIFO')
+  const [correctionAllocationMethod, setCorrectionAllocationMethod] = useState<'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL' | null>(null)
   const [correctionQuantity, setCorrectionQuantity] = useState('')
   const [correctionUnitPrice, setCorrectionUnitPrice] = useState('')
   const [correctionFees, setCorrectionFees] = useState('0')
@@ -1022,7 +1022,7 @@ export default function PortfolioWorkspace({
     setCancellationReason('')
     setEditingTransaction(item)
     setCorrectionSide(item.side)
-    setCorrectionAllocationMethod(item.allocationMethod ?? 'FIFO')
+    setCorrectionAllocationMethod(item.allocationMethod ?? null)
     setCorrectionQuantity(String(item.quantity))
     setCorrectionUnitPrice(String(item.unitPrice))
     setCorrectionFees(String(item.fees))
