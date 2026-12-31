@@ -240,7 +240,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
             </select>
           </label>
           <label className="text-sm font-medium text-slate-700">{t('End date for processing')}
-            <input type="date" value={endDate} max={today} onChange={event => { setEndDate(event.target.value); setPreflight(null) }}
+            <input type="date" value={endDate} max={today} onChange={event => { const value = event.target.value; setEndDate(value); setFromDate(current => current > value ? value : current); setPreflight(null) }}
               className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3" />
           </label>
           <div className="flex items-end">
