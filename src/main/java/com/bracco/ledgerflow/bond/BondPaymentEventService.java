@@ -556,7 +556,7 @@ public class BondPaymentEventService {
                 : ((BigDecimal) allocation.get("actual_ir")).add((BigDecimal) allocation.get("actual_iof"));
         UUID previousTaxEntryId = (UUID) allocation.get("tax_cash_entry_id");
         if (previousTaxEntryId != null) {
-            cashLedger.reverseEntry(owner.getId(), previousTaxEntryId,
+            cashLedger.reverseEntry(portfolioId, previousTaxEntryId, owner.getId(),
                     new ReversePortfolioCashEntryRequest(paymentDate,
                             "Actual bond tax override: " + request.reason().trim()));
         }
