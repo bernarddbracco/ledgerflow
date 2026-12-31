@@ -4,6 +4,8 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotType;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersion;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotVersionRepository;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionSnapshotService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -14,14 +16,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Publishes bounded groups of reconstructed daily positions in independent
- * transactions. The reconstruction reader can therefore keep its consistent,
- * read-only source transaction while every published batch is atomic.
+ * Stages bounded output batches in independent transactions, then promotes the
+ * complete run in one transaction. A failed reconstruction never exposes a
+ * partially published portfolio history.
  */
 @Service
 public class HistoricalSnapshotBatchPublisher {
@@ -29,77 +32,144 @@ public class HistoricalSnapshotBatchPublisher {
 
     private final PortfolioPositionSnapshotService snapshotService;
     private final PortfolioPositionSnapshotVersionRepository versionRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
 
     public HistoricalSnapshotBatchPublisher(
             PortfolioPositionSnapshotService snapshotService,
-            PortfolioPositionSnapshotVersionRepository versionRepository) {
+            PortfolioPositionSnapshotVersionRepository versionRepository,
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper) {
         this.snapshotService = snapshotService;
         this.versionRepository = versionRepository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public PublicationResult publish(
-            UUID ownerId,
-            UUID portfolioId,
-            UUID runId,
-            int calculationVersion,
-            List<DailyPositionSnapshot> snapshots) {
-        if (ownerId == null || portfolioId == null || runId == null
-                || calculationVersion <= 0 || snapshots == null) {
-            throw new IllegalArgumentException("Snapshot publication request is invalid");
+    public void stage(UUID ownerId, UUID portfolioId, UUID runId, List<DailyPositionSnapshot> snapshots) {
+        if (ownerId == null || portfolioId == null || runId == null || snapshots == null) {
+            throw new IllegalArgumentException("Snapshot staging request is invalid");
         }
+        if (snapshots.isEmpty()) return;
+        List<Object[]> batch = new ArrayList<>(snapshots.size());
+        for (DailyPositionSnapshot snapshot : snapshots) {
+            try {
+                batch.add(new Object[]{ownerId, portfolioId, runId, snapshot.instrumentId(),
+                        snapshot.referenceDate(), objectMapper.writeValueAsString(snapshot)});
+            } catch (JsonProcessingException exception) {
+                throw new IllegalStateException("Historical snapshot could not be staged", exception);
+            }
+        }
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO public.portfolio_position_snapshot_staging (
+                    owner_id, portfolio_id, run_id, instrument_id, reference_date, snapshot_data
+                ) VALUES (?, ?, ?, ?, ?, ?::jsonb)
+                ON CONFLICT (run_id, instrument_id, reference_date)
+                DO UPDATE SET snapshot_data = EXCLUDED.snapshot_data
+                """, batch);
+    }
 
+    /**
+     * Promotes all staged rows under one database transaction. Pagination keeps
+     * application memory bounded while transaction rollback preserves all-or-nothing
+     * visibility for the run.
+     */
+    @Transactional
+    public PublicationResult promote(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion) {
+        if (ownerId == null || portfolioId == null || runId == null || calculationVersion <= 0) {
+            throw new IllegalArgumentException("Snapshot promotion request is invalid");
+        }
+        int processed = 0;
         int created = 0;
         int unchanged = 0;
         Instant calculatedAt = Instant.now();
-        for (DailyPositionSnapshot daily : snapshots) {
-            var latest = versionRepository
-                    .findTopByPortfolioIdAndInstrumentIdAndReferenceDateOrderByVersionNumberDesc(
-                            portfolioId, daily.instrumentId(), daily.referenceDate());
-            String fingerprint = fingerprint(daily);
-            if (latest.isPresent() && latest.get().getSourceFingerprint().equals(fingerprint)) {
-                unchanged++;
-                continue;
+        int offset = 0;
+        while (true) {
+            List<String> page = jdbcTemplate.query("""
+                    SELECT snapshot_data::text
+                    FROM public.portfolio_position_snapshot_staging
+                    WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
+                    ORDER BY instrument_id, reference_date
+                    LIMIT ? OFFSET ?
+                    """, (rs, rowNum) -> rs.getString(1),
+                    ownerId, portfolioId, runId, DEFAULT_BATCH_SIZE, offset);
+            if (page.isEmpty()) break;
+            for (String json : page) {
+                DailyPositionSnapshot snapshot;
+                try {
+                    snapshot = objectMapper.readValue(json, DailyPositionSnapshot.class);
+                } catch (JsonProcessingException exception) {
+                    throw new IllegalStateException("Staged historical snapshot could not be read", exception);
+                }
+                boolean createdVersion = publishOne(ownerId, portfolioId, runId,
+                        calculationVersion, calculatedAt, snapshot);
+                if (createdVersion) created++; else unchanged++;
+                processed++;
             }
-
-            int versionNumber = latest.map(value -> value.getVersionNumber() + 1).orElse(1);
-            PortfolioPositionSnapshotType type = latest.isPresent()
-                    ? PortfolioPositionSnapshotType.RESTATED : PortfolioPositionSnapshotType.ORIGINAL;
-            UUID supersedesId = latest.map(value -> value.getId()).orElse(null);
-            Map<String, Object> source = new LinkedHashMap<>();
-            source.put("fingerprintVersion", 2);
-            source.put("sourceEventCount", daily.sourceEventCount());
-            source.put("lastSourceEventId", daily.lastSourceEventId() == null ? null : daily.lastSourceEventId().toString());
-            source.put("sourceEventFingerprint", daily.sourceEventFingerprint());
-            source.put("reconstruction", "historical-position-engine");
-            source.put("interestIncomeReceived", daily.interestIncomeReceived().toPlainString());
-            source.put("principalReturned", daily.principalReturned().toPlainString());
-            source.put("otherCashDistributionsReceived", daily.otherCashDistributionsReceived().toPlainString());
-            source.put("priceObservationId", daily.priceObservationId() == null
-                    ? null : daily.priceObservationId().toString());
-            source.put("priceReferenceDate", daily.priceReferenceDate() == null
-                    ? null : daily.priceReferenceDate().toString());
-            source.put("priceSource", daily.priceSource());
-            source.put("priceEffectiveAt", daily.priceEffectiveAt() == null
-                    ? null : daily.priceEffectiveAt().toString());
-            source.put("priceRecordedAt", daily.priceRecordedAt() == null
-                    ? null : daily.priceRecordedAt().toString());
-
-            PortfolioPositionSnapshotVersion version = new PortfolioPositionSnapshotVersion(
-                    portfolioId, daily.instrumentId(), daily.referenceDate(), versionNumber, type,
-                    daily.quantity(), daily.averageCost(), daily.costBasis(), daily.closingPrice(),
-                    daily.marketValue(), daily.realizedPnl(), daily.unrealizedPnl(),
-                    daily.purchaseAmount(), daily.saleAmount(), daily.cashDistributionsReceivedAmount(),
-                    daily.currency(), calculationVersion, runId, calculatedAt, supersedesId,
-                    source, fingerprint, daily.qualityStatus(), daily.priceObservationId(),
-                    daily.priceSource(), daily.closingPrice(),
-                    daily.closingPrice() == null ? null : daily.currency(),
-                    daily.priceEffectiveAt(), daily.priceRecordedAt(),
-                    null, null, null, null, null, null, null);
-            snapshotService.publishVersion(ownerId, version);
-            created++;
+            offset += page.size();
         }
-        return new PublicationResult(snapshots.size(), created, unchanged);
+        jdbcTemplate.update("""
+                DELETE FROM public.portfolio_position_snapshot_staging
+                WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
+                """, ownerId, portfolioId, runId);
+        return new PublicationResult(processed, created, unchanged);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void discard(UUID ownerId, UUID portfolioId, UUID runId) {
+        jdbcTemplate.update("""
+                DELETE FROM public.portfolio_position_snapshot_staging
+                WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
+                """, ownerId, portfolioId, runId);
+    }
+
+    private boolean publishOne(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion,
+            Instant calculatedAt, DailyPositionSnapshot daily) {
+        var latest = versionRepository
+                .findTopByPortfolioIdAndInstrumentIdAndReferenceDateOrderByVersionNumberDesc(
+                        portfolioId, daily.instrumentId(), daily.referenceDate());
+        String fingerprint = fingerprint(daily);
+        if (latest.isPresent() && latest.get().getSourceFingerprint().equals(fingerprint)) {
+            return false;
+        }
+
+        int versionNumber = latest.map(value -> value.getVersionNumber() + 1).orElse(1);
+        PortfolioPositionSnapshotType type = latest.isPresent()
+                ? PortfolioPositionSnapshotType.RESTATED : PortfolioPositionSnapshotType.ORIGINAL;
+        UUID supersedesId = latest.map(value -> value.getId()).orElse(null);
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("fingerprintVersion", 2);
+        source.put("sourceEventCount", daily.sourceEventCount());
+        source.put("lastSourceEventId", daily.lastSourceEventId() == null ? null : daily.lastSourceEventId().toString());
+        source.put("sourceEventFingerprint", daily.sourceEventFingerprint());
+        source.put("reconstruction", "historical-position-engine");
+        source.put("interestIncomeReceived", daily.interestIncomeReceived().toPlainString());
+        source.put("principalReturned", daily.principalReturned().toPlainString());
+        source.put("otherCashDistributionsReceived", daily.otherCashDistributionsReceived().toPlainString());
+        source.put("priceObservationId", daily.priceObservationId() == null
+                ? null : daily.priceObservationId().toString());
+        source.put("priceReferenceDate", daily.priceReferenceDate() == null
+                ? null : daily.priceReferenceDate().toString());
+        source.put("priceSource", daily.priceSource());
+        source.put("priceEffectiveAt", daily.priceEffectiveAt() == null
+                ? null : daily.priceEffectiveAt().toString());
+        source.put("priceRecordedAt", daily.priceRecordedAt() == null
+                ? null : daily.priceRecordedAt().toString());
+
+        PortfolioPositionSnapshotVersion version = new PortfolioPositionSnapshotVersion(
+                portfolioId, daily.instrumentId(), daily.referenceDate(), versionNumber, type,
+                daily.quantity(), daily.averageCost(), daily.costBasis(), daily.closingPrice(),
+                daily.marketValue(), daily.realizedPnl(), daily.unrealizedPnl(),
+                daily.purchaseAmount(), daily.saleAmount(), daily.cashDistributionsReceivedAmount(),
+                daily.currency(), calculationVersion, runId, calculatedAt, supersedesId,
+                source, fingerprint, daily.qualityStatus(), daily.priceObservationId(),
+                daily.priceSource(), daily.closingPrice(),
+                daily.closingPrice() == null ? null : daily.currency(),
+                daily.priceEffectiveAt(), daily.priceRecordedAt(),
+                null, null, null, null, null, null, null);
+        snapshotService.publishVersion(ownerId, version);
+        return true;
     }
 
     private String fingerprint(DailyPositionSnapshot value) {
@@ -149,26 +219,22 @@ public class HistoricalSnapshotBatchPublisher {
         private final UUID ownerId;
         private final UUID portfolioId;
         private final UUID runId;
-        private final int calculationVersion;
         private final HistoricalSnapshotBatchPublisher publisher;
         private final java.util.function.BiConsumer<Integer, Integer> progressListener;
         private final List<DailyPositionSnapshot> batch = new ArrayList<>(DEFAULT_BATCH_SIZE);
         private int processed;
-        private int created;
-        private int unchanged;
 
-        public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion,
+        public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId,
                 HistoricalSnapshotBatchPublisher publisher) {
-            this(ownerId, portfolioId, runId, calculationVersion, publisher, (processed, created) -> { });
+            this(ownerId, portfolioId, runId, publisher, (processed, created) -> { });
         }
 
-        public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId, int calculationVersion,
+        public BoundedConsumer(UUID ownerId, UUID portfolioId, UUID runId,
                 HistoricalSnapshotBatchPublisher publisher,
                 java.util.function.BiConsumer<Integer, Integer> progressListener) {
             this.ownerId = ownerId;
             this.portfolioId = portfolioId;
             this.runId = runId;
-            this.calculationVersion = calculationVersion;
             this.publisher = publisher;
             this.progressListener = progressListener;
         }
@@ -181,17 +247,15 @@ public class HistoricalSnapshotBatchPublisher {
 
         public void flush() {
             if (batch.isEmpty()) return;
-            PublicationResult result = publisher.publish(ownerId, portfolioId, runId, calculationVersion,
-                    List.copyOf(batch));
-            processed += result.processed();
-            created += result.createdVersions();
-            unchanged += result.unchanged();
+            int size = batch.size();
+            publisher.stage(ownerId, portfolioId, runId, List.copyOf(batch));
+            processed += size;
             batch.clear();
-            progressListener.accept(processed, created);
+            progressListener.accept(processed, 0);
         }
 
-        public PublicationResult result() {
-            return new PublicationResult(processed, created, unchanged);
+        public int processed() {
+            return processed;
         }
     }
 }
