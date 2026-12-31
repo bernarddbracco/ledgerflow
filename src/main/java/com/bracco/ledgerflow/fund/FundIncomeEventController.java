@@ -174,7 +174,6 @@ public class FundIncomeEventController {
 
         int portfoliosProcessed = 0;
         BigDecimal totalGross = BigDecimal.ZERO;
-        BigDecimal totalCalculatedTax = BigDecimal.ZERO;
         for (UUID portfolioId : portfolioIds) {
             List<InvestmentLot> portfolioLots = lots.findAllActiveForReprocessing(portfolioId, request.instrumentId())
                     .stream()
@@ -216,10 +215,10 @@ public class FundIncomeEventController {
                 InvestmentLot lot = eligibleLot.lot();
                 BigDecimal lotInterest = index == eligibleLots.size() - 1
                         ? targetInterest.subtract(interestAmount)
-                        : eligibleLot.quantity().multiply(pu.interest()).setScale(SCALE, RoundingMode.HALF_UP);
+                        : eligibleLot.quantity().multiply(pu.interest()).setScale(SCALE, RoundingMode.DOWN);
                 BigDecimal lotAmortization = index == eligibleLots.size() - 1
                         ? targetAmortization.subtract(amortizationAmount)
-                        : eligibleLot.quantity().multiply(pu.amortization()).setScale(SCALE, RoundingMode.HALF_UP);
+                        : eligibleLot.quantity().multiply(pu.amortization()).setScale(SCALE, RoundingMode.DOWN);
                 BigDecimal costBefore = lot.getRemainingCostBasis();
                 BigDecimal costAfter = costBefore;
                 if (lotAmortization.signum() > 0) {
@@ -255,6 +254,12 @@ public class FundIncomeEventController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Tax cannot be entered for an event without an interest component");
             }
+            if (manual != null && interestAmount.signum() > 0
+                    && manual.actualIncomeTax() != null && manual.actualIof() != null
+                    && manual.actualIncomeTax().add(manual.actualIof()).compareTo(interestAmount) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Actual IR and IOF cannot exceed the event's interest amount");
+            }
             UUID eventPortfolioId = UUID.randomUUID();
             BigDecimal gross = targetGross;
             jdbc.update("""
@@ -289,7 +294,7 @@ public class FundIncomeEventController {
                             ? BigDecimal.ZERO
                             : index == lastInterestIndex ? manualIrRemaining
                             : manual.actualIncomeTax().multiply(allocation.interestAmount())
-                                    .divide(interestAmount, SCALE, RoundingMode.HALF_UP);
+                                    .divide(interestAmount, SCALE, RoundingMode.DOWN);
                     manualIrRemaining = manualIrRemaining.subtract(actualIr);
                 }
                 if (manualIofRemaining != null) {
@@ -367,7 +372,6 @@ public class FundIncomeEventController {
             }
             portfoliosProcessed++;
             totalGross = totalGross.add(gross);
-            totalCalculatedTax = totalCalculatedTax.add(calculatedIr).add(calculatedIof);
         }
         if (portfoliosProcessed == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No eligible fund units were found on the record date");
