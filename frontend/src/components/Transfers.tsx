@@ -101,6 +101,7 @@ export default function Transfers({
   const [portfolioTransferSourceId, setPortfolioTransferSourceId] = useState('')
   const [portfolioTransferDestinationId, setPortfolioTransferDestinationId] = useState('')
   const [portfolioTransferDate, setPortfolioTransferDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [portfolioTransferCurrency, setPortfolioTransferCurrency] = useState('BRL')
   const [portfolioTransferAmount, setPortfolioTransferAmount] = useState('')
   const [portfolioTransferDescription, setPortfolioTransferDescription] = useState('')
   const [portfolioTransferReason, setPortfolioTransferReason] = useState('')
@@ -148,7 +149,7 @@ export default function Transfers({
           sourcePortfolioId: source.id,
           destinationPortfolioId: destination.id,
           effectiveDate: portfolioTransferDate,
-          currency: source.baseCurrency,
+          currency: portfolioTransferCurrency,
           amount: Number(portfolioTransferAmount),
           description: portfolioTransferDescription,
           reason: portfolioTransferReason,
@@ -504,13 +505,16 @@ export default function Transfers({
         </div>
         <form onSubmit={handlePortfolioTransfer} className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm font-semibold text-slate-700">{t("From portfolio")}
-            <select required value={portfolioTransferSourceId} onChange={event => setPortfolioTransferSourceId(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.baseCurrency}</option>)}</select>
+            <select required value={portfolioTransferSourceId} onChange={event => { const selected = portfolios.find(item => item.id === event.target.value); setPortfolioTransferSourceId(event.target.value); if (selected) setPortfolioTransferCurrency(selected.baseCurrency) }} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.baseCurrency}</option>)}</select>
           </label>
           <label className="block text-sm font-semibold text-slate-700">{t("To portfolio")}
             <select required value={portfolioTransferDestinationId} onChange={event => setPortfolioTransferDestinationId(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.filter(item => item.id !== portfolioTransferSourceId).map(item => <option key={item.id} value={item.id}>{item.name} · {item.baseCurrency}</option>)}</select>
           </label>
           <label className="block text-sm font-semibold text-slate-700">{t("Effective date")}
             <input required type="date" value={portfolioTransferDate} onChange={event => setPortfolioTransferDate(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">{t("Currency")}
+            <input required minLength={3} maxLength={3} value={portfolioTransferCurrency} onChange={event => setPortfolioTransferCurrency(event.target.value.toUpperCase())} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm uppercase" />
           </label>
           <label className="block text-sm font-semibold text-slate-700">{t("Amount")}
             <input required type="number" min="0.01" step="0.01" value={portfolioTransferAmount} onChange={event => setPortfolioTransferAmount(limitDecimalPlaces(event.target.value))} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
