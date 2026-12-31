@@ -200,7 +200,6 @@ public class InvestmentPositionProjectionService {
                          WHERE p.owner_id = ?
                            AND p.portfolio_id = ?
                            AND e.instrument_id = ?
-                           AND (e.event_type IN ('AMORTIZATION', 'MATURITY') OR e.interest_reincorporated = true)
                     )
                     """, Boolean.class, ownerId, portfolioId, instrumentId);
             if (Boolean.TRUE.equals(hasPositionChangingBondPayment)) {
