@@ -783,7 +783,7 @@ public class FundIncomeEventController {
     record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
             BigDecimal interestPercent, BigDecimal amortizationPercent,
             String interestPercentMode, UUID interestPercentRuleId) {}
-    private record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
+    record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
             BigDecimal comeCotasCredit, BigDecimal incomeTax, BigDecimal iof) {}
     private record LotCalculation(InvestmentLot lot, BigDecimal quantity,
             BigDecimal interestAmount, BigDecimal amortizationAmount,
