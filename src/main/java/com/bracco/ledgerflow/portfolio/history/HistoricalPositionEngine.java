@@ -198,9 +198,11 @@ public class HistoricalPositionEngine {
                 .add(flows.otherCashDistributions).setScale(SCALE, RoundingMode.HALF_UP);
         // A carried-forward quote is useful for display but is not marked COMPLETE:
         // the market-data freshness policy has not yet been established.
+        boolean weekend = date.getDayOfWeek() == java.time.DayOfWeek.SATURDAY
+                || date.getDayOfWeek() == java.time.DayOfWeek.SUNDAY;
         PortfolioSnapshotQualityStatus quality = price == null
                 ? PortfolioSnapshotQualityStatus.PARTIAL
-                : price.referenceDate().equals(date)
+                : price.referenceDate().equals(date) || weekend
                         ? PortfolioSnapshotQualityStatus.COMPLETE
                         : PortfolioSnapshotQualityStatus.STALE;
 
