@@ -33,7 +33,8 @@ CREATE TABLE public.bond_payment_events (
         tax_regime IN ('STANDARD_REGRESSIVE', 'INCOME_TAX_EXEMPT', 'EXEMPT')
     ),
     CONSTRAINT uk_bond_payment_event_owner_idempotency UNIQUE (owner_id, idempotency_key),
-    CONSTRAINT uk_bond_payment_event_owner_fingerprint UNIQUE (owner_id, request_fingerprint)
+    CONSTRAINT uk_bond_payment_event_owner_fingerprint UNIQUE (owner_id, request_fingerprint),
+    CONSTRAINT uk_bond_payment_event_owner_instrument_date UNIQUE (owner_id, instrument_id, payment_date)
 );
 
 CREATE INDEX ix_bond_payment_events_owner_date
