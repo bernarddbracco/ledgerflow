@@ -164,8 +164,10 @@ public class FundAdministrationController {
                 }
                 jdbc.update("""
                         UPDATE fund_rules SET effective_to = ?, updated_at = CURRENT_TIMESTAMP
-                         WHERE id = ? AND (effective_to IS NULL OR effective_to >= ?)
-                        """, request.effectiveFrom().minusDays(1), previous.get("id"), request.effectiveFrom());
+                         WHERE instrument_id = ? AND rule_code = ? AND effective_from < ?
+                           AND (effective_to IS NULL OR effective_to >= ?)
+                        """, request.effectiveFrom().minusDays(1), instrumentId, item.ruleCode(),
+                        request.effectiveFrom(), request.effectiveFrom());
             }
 
             String sourceType = item.sourceType() == null ? "MANUAL" : item.sourceType();
