@@ -5,5 +5,6 @@ public enum PortfolioSnapshotQualityStatus {
     PARTIAL,
     PENDING,
     FAILED,
-    STALE
+    STALE,
+    CARRIED_FORWARD
 }
