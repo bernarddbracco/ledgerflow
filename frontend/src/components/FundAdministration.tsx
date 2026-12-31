@@ -111,7 +111,7 @@ export default function FundAdministration({
   const [bulkEffectiveFrom, setBulkEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
   const [dateAppliedToAll, setDateAppliedToAll] = useState(false)
   const [newRuleOpen, setNewRuleOpen] = useState(false)
-  const [newRuleCode, setNewRuleCode] = useState('applicationSettlement')
+  const [newRuleCode, setNewRuleCode] = useState('')
   const [newRuleNumeric, setNewRuleNumeric] = useState('')
   const [newRuleText, setNewRuleText] = useState('')
   const [newRuleUnit, setNewRuleUnit] = useState('BUSINESS_DAYS')
@@ -154,17 +154,21 @@ export default function FundAdministration({
     }
     const latest = [...latestByCode.values()].sort((a, b) =>
       Number(b.essential) - Number(a.essential) || a.ruleCode.localeCompare(b.ruleCode))
-    setRuleDrafts(latest.map(rule => ({
-      id: rule.id, ruleCode: rule.ruleCode, effectiveFrom: rule.effectiveFrom,
-      valueNumeric: rule.valueNumeric === '' || rule.valueNumeric == null ? '' : String(rule.valueNumeric),
-      valueText: rule.valueText || '', unit: rule.unit,
-      sourceType: rule.sourceType || 'MANUAL', sourceDocumentUrl: rule.sourceDocumentUrl || '',
-      sourceDocumentSha256: rule.sourceDocumentSha256 || '',
-      sourcePage: rule.sourcePage === '' || rule.sourcePage == null ? '' : String(rule.sourcePage),
-      evidenceText: rule.evidenceText || '', extractionMethod: rule.extractionMethod || 'MANUAL',
-      confidence: rule.confidence === '' || rule.confidence == null ? '' : String(rule.confidence),
-      reviewStatus: rule.reviewStatus || 'PENDING_REVIEW',
-    })))
+    const toDraft = (rule: FundRule | undefined, ruleCode: string): FundRuleDraft => ({
+      id: rule?.id, ruleCode, effectiveFrom: rule?.effectiveFrom || '',
+      valueNumeric: !rule || rule.valueNumeric === '' || rule.valueNumeric == null ? '' : String(rule.valueNumeric),
+      valueText: rule?.valueText || '', unit: rule?.unit || 'BUSINESS_DAYS',
+      sourceType: rule?.sourceType || 'MANUAL', sourceDocumentUrl: rule?.sourceDocumentUrl || '',
+      sourceDocumentSha256: rule?.sourceDocumentSha256 || '',
+      sourcePage: !rule || rule.sourcePage === '' || rule.sourcePage == null ? '' : String(rule.sourcePage),
+      evidenceText: rule?.evidenceText || '', extractionMethod: rule?.extractionMethod || 'MANUAL',
+      confidence: !rule || rule.confidence === '' || rule.confidence == null ? '' : String(rule.confidence),
+      reviewStatus: rule?.reviewStatus || 'CONFIRMED',
+    })
+    const knownCodes = new Set(ruleOptions.map(option => option.value))
+    const standardDrafts = ruleOptions.map(option => toDraft(latestByCode.get(option.value), option.value))
+    const customDrafts = latest.filter(rule => !knownCodes.has(rule.ruleCode)).map(rule => toDraft(rule, rule.ruleCode))
+    setRuleDrafts([...standardDrafts, ...customDrafts])
     const newestStart = latest.map(rule => rule.effectiveFrom).filter(Boolean).sort().at(-1)
     if (newestStart) setBulkEffectiveFrom(newestStart)
     setDateAppliedToAll(false)
@@ -291,17 +295,19 @@ export default function FundAdministration({
   }
 
   function addRuleDraft() {
-    if (ruleDrafts.some(rule => rule.ruleCode === newRuleCode)) {
+    const normalizedCode = newRuleCode.trim().replace(/\\s+/g, '_').slice(0, 80)
+    if (!normalizedCode) return
+    if (ruleDrafts.some(rule => rule.ruleCode.toLowerCase() === normalizedCode.toLowerCase())) {
       setError(t('This rule is already in the list. Edit its value to create a new version.'))
       return
     }
     setRuleDrafts(current => [...current, {
-      ruleCode: newRuleCode, effectiveFrom: '', valueNumeric: newRuleNumeric, valueText: newRuleText,
+      ruleCode: normalizedCode, effectiveFrom: '', valueNumeric: newRuleNumeric, valueText: newRuleText,
       unit: newRuleUnit, sourceType: 'MANUAL', sourceDocumentUrl: '',
       sourceDocumentSha256: '', sourcePage: '', evidenceText: '',
       extractionMethod: 'MANUAL', confidence: '', reviewStatus: 'CONFIRMED',
     }])
-    setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setDateAppliedToAll(false); setError('')
+    setNewRuleCode(''); setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setDateAppliedToAll(false); setError('')
   }
 
   function editRule(rule: FundRule) {
@@ -458,11 +464,7 @@ export default function FundAdministration({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <button type="button" className={secondaryButtonClass} onClick={() => {
-                  const next = ruleOptions.find(option => !ruleDrafts.some(rule => rule.ruleCode === option.value))
-                  if (next) setNewRuleCode(next.value)
-                  setNewRuleOpen(value => !value)
-                }}>
+                <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(value => !value)}>
                   {newRuleOpen ? t('Close') : '+ ' + t('Add another rule')}
                 </button>
                 <button type="button" className={buttonClass} disabled={busy || !bulkEffectiveFrom || ruleDrafts.length === 0 || !dateAppliedToAll}
@@ -475,10 +477,9 @@ export default function FundAdministration({
                 <div className="rounded-xl border border-blue-200 bg-slate-50 p-4">
                   <h4 className="font-semibold text-slate-800">{t('New fund rule')}</h4>
                   <div className="mt-3 grid gap-3 md:grid-cols-3">
-                    <label className="text-xs font-semibold text-slate-600">{t('Rule')}
-                      <select className={inputClass + ' mt-1'} value={newRuleCode} onChange={event => setNewRuleCode(event.target.value)}>
-                        {ruleOptions.filter(option => !ruleDrafts.some(rule => rule.ruleCode === option.value)).map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
-                      </select>
+                    <label className="text-xs font-semibold text-slate-600">{t('Rule name / identifier')}
+                      <input className={inputClass + ' mt-1'} value={newRuleCode} onChange={event => setNewRuleCode(event.target.value)}
+                        placeholder="e.g. redemptionNoticePeriod" maxLength={80} />
                     </label>
                     <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}
                       <input type="number" step="any" className={inputClass + ' mt-1'} value={newRuleNumeric} onChange={event => setNewRuleNumeric(event.target.value)} />
@@ -496,7 +497,7 @@ export default function FundAdministration({
                     </label>
                   </div>
                   <div className="mt-3 flex gap-2">
-                    <button type="button" className={buttonClass} onClick={addRuleDraft} disabled={!newRuleNumeric.trim() && !newRuleText.trim()}>{t('Add rule to list')}</button>
+                    <button type="button" className={buttonClass} onClick={addRuleDraft} disabled={!newRuleCode.trim() || (!newRuleNumeric.trim() && !newRuleText.trim())}>{t('Add rule to list')}</button>
                     <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(false)}>{t('Cancel')}</button>
                   </div>
                 </div>
