@@ -67,6 +67,10 @@ public class HistoricalSnapshotProcessingService {
             UUID changedPriceId, LocalDate fromDate, LocalDate endDate) {
         try {
             runs.start(ownerId, runId);
+        } catch (IllegalStateException alreadyStarted) {
+            return;
+        }
+        try {
             HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
                     new HistoricalSnapshotBatchPublisher.BoundedConsumer(
                             ownerId, portfolioId, runId, CALCULATION_VERSION, publisher,
@@ -94,6 +98,10 @@ public class HistoricalSnapshotProcessingService {
             LocalDate fromDate, LocalDate endDate) {
         try {
             runs.start(ownerId, runId);
+        } catch (IllegalStateException alreadyStarted) {
+            return;
+        }
+        try {
             HistoricalSnapshotBatchPublisher.BoundedConsumer consumer =
                     new HistoricalSnapshotBatchPublisher.BoundedConsumer(
                             ownerId, portfolioId, runId, CALCULATION_VERSION, publisher,
