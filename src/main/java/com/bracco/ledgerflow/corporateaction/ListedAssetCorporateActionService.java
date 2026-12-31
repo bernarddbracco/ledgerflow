@@ -557,6 +557,9 @@ public class ListedAssetCorporateActionService {
                 throw new IllegalArgumentException("A positive quantity factor is required for this corporate action");
             }
         }
+        if (request.eventType() != EventType.SUBSCRIPTION_RIGHT && subscriptionPrice != null) {
+            throw new IllegalArgumentException("Subscription price is only valid for subscription rights");
+        }
         if (request.eventType() == EventType.BONUS_SHARES || request.eventType() == EventType.SPLIT) {
             if (quantityFactor.compareTo(BigDecimal.ONE) <= 0) {
                 throw new IllegalArgumentException("Bonus shares and stock splits require a quantity factor greater than one");
