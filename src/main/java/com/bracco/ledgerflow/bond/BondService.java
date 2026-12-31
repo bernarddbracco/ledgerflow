@@ -32,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BondService {
     private static final Set<String> AMORTIZATION_BASES = Set.of("ISSUE_VALUE", "COUPON_DATE_VALUE");
+    private static final Set<String> BOND_CATEGORIES = Set.of("GOVERNMENT", "CORPORATE", "SUPRANATIONAL", "MUNICIPAL", "OTHER");
+    private static final Set<String> TAX_INCENTIVES = Set.of("NONE", "LAW_12431_DEBENTURE");
     private final InstrumentService instrumentService;
     private final JdbcTemplate jdbc;
 
@@ -86,15 +88,18 @@ public class BondService {
                 INSERT INTO public.bonds
                     (code, maturity_date, instrument_id, indexer, contracted_rate, contracted_rate_unit,
                      issue_date, accrual_start_date, coupon_payments_per_year, pre_fixed_rate_percent,
-                     yield_day_basis, yield_rate_convention, day_count_convention, amortization_type, amortization_basis, business_day_convention)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     yield_day_basis, yield_rate_convention, day_count_convention, amortization_type, amortization_basis, business_day_convention,
+                     issuer_country_code, bond_category, brazilian_tax_incentive)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 code, request.maturityDate(), instrument.getId(), terms.normalizedIndexer(),
                 request.contractedRate(), terms.contractedRateUnit() == null ? null : terms.contractedRateUnit().name(),
                 request.issueDate(), request.accrualStartDate(), request.couponPaymentsPerYear(),
                 request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
                 terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(), BondPaymentScheduleGenerator.normalizeBasis(request.amortizationBasis()),
-                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()));
+                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()),
+                normalizeCountry(request.issuerCountryCode()), normalizeChoice(request.bondCategory(), "OTHER", BOND_CATEGORIES, "bond category"),
+                normalizeChoice(request.brazilianTaxIncentive(), "NONE", TAX_INCENTIVES, "Brazilian tax incentive"));
 
         List<BondCouponInput> coupons = request.coupons();
         if (coupons == null || coupons.isEmpty()) {
@@ -153,7 +158,8 @@ public class BondService {
                 SET indexer = ?, contracted_rate = ?, contracted_rate_unit = ?, issue_date = ?,
                     accrual_start_date = ?, coupon_payments_per_year = ?, pre_fixed_rate_percent = ?,
                     yield_day_basis = ?, yield_rate_convention = ?, day_count_convention = ?,
-                    amortization_type = ?, amortization_basis = ?, business_day_convention = ?, updated_at = CURRENT_TIMESTAMP
+                    amortization_type = ?, amortization_basis = ?, business_day_convention = ?,
+                    issuer_country_code = ?, bond_category = ?, brazilian_tax_incentive = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE code = ? AND maturity_date = ?
                 """,
                 terms.normalizedIndexer(), request.contractedRate(),
@@ -162,7 +168,10 @@ public class BondService {
                 request.preFixedRatePercent(), request.yieldDayBasis(), request.yieldRateConvention(),
                 terms.normalizedDayCountConvention(), terms.normalizedAmortizationType(),
                 BondPaymentScheduleGenerator.normalizeBasis(request.amortizationBasis()),
-                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()), updatedCode, maturityDate);
+                BondPaymentScheduleGenerator.normalizeBusinessDayConvention(request.businessDayConvention()),
+                normalizeCountry(request.issuerCountryCode()), normalizeChoice(request.bondCategory(), "OTHER", BOND_CATEGORIES, "bond category"),
+                normalizeChoice(request.brazilianTaxIncentive(), "NONE", TAX_INCENTIVES, "Brazilian tax incentive"),
+                updatedCode, maturityDate);
         if (current.coupons().isEmpty()) {
             List<BondCouponInput> coupons = request.coupons();
             if (coupons == null || coupons.isEmpty()) {
@@ -205,7 +214,8 @@ public class BondService {
                 SELECT b.instrument_id, b.indexer, b.contracted_rate, b.contracted_rate_unit,
                        b.issue_date, b.accrual_start_date, b.maturity_date, b.coupon_payments_per_year,
                        b.pre_fixed_rate_percent, b.yield_day_basis, b.yield_rate_convention,
-                       b.day_count_convention, b.amortization_type, b.amortization_basis, b.business_day_convention
+                       b.day_count_convention, b.amortization_type, b.amortization_basis, b.business_day_convention,
+                       b.issuer_country_code, b.bond_category, b.brazilian_tax_incentive
                 FROM public.bonds b
                 WHERE b.code = ? AND b.maturity_date = ?
                 """, (rs, row) -> new BondRow(
@@ -216,7 +226,8 @@ public class BondService {
                 rs.getBigDecimal("pre_fixed_rate_percent"), rs.getString("yield_day_basis"),
                 rs.getString("yield_rate_convention"), rs.getString("day_count_convention"),
                 rs.getString("amortization_type"), rs.getString("amortization_basis"),
-                rs.getString("business_day_convention")), code, maturityDate);
+                rs.getString("business_day_convention"), rs.getString("issuer_country_code"),
+                rs.getString("bond_category"), rs.getString("brazilian_tax_incentive")), code, maturityDate);
         } catch (EmptyResultDataAccessException exception) {
             throw new BondNotFoundException(code, maturityDate);
         }
@@ -226,7 +237,8 @@ public class BondService {
                 bond.contractedRateUnit(), bond.issueDate(), bond.accrualStartDate(), bond.maturityDate(),
                 bond.couponPaymentsPerYear(), bond.preFixedRatePercent(), bond.yieldDayBasis(),
                 bond.yieldRateConvention(), bond.dayCountConvention(), bond.amortizationType(), bond.amortizationBasis(),
-                bond.businessDayConvention(), listCoupons(code, maturityDate));
+                bond.businessDayConvention(), bond.issuerCountryCode(), bond.bondCategory(),
+                bond.brazilianTaxIncentive(), listCoupons(code, maturityDate));
     }
 
     @Transactional(readOnly = true)
@@ -454,6 +466,20 @@ public class BondService {
                 coupon.paymentDate(), coupon.amortizationPercent() == null ? BigDecimal.ZERO : coupon.amortizationPercent(), coupon.interestReincorporated());
     }
 
+    private String normalizeCountry(String value) {
+        String country = value == null || value.isBlank() ? "BR" : value.trim().toUpperCase();
+        if (!country.matches("[A-Z]{2}")) {
+            throw new IllegalArgumentException("Bond issuer country must be an ISO 3166-1 alpha-2 code");
+        }
+        return country;
+    }
+
+    private String normalizeChoice(String value, String fallback, Set<String> allowed, String label) {
+        String normalized = value == null || value.isBlank() ? fallback : value.trim().toUpperCase();
+        if (!allowed.contains(normalized)) throw new IllegalArgumentException("Unsupported " + label);
+        return normalized;
+    }
+
     private void requireActor(User actor) {
         if (actor == null || actor.getId() == null) {
             throw new IllegalArgumentException("Authenticated user is required");
@@ -470,5 +496,6 @@ public class BondService {
             String contractedRateUnit, LocalDate issueDate, LocalDate accrualStartDate,
             LocalDate maturityDate, Integer couponPaymentsPerYear, BigDecimal preFixedRatePercent,
             String yieldDayBasis, String yieldRateConvention, String dayCountConvention, String amortizationType, String amortizationBasis,
-            String businessDayConvention) {}
+            String businessDayConvention, String issuerCountryCode, String bondCategory,
+            String brazilianTaxIncentive) {}
 }

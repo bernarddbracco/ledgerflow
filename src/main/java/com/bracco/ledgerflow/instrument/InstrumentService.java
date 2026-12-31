@@ -273,6 +273,24 @@ public class InstrumentService {
     }
 
     @Transactional
+    public InvestmentInstrument updateFundDomicile(UUID id, FundDomicile domicile, UUID userId) {
+        InvestmentInstrument instrument = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new InstrumentNotFoundException(id));
+        boolean fund = instrument.getAssetClass() == AssetClass.INVESTMENT_FUND
+                || instrument.getAssetClass() == AssetClass.ETF
+                || instrument.getAssetClass() == AssetClass.REAL_ESTATE_FUND;
+        if (!fund) {
+            if (domicile != null) throw new IllegalArgumentException("Fund domicile only applies to fund instruments");
+            return instrument;
+        }
+        // Null means an older API client omitted this optional field: preserve existing classification.
+        if (domicile == null || domicile == instrument.getFundDomicile()) return instrument;
+        if (!isEditableByUser(id, userId)) throw new InstrumentSharedException();
+        instrument.assignFundDomicile(domicile);
+        return repository.saveAndFlush(instrument);
+    }
+
+    @Transactional
     public InvestmentInstrument deactivate(UUID id) {
         InvestmentInstrument instrument = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new InstrumentNotFoundException(id));

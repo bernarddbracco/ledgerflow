@@ -49,6 +49,9 @@ type Bond = {
   amortizationType: string | null
   amortizationBasis: 'ISSUE_VALUE' | 'COUPON_DATE_VALUE'
   businessDayConvention: string | null
+  issuerCountryCode: string
+  bondCategory: string
+  brazilianTaxIncentive: string
   coupons: Array<Coupon & { id: string; code: string; maturityDate: string }>
 }
 type PortfolioOption = { id: string; name: string; countryCode: string | null }
@@ -90,6 +93,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
   const [currency, setCurrency] = useState(initialInstrument?.currency ?? initialValues?.currency ?? 'BRL')
   const [isin, setIsin] = useState(initialInstrument?.isin ?? initialValues?.isin ?? '')
   const [issuer, setIssuer] = useState(initialInstrument?.issuer ?? initialValues?.issuer ?? '')
+  const [issuerCountryCode, setIssuerCountryCode] = useState('BR')
+  const [bondCategory, setBondCategory] = useState('OTHER')
+  const [brazilianTaxIncentive, setBrazilianTaxIncentive] = useState('NONE')
   const [issuers, setIssuers] = useState<Issuer[]>([])
   const [issuerId, setIssuerId] = useState('')
   const [issuerSearch, setIssuerSearch] = useState('')
@@ -246,6 +252,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
         setAmortizationType(bond.amortizationType ?? '')
         setAmortizationBasis(bond.amortizationBasis ?? 'ISSUE_VALUE')
         setBusinessDayConvention(bond.businessDayConvention ?? '')
+        setIssuerCountryCode(bond.issuerCountryCode ?? 'BR')
+        setBondCategory(bond.bondCategory ?? 'OTHER')
+        setBrazilianTaxIncentive(bond.brazilianTaxIncentive ?? 'NONE')
         setCoupons(bond.coupons.map(item => ({
           id: item.id, couponNumber: item.couponNumber, paymentDate: item.paymentDate,
           amortizationPercent: Number(item.amortizationPercent), interestReincorporated: item.interestReincorporated,
@@ -354,6 +363,7 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
     try {
       const payload = {
         code, name, currency, isin: isin || null, issuer: issuer || null, issuerId: issuerId || null, exchange: exchange || null,
+        issuerCountryCode, bondCategory, brazilianTaxIncentive,
         indexer: indexer || null, contractedRate: indexer && indexer !== 'PREFIXED' ? (contractedRate || '100') : null, contractedRateUnit: indexer && indexer !== 'PREFIXED' ? 'PERCENTAGE_OF_INDEX' : null,
         issueDate: issueDate || null, accrualStartDate: accrualStartDate || null, maturityDate,
         couponPaymentsPerYear: couponFrequency === '' ? null : Number(couponFrequency),
@@ -456,6 +466,9 @@ export default function BondCatalogForm({ apiBaseUrl, initialInstrument, initial
                 </tbody></table>
               </div>}
             </div>
+            <label className="text-xs font-medium text-slate-600">{t("Issuer country (ISO-2)")}<input required maxLength={2} pattern="[A-Za-z]{2}" className={inputClass} value={issuerCountryCode} onChange={event => setIssuerCountryCode(event.target.value.toUpperCase())} placeholder="BR, US, GB..." /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Bond category")}<select className={inputClass} value={bondCategory} onChange={event => setBondCategory(event.target.value)}><option value="GOVERNMENT">{t("Government")}</option><option value="CORPORATE">{t("Corporate")}</option><option value="SUPRANATIONAL">{t("Supranational")}</option><option value="MUNICIPAL">{t("Municipal")}</option><option value="OTHER">{t("Other")}</option></select></label>
+            <label className="text-xs font-medium text-slate-600">{t("Brazilian tax incentive")}<select className={inputClass} value={brazilianTaxIncentive} onChange={event => setBrazilianTaxIncentive(event.target.value)}><option value="NONE">{t("No Brazilian tax incentive")}</option><option value="LAW_12431_DEBENTURE">{t("Law 12.431 incentivized debenture")}</option></select></label>
             <label className="text-xs font-medium text-slate-600">{t("Exchange")}<input maxLength={30} className={inputClass} value={exchange} onChange={event => setExchange(event.target.value)} placeholder="Tesouro Direto" /></label>
             <label className="text-xs font-medium text-slate-600">{t("Maturity date")}<input required type="date" readOnly={isEditing && !isLegacyConversion} className={inputClass} value={maturityDate} onChange={event => setMaturityDate(event.target.value)} /></label>
           </div></div>

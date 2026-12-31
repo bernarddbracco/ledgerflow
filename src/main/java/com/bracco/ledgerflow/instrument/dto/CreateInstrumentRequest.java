@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.instrument.dto;
 
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.FundType;
+import com.bracco.ledgerflow.instrument.FundDomicile;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -38,6 +39,7 @@ public record CreateInstrumentRequest(
         @jakarta.validation.constraints.Digits(integer = 16, fraction = 8)
         BigDecimal futuresPointValue,
         FundType fundType,
+        FundDomicile fundDomicile,
         java.util.UUID issuerId,
         @Pattern(regexp = "|[0-9]{14}", message = "CNPJ must contain 14 digits")
         String cvmCnpj

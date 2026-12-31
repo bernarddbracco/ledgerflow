@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 class FundIncomeEventControllerTest {
 
     private final FundIncomeEventController controller =
-            new FundIncomeEventController(null, null, null, null);
+            new FundIncomeEventController(null, null, null, null, null);
 
     @Test
     void shouldUseTotalPuAsThePrimaryPerUnitIncomeAmount() {
@@ -82,7 +82,7 @@ class FundIncomeEventControllerTest {
         UUID ruleId = UUID.randomUUID();
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(Map.of("id", ruleId, "value_numeric", new BigDecimal("22.5"))));
-        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
+        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null, null);
 
         var result = ruleController.resolvePu(requestWithMode("FUND_RULE"));
 
@@ -97,7 +97,7 @@ class FundIncomeEventControllerTest {
     void shouldRejectFundRuleModeWhenNoConfirmedEffectiveRuleExists() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
-        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
+        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null, null);
 
         assertThrows(ResponseStatusException.class,
                 () -> ruleController.resolvePu(requestWithMode("FUND_RULE")));

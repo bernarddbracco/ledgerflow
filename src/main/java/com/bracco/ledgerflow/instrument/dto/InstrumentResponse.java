@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.instrument.dto;
 
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.FundType;
+import com.bracco.ledgerflow.instrument.FundDomicile;
 import com.bracco.ledgerflow.instrument.InstrumentStatus;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import java.math.BigDecimal;
@@ -25,6 +26,7 @@ public record InstrumentResponse(
         LocalDate maturityDate,
         BigDecimal futuresPointValue,
         FundType fundType,
+        FundDomicile fundDomicile,
         InstrumentStatus status,
         Instant createdAt,
         Instant updatedAt,
@@ -57,6 +59,7 @@ public record InstrumentResponse(
                 instrument.getMaturityDate(),
                 instrument.getFuturesPointValue(),
                 instrument.getFundType(),
+                instrument.getFundDomicile(),
                 instrument.getStatus(),
                 instrument.getCreatedAt(),
                 instrument.getUpdatedAt(),

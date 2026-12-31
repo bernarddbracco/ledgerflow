@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.investor;
 
 import com.bracco.ledgerflow.investor.dto.CreateInvestorRequest;
 import com.bracco.ledgerflow.investor.dto.InvestorResponse;
+import com.bracco.ledgerflow.investor.dto.InvestorTaxSettingsRequest;
 import com.bracco.ledgerflow.investor.dto.UpdateInvestorRequest;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
@@ -27,10 +28,13 @@ public class InvestorController {
 
     private final InvestorService investorService;
     private final CurrentUserService currentUserService;
+    private final InvestorTaxSettingsService taxSettings;
 
-    public InvestorController(InvestorService investorService, CurrentUserService currentUserService) {
+    public InvestorController(InvestorService investorService, CurrentUserService currentUserService,
+            InvestorTaxSettingsService taxSettings) {
         this.investorService = investorService;
         this.currentUserService = currentUserService;
+        this.taxSettings = taxSettings;
     }
 
     @PostMapping
@@ -39,9 +43,14 @@ public class InvestorController {
             @Valid @RequestBody CreateInvestorRequest request,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return InvestorResponse.from(investorService.create(
-                request.type(), request.name(), request.documentNumber(),
-                request.email(), request.phone(), owner));
+        Investor investor = investorService.create(
+                request.type(), request.name(), request.documentNumber(), request.email(), request.phone(),
+                request.nationalityCountryCode(), request.taxResidenceCountryCode(), request.taxResidencyStatus(), request.foreignTaxId(),
+                request.foreignTaxIdCountryCode(), request.taxJurisdictionStatus(), request.nonResidentRegime(),
+                request.brazilianRepresentativeName(), request.brazilianCustodianName(),
+                request.brazilianSettlementBankName(), request.brazilianRegistrationReference(),
+                request.taxDocumentationReference(), request.legalEntityType(), request.brazilianTaxRegime(), request.taxTreatyBenefitClaimed(), request.taxProfileEffectiveFrom(), owner);
+        return InvestorResponse.from(investor);
     }
 
     @GetMapping
@@ -69,8 +78,30 @@ public class InvestorController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return InvestorResponse.from(investorService.update(
-                id, request.type(), request.name(), request.documentNumber(),
-                request.email(), request.phone(), owner.getId()));
+                id, request.type(), request.name(), request.documentNumber(), request.email(), request.phone(),
+                request.nationalityCountryCode(), request.taxResidenceCountryCode(), request.taxResidencyStatus(), request.foreignTaxId(),
+                request.foreignTaxIdCountryCode(), request.taxJurisdictionStatus(), request.nonResidentRegime(),
+                request.brazilianRepresentativeName(), request.brazilianCustodianName(),
+                request.brazilianSettlementBankName(), request.brazilianRegistrationReference(),
+                request.taxDocumentationReference(), request.legalEntityType(), request.brazilianTaxRegime(), request.taxTreatyBenefitClaimed(), request.taxProfileEffectiveFrom(),
+                owner.getId()));
+    }
+
+    @GetMapping("/{id}/tax-settings")
+    public List<java.util.Map<String, Object>> taxSettingsHistory(
+            @PathVariable UUID id, @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return taxSettings.history(id, owner.getId());
+    }
+
+    @PostMapping("/{id}/tax-settings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public java.util.Map<String, Object> addTaxSettings(
+            @PathVariable UUID id, @Valid @RequestBody InvestorTaxSettingsRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return taxSettings.schedule(id, owner.getId(), request.incomeTaxEnabled(), request.iofEnabled(),
+                request.effectiveFrom(), request.effectiveTo(), request.reason(), request.evidenceReference());
     }
 
     @PatchMapping("/{id}/archive")

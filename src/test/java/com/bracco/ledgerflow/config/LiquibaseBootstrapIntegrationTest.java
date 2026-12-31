@@ -77,7 +77,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(EXPECTED_CHANGESET_IDS.size(), jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(
@@ -163,6 +163,13 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-070-bond-payment-event-immutability-function",
             "20261231-071-bond-payment-event-portfolio-function",
             "20261231-072-bond-payment-event-immutability-trigger",
+            "20261231-073-investor-tax-residency-and-international-bonds",
+            "20261231-074-bond-payment-event-investor-tax-snapshot-immutability",
+            "20261231-077-investor-effective-tax-settings",
+            "20261231-078-fund-income-investor-tax-snapshot",
+            "20261231-079-investor-tax-settings-immutability-function",
+            "20261231-080-investor-tax-settings-immutability-trigger",
+            "20261231-081-fund-domicile-and-tax-profile-snapshot",
             "20261231-075-fund-income-interest-percent-source",
             "20261231-076-listed-asset-corporate-action-interest-percent");
 
@@ -454,7 +461,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(EXPECTED_CHANGESET_IDS.size(), jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(

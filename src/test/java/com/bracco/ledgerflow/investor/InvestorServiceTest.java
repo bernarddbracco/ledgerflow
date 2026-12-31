@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.bracco.ledgerflow.user.User;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,29 @@ class InvestorServiceTest {
         assertEquals("Jane Investor", investor.getName());
         assertEquals("52998224725", investor.getDocumentNumber());
         assertEquals("jane@example.com", investor.getEmail());
+        assertEquals("BR", investor.getNationalityCountryCode());
         assertEquals(owner.getId(), investor.getOwner().getId());
+    }
+
+    @Test
+    void shouldKeepNationalitySeparateFromBrazilianTaxResidence() {
+        User owner = new User("Foreign National Resident", null);
+        when(investorRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "foreign national resident"))
+                .thenReturn(false);
+        when(investorRepository.existsByOwnerIdAndDocumentNumber(owner.getId(), "52998224725"))
+                .thenReturn(false);
+        when(investorRepository.saveAndFlush(any(Investor.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Investor investor = investorService.create(
+                InvestorType.INDIVIDUAL, "Foreign National Resident", "529.982.247-25",
+                null, null, "US", "BR", "BRAZIL_RESIDENT", null, null,
+                "NON_FAVORED", "NOT_APPLICABLE", null, null, null, null, null,
+                null, "NOT_APPLICABLE", false, LocalDate.of(2026, 12, 31), owner);
+
+        assertEquals("US", investor.getNationalityCountryCode());
+        assertEquals("BR", investor.getTaxResidenceCountryCode());
+        assertEquals("BRAZIL_RESIDENT", investor.getTaxResidencyStatus());
     }
 
     @Test
