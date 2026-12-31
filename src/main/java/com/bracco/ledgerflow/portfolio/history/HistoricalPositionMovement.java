@@ -30,7 +30,7 @@ public record HistoricalPositionMovement(
         BigDecimal interestIncome,
         BigDecimal principalReturned,
         BigDecimal otherCashDistribution,
-        BigDecimal realizedPnlDelta) {
+        BigDecimal realizedPnlDelta) implements HistoricalPositionEvent {
 
     public HistoricalPositionMovement {
         Objects.requireNonNull(id, "Movement id is required");
