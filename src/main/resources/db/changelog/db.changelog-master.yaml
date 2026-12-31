@@ -701,3 +701,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-061-owner-capital-flow-events
+      author: ledgerflow
+      comment: Record external capital contributions and definitive withdrawals without assigning them to a portfolio or bank account.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061-owner-capital-flow-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
