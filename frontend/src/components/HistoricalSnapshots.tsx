@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertTriangle, CalendarClock, CheckCircle2, Clock3, History, RefreshCw } from 'lucide-react'
+import { Activity, AlertTriangle, CalendarClock, Clock3, History, RefreshCw } from 'lucide-react'
 import { apiFetch } from '../api'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -55,7 +55,7 @@ function dateLabel(value: string | null, locale: string) {
 }
 
 export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const today = useMemo(() => localDateValue(new Date()), [])
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [portfolioId, setPortfolioId] = useState('')
@@ -127,7 +127,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
     const activeRun = runs.some(run => run.status === 'PENDING' || run.status === 'RUNNING')
     if (!activeRun) return
     const timer = window.setInterval(() => {
-      void loadRuns().then(() => loadSnapshots()).catch(() => undefined)
+      void Promise.all([loadRuns(), loadSnapshots(), loadInvalidations()]).catch(() => undefined)
     }, 2500)
     return () => window.clearInterval(timer)
   }, [runs, loadRuns, loadSnapshots, loadInvalidations])
