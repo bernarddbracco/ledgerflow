@@ -124,8 +124,8 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
         <div role="alert" className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 sm:mx-5">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
           <div>
-            <p className="text-xs font-bold">{t('Privacy warning — do not share sensitive information')}</p>
-            <p className="mt-1 text-xs leading-5">{t('Your prompts and selected portfolio context are sent to Google Gemini. Do not enter passwords, CPF, account numbers or banking credentials, and do not share real financial statements or other sensitive documents. Use synthetic or anonymized details in your messages.')}</p>
+            <p className="text-xs font-bold">{t('Do not use AI with real data')}</p>
+            <p className="mt-1 text-xs leading-5">{t('If you have entered or imported real personal, banking or financial data into LedgerFlow, do not use this AI assistant. Your prompts and selected portfolio context are sent to Google Gemini. Stop using AI and contact support to request a version specifically designed and approved for real-data use. Until then, use only synthetic or fully anonymized data.')}</p>
           </div>
         </div>
 
