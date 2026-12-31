@@ -168,20 +168,25 @@ public class InvestmentPositionProjectionService {
         if (baselineAt == null) {
             throw new IllegalStateException("Investment lot accounting baseline could not be found");
         }
-        Boolean hasPositionChangingCorporateAction = jdbcTemplate.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1
-                      FROM public.listed_asset_corporate_action_portfolios p
-                      JOIN public.listed_asset_corporate_actions e ON e.id = p.event_id
-                     WHERE p.owner_id = ?
-                       AND p.portfolio_id = ?
-                       AND e.instrument_id = ?
-                       AND e.event_type IN ('BONUS_SHARES', 'SPLIT', 'REVERSE_SPLIT', 'CAPITAL_REDUCTION')
-                )
-                """, Boolean.class, ownerId, portfolioId, instrumentId);
-        if (Boolean.TRUE.equals(hasPositionChangingCorporateAction)) {
-            throw new IllegalStateException(
-                    "Transaction correction/reprocessing is blocked while position-changing listed asset corporate actions exist for this portfolio and instrument. Reverse or replay the corporate action before correcting its transaction history.");
+        Boolean corporateActionSchemaPresent = jdbcTemplate.queryForObject(
+                "SELECT to_regclass('public.listed_asset_corporate_action_portfolios') IS NOT NULL",
+                Boolean.class);
+        if (Boolean.TRUE.equals(corporateActionSchemaPresent)) {
+            Boolean hasPositionChangingCorporateAction = jdbcTemplate.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1
+                          FROM public.listed_asset_corporate_action_portfolios p
+                          JOIN public.listed_asset_corporate_actions e ON e.id = p.event_id
+                         WHERE p.owner_id = ?
+                           AND p.portfolio_id = ?
+                           AND e.instrument_id = ?
+                           AND e.event_type IN ('BONUS_SHARES', 'SPLIT', 'REVERSE_SPLIT', 'CAPITAL_REDUCTION')
+                    )
+                    """, Boolean.class, ownerId, portfolioId, instrumentId);
+            if (Boolean.TRUE.equals(hasPositionChangingCorporateAction)) {
+                throw new IllegalStateException(
+                        "Transaction correction/reprocessing is blocked while position-changing listed asset corporate actions exist for this portfolio and instrument. Reverse or replay the corporate action before correcting its transaction history.");
+            }
         }
         InvestmentTransaction targetTransaction = transactionRepository.findById(correctedTransactionId)
                 .orElseThrow(() -> new IllegalStateException("Investment transaction was not found"));
