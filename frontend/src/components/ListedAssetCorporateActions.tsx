@@ -328,6 +328,7 @@ export default function ListedAssetCorporateActions({
         <div className="border-b border-slate-100 px-5 py-4">
           <h3 className="font-bold text-slate-900">{t('Register listed asset corporate action')}</h3>
           <p className="mt-1 text-xs text-slate-500">{t('The event is processed across every portfolio owned by you that holds the asset on the date-com.')}</p>
+          <p className="mt-1 text-[11px] text-slate-400">{t('Available portfolios')}: {portfolios.length}</p>
         </div>
         <form onSubmit={submit} className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
           <label className="block min-w-0 sm:col-span-2">
