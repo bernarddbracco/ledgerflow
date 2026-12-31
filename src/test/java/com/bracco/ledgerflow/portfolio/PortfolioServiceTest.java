@@ -123,6 +123,38 @@ class PortfolioServiceTest {
     }
 
     @Test
+    void shouldUpdatePortfolioDetailsAndInvestor() {
+        User owner = new User("Portfolio Owner", null);
+        Investor previousInvestor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "Previous Investor", "previous investor",
+                "52998224725", null, null);
+        Investor newInvestor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "New Investor", "new investor",
+                "11144477735", null, null);
+        Portfolio portfolio = new Portfolio(
+                "Retirement", "retirement", "Old description", "BRL", "BR", owner, previousInvestor);
+
+        when(portfolioRepository.findByIdAndOwnerId(portfolio.getId(), owner.getId()))
+                .thenReturn(Optional.of(portfolio));
+        when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "retirement updated"))
+                .thenReturn(false);
+        when(investorRepository.findByIdAndOwnerId(newInvestor.getId(), owner.getId()))
+                .thenReturn(Optional.of(newInvestor));
+        when(portfolioRepository.saveAndFlush(any(Portfolio.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Portfolio updated = portfolioService.update(
+                portfolio.getId(), "Retirement Updated", "New description", "USD",
+                "US", newInvestor.getId(), owner.getId());
+
+        assertEquals("Retirement Updated", updated.getName());
+        assertEquals("New description", updated.getDescription());
+        assertEquals("USD", updated.getBaseCurrency());
+        assertEquals("US", updated.getCountryCode());
+        assertEquals(newInvestor.getId(), updated.getInvestor().getId());
+    }
+
+    @Test
     void shouldRejectPortfolioWithoutInvestor() {
         User owner = new User("Portfolio Owner", null);
 
