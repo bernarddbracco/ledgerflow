@@ -201,11 +201,16 @@ public class BondPaymentEventService {
                 idempotencyKey, fingerprint, createdAt);
 
         List<UUID> portfolioIds = jdbc.queryForList("""
-                SELECT DISTINCT portfolio_id
+                SELECT portfolio_id
                   FROM public.investment_lots
                  WHERE owner_id = ? AND instrument_id = ? AND superseded_at IS NULL
+                UNION
+                SELECT pp.portfolio_id
+                  FROM public.portfolio_positions pp
+                  JOIN public.portfolios pf ON pf.id = pp.portfolio_id
+                 WHERE pf.owner_id = ? AND pp.instrument_id = ? AND pp.quantity <> 0
                  ORDER BY portfolio_id
-                """, UUID.class, owner.getId(), instrument.getId());
+                """, UUID.class, owner.getId(), instrument.getId(), owner.getId(), instrument.getId());
         if (portfolioIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "No portfolio currently holds an active lot of this bond");
