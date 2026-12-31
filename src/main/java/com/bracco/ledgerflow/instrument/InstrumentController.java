@@ -54,6 +54,7 @@ public class InstrumentController {
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType());
         applyIssuer(request.issuerId(), created.getId());
+        applyCvmCnpj(request.cvmCnpj(), created.getId(), request.assetClass());
         unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));
         return InstrumentResponse.from(created, personalNames.get(userId, created.getId()).orElse(null),
                 instrumentService.isEditableByUser(created.getId(), userId));
@@ -103,8 +104,22 @@ public class InstrumentController {
                 request.isin(), request.issuer(), request.exchange(), request.maturityDate(),
                 request.futuresPointValue(), request.fundType(), userId);
         applyIssuer(request.issuerId(), id);
+        applyCvmCnpj(request.cvmCnpj(), id, request.assetClass());
         unmatchedPriceReplay.replayForIdentifiers(java.util.Arrays.asList(request.code(), request.isin()));
         return InstrumentResponse.from(updated, personalNames.get(userId, id).orElse(null), true);
+    }
+
+    private void applyCvmCnpj(String cnpj, UUID instrumentId, AssetClass assetClass) {
+        if (cnpj == null) return;
+        if (assetClass != AssetClass.INVESTMENT_FUND && assetClass != AssetClass.ETF
+                && assetClass != AssetClass.REAL_ESTATE_FUND) {
+            throw new IllegalArgumentException("CNPJ can only be assigned to fund instruments");
+        }
+        String normalized = cnpj.replaceAll("\\\\D", "");
+        if (!normalized.matches("[0-9]{14}")) {
+            throw new IllegalArgumentException("CNPJ must contain 14 digits");
+        }
+        jdbc.update("UPDATE public.investment_instruments SET cvm_cnpj = ? WHERE id = ?", normalized, instrumentId);
     }
 
     private void applyIssuer(UUID issuerId, UUID instrumentId) {
