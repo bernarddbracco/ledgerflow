@@ -6,6 +6,7 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotOrigin;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
@@ -268,6 +269,10 @@ public class ListedAssetCorporateActionService {
             if (positionChanging) {
                 if (position == null) {
                     position = new PortfolioPosition(portfolio, instrument, currency);
+                    if (quantityBefore.signum() > 0) {
+                        position.apply(InvestmentTransactionSide.BUY, quantityBefore,
+                                costBasisBefore, eventId, createdAt);
+                    }
                 }
                 position.applyCorporateAction(quantityDelta, costBasisDelta, eventId, createdAt);
                 positions.saveAndFlush(position);
