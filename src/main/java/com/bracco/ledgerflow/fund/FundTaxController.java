@@ -298,7 +298,7 @@ public class FundTaxController {
             BigDecimal tax = lotRate == null ? BigDecimal.ZERO : gain.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
             allocations.add(Map.of("lotId", lot.get("id"), "acquisitionDate", lot.get("acquisition_date"),
                     "holdingDays", holdingDays, "incomeTaxRate", lotRate == null ? BigDecimal.ZERO : lotRate,
-                    "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
+                    "taxRateAvailable", lotRate != null, "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
                     "taxableGain", gain, "estimatedTax", tax));
             remaining = remaining.subtract(selected);
             allocatedQuantity = allocatedQuantity.add(selected);
@@ -312,7 +312,8 @@ public class FundTaxController {
         }
         BigDecimal gross = request.quantity().multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
         BigDecimal gain = gross.subtract(costTotal).max(BigDecimal.ZERO);
-        boolean taxEstimateAvailable = rule != null && allocations.stream().allMatch(a -> a.get("incomeTaxRate") != null);
+        boolean taxEstimateAvailable = rule != null && allocations.stream()
+                .allMatch(a -> Boolean.TRUE.equals(a.get("taxRateAvailable")));
         BigDecimal tax = allocations.stream().map(a -> (BigDecimal) a.get("estimatedTax"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         String displayedRate = allocations.stream().map(a -> a.get("incomeTaxRate").toString()).distinct().count() == 1
