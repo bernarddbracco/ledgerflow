@@ -3,12 +3,23 @@ package com.bracco.ledgerflow.investment;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LotAccountingService {
     private static final int SCALE = 8;
+    private static final ThreadLocal<Map<UUID, BigDecimal>> MANUAL_ALLOCATION_PLAN = new ThreadLocal<>();
+
+    public static void setManualAllocationPlan(Map<UUID, BigDecimal> allocations) {
+        if (allocations == null || allocations.isEmpty()) throw new IllegalArgumentException("Manual allocation plan is required");
+        MANUAL_ALLOCATION_PLAN.set(Map.copyOf(allocations));
+    }
+
+    public static void clearManualAllocationPlan() { MANUAL_ALLOCATION_PLAN.remove(); }
 
     private final InvestmentLotRepository lotRepository;
     private final InvestmentLotAllocationRepository allocationRepository;
@@ -119,20 +130,46 @@ public class LotAccountingService {
         if (method == null) {
             method = transaction.getPortfolio().getDefaultLotAllocationMethod();
         }
-        if (method != LotAllocationMethod.FIFO) {
-            throw new IllegalArgumentException("Unsupported lot allocation method: " + method);
-        }
-
         BigDecimal remaining = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
         BigDecimal totalCostRemoved = BigDecimal.ZERO.setScale(SCALE);
         List<InvestmentLot> lots = lotRepository.findOpenLotsForUpdate(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        Map<UUID, BigDecimal> configuredPlan = MANUAL_ALLOCATION_PLAN.get();
+        boolean useConfiguredPlan = (method == LotAllocationMethod.MANUAL || method == LotAllocationMethod.LOWEST_TAX)
+                && configuredPlan != null && !configuredPlan.isEmpty();
+        Map<UUID, BigDecimal> manualPlan = useConfiguredPlan ? configuredPlan : Map.of();
+        if (method == LotAllocationMethod.MANUAL || useConfiguredPlan) {
+            if (manualPlan.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .compareTo(transaction.getQuantity()) != 0) {
+                throw new IllegalArgumentException("Configured lot allocations must match the transaction quantity exactly");
+            }
+        } else if (method == LotAllocationMethod.LIFO) {
+            lots.sort(Comparator.comparing(InvestmentLot::getAcquisitionDate).reversed()
+                    .thenComparing(InvestmentLot::getId, Comparator.reverseOrder()));
+        } else if (method == LotAllocationMethod.LOWEST_TAX) {
+            // Use the highest remaining unit cost first: for the same sale price this minimizes
+            // realized positive gain. The preview remains authoritative and includes the applicable tax rule.
+            lots.sort(Comparator
+                    .comparing((InvestmentLot lot) -> lot.getRemainingCostBasis()
+                            .divide(lot.getQuantityRemaining(), SCALE, RoundingMode.HALF_UP))
+                    .reversed()
+                    .thenComparing(InvestmentLot::getAcquisitionDate)
+                    .thenComparing(InvestmentLot::getId));
+        } else if (method != LotAllocationMethod.FIFO) {
+            throw new IllegalArgumentException("Unsupported lot allocation method: " + method);
+        }
 
         for (InvestmentLot lot : lots) {
             if (remaining.signum() == 0) {
                 break;
             }
-            BigDecimal allocatedQuantity = remaining.min(lot.getQuantityRemaining());
+            BigDecimal allocatedQuantity = useConfiguredPlan
+                    ? manualPlan.getOrDefault(lot.getId(), BigDecimal.ZERO)
+                    : remaining.min(lot.getQuantityRemaining());
+            if (allocatedQuantity.signum() == 0) continue;
+            if (allocatedQuantity.signum() < 0 || allocatedQuantity.compareTo(lot.getQuantityRemaining()) > 0) {
+                throw new IllegalArgumentException("Manual allocation exceeds the available lot quantity");
+            }
             BigDecimal allocatedCost = lot.allocate(allocatedQuantity);
             allocationRepository.save(new InvestmentLotAllocation(
                     transaction, lot, method, allocatedQuantity, allocatedCost, calculationRevision));
@@ -141,6 +178,9 @@ public class LotAccountingService {
         }
 
         BigDecimal shortProceeds = BigDecimal.ZERO.setScale(SCALE);
+        if (useConfiguredPlan && remaining.signum() > 0) {
+            throw new IllegalArgumentException("Manual allocations refer to unavailable lots or insufficient quantity");
+        }
         if (remaining.signum() > 0) {
             shortProceeds = proportionalAmount(transaction.getNetAmount(), remaining, transaction.getQuantity());
             if (!lotRepository.existsActiveShortOpeningLot(transaction.getId())) {

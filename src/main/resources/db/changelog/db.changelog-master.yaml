@@ -625,3 +625,79 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-054-fund-tax-redemptions
+      author: ledgerflow
+      comment: Add versioned fund tax rules, owner-scoped special come-cotas events, immutable lot tax snapshots, adjustments, previews and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261230-054-fund-tax-redemptions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261230-055-fund-tax-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard function for fund tax records.
+      changes:
+        - sqlFile:
+            path: sql/20261230-055-fund-tax-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261230-056-fund-tax-immutability-triggers
+      author: ledgerflow
+      comment: Prevent updates and deletes of immutable fund tax records.
+      changes:
+        - sqlFile:
+            path: sql/20261230-056-fund-tax-immutability-triggers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+  - changeSet:
+      id: 20261231-057-fund-tax-rate-brackets
+      author: ledgerflow
+      comment: Add effective-dated short- and long-term income-tax brackets by lot holding period.
+      changes:
+        - sqlFile:
+            path: sql/20261231-057-fund-tax-rate-brackets.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-058-manual-transaction-tax-entries
+      author: ledgerflow
+      comment: Preserve manually reported income tax and IOF amounts for fund and fixed-income redemptions as immutable versioned records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-058-manual-transaction-tax-entries.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-059-iof-calculation-and-tax-assessments
+      author: ledgerflow
+      comment: Persist IOF estimates and tax calculation evidence for fund and fixed-income redemptions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-059-iof-calculation-and-tax-assessments.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-060-fixed-income-tax-regime-granularity
+      author: ledgerflow
+      comment: Distinguish income-tax-exempt fixed-income instruments from instruments exempt from both IR and IOF.
+      changes:
+        - sqlFile:
+            path: sql/20261231-060-fixed-income-tax-regime-granularity.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false

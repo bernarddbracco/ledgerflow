@@ -90,9 +90,6 @@ public class InvestmentTransactionCorrectionService {
             throw new InvestmentTransactionRevisionConflictException(
                     request.expectedRevision(), transaction.getRevision());
         }
-        cancelLaterTransactions(ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
-                request.tradeDate(), transactionId, cancelLaterTransactions, cascadeCancellationReason,
-                "correction");
         if (request.settlementDate().isBefore(request.tradeDate())) {
             throw new IllegalArgumentException("Settlement date cannot precede trade date");
         }
@@ -146,8 +143,28 @@ public class InvestmentTransactionCorrectionService {
                 transaction.getUnitPrice(), transaction.getFees(), transaction.getGrossAmount(),
                 transaction.getNetAmount(), transaction.getTradeDate(), transaction.getSettlementDate(),
                 transaction.getAllocationMethod());
-        if (sameValues(transaction, request, quantity, unitPrice, fees, grossAmount, netAmount)) {
-            throw new IllegalArgumentException("Correction must change at least one transaction value");
+        boolean sameFinancialValues = sameValues(transaction, request, quantity, unitPrice, fees, grossAmount, netAmount);
+        boolean taxOnlyCorrection = sameFinancialValues
+                && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null || request.clearManualTaxOverride());
+        if (sameFinancialValues && !taxOnlyCorrection) {
+            throw new IllegalArgumentException("Correction must change transaction values or provide corrected tax amounts");
+        }
+        if (!taxOnlyCorrection) {
+            cancelLaterTransactions(ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
+                    request.tradeDate(), transactionId, cancelLaterTransactions, cascadeCancellationReason,
+                    "correction");
+        } else {
+            List<Integer> revisions = jdbcTemplate.queryForList("""
+                    SELECT calculation_version FROM portfolio_positions
+                     WHERE portfolio_id = ? AND instrument_id = ?
+                    """, Integer.class, transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+            int calculationRevision = revisions.isEmpty() ? 0 : revisions.getFirst();
+            return new CorrectInvestmentTransactionResponse(
+                    InvestmentTransactionResponse.from(transaction),
+                    calculationRevision,
+                    "TAX_ONLY",
+                    transaction.getTradeDate(),
+                    List.of("Tax assessment updated; portfolio positions and cash projections were not changed."));
         }
         int nextRevision = transaction.getRevision() + 1;
         transaction.correct(request.side(), quantity, unitPrice, fees, grossAmount, netAmount,

@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -240,7 +241,8 @@ public class InvestmentTransactionService {
         if (side != InvestmentTransactionSide.SELL && allocationMethodOverride != null) {
             throw new IllegalArgumentException("Lot allocation method override only applies to sell transactions");
         }
-        if (allocationMethodOverride != null && allocationMethodOverride != LotAllocationMethod.FIFO) {
+        if (allocationMethodOverride != null && !List.of(LotAllocationMethod.FIFO, LotAllocationMethod.LIFO,
+                LotAllocationMethod.LOWEST_TAX, LotAllocationMethod.MANUAL).contains(allocationMethodOverride)) {
             throw new IllegalArgumentException("Unsupported lot allocation method: " + allocationMethodOverride);
         }
 

@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -7,6 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
+import { limitDecimalPlaces } from './numberInput'
 
 import {
   LayoutDashboard,
@@ -38,6 +38,7 @@ import {
   Sparkles,
   FileUp,
   UserRound,
+  ReceiptText,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
@@ -45,6 +46,7 @@ import PortfolioWorkspace from './components/PortfolioWorkspace'
 import MarketDataImportCenter from './components/MarketDataImportCenter'
 import Assistant from './components/Assistant'
 import SmartImport from './components/SmartImport'
+import FundTaxSection from './components/FundTaxSection'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -111,6 +113,7 @@ type Section =
   | 'Transfers'
   | 'Portfolios'
   | 'Market Data'
+  | 'Tax & Redemptions'
   | 'Assistant'
   | 'Smart Import'
   | 'Transactions'
@@ -1009,6 +1012,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
     { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
     { label: 'Market Data', icon: <Database size={19} /> },
+    { label: 'Tax & Redemptions', icon: <ReceiptText size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
   ]
 
@@ -1023,6 +1027,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Transfers: 'Move funds securely between accounts.',
     Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
     'Market Data': 'Import official market data and review provider execution history.',
+    'Tax & Redemptions': 'Manage fund tax rules, come-cotas, redemption strategies and tax previews.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
     'Smart Import': 'Extract and review financial data from statements and documents.',
     Transactions: 'Review financial activities.',
@@ -1030,7 +1035,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
   }
 
   const globalSearchSections: Section[] = [
-    'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data',
+    'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data', 'Tax & Redemptions',
     'Transactions', 'Assistant', 'Smart Import', 'Settings',
   ]
   const globalSearchResults = globalSearch.trim()
@@ -1581,6 +1586,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       case 'Market Data':
         return <MarketDataImportCenter />
 
+      case 'Tax & Redemptions':
+        return <FundTaxSection apiBaseUrl={API_BASE_URL} />
+
       case 'Assistant':
         return <Assistant apiBaseUrl={API_BASE_URL} />
 
@@ -1879,7 +1887,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   min="0"
                   step="0.01"
                   value={initialBalance}
-                  onChange={event => setInitialBalance(event.target.value)}
+                  onChange={event => setInitialBalance(limitDecimalPlaces(event.target.value))}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
                 <p className="mt-2 text-xs text-slate-400">{t("Use a non-negative amount with up to two decimal places.")}</p>

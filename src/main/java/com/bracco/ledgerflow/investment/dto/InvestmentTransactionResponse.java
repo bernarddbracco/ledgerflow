@@ -32,7 +32,11 @@ public record InvestmentTransactionResponse(
         InvestmentTransactionStatus status,
         int revision,
         LotAllocationMethod allocationMethod,
-        Instant createdAt
+        Instant createdAt,
+        BigDecimal calculatedIncomeTaxAmount,
+        BigDecimal calculatedIofAmount,
+        BigDecimal manualIncomeTaxAmount,
+        BigDecimal manualIofAmount
 ) {
 
     public static InvestmentTransactionResponse from(InvestmentTransaction transaction) {
@@ -59,7 +63,18 @@ public record InvestmentTransactionResponse(
                 transaction.getStatus(),
                 transaction.getRevision(),
                 transaction.getAllocationMethod(),
-                transaction.getCreatedAt()
+                transaction.getCreatedAt(),
+                null, null, null, null
         );
     }
+    public InvestmentTransactionResponse withTaxAssessment(
+            BigDecimal calculatedIncomeTax, BigDecimal calculatedIof,
+            BigDecimal manualIncomeTax, BigDecimal manualIof) {
+        return new InvestmentTransactionResponse(id, portfolioId, portfolioName, instrumentId,
+                instrumentCode, instrumentName, accountId, accountNumber, accountHolder, institutionName,
+                side, quantity, unitPrice, fees, grossAmount, netAmount, currency, tradeDate,
+                settlementDate, status, revision, allocationMethod, createdAt,
+                calculatedIncomeTax, calculatedIof, manualIncomeTax, manualIof);
+    }
+
 }

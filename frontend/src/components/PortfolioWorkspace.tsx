@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowLeftRight,
   BriefcaseBusiness,
@@ -40,6 +41,7 @@ type InstrumentStatus = 'ACTIVE' | 'INACTIVE'
 type TransactionSide = 'BUY' | 'SELL'
 type ShortSaleConfirmation = { message: string; availableQuantity: string; requestedQuantity: string; shortQuantity: string }
 type TransactionAuditEntry = { id: string; investmentTransactionId: string; revision: number; action: string; actor: string; reason: string; occurredAt: string; beforeValues: string | null; afterValues: string }
+type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: number | null; calculatedIofAmount: number | null; manualIncomeTaxAmount: number | null; manualIofAmount: number | null; incomeTaxRegime: string | null; calculationDetails: string | null; reason: string | null; evidenceReference: string | null; createdAt: string }
 type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
@@ -108,7 +110,12 @@ type InvestmentTransaction = {
   settlementDate: string
   status: string
   revision: number
+  allocationMethod: 'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL' | null
   createdAt: string
+  calculatedIncomeTaxAmount: number | null
+  calculatedIofAmount: number | null
+  manualIncomeTaxAmount: number | null
+  manualIofAmount: number | null
 }
 
 type PortfolioPosition = {
@@ -351,15 +358,22 @@ export default function PortfolioWorkspace({
     reason: string
   } | null>(null)
   const [correctionSide, setCorrectionSide] = useState<TransactionSide>('BUY')
+  const [correctionAllocationMethod, setCorrectionAllocationMethod] = useState<'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL' | null>(null)
   const [correctionQuantity, setCorrectionQuantity] = useState('')
   const [correctionUnitPrice, setCorrectionUnitPrice] = useState('')
   const [correctionFees, setCorrectionFees] = useState('0')
   const [correctionTradeDate, setCorrectionTradeDate] = useState('')
   const [correctionSettlementDate, setCorrectionSettlementDate] = useState('')
   const [correctionReason, setCorrectionReason] = useState('')
+  const [correctionManualIncomeTaxAmount, setCorrectionManualIncomeTaxAmount] = useState('')
+  const [correctionManualIofAmount, setCorrectionManualIofAmount] = useState('')
+  const [correctionTaxEvidenceReference, setCorrectionTaxEvidenceReference] = useState('')
+  const [clearCorrectionManualTaxOverride, setClearCorrectionManualTaxOverride] = useState(false)
   const [correctionShortConfirmation, setCorrectionShortConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [auditTransactionId, setAuditTransactionId] = useState<string | null>(null)
   const [transactionAuditEntries, setTransactionAuditEntries] = useState<TransactionAuditEntry[]>([])
+  const [transactionTaxAssessments, setTransactionTaxAssessments] = useState<TransactionTaxAssessment[]>([])
+  const [auditCurrency, setAuditCurrency] = useState('BRL')
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [localSuccess, setLocalSuccess] = useState<string | null>(null)
@@ -399,6 +413,11 @@ export default function PortfolioWorkspace({
   const [transactionQuantity, setTransactionQuantity] = useState('')
   const [transactionPrice, setTransactionPrice] = useState('')
   const [transactionFees, setTransactionFees] = useState('0')
+  const [taxRegime, setTaxRegime] = useState('STANDARD_REGRESSIVE')
+  const [manualIncomeTaxAmount, setManualIncomeTaxAmount] = useState('')
+  const [manualIofAmount, setManualIofAmount] = useState('')
+  const [manualTaxReason, setManualTaxReason] = useState('')
+  const [taxEvidenceReference, setTaxEvidenceReference] = useState('')
   const [tradeDate, setTradeDate] = useState(new Date().toISOString().slice(0, 10))
   const [settlementDate, setSettlementDate] = useState(new Date().toISOString().slice(0, 10))
 
@@ -957,6 +976,11 @@ export default function PortfolioWorkspace({
           portfolioId: selectedPortfolioId, instrumentId: transactionInstrumentId, accountId: transactionAccountId, side: transactionSide,
           quantity: transactionQuantity, unitPrice: transactionPrice, fees: transactionFees || '0',
           tradeDate, settlementDate, confirmedShortQuantity,
+          manualIncomeTaxAmount: transactionSide === 'SELL' && manualIncomeTaxAmount !== '' ? Number(manualIncomeTaxAmount) : null,
+          manualIofAmount: transactionSide === 'SELL' && manualIofAmount !== '' ? Number(manualIofAmount) : null,
+          manualTaxReason: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? manualTaxReason : null,
+          taxEvidenceReference: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? taxEvidenceReference : null,
+          taxRegime: transactionSide === 'SELL' ? taxRegime : null,
         }),
       })
       const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & {
@@ -974,6 +998,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setCascadeAuthorization(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
+      setManualIncomeTaxAmount(''); setManualIofAmount(''); setManualTaxReason(''); setTaxEvidenceReference(''); setTaxRegime('STANDARD_REGRESSIVE')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess(t("Investment transaction recorded successfully."))
       onSuccess(t("Investment transaction recorded successfully."))
@@ -1002,12 +1027,17 @@ export default function PortfolioWorkspace({
     setCancellationReason('')
     setEditingTransaction(item)
     setCorrectionSide(item.side)
+    setCorrectionAllocationMethod(item.allocationMethod ?? null)
     setCorrectionQuantity(String(item.quantity))
     setCorrectionUnitPrice(String(item.unitPrice))
     setCorrectionFees(String(item.fees))
     setCorrectionTradeDate(item.tradeDate)
     setCorrectionSettlementDate(item.settlementDate)
     setCorrectionReason('')
+    setCorrectionManualIncomeTaxAmount('')
+    setCorrectionManualIofAmount('')
+    setCorrectionTaxEvidenceReference('')
+    setClearCorrectionManualTaxOverride(false)
     setCorrectionShortConfirmation(null)
     setFormError(null)
   }
@@ -1033,9 +1063,13 @@ export default function PortfolioWorkspace({
           fees: correctionFees,
           tradeDate: correctionTradeDate,
           settlementDate: correctionSettlementDate,
-          allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
+          allocationMethod: correctionSide === 'SELL' ? correctionAllocationMethod : null,
           reason: correctionReason,
           confirmedShortQuantity,
+          manualIncomeTaxAmount: correctionSide === 'SELL' && correctionManualIncomeTaxAmount !== '' ? Number(correctionManualIncomeTaxAmount) : null,
+          manualIofAmount: correctionSide === 'SELL' && correctionManualIofAmount !== '' ? Number(correctionManualIofAmount) : null,
+          taxEvidenceReference: correctionTaxEvidenceReference || null,
+          clearManualTaxOverride: clearCorrectionManualTaxOverride,
         }),
       })
       if (!response.ok) {
@@ -1144,10 +1178,16 @@ export default function PortfolioWorkspace({
 
   async function showTransactionAudit(item: InvestmentTransaction) {
     setAuditTransactionId(item.id)
+    setAuditCurrency(item.currency)
     setTransactionAuditEntries([])
+    setTransactionTaxAssessments([])
     try {
-      const entries = await request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`)
+      const [entries, taxAssessments] = await Promise.all([
+        request<TransactionAuditEntry[]>(`/api/investment-transactions/${item.id}/audit`),
+        request<TransactionTaxAssessment[]>(`/api/investment-transactions/${item.id}/tax-assessments`),
+      ])
       setTransactionAuditEntries(entries)
+      setTransactionTaxAssessments(taxAssessments)
     } catch (auditError) {
       setFormError(auditError instanceof Error ? t(auditError.message) : 'Unable to load transaction audit history.')
     }
@@ -1680,7 +1720,7 @@ export default function PortfolioWorkspace({
                                       </Field>
                                       <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
-                                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="0.20" /></Field>}
+                                    {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(limitDecimalPlaces(event.target.value))} placeholder="0.20" /></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("CNPJ")}><input inputMode="numeric" autoComplete="off" maxLength={14} pattern="[0-9]{14}" className={inputClass} value={instrumentCnpj} onChange={event => setInstrumentCnpj(event.target.value.replace(/\D/g, '').slice(0, 14))} placeholder="14 digits, numbers only" /><span className="mt-1 block text-xs text-slate-500">{t("Enter the fund's 14-digit CNPJ without punctuation.")}</span></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
                                     {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
@@ -1722,8 +1762,20 @@ export default function PortfolioWorkspace({
                   <p className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">{t("Every BUY/SELL operation is linked to this owner account. Only accounts matching the selected instrument currency are available.")}</p>
                   <Field label={t("Side")}><select className={inputClass} value={transactionSide} onChange={event => { setTransactionSide(event.target.value as TransactionSide); setShortSaleConfirmation(null) }}><option value="BUY">{t("BUY")}</option><option value="SELL">{t("SELL")}</option></select></Field>
                   <Field label={t("Quantity")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
-                  <Field label={t("Unit price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
-                  <Field label={t("Fees")}><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label={t("Unit price")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(limitDecimalPlaces(event.target.value)); setShortSaleConfirmation(null) }} /></Field>
+                  <Field label={t("Fees")}><input required type="number" min="0" step="0.01" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(limitDecimalPlaces(event.target.value)); setShortSaleConfirmation(null) }} /></Field>
+                  {transactionSide === 'SELL' && transactionAssetGroup === 'FIXED_INCOME' && <>
+                    <Field label="Regime tributário"><select className={inputClass} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}><option value="STANDARD_REGRESSIVE">IR regressivo + IOF (padrão)</option><option value="INCOME_TAX_EXEMPT">Isento de IR; IOF conforme prazo</option><option value="EXEMPT">Isento de IR e IOF</option></select></Field>
+                    <p className="text-xs text-slate-500 sm:col-span-2">O cálculo automático usa os lotes de aquisição, o prazo de cada lote e considera o IOF antes do IR. Selecione isenção apenas quando confirmada para o título.</p>
+                  </>}
+                  {transactionSide === 'SELL' && <>
+                    <Field label="IR efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIncomeTaxAmount} onChange={event => setManualIncomeTaxAmount(limitDecimalPlaces(event.target.value))} placeholder="Em branco = manter cálculo automático" /></Field>
+                    <Field label="IOF efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIofAmount} onChange={event => setManualIofAmount(limitDecimalPlaces(event.target.value))} placeholder="Em branco = manter cálculo automático" /></Field>
+                    {(manualIncomeTaxAmount !== '' || manualIofAmount !== '') && <>
+                      <Field label="Motivo do ajuste manual"><input required className={inputClass} value={manualTaxReason} onChange={event => setManualTaxReason(event.target.value)} placeholder="Ex.: informe de rendimentos / nota da corretora" /></Field>
+                      <Field label="Referência ou evidência (opcional)"><input className={inputClass} value={taxEvidenceReference} onChange={event => setTaxEvidenceReference(event.target.value)} placeholder="Documento, protocolo ou observação" /></Field>
+                    </>}
+                  </>}
                   <Field label={t("Trade date")}><input required type="date" className={inputClass} value={tradeDate} onChange={event => { setTradeDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Settlement date")}><input required type="date" min={tradeDate} className={inputClass} value={settlementDate} onChange={event => { setSettlementDate(event.target.value); setShortSaleConfirmation(null) }} /></Field>
 
@@ -1750,9 +1802,9 @@ export default function PortfolioWorkspace({
                 {loadingTransactions ? <EmptyState text="Loading investment operations..." /> : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[1050px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Settlement account")}</th><th className="px-5 py-3">{t("Side")}</th><th className="px-5 py-3">{t("Quantity")}</th><th className="px-5 py-3">{t("Unit price")}</th><th className="px-5 py-3">{t("Net amount")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Instrument")}</th><th className="px-5 py-3">{t("Settlement account")}</th><th className="px-5 py-3">{t("Side")}</th><th className="px-5 py-3">{t("Quantity")}</th><th className="px-5 py-3">{t("Unit price")}</th><th className="px-5 py-3">{t("Net amount")}</th><th className="px-5 py-3">IR / IOF</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                       <tbody className="divide-y divide-slate-100">
-                        {transactions.map(item => <tr key={item.id} className={item.status === 'CANCELLED' ? 'bg-slate-50/70 text-slate-500' : ''}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? t("Legacy / not informed")}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{t(item.side)}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4">{item.status === 'CANCELLED' ? <span className="inline-flex items-center gap-1 font-semibold text-rose-700"><span aria-hidden="true">✕</span>{t("Cancelled")}</span> : <span>{t(item.status)} · v{item.revision}</span>}</td><td className="px-5 py-4"><div className="flex gap-1">{item.status === 'CONFIRMED' && <><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>{t("Correct")}</button><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCancellation(item)}>{t("Cancel operation")}</button></>}<button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>{t("Audit")}</button></div></td></tr>)}
+                        {transactions.map(item => <tr key={item.id} className={item.status === 'CANCELLED' ? 'bg-slate-50/70 text-slate-500' : ''}><td className="px-5 py-4 text-slate-500">{dateOnly(item.tradeDate)}</td><td className="px-5 py-4"><p className="font-semibold">{item.instrumentCode}</p><p className="text-xs text-slate-500">{instrumentDisplayName(item.instrumentId, item.instrumentName)}</p></td><td className="px-5 py-4"><p className="font-semibold">{item.institutionName ?? t("Legacy / not informed")}</p><p className="text-xs text-slate-500">{item.accountHolder ?? "—"} · {item.accountNumber ?? "—"}</p></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.side === 'BUY' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>{t(item.side)}</span></td><td className="px-5 py-4">{quantity(item.quantity)}</td><td className="px-5 py-4">{money(item.unitPrice, item.currency)}</td><td className="px-5 py-4 font-semibold">{money(item.netAmount, item.currency)}</td><td className="px-5 py-4 text-xs"><p>IR: {(item.manualIncomeTaxAmount ?? item.calculatedIncomeTaxAmount) == null ? "—" : money((item.manualIncomeTaxAmount ?? item.calculatedIncomeTaxAmount)!, item.currency)}</p><p>IOF: {(item.manualIofAmount ?? item.calculatedIofAmount) == null ? "—" : money((item.manualIofAmount ?? item.calculatedIofAmount)!, item.currency)}</p></td><td className="px-5 py-4">{item.status === 'CANCELLED' ? <span className="inline-flex items-center gap-1 font-semibold text-rose-700"><span aria-hidden="true">✕</span>{t("Cancelled")}</span> : <span>{t(item.status)} · v{item.revision}</span>}</td><td className="px-5 py-4"><div className="flex gap-1">{item.status === 'CONFIRMED' && <><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCorrection(item)}>{t("Correct")}</button><button type="button" className={secondaryButtonClass} onClick={() => beginTransactionCancellation(item)}>{t("Cancel operation")}</button></>}<button type="button" className={secondaryButtonClass} onClick={() => void showTransactionAudit(item)}>{t("Audit")}</button></div></td></tr>)}
                       </tbody>
                     </table>
                     {transactions.length === 0 && <EmptyState text="No investment operations for this portfolio yet." />}
@@ -1767,12 +1819,24 @@ export default function PortfolioWorkspace({
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       <Field label={t("Side")}><select className={inputClass} value={correctionSide} onChange={event => setCorrectionSide(event.target.value as TransactionSide)}><option value="BUY">{t("BUY")}</option><option value="SELL">{t("SELL")}</option></select></Field>
                       <Field label={t("Quantity")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={correctionQuantity} onChange={event => setCorrectionQuantity(event.target.value)} /></Field>
-                      <Field label={t("Unit price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={correctionUnitPrice} onChange={event => setCorrectionUnitPrice(event.target.value)} /></Field>
-                      <Field label={t("Fees")}><input required type="number" min="0" step="0.00000001" className={inputClass} value={correctionFees} onChange={event => setCorrectionFees(event.target.value)} /></Field>
+                      <Field label={t("Unit price")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={correctionUnitPrice} onChange={event => setCorrectionUnitPrice(limitDecimalPlaces(event.target.value))} /></Field>
+                      <Field label={t("Fees")}><input required type="number" min="0" step="0.01" className={inputClass} value={correctionFees} onChange={event => setCorrectionFees(limitDecimalPlaces(event.target.value))} /></Field>
                       <Field label={t("Trade date")}><input required type="date" className={inputClass} value={correctionTradeDate} onChange={event => setCorrectionTradeDate(event.target.value)} /></Field>
                       <Field label={t("Settlement date")}><input required type="date" min={correctionTradeDate} className={inputClass} value={correctionSettlementDate} onChange={event => setCorrectionSettlementDate(event.target.value)} /></Field>
                     </div>
                     <Field label={t("Reason for correction")}><textarea required maxLength={500} rows={3} className={inputClass} value={correctionReason} onChange={event => setCorrectionReason(event.target.value)} placeholder={t("Explain what was recorded incorrectly and the source of the correction.")} /></Field>
+                    {correctionSide === 'SELL' && <>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <h4 className="text-sm font-semibold text-slate-800">Corrigir impostos do lançamento (opcional)</h4>
+                        <p className="mt-1 text-xs text-slate-500">Informe o IR e/ou IOF efetivamente cobrados. O cálculo anterior permanece no histórico; a correção cria uma nova versão. Se alterar quantidade ou data, o sistema também verifica operações posteriores e solicitará autorização para cancelá-las quando necessário.</p>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <Field label="IR efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIncomeTaxAmount} onChange={event => setCorrectionManualIncomeTaxAmount(limitDecimalPlaces(event.target.value))} placeholder="Opcional" /></Field>
+                          <Field label="IOF efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIofAmount} onChange={event => setCorrectionManualIofAmount(limitDecimalPlaces(event.target.value))} placeholder="Opcional" /></Field>
+                          <Field label="Referência/evidência (opcional)"><input className={inputClass} value={correctionTaxEvidenceReference} onChange={event => setCorrectionTaxEvidenceReference(event.target.value)} placeholder="Extrato, informe ou protocolo" /></Field>
+                          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={clearCorrectionManualTaxOverride} onChange={event => { setClearCorrectionManualTaxOverride(event.target.checked); if (event.target.checked) { setCorrectionManualIncomeTaxAmount(""); setCorrectionManualIofAmount(""); setCorrectionTaxEvidenceReference(""); } }} /> Remover valores manuais e voltar à estimativa automática</label>
+                        </div>
+                      </div>
+                    </>}
                     {correctionShortConfirmation && (
                       <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
                         <p className="font-semibold text-amber-950">{t("This correction opens or increases a short position.")}</p>
@@ -1812,7 +1876,7 @@ export default function PortfolioWorkspace({
                 )}
                 {auditTransactionId && (
                   <div className="border-t border-slate-100 bg-slate-50 p-5">
-                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("Immutable transaction audit history")}</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]) }}>{t("Close")}</button></div>
+                    <div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("Immutable transaction audit history")}</h3><button type="button" className={secondaryButtonClass} onClick={() => { setAuditTransactionId(null); setTransactionAuditEntries([]); setTransactionTaxAssessments([]) }}>{t("Close")}</button></div>
                     <div className="mt-3 space-y-3">
                       {transactionAuditEntries.map(entry => (
                         <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -1823,6 +1887,27 @@ export default function PortfolioWorkspace({
                         </article>
                       ))}
                       {transactionAuditEntries.length === 0 && <p className="text-sm text-slate-500">{t("No audit entries found.")}</p>}
+                    </div>
+                    <div className="mt-5 border-t border-slate-200 pt-4">
+                      <h4 className="font-semibold text-slate-800">Histórico de IR e IOF</h4>
+                      <p className="mt-1 text-xs text-slate-500">Cada ajuste é uma versão imutável. Valores manuais não apagam as estimativas originais.</p>
+                      <div className="mt-3 space-y-2">
+                        {transactionTaxAssessments.map(entry => (
+                          <article key={entry.version} className="rounded-lg border border-slate-200 bg-white p-3">
+                            <div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">Versão {entry.version} · {entry.incomeTaxRegime ?? 'Regime não informado'}</strong><span className="text-xs text-slate-500">{new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.createdAt))}</span></div>
+                            <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                              <p>IR calculado: {entry.calculatedIncomeTaxAmount == null ? '—' : money(entry.calculatedIncomeTaxAmount, auditCurrency)}</p>
+                              <p>IOF calculado: {entry.calculatedIofAmount == null ? '—' : money(entry.calculatedIofAmount, auditCurrency)}</p>
+                              <p>IR informado: {entry.manualIncomeTaxAmount == null ? '—' : money(entry.manualIncomeTaxAmount, auditCurrency)}</p>
+                              <p>IOF informado: {entry.manualIofAmount == null ? '—' : money(entry.manualIofAmount, auditCurrency)}</p>
+                            </div>
+                            {entry.reason && <p className="mt-2 text-xs text-slate-600">Motivo: {entry.reason}</p>}
+                            {entry.evidenceReference && <p className="mt-1 text-xs text-slate-500">Evidência: {entry.evidenceReference}</p>}
+                            {entry.calculationDetails && <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-slate-600">Detalhamento do cálculo por lote</summary><pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2">{JSON.stringify(JSON.parse(entry.calculationDetails), null, 2)}</pre></details>}
+                          </article>
+                        ))}
+                        {transactionTaxAssessments.length === 0 && <p className="text-sm text-slate-500">Nenhum lançamento tributário registrado.</p>}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1996,7 +2081,7 @@ export default function PortfolioWorkspace({
                 <p className="mt-1 text-xs text-slate-500">{t("Manual prices are saved for your user and can be selected when valuing positions.")}</p>
                 <form onSubmit={submitPrice} className="mt-4 space-y-4">
                   <Field label={t("Instrument")}><select required className={inputClass} value={selectedInstrumentId} onChange={event => setSelectedInstrumentId(event.target.value)}><option value="">{t("Select instrument")}</option>{priceInstrumentOptions.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}</select></Field>
-                  <Field label={t("Price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={priceValue} onChange={event => setPriceValue(event.target.value)} /></Field>
+                  <Field label={t("Price")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={priceValue} onChange={event => setPriceValue(limitDecimalPlaces(event.target.value))} /></Field>
                   <Field label={t("Currency")}><input readOnly className={`${inputClass} bg-slate-50`} value={selectedInstrument?.currency ?? ''} /></Field>
                   <Field label={t("Reason for personal price")}><textarea required maxLength={500} rows={3} className={inputClass} value={manualPriceReason} onChange={event => setManualPriceReason(event.target.value)} placeholder={t("Explain the origin or rationale for this price")} /></Field>
                   <Field label={t("Reference date")}><input required type="date" className={inputClass} value={priceEffectiveAt} onChange={event => setPriceEffectiveAt(event.target.value)} /></Field>
@@ -2076,7 +2161,7 @@ export default function PortfolioWorkspace({
                         </Field>
                         <Field label={t("Source account")}><select className={inputClass} value={cashSourceAccountId} onChange={event => setCashSourceAccountId(event.target.value)}><option value="">{t("No source account")}</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
                         <Field label={t("Destination account")}><select className={inputClass} value={cashDestinationAccountId} onChange={event => setCashDestinationAccountId(event.target.value)}><option value="">{t("No destination account")}</option>{settlementAccounts.filter(account => account.currency === cashCurrency).map(account => <option key={account.id} value={account.id}>{account.institutionName} · {account.accountNumber} ({account.currency})</option>)}</select></Field>
-                        <Field label={cashEntryType === 'ADJUSTMENT' ? t('Signed amount (+/-)') : t('Amount')}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.00000001'} step="0.00000001" className={inputClass} value={cashAmount} onChange={event => setCashAmount(event.target.value)} /></Field>
+                        <Field label={cashEntryType === 'ADJUSTMENT' ? t('Signed amount (+/-)') : t('Amount')}><input required type="number" min={cashEntryType === 'ADJUSTMENT' ? undefined : '0.01'} step="0.01" className={inputClass} value={cashAmount} onChange={event => setCashAmount(limitDecimalPlaces(event.target.value))} /></Field>
                         <Field label={t("Description")}><input maxLength={500} className={inputClass} value={cashDescription} onChange={event => setCashDescription(event.target.value)} placeholder={t("e.g. Initial cash balance")} /></Field>
                         <Field label={t("Reason / source")}><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? t("Save correction") : t("Record movement")}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
