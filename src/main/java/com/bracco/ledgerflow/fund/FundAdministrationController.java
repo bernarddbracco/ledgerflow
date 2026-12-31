@@ -153,10 +153,11 @@ public class FundAdministrationController {
                 if (!rows.isEmpty()) previous = rows.getFirst();
             }
 
+            String previousStartText = previous == null ? null : String.valueOf(previous.get("effective_from"));
             boolean sameVersion = previous != null
-                    && request.effectiveFrom().equals(previous.get("effective_from"));
+                    && request.effectiveFrom().toString().equals(previousStartText);
             if (previous != null && !sameVersion) {
-                LocalDate previousStart = (LocalDate) previous.get("effective_from");
+                LocalDate previousStart = LocalDate.parse(previousStartText);
                 if (!request.effectiveFrom().isAfter(previousStart)) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "A new rule version must start after the previous version");
@@ -490,7 +491,7 @@ public class FundAdministrationController {
     }
 
     public record FundRulesBatchRequest(@NotNull LocalDate effectiveFrom,
-            @jakarta.validation.Valid @NotEmpty List<FundRuleBatchItem> rules) {}
+            @jakarta.validation.Valid @jakarta.validation.constraints.NotEmpty List<FundRuleBatchItem> rules) {}
 
     public record FundRuleBatchItem(UUID id,
             @NotBlank @Size(max = 80) String ruleCode,
