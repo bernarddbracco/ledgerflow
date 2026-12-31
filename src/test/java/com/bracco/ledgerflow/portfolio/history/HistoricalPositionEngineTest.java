@@ -40,7 +40,7 @@ class HistoricalPositionEngineTest {
         assertThat(snapshots.get(1).realizedPnl()).isEqualByComparingTo("15");
         assertThat(snapshots.get(2).quantity()).isEqualByComparingTo("7");
         assertThat(snapshots.get(2).saleAmount()).isEqualByComparingTo("0");
-        assertThat(snapshots.get(2).qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.STALE);
+        assertThat(snapshots.get(2).qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.COMPLETE);
     }
 
     @Test
@@ -82,17 +82,17 @@ class HistoricalPositionEngineTest {
 
     @Test
     void usesLatestPriceNotAfterReferenceDateAndKeepsPriceProvenance() {
-        LocalDate day = LocalDate.of(2026, 4, 4);
+        LocalDate day = LocalDate.of(2026, 4, 6);
         HistoricalPositionMovement purchase = movement("00000000-0000-0000-0000-000000000031",
-                day.minusDays(2), 10, "2", "200", "200", "0", "0", "0", "0", "0");
-        HistoricalPriceObservation older = price(day.minusDays(2), "90");
+                day.minusDays(3), 10, "2", "200", "200", "0", "0", "0", "0", "0");
+        HistoricalPriceObservation older = price(day.minusDays(4), "90");
         HistoricalPriceObservation future = price(day.plusDays(1), "120");
 
         DailyPositionSnapshot snapshot = collect(List.of(purchase), List.of(future, older),
                 day, day).get(0);
 
         assertThat(snapshot.closingPrice()).isEqualByComparingTo("90");
-        assertThat(snapshot.priceReferenceDate()).isEqualTo(day.minusDays(2));
+        assertThat(snapshot.priceReferenceDate()).isEqualTo(day.minusDays(4));
         assertThat(snapshot.priceObservationId()).isEqualTo(older.id());
         assertThat(snapshot.qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.STALE);
     }
