@@ -159,8 +159,8 @@ jobs:
           elif [[ -z "$latest_tag" ]]; then
             next_version="1.00"
           else
-            major="${BASH_REMATCH[1]}"
-            minor="${BASH_REMATCH[2]}"
+            major="${latest_version%%.*}"
+            minor="${latest_version##*.}"
             if (( 10#$minor < 99 )); then
               next_minor=$((10#$minor + 1))
               next_version="${major}.$(printf '%02d' "$next_minor")"
