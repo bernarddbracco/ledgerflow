@@ -400,9 +400,6 @@ public class PortfolioCashLedgerService {
     private void validateLinkedReferences(
             UUID portfolioId, UUID ownerId, String currency, UUID instrumentId,
             UUID sourceAccountId, UUID destinationAccountId) {
-        if (sourceAccountId == null && destinationAccountId == null) {
-            throw new IllegalArgumentException("At least one source or destination account is required for a cash movement");
-        }
         if (instrumentId != null) {
             var instrument = instrumentRepository.findById(instrumentId)
                     .orElseThrow(() -> new IllegalArgumentException("Linked investment instrument was not found"));
