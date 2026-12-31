@@ -488,11 +488,12 @@ public class FundTaxController {
         LotAllocationMethod method = LotAllocationMethod.valueOf(strategy);
         if (method == LotAllocationMethod.MANUAL) {
             Map<UUID, BigDecimal> plan = new java.util.LinkedHashMap<>();
-            jdbc.query("""
+            for (Map<String, Object> allocation : jdbc.queryForList("""
                     SELECT investment_lot_id, quantity
                       FROM fund_redemption_tax_preview_allocations WHERE preview_id = ?
-                    """, rs -> plan.put(rs.getObject("investment_lot_id", UUID.class), rs.getBigDecimal("quantity")),
-                    request.previewId());
+                    """, request.previewId())) {
+                plan.put((UUID) allocation.get("investment_lot_id"), (BigDecimal) allocation.get("quantity"));
+            }
             if (plan.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Manual allocation plan is missing");
             LotAccountingService.setManualAllocationPlan(plan);
         }
