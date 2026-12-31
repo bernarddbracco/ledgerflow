@@ -190,8 +190,7 @@ jobs:
       - frontend
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      vars.CI_CD_DEPLOY_ENABLED == 'true'
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     defaults:
       run:
         working-directory: frontend
