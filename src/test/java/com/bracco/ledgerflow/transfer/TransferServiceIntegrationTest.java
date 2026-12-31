@@ -414,6 +414,10 @@ class TransferServiceIntegrationTest {
     void shouldTransferBetweenPortfoliosWithoutBankAccountsAndReplayIdempotently() {
         Portfolio destinationPortfolio = portfolioRepository.saveAndFlush(
                 new Portfolio("Destination Portfolio", "internal destination", null, "BRL", testUser));
+        portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.CONTRIBUTION,
+                        LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
+                        new BigDecimal("100.00"), "Opening cash", "Funding for portfolio transfer test"));
         String key = java.util.UUID.randomUUID().toString();
         CreatePortfolioTransferRequest request = new CreatePortfolioTransferRequest(
                 testPortfolio.getId(), destinationPortfolio.getId(),
@@ -424,7 +428,7 @@ class TransferServiceIntegrationTest {
         assertFalse(first.replayed());
         assertTrue(replay.replayed());
         assertEquals(first.id(), replay.id());
-        assertEquals(1, portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL").size());
+        assertEquals(3, portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL").size());
         assertEquals(1, portfolioCashLedgerService.getEntries(destinationPortfolio.getId(), testUser.getId(), "BRL").size());
         assertEquals(first.sourceCashEntryId(), replay.sourceCashEntryId());
     }
