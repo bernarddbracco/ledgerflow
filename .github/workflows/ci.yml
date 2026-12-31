@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - dev
+      - feat/fund-income-amortization-and-market-proceeds
+      - feat/fund-income-and-amortization
+      - feat/listed-asset-corporate-actions
+      - feat/bond-interest-amortization-maturity
     paths-ignore:
       - "market-data-service/**"
   pull_request:
