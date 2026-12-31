@@ -238,7 +238,10 @@ public class HistoricalSnapshotBatchPublisher {
         return value == null ? "NULL" : value.toPlainString();
     }
 
-    private record StagedRow(UUID instrumentId, java.time.LocalDate referenceDate, String snapshotData) {\n    }\n\n    public record PublicationResult(int processed, int createdVersions, int unchanged) {
+    private record StagedRow(UUID instrumentId, java.time.LocalDate referenceDate, String snapshotData) {
+    }
+
+    public record PublicationResult(int processed, int createdVersions, int unchanged) {
     }
 
     /** Mutable bounded buffer intended to be used by one reconstruction worker. */
