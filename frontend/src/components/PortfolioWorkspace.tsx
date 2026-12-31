@@ -20,6 +20,7 @@ import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
 import FundIncomeEvents from './FundIncomeEvents'
+import BondPaymentEvents from './BondPaymentEvents'
 import ListedAssetCorporateActions from './ListedAssetCorporateActions'
 import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
@@ -1589,6 +1590,16 @@ export default function PortfolioWorkspace({
 
           {tab === 'corporateActions' && (
             <div className="space-y-8">
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Bond coupons, amortizations and maturities")}</h3>
+                <BondPaymentEvents
+                  apiBaseUrl={apiBaseUrl}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
               <section className="space-y-3">
                 <h3 className="text-lg font-bold text-slate-900">{t("Fund income and amortization")}</h3>
                 <FundIncomeEvents
