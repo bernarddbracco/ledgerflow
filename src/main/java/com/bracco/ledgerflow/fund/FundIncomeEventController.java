@@ -72,6 +72,7 @@ public class FundIncomeEventController {
                        e.payment_date AS "paymentDate", e.total_pu AS "totalPu",
                        e.interest_pu AS "interestPu", e.amortization_pu AS "amortizationPu",
                        e.interest_percent AS "interestPercent", e.amortization_percent AS "amortizationPercent",
+                       e.interest_percent_mode AS "interestPercentMode", e.interest_percent_rule_id AS "interestPercentRuleId",
                        e.created_at AS "createdAt",
                        COALESCE(SUM(p.gross_amount), 0) AS "grossAmount",
                        COUNT(p.id) AS "portfoliosAffected"
@@ -95,6 +96,7 @@ public class FundIncomeEventController {
                        ex_date AS "exDate", payment_date AS "paymentDate", total_pu AS "totalPu",
                        interest_pu AS "interestPu", amortization_pu AS "amortizationPu",
                        interest_percent AS "interestPercent", amortization_percent AS "amortizationPercent",
+                       interest_percent_mode AS "interestPercentMode", interest_percent_rule_id AS "interestPercentRuleId",
                        created_at AS "createdAt"
                   FROM public.fund_income_events WHERE id = ? AND owner_id = ?
                 """, eventId, owner.getId());
@@ -153,12 +155,14 @@ public class FundIncomeEventController {
                 INSERT INTO public.fund_income_events (
                     id, owner_id, instrument_id, currency, event_type, nickname, announced_date,
                     record_date, ex_date, payment_date, total_pu, interest_pu, amortization_pu,
-                    interest_percent, amortization_percent, idempotency_key, request_fingerprint
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    interest_percent, amortization_percent, interest_percent_mode, interest_percent_rule_id,
+                    idempotency_key, request_fingerprint
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, eventId, owner.getId(), request.instrumentId(), currency, request.eventType().name(),
                 request.nickname().trim(), request.announcedDate(), request.recordDate(), request.exDate(),
                 request.paymentDate(), pu.total(), pu.interest(), pu.amortization(),
-                pu.interestPercent(), pu.amortizationPercent(), key, fingerprint);
+                pu.interestPercent(), pu.amortizationPercent(), pu.interestPercentMode(),
+                pu.interestPercentRuleId(), key, fingerprint);
 
         Map<UUID, ManualTaxInput> manualTaxes = new HashMap<>();
         if (request.manualTaxes() != null) {
@@ -413,8 +417,42 @@ public class FundIncomeEventController {
         BigDecimal total = request.totalPu().setScale(SCALE, RoundingMode.HALF_UP);
         BigDecimal interest = request.interestPu();
         BigDecimal amortization = request.amortizationPu();
+        String percentMode = request.interestPercentMode() == null || request.interestPercentMode().isBlank()
+                ? "MANUAL" : request.interestPercentMode().trim().toUpperCase(Locale.ROOT);
+        if (!List.of("MANUAL", "FUND_RULE").contains(percentMode)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported interest percentage source");
+        }
+        UUID percentRuleId = null;
         BigDecimal interestPercent = request.interestPercent();
         BigDecimal amortizationPercent = request.amortizationPercent();
+        if (request.eventType() == FundIncomeEventType.INTEREST) {
+            percentMode = "MANUAL";
+            interestPercent = new BigDecimal("100");
+            amortizationPercent = BigDecimal.ZERO;
+        } else if ("FUND_RULE".equals(percentMode)) {
+            List<Map<String, Object>> rules = jdbc.queryForList("""
+                    SELECT id, value_numeric
+                      FROM public.fund_rules
+                     WHERE instrument_id = ? AND rule_code = 'income_interest_percent'
+                       AND unit = 'PERCENTAGE' AND review_status = 'CONFIRMED'
+                       AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                     ORDER BY effective_from DESC, updated_at DESC
+                     LIMIT 1
+                    """, request.instrumentId(), request.paymentDate(), request.paymentDate());
+            if (rules.isEmpty() || rules.getFirst().get("value_numeric") == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "No confirmed income_interest_percent fund rule is effective on the payment date");
+            }
+            percentRuleId = (UUID) rules.getFirst().get("id");
+            interestPercent = (BigDecimal) rules.getFirst().get("value_numeric");
+            amortizationPercent = new BigDecimal("100").subtract(interestPercent);
+            interest = null;
+            amortization = null;
+        } else if (interestPercent == null && amortizationPercent == null
+                && interest == null && amortization == null) {
+            interestPercent = new BigDecimal("15");
+            amortizationPercent = new BigDecimal("85");
+        }
         if (interestPercent != null || amortizationPercent != null) {
             if (interestPercent == null || amortizationPercent == null
                     || interestPercent.signum() < 0 || amortizationPercent.signum() < 0
@@ -454,8 +492,7 @@ public class FundIncomeEventController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Total PU must equal interest PU plus amortization PU");
         }
-        if (request.eventType() == FundIncomeEventType.INTEREST && amortization.signum() != 0
-                || request.eventType() == FundIncomeEventType.AMORTIZATION && interest.signum() != 0) {
+        if (request.eventType() == FundIncomeEventType.INTEREST && amortization.signum() != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "PU components do not match the selected event type");
         }
@@ -464,7 +501,13 @@ public class FundIncomeEventController {
                     .divide(total, 6, RoundingMode.HALF_UP);
             amortizationPercent = new BigDecimal("100").subtract(interestPercent);
         }
-        return new PuBreakdown(total, interest, amortization, interestPercent, amortizationPercent);
+        if (interestPercent == null || amortizationPercent == null
+                || interestPercent.signum() < 0 || interestPercent.compareTo(new BigDecimal("100")) > 0
+                || amortizationPercent.signum() < 0 || amortizationPercent.compareTo(new BigDecimal("100")) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Interest percentage must be between 0 and 100");
+        }
+        return new PuBreakdown(total, interest, amortization, interestPercent, amortizationPercent,
+                percentMode, percentRuleId);
     }
 
     private String requireFund(UUID instrumentId) {
@@ -598,7 +641,9 @@ public class FundIncomeEventController {
         String raw = String.join("|", request.instrumentId().toString(), request.eventType().name(),
                 request.nickname().trim(), String.valueOf(request.announcedDate()), request.recordDate().toString(),
                 String.valueOf(request.exDate()), request.paymentDate().toString(), pu.total().toPlainString(),
-                pu.interest().toPlainString(), pu.amortization().toPlainString(), currency,
+                pu.interest().toPlainString(), pu.amortization().toPlainString(),
+                pu.interestPercent().toPlainString(), pu.amortizationPercent().toPlainString(),
+                pu.interestPercentMode(), String.valueOf(pu.interestPercentRuleId()), currency,
                 manualTaxFingerprint);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -635,11 +680,23 @@ public class FundIncomeEventController {
             @DecimalMin("0.00000000") BigDecimal amortizationPu,
             @DecimalMin("0.000000") BigDecimal interestPercent,
             @DecimalMin("0.000000") BigDecimal amortizationPercent,
-            List<@Valid ManualTaxInput> manualTaxes) {}
+            String interestPercentMode,
+            List<@Valid ManualTaxInput> manualTaxes) {
+        public CreateFundIncomeEventRequest(UUID instrumentId, FundIncomeEventType eventType,
+                String nickname, LocalDate announcedDate, LocalDate recordDate, LocalDate exDate,
+                LocalDate paymentDate, String currency, BigDecimal totalPu, BigDecimal interestPu,
+                BigDecimal amortizationPu, BigDecimal interestPercent, BigDecimal amortizationPercent,
+                List<ManualTaxInput> manualTaxes) {
+            this(instrumentId, eventType, nickname, announcedDate, recordDate, exDate, paymentDate,
+                    currency, totalPu, interestPu, amortizationPu, interestPercent, amortizationPercent,
+                    "MANUAL", manualTaxes);
+        }
+    }
 
     private record EligibleLot(InvestmentLot lot, BigDecimal quantity) {}
     record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
-            BigDecimal interestPercent, BigDecimal amortizationPercent) {}
+            BigDecimal interestPercent, BigDecimal amortizationPercent,
+            String interestPercentMode, UUID interestPercentRuleId) {}
     private record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
             BigDecimal comeCotasCredit, BigDecimal incomeTax, BigDecimal iof) {}
     private record LotCalculation(InvestmentLot lot, BigDecimal quantity,
