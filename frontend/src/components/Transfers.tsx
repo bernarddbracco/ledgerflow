@@ -155,6 +155,7 @@ export default function Transfers({
         }),
       })
       if (!response.ok) {
+        if (response.status >= 400 && response.status < 500) setPortfolioTransferKey('')
         let message = `Unable to complete portfolio transfer: HTTP ${response.status}`
         try { const body = await response.json() as { message?: string }; if (body.message) message = body.message } catch { /* Keep HTTP message. */ }
         throw new Error(message)
@@ -524,7 +525,6 @@ export default function Transfers({
           {portfolioTransferSuccess && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 md:col-span-2">{portfolioTransferSuccess}</p>}
           <div className="flex flex-wrap gap-2 md:col-span-2">
             <button type="submit" disabled={loading || portfolios.length < 2 || !portfolioTransferAmount || !portfolioTransferReason.trim()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading ? t("Processing...") : portfolioTransferKey ? t("Retry pending portfolio transfer") : t("Transfer between portfolios")}</button>
-            {portfolioTransferKey && <button type="button" onClick={() => setPortfolioTransferKey('')} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-600">{t("Discard pending request")}</button>}
           </div>
         </form>
       </section>
