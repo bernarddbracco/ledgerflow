@@ -1641,6 +1641,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "A snapshot recalculation is already running for this portfolio": "Já existe um reprocessamento de snapshots em andamento para esta carteira.",
     "Price effective at": "Preço válido em",
     "Price recorded at": "Preço registrado em",
+    "CARRIED_FORWARD": "Preço carregado",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -3272,6 +3273,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "A snapshot recalculation is already running for this portfolio": "Un recalcul des instantanés est déjà en cours pour ce portefeuille.",
     "Price effective at": "Prix effectif le",
     "Price recorded at": "Prix enregistré le",
+    "CARRIED_FORWARD": "Prix reporté",
 
   }
 }
