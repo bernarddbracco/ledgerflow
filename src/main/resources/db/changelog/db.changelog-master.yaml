@@ -679,3 +679,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-059-iof-calculation-and-tax-assessments
+      author: ledgerflow
+      comment: Persist IOF estimates and tax calculation evidence for fund and fixed-income redemptions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-059-iof-calculation-and-tax-assessments.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
