@@ -23,7 +23,8 @@ public class InvestmentTaxCalculationService {
 
     public TaxCalculation calculateFixedIncomeSale(
             UUID ownerId, UUID portfolioId, UUID instrumentId, BigDecimal quantity,
-            BigDecimal unitPrice, BigDecimal fees, LocalDate tradeDate, String taxRegime) {
+            BigDecimal unitPrice, BigDecimal fees, LocalDate tradeDate, String taxRegime,
+            LotAllocationMethod allocationMethod) {
         String regime = taxRegime == null || taxRegime.isBlank() ? "STANDARD_REGRESSIVE" : taxRegime;
         if (!List.of("STANDARD_REGRESSIVE", "EXEMPT").contains(regime)) {
             throw new IllegalArgumentException("Unsupported fixed-income tax regime");
@@ -33,14 +34,25 @@ public class InvestmentTaxCalculationService {
         if (!"FIXED_INCOME".equals(assetClass)) {
             return TaxCalculation.unavailable(regime, "Tax estimate only applies to fixed-income instruments.");
         }
+        LotAllocationMethod effectiveMethod = allocationMethod;
+        if (effectiveMethod == null) {
+            String defaultMethod = jdbc.queryForObject(
+                    "SELECT default_lot_allocation_method FROM portfolios WHERE id = ? AND owner_id = ?",
+                    String.class, portfolioId, ownerId);
+            effectiveMethod = defaultMethod == null ? LotAllocationMethod.FIFO : LotAllocationMethod.valueOf(defaultMethod);
+        }
+        if (effectiveMethod == LotAllocationMethod.MANUAL) {
+            return TaxCalculation.unavailable(regime, "Manual lot selection requires a tax preview with explicit lot allocations.");
+        }
+        String ordering = effectiveMethod == LotAllocationMethod.LIFO ? "DESC" : "ASC";
         List<Map<String, Object>> lots = jdbc.queryForList("""
                 SELECT id, acquisition_date, quantity_remaining, remaining_cost_basis
                   FROM investment_lots
                  WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
                    AND superseded_at IS NULL AND quantity_remaining > 0
                    AND origin <> 'SHORT_OPENING'
-                 ORDER BY acquisition_date, created_at, id
-                """, ownerId, portfolioId, instrumentId);
+                 ORDER BY acquisition_date %s, created_at %s, id %s
+                """.formatted(ordering, ordering, ordering), ownerId, portfolioId, instrumentId);
         if (lots.isEmpty()) {
             return TaxCalculation.unavailable(regime, "No active acquisition lots are available for tax calculation.");
         }
