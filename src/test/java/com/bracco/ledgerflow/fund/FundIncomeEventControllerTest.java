@@ -32,8 +32,8 @@ class FundIncomeEventControllerTest {
         assertEquals(new BigDecimal("1.25000000"), result.total());
         assertEquals(new BigDecimal("1.25000000"), result.interest());
         assertEquals(new BigDecimal("0E-8"), result.amortization());
-        assertEquals(new BigDecimal("100.000000"), result.interestPercent());
-        assertEquals(new BigDecimal("0.000000"), result.amortizationPercent());
+        assertEquals(new BigDecimal("100"), result.interestPercent());
+        assertEquals(new BigDecimal("0"), result.amortizationPercent());
     }
 
     @Test
@@ -71,8 +71,8 @@ class FundIncomeEventControllerTest {
 
         assertEquals(new BigDecimal("0.30000000"), result.interest());
         assertEquals(new BigDecimal("1.70000000"), result.amortization());
-        assertEquals(new BigDecimal("15.000000"), result.interestPercent());
-        assertEquals(new BigDecimal("85.000000"), result.amortizationPercent());
+        assertEquals(new BigDecimal("15"), result.interestPercent());
+        assertEquals(new BigDecimal("85"), result.amortizationPercent());
         assertEquals("MANUAL", result.interestPercentMode());
     }
 
@@ -88,7 +88,7 @@ class FundIncomeEventControllerTest {
 
         assertEquals(new BigDecimal("0.45000000"), result.interest());
         assertEquals(new BigDecimal("1.55000000"), result.amortization());
-        assertEquals(new BigDecimal("22.500000"), result.interestPercent());
+        assertEquals(new BigDecimal("22.5"), result.interestPercent());
         assertEquals("FUND_RULE", result.interestPercentMode());
         assertEquals(ruleId, result.interestPercentRuleId());
     }
