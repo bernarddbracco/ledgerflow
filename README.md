@@ -48,9 +48,10 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 - The backend deploy job runs only on `main` pushes or manual runs on `main`, and only when repository variable `CI_CD_DEPLOY_ENABLED` is `true`.
 - The job calls the Render API with the exact commit SHA validated by CI, waits for the deploy status to become `live`, and checks `/actuator/health/liveness`.
 - Render Auto-Deploy is disabled; the GitHub Actions pipeline is the controlled deployment path for the Core API.
-- Frontend deployment targets Cloudflare Workers and runs on `main` pushes or manual runs after both CI jobs pass. It builds the frontend and runs `wrangler deploy`.
-- Backend and frontend deployments can run in parallel after successful CI.
-- When coordinated backend deployment is enabled, the final job validates both the Core API and frontend URLs after both deploy jobs succeed.
+- Frontend deployment targets Cloudflare Workers and runs only after the backend deployment job succeeds. It checks out the same CI-validated commit, builds the frontend and runs `wrangler deploy`.
+- Production deployment is strictly sequential: CI must pass for both components, Render must report the backend deploy as `live`, and the Core API liveness check must pass before Cloudflare publishes the frontend.
+- Both production deployment jobs use the same `CI_CD_DEPLOY_ENABLED=true` gate. When the flag is disabled, neither production service is deployed.
+- The final validation job runs only when both deployments succeed and checks the Core API and frontend URLs. A failure in the backend stage prevents the frontend deployment; a failure in either stage leaves the workflow unsuccessful and the release unvalidated. This is a coordinated logical release, not an atomic switch of traffic across Render and Cloudflare.
 - Pull requests run verification only; they do not execute the Render or production Cloudflare deployment jobs.
 - Workflow concurrency uses `cancel-in-progress: false` so a newer run does not interrupt an active deployment.
 
