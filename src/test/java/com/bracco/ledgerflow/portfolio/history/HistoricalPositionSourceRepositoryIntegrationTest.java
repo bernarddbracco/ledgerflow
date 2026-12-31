@@ -74,7 +74,8 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                     origin varchar(24) NOT NULL,
                     superseded_at timestamptz,
                     short_opening_transaction_id uuid,
-                    original_cost_basis numeric(24,8) NOT NULL
+                    original_cost_basis numeric(24,8) NOT NULL,
+                    owner_id uuid, portfolio_id uuid, instrument_id uuid
                 )
                 """);
         jdbc.execute("""
@@ -167,14 +168,30 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                 OTHER_PORTFOLIO, LocalDate.of(2026, 1, 2), "BUY", "1", "50", 1,
                 "2026-01-02T13:00:00Z", "CONFIRMED");
 
-        jdbc.update("INSERT INTO investment_lots VALUES (?, 'PURCHASE', NULL, NULL, 100)",
-                LONG_LOT);
-        jdbc.update("INSERT INTO investment_lots VALUES (?, 'PURCHASE', NULL, NULL, 45)",
-                LONG_LOT_REVISION_2);
-        jdbc.update("INSERT INTO investment_lots VALUES (?, 'SHORT_OPENING', NULL, ?, 20)",
-                SHORT_LOT, SELL_ID);
-        jdbc.update("INSERT INTO investment_lots VALUES (?, 'SHORT_OPENING', '2026-01-05T00:00:00Z', ?, 100)",
-                SUPERSEDED_SHORT_LOT, SELL_ID);
+        jdbc.update("""
+                INSERT INTO investment_lots
+                    (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
+                     owner_id, portfolio_id, instrument_id)
+                VALUES (?, 'PURCHASE', NULL, NULL, 100, ?, ?, ?)
+                """, LONG_LOT, OWNER, PORTFOLIO, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO investment_lots
+                    (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
+                     owner_id, portfolio_id, instrument_id)
+                VALUES (?, 'PURCHASE', NULL, NULL, 45, ?, ?, ?)
+                """, LONG_LOT_REVISION_2, OWNER, PORTFOLIO, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO investment_lots
+                    (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
+                     owner_id, portfolio_id, instrument_id)
+                VALUES (?, 'SHORT_OPENING', NULL, ?, 20, ?, ?, ?)
+                """, SHORT_LOT, SELL_ID, OWNER, PORTFOLIO, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO investment_lots
+                    (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
+                     owner_id, portfolio_id, instrument_id)
+                VALUES (?, 'SHORT_OPENING', '2026-01-05T00:00:00Z', ?, 100, ?, ?, ?)
+                """, SUPERSEDED_SHORT_LOT, SELL_ID, OWNER, PORTFOLIO, INSTRUMENT);
 
         insertAllocation(UUID.fromString("60000000-0000-0000-0000-000000000001"),
                 BUY_ID, SHORT_LOT, "200", 1);
