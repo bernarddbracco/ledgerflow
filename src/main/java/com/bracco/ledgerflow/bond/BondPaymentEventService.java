@@ -238,6 +238,11 @@ public class BondPaymentEventService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Bond position contains a negative quantity or cost basis");
             }
+            if (position != null && (quantityBefore.compareTo(sumCurrentQuantity(activeLots)) != 0
+                    || costBasisBefore.compareTo(sumCurrentCostBasis(activeLots)) != 0)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Bond position projection does not match its active lot balances; reconcile before recording payment");
+            }
 
             List<LotPaymentAllocation> allocations = new ArrayList<>();
             BigDecimal eligibleQuantity = ZERO;
