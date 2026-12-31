@@ -50,9 +50,9 @@ public class InvestmentTaxCalculationService {
                   FROM investment_lots
                  WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
                    AND superseded_at IS NULL AND quantity_remaining > 0
-                   AND origin <> 'SHORT_OPENING'
+                   AND origin <> 'SHORT_OPENING' AND acquisition_date <= ?
                  ORDER BY acquisition_date %s, created_at %s, id %s
-                """.formatted(ordering, ordering, ordering), ownerId, portfolioId, instrumentId);
+                """.formatted(ordering, ordering, ordering), ownerId, portfolioId, instrumentId, tradeDate);
         if (effectiveMethod == LotAllocationMethod.LOWEST_TAX) {
             lots.sort(java.util.Comparator
                     .comparing((Map<String, Object> lot) ->
