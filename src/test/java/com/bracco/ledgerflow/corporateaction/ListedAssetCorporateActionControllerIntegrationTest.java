@@ -17,6 +17,9 @@ import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
@@ -56,6 +59,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
 
     @Autowired ListedAssetCorporateActionController controller;
     @Autowired UserRepository users;
+    @Autowired InvestorRepository investors;
     @Autowired PortfolioRepository portfolios;
     @Autowired AccountRepository accounts;
     @Autowired FinancialInstitutionRepository institutions;
@@ -312,8 +316,13 @@ class ListedAssetCorporateActionControllerIntegrationTest {
     private Holding createHolding(
             User owner, InvestmentInstrument instrument, String portfolioName,
             String quantityText, String unitPriceText) {
+        String suffix = UUID.randomUUID().toString();
+        Investor investor = investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, portfolioName + " Investor",
+                portfolioName.toLowerCase().replace(' ', '-') + "-investor-" + suffix,
+                null, null, null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio(portfolioName, portfolioName.toLowerCase().replace(' ', '-'), null, "BRL", owner));
+                new Portfolio(portfolioName, portfolioName.toLowerCase().replace(' ', '-'), null, "BRL", owner, investor));
         FinancialInstitution institution = institutions.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new AssertionError("Liquibase must provision OTHER"));
         Account account = accounts.saveAndFlush(new Account(
