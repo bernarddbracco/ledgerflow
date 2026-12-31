@@ -244,7 +244,7 @@ export default function FundIncomeEvents({
   function changePercentageComponent(value: string) {
     const total = decimalValue(totalPu)
     const selected = decimalValue(value)
-    if (total === null || selected === null || eventType !== 'DISTRIBUTION') return
+    if (total === null || selected === null || eventType === 'INTEREST') return
     const interestRate = splitComponent === 'INTEREST' ? selected : 100 - selected
     const interest = total * interestRate / 100
     setInterestPercent(decimalText(interestRate))
