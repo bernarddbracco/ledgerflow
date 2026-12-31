@@ -2494,6 +2494,14 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Move cash directly between portfolios without selecting bank accounts. The operation creates a debit and a credit linked by one transfer record; it is not income or an expense.": "Transférez directement des liquidités entre portefeuilles sans sélectionner de comptes bancaires. L’opération crée un débit et un crédit liés à un même enregistrement de transfert ; il ne s’agit ni d’un revenu ni d’une dépense.",
     "Processing...": "Traitement...",
     "Retry pending portfolio transfer": "Réessayer le transfert de portefeuille en attente",
+    "Interest percentage source": "Source du pourcentage d’intérêts",
+    "Manual percentage (15% default)": "Pourcentage manuel (15 % par défaut)",
+    "Follow confirmed fund rule": "Suivre la règle confirmée du fonds",
+    "No confirmed income interest percentage rule is effective on the payment date.": "Aucune règle confirmée de pourcentage d’intérêts n’est valable à la date de paiement.",
+    "Following confirmed fund rule": "Suivant la règle confirmée du fonds",
+    "MANUAL": "Manuel",
+    "FUND_RULE": "Règle du fonds",
+
   }
 }
 function detectLocale(): Locale {
