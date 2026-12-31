@@ -60,6 +60,10 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [settlementAccountId, setSettlementAccountId] = useState('')
   const [tradeDate, setTradeDate] = useState(today)
   const [settlementDate, setSettlementDate] = useState(today)
+  const [manualIncomeTaxAmount, setManualIncomeTaxAmount] = useState('')
+  const [manualIofAmount, setManualIofAmount] = useState('')
+  const [manualTaxReason, setManualTaxReason] = useState('')
+  const [taxEvidenceReference, setTaxEvidenceReference] = useState('')
 
   const loadData = useCallback(async () => {
     const [portfolioResponse, accountResponse, fundResponses] = await Promise.all([
@@ -216,7 +220,12 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
       const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/redemptions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ previewId: preview.id, accountId: settlementAccountId, tradeDate, settlementDate }),
+        body: JSON.stringify({ previewId: preview.id, accountId: settlementAccountId, tradeDate, settlementDate,
+          manualIncomeTaxAmount: manualIncomeTaxAmount === '' ? null : Number(manualIncomeTaxAmount),
+          manualIofAmount: manualIofAmount === '' ? null : Number(manualIofAmount),
+          manualTaxReason: manualIncomeTaxAmount !== '' || manualIofAmount !== '' ? manualTaxReason : null,
+          taxEvidenceReference: manualIncomeTaxAmount !== '' || manualIofAmount !== '' ? taxEvidenceReference : null,
+        }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
@@ -340,7 +349,19 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             {!preview.taxEstimateAvailable && <p className="mt-3 text-sm font-medium text-amber-800">Regra fiscal confirmada não encontrada para a data. Estimativa incompleta.</p>}
             <div className="mt-3 space-y-1 text-xs text-slate-600">{preview.warnings.map(warning => <p key={warning}>• {warning}</p>)}</div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className="text-sm text-slate-600">Conta de liquidação<select className={field + ' mt-1'} value={settlementAccountId} onChange={e => setSettlementAccountId(e.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.accountNumber} · {account.accountHolder} ({account.currency})</option>)}</select></label><label className="text-sm text-slate-600">Data da operação<input type="date" className={field + ' mt-1'} value={tradeDate} onChange={e => setTradeDate(e.target.value)} /></label><label className="text-sm text-slate-600">Liquidação<input type="date" className={field + ' mt-1'} value={settlementDate} onChange={e => setSettlementDate(e.target.value)} /></label></div>
-            <button type="button" className={button + ' mt-4'} disabled={busy || !settlementAccountId || strategy === 'MANUAL' && !manualAllocations} onClick={() => void executeRedemption()}>Confirmar resgate parcial</button>
+            <div className="mt-4 rounded-xl border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-800">Impostos efetivos informados pela instituição (opcional)</h3>
+              <p className="mt-1 text-xs text-slate-500">Informe IR e/ou IOF efetivamente cobrados. Campos em branco mantêm a estimativa automática; os valores informados ficam registrados separadamente, com motivo e evidência.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="text-sm text-slate-600">IR efetivo (R$)<input type="number" min="0" step="0.01" className={field + ' mt-1'} value={manualIncomeTaxAmount} onChange={e => setManualIncomeTaxAmount(e.target.value)} placeholder="Opcional" /></label>
+                <label className="text-sm text-slate-600">IOF efetivo (R$)<input type="number" min="0" step="0.01" className={field + ' mt-1'} value={manualIofAmount} onChange={e => setManualIofAmount(e.target.value)} placeholder="Opcional" /></label>
+                {(manualIncomeTaxAmount !== '' || manualIofAmount !== '') && <>
+                  <label className="text-sm text-slate-600 sm:col-span-2">Motivo do lançamento manual<input required className={field + ' mt-1'} value={manualTaxReason} onChange={e => setManualTaxReason(e.target.value)} placeholder="Ex.: valor do extrato ou informe da administradora" /></label>
+                  <label className="text-sm text-slate-600 sm:col-span-2">Referência/evidência (opcional)<input className={field + ' mt-1'} value={taxEvidenceReference} onChange={e => setTaxEvidenceReference(e.target.value)} placeholder="Documento, protocolo ou observação" /></label>
+                </>}
+              </div>
+            </div>
+            <button type="button" className={button + ' mt-4'} disabled={busy || !settlementAccountId || strategy === 'MANUAL' && !manualAllocations || (manualIncomeTaxAmount !== '' || manualIofAmount !== '') && !manualTaxReason.trim()} onClick={() => void executeRedemption()}>Confirmar resgate parcial</button>
             <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr><th className="py-2">Lote</th><th>Quantidade</th><th>Custo</th><th>Ganho</th><th>IR</th></tr></thead><tbody>{preview.allocations.map(item => <tr key={item.lotId} className="border-t border-blue-100"><td className="py-2 font-mono">{item.lotId.slice(0, 8)}</td><td>{item.quantity}</td><td>{money(item.allocatedCostBasis)}</td><td>{money(item.taxableGain)}</td><td>{money(item.estimatedTax)}</td></tr>)}</tbody></table></div>
           </div>}
         </div>
