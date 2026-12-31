@@ -83,11 +83,14 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 ### Release versioning, rollback and operational status
 
 - Distinguish the latest commit integrated into `main` from the latest version successfully published.
-- A published version is recorded only after the required service deployments and post-deployment checks succeed.
-- The intended sequential version format is `1.00`, `1.01`, …, `1.99`, then `2.00`.
-- Failed CI checks or deployments must not consume a published version number.
-- Git tags (for example, `v1.25`) identify published releases and should be created only after deployment validation succeeds.
-- Automatic rollback and automatic release-tag creation are not implemented yet. Recovery currently requires an explicit redeployment of a known-good commit and operational verification.
+- The release version is calculated from the latest immutable Git release tag; the first successful production release starts at `1.00`.
+- The sequential format is `1.00`, `1.01`, …, `1.99`, then `2.00`. A major release can be selected for a significant product or compatibility milestone without publishing every intermediate minor version.
+- The Settings screen displays the deployed application version, environment and short Git commit.
+- Feature branches and pull requests display a development marker and never create production release tags.
+- The coordinated main deployment calculates the next version, deploys the backend and frontend, and creates the matching annotated Git tag only after post-deployment health checks succeed.
+- Failed CI checks, deployments or post-deployment validation do not consume a published version number.
+- The same release tag identifies the exact commit deployed to both Core and frontend. Backend and frontend releases are therefore traceable to one coordinated source revision.
+- Automatic rollback is not implemented. Recovery still requires an explicit redeployment of a known-good commit and operational verification.
 
 ## Implemented capabilities
 
@@ -465,7 +468,7 @@ The roadmap distinguishes completed capabilities from work that is still require
 ### 7. Reliability, performance and delivery
 
 - [ ] Complete deployed readiness, private-ingress and end-to-end verification for Smart Import.
-- [ ] Add automatic release tagging and a tested rollback procedure tied to the last successfully published version.
+- [ ] Add a tested rollback procedure tied to the last successfully published version.
 - [ ] Load and stress testing for Core APIs, Kafka consumers and Market Data imports.
 - [ ] Performance baselines and capacity planning for PostgreSQL and service runtimes.
 - [ ] Expand alerting, Alertmanager notification delivery and incident runbooks.
