@@ -106,7 +106,7 @@ public class HistoricalPositionEngine {
                     && !movements.get(movementIndex).effectiveDate().isAfter(date)) {
                 HistoricalPositionEvent movement = movements.get(movementIndex++);
                 PositionState state = states.computeIfAbsent(
-                        movement.instrumentId(), ignored -> new PositionState(movement.currency()));
+                        movement.instrumentId(), ignored -> new PositionState(movement.currency(), movement.instrumentId()));
                 if (!state.currency.equals(movement.currency())) {
                     throw new IllegalArgumentException(
                             "An instrument cannot mix currencies in one portfolio history: "
@@ -219,7 +219,8 @@ public class HistoricalPositionEngine {
                 price == null ? null : price.referenceDate(),
                 price == null ? null : price.source(),
                 price == null ? null : price.effectiveAt(),
-                price == null ? null : price.recordedAt(), quality);
+                price == null ? null : price.recordedAt(), quality,
+                state.sourceEventCount, state.lastSourceEventId, state.sourceEventFingerprint);
     }
 
     private static final class PositionState {
@@ -227,22 +228,60 @@ public class HistoricalPositionEngine {
         private BigDecimal quantity = ZERO;
         private BigDecimal costBasis = ZERO;
         private BigDecimal realizedPnl = ZERO;
+        private int sourceEventCount;
+        private UUID lastSourceEventId;
+        private String sourceEventFingerprint;
 
-        private PositionState(String currency) {
+        private PositionState(String currency, UUID instrumentId) {
             this.currency = currency;
+            this.sourceEventFingerprint = sha256("ledgerflow-position-source-v1|" + instrumentId + "|" + currency);
         }
 
         private void apply(HistoricalPositionEvent event) {
             if (event instanceof HistoricalPositionMovement movement) {
                 applyDeltas(movement.quantityDelta(), movement.costBasisDelta(),
                         movement.realizedPnlDelta(), movement.instrumentId());
+                recordSource(movement);
                 return;
             }
             if (event instanceof HistoricalInvestmentTransaction transaction) {
                 applyTransaction(transaction);
+                recordSource(transaction);
                 return;
             }
             throw new IllegalArgumentException("Unsupported historical position event: " + event.getClass());
+        }
+
+        private void recordSource(HistoricalPositionEvent event) {
+            String details;
+            if (event instanceof HistoricalPositionMovement movement) {
+                details = String.join("|", movement.kind().name(),
+                        movement.quantityDelta().toPlainString(), movement.costBasisDelta().toPlainString(),
+                        movement.purchaseAmount().toPlainString(), movement.saleAmount().toPlainString(),
+                        movement.interestIncome().toPlainString(), movement.principalReturned().toPlainString(),
+                        movement.otherCashDistribution().toPlainString(), movement.realizedPnlDelta().toPlainString());
+            } else if (event instanceof HistoricalInvestmentTransaction transaction) {
+                details = String.join("|", transaction.side().name(), transaction.quantity().toPlainString(),
+                        transaction.netAmount().toPlainString(), transaction.longCostRemoved().toPlainString(),
+                        transaction.shortProceeds().toPlainString());
+            } else {
+                throw new IllegalArgumentException("Unsupported historical source event: " + event.getClass());
+            }
+            String canonical = sourceEventFingerprint + "|" + event.id() + "|" + event.sourceRevision()
+                    + "|" + event.effectiveDate() + "|" + event.orderingPriority() + "|"
+                    + event.currency() + "|" + event.sourceRecordedAt() + "|" + details;
+            sourceEventFingerprint = sha256(canonical);
+            sourceEventCount++;
+            lastSourceEventId = event.id();
+        }
+
+        private String sha256(String value) {
+            try {
+                return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            } catch (java.security.NoSuchAlgorithmException impossible) {
+                throw new IllegalStateException("SHA-256 is not available", impossible);
+            }
         }
 
         private void applyTransaction(HistoricalInvestmentTransaction transaction) {
