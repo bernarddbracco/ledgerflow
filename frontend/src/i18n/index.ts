@@ -1613,6 +1613,13 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "RUNNING": "Em processamento",
     "COMPLETED": "Concluído",
     "Manual historical position snapshot processing": "Processamento manual do histórico de posições",
+    "Unable to load pending price recalculations.": "Não foi possível carregar os reprocessamentos pendentes de preços.",
+    "Unable to start targeted recalculation.": "Não foi possível iniciar o reprocessamento direcionado.",
+    "Pending price recalculations": "Reprocessamentos pendentes por alteração de preço",
+    "A historical price change can affect this asset from the first published snapshot on or after the changed price date.": "Uma alteração histórica de preço pode afetar este ativo a partir do primeiro snapshot publicado na data do preço alterado ou depois dela.",
+    "No pending price recalculations.": "Não há reprocessamentos pendentes por alteração de preço.",
+    "Reprocess from": "Reprocessar desde",
+    "Price reference date": "Data de referência do preço",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -3216,6 +3223,13 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "RUNNING": "En cours",
     "COMPLETED": "Terminé",
     "Manual historical position snapshot processing": "Traitement manuel de l’historique des positions",
+    "Unable to load pending price recalculations.": "Impossible de charger les recalculs en attente liés aux prix.",
+    "Unable to start targeted recalculation.": "Impossible de démarrer le recalcul ciblé.",
+    "Pending price recalculations": "Recalculs en attente après modification de prix",
+    "A historical price change can affect this asset from the first published snapshot on or after the changed price date.": "Une modification historique du prix peut affecter cet instrument à partir du premier instantané publié à la date du prix modifié ou après celle-ci.",
+    "No pending price recalculations.": "Aucun recalcul lié à une modification de prix n’est en attente.",
+    "Reprocess from": "Recalculer depuis",
+    "Price reference date": "Date de référence du prix",
 
   }
 }
