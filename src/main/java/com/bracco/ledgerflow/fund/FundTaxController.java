@@ -232,8 +232,8 @@ public class FundTaxController {
                   FROM investment_lots
                  WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
                    AND superseded_at IS NULL AND quantity_remaining > 0
-                   AND origin <> 'SHORT_OPENING'
-                """, owner.getId(), request.portfolioId(), request.instrumentId());
+                   AND origin <> 'SHORT_OPENING' AND acquisition_date <= ?
+                """, owner.getId(), request.portfolioId(), request.instrumentId(), request.previewDate());
         if (lots.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "No open investment lots");
         Comparator<Map<String, Object>> byDate = Comparator
                 .comparing((Map<String, Object> lot) -> (LocalDate) lot.get("acquisition_date"))
