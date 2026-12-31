@@ -4,5 +4,6 @@ public enum InvestmentLotOrigin {
     PURCHASE,
     LEGACY_OPENING,
     SHORT_OPENING,
-    CORPORATE_ACTION
+    CORPORATE_ACTION,
+    BOND_PAYMENT
 }
