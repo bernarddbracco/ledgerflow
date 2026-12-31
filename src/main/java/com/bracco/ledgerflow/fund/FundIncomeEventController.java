@@ -397,7 +397,11 @@ public class FundIncomeEventController {
                 VALUES (?, ?, ?, 'CREATED', ?, ?, CAST(? AS jsonb))
                 """, UUID.randomUUID(), owner.getId(), eventId, owner.getId(),
                 "Fund income event created", "{\"portfoliosProcessed\":" + portfoliosProcessed
-                        + ",\"grossAmount\":\"" + totalGross + "\"}");
+                        + ",\"grossAmount\":\"" + totalGross
+                        + "\",\"interestPercent\":\"" + pu.interestPercent()
+                        + "\",\"amortizationPercent\":\"" + pu.amortizationPercent()
+                        + "\",\"interestPercentMode\":\"" + pu.interestPercentMode()
+                        + "\",\"interestPercentRuleId\":\"" + pu.interestPercentRuleId() + "\"}");
         return detail(eventId, principal);
     }
 
