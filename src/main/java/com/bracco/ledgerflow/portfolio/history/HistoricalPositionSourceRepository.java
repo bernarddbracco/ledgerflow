@@ -237,7 +237,6 @@ public class HistoricalPositionSourceRepository {
             LocalDate paymentDate = rs.getObject("payment_date", LocalDate.class);
             BigDecimal eligibleQuantity = rs.getBigDecimal("eligible_quantity");
             BigDecimal gross = rs.getBigDecimal("gross_amount");
-            BigDecimal tax = rs.getBigDecimal("tax_amount");
             BigDecimal interestPerUnit = rs.getBigDecimal("interest_amount_per_unit");
             BigDecimal interest = interestPerUnit == null ? ZERO
                     : interestPerUnit.multiply(eligibleQuantity).setScale(8, java.math.RoundingMode.HALF_UP);
