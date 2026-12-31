@@ -406,21 +406,37 @@ export default function FundIncomeEvents({
                       </select>
                     </label>
                   )}
+                  {eventType === 'DISTRIBUTION' && (
+                    <label className="block min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Component to enter')}</span>
+                      <select className={inputClass} value={splitComponent}
+                        onChange={event => changeSplitComponent(event.target.value as 'INTEREST' | 'AMORTIZATION')}>
+                        <option value="INTEREST">{t('Interest component')}</option>
+                        <option value="AMORTIZATION">{t('Amortization component')}</option>
+                      </select>
+                    </label>
+                  )}
                   {eventType === 'DISTRIBUTION' && splitMode === 'PU' && (
                     <label className="block min-w-0">
-                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        {t(splitComponent === 'INTEREST' ? 'Interest PU' : 'Amortization PU')}
+                      </span>
                       <input type="number" min="0" step="0.00000001" className={inputClass}
-                        value={interestPu} onChange={event => changeInterestPu(event.target.value)} />
+                        value={splitComponent === 'INTEREST' ? interestPu : amortizationPu}
+                        onChange={event => changePuComponent(event.target.value)} />
                     </label>
                   )}
                   {eventType === 'DISTRIBUTION' && splitMode === 'PERCENT' && (
                     <label className="block min-w-0">
-                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest percentage')}</span>
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        {t(splitComponent === 'INTEREST' ? 'Interest percentage' : 'Amortization percentage')}
+                      </span>
                       <input type="number" min="0" max="100" step="0.000001" className={inputClass}
-                        value={interestPercent} onChange={event => changeInterestPercent(event.target.value)} />
+                        value={splitComponent === 'INTEREST' ? interestPercent : amortizationPercent}
+                        onChange={event => changePercentageComponent(event.target.value)} />
                     </label>
                   )}
-                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT') && (
+                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'AMORTIZATION') && (
                     <div className="min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
                       <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
@@ -428,12 +444,14 @@ export default function FundIncomeEvents({
                       </div>
                     </div>
                   )}
-                  <div className="min-w-0">
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Amortization PU')}</span>
-                    <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
-                      {formatPu(decimalValue(amortizationPu) ?? (eventType === 'AMORTIZATION' ? decimalValue(totalPu) ?? 0 : 0))}
+                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT' || splitComponent === 'INTEREST') && (
+                    <div className="min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Amortization PU')}</span>
+                      <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+                        {formatPu(decimalValue(amortizationPu) ?? (eventType === 'AMORTIZATION' ? decimalValue(totalPu) ?? 0 : 0))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="min-w-0">
                     <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('PU reconciliation')}</span>
                     <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
