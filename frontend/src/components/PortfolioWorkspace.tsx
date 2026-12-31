@@ -150,7 +150,7 @@ type InvestmentLot = {
   instrumentCode: string
   instrumentName: string
   currency: string
-  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING'
+  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING' | 'CORPORATE_ACTION'
   acquisitionDate: string
   quantityOriginal: number
   quantityRemaining: number
