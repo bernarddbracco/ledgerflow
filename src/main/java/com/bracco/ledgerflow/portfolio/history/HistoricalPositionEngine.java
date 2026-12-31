@@ -30,9 +30,9 @@ import java.util.function.Consumer;
 public class HistoricalPositionEngine {
     private static final int SCALE = 8;
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(SCALE);
-    private static final Comparator<HistoricalPositionMovement> MOVEMENT_ORDER =
-            Comparator.comparing(HistoricalPositionMovement::effectiveDate)
-                    .thenComparingInt(HistoricalPositionMovement::orderingPriority)
+    private static final Comparator<HistoricalPositionEvent> MOVEMENT_ORDER =
+            Comparator.comparing(HistoricalPositionEvent::effectiveDate)
+                    .thenComparingInt(HistoricalPositionEvent::orderingPriority)
                     .thenComparing(movement -> movement.id().toString());
     private static final Comparator<HistoricalPriceObservation> PRICE_ORDER =
             Comparator.comparing(HistoricalPriceObservation::referenceDate)
@@ -49,7 +49,7 @@ public class HistoricalPositionEngine {
      * contribute to daily flow fields inside the requested range.</p>
      */
     public void reconstruct(
-            List<HistoricalPositionMovement> sourceMovements,
+            List<? extends HistoricalPositionEvent> sourceMovements,
             List<HistoricalPriceObservation> sourcePrices,
             LocalDate fromDate,
             LocalDate toDate,
@@ -66,10 +66,10 @@ public class HistoricalPositionEngine {
 
         // ArrayList is intentional: after loading a portfolio's bounded source
         // window, replay is a sequential scan over a stable, sorted collection.
-        List<HistoricalPositionMovement> movements = new ArrayList<>(sourceMovements);
+        List<HistoricalPositionEvent> movements = new ArrayList<>(sourceMovements);
         movements.sort(MOVEMENT_ORDER);
         Set<UUID> movementIds = new HashSet<>();
-        for (HistoricalPositionMovement movement : movements) {
+        for (HistoricalPositionEvent movement : movements) {
             if (!movementIds.add(movement.id())) {
                 throw new IllegalArgumentException("Duplicate historical movement id: " + movement.id());
             }
@@ -88,7 +88,7 @@ public class HistoricalPositionEngine {
             Map<UUID, DailyFlows> dailyFlows = new HashMap<>();
             while (movementIndex < movements.size()
                     && !movements.get(movementIndex).effectiveDate().isAfter(date)) {
-                HistoricalPositionMovement movement = movements.get(movementIndex++);
+                HistoricalPositionEvent movement = movements.get(movementIndex++);
                 PositionState state = states.computeIfAbsent(
                         movement.instrumentId(), ignored -> new PositionState(movement.currency()));
                 if (!state.currency.equals(movement.currency())) {
@@ -192,18 +192,122 @@ public class HistoricalPositionEngine {
             this.currency = currency;
         }
 
-        private void apply(HistoricalPositionMovement movement) {
-            BigDecimal nextQuantity = quantity.add(movement.quantityDelta());
-            BigDecimal nextCostBasis = costBasis.add(movement.costBasisDelta());
-            if (nextCostBasis.signum() < 0
-                    || (nextQuantity.signum() == 0 && nextCostBasis.signum() > 0)) {
-                throw new IllegalStateException(
-                        "Historical movement creates a negative or unbalanced position for instrument "
-                                + movement.instrumentId());
+        private void apply(HistoricalPositionEvent event) {
+            if (event instanceof HistoricalPositionMovement movement) {
+                applyDeltas(movement.quantityDelta(), movement.costBasisDelta(),
+                        movement.realizedPnlDelta(), movement.instrumentId());
+                return;
             }
-            quantity = nextQuantity;
-            costBasis = nextCostBasis;
-            realizedPnl = realizedPnl.add(movement.realizedPnlDelta());
+            if (event instanceof HistoricalInvestmentTransaction transaction) {
+                applyTransaction(transaction);
+                return;
+            }
+            throw new IllegalArgumentException("Unsupported historical position event: " + event.getClass());
+        }
+
+        private void applyTransaction(HistoricalInvestmentTransaction transaction) {
+            BigDecimal transactionQuantity = transaction.quantity();
+            BigDecimal netAmount = transaction.netAmount();
+            if (transaction.side() == HistoricalInvestmentTransaction.Side.BUY) {
+                if (quantity.signum() >= 0) {
+                    if (transaction.shortProceeds().signum() > 0 || transaction.longCostRemoved().signum() > 0) {
+                        throw new IllegalStateException("A purchase against a non-short position has unexpected lot allocations");
+                    }
+                    applyDeltas(transactionQuantity, netAmount, ZERO, transaction.instrumentId());
+                    return;
+                }
+
+                if (transaction.longCostRemoved().signum() > 0) {
+                    throw new IllegalStateException("A short-covering purchase cannot remove long-lot cost");
+                }
+                BigDecimal shortQuantity = quantity.abs();
+                BigDecimal coveredQuantity = transactionQuantity.min(shortQuantity);
+                BigDecimal coverCost = proportionalAmount(netAmount, coveredQuantity, transactionQuantity);
+                BigDecimal coverProceeds = transaction.shortProceeds();
+                if (coverProceeds.compareTo(costBasis) > 0) {
+                    throw new IllegalStateException("Allocated short proceeds exceed the open short position");
+                }
+                realizedPnl = realizedPnl.add(coverProceeds.subtract(coverCost));
+                BigDecimal remainingShortQuantity = shortQuantity.subtract(coveredQuantity);
+                BigDecimal excessBuyQuantity = transactionQuantity.subtract(coveredQuantity);
+                if (remainingShortQuantity.signum() > 0) {
+                    quantity = remainingShortQuantity.negate();
+                    costBasis = costBasis.subtract(coverProceeds);
+                } else if (excessBuyQuantity.signum() > 0) {
+                    if (coverProceeds.compareTo(costBasis) != 0) {
+                        throw new IllegalStateException("A fully covered short must consume its complete proceeds basis");
+                    }
+                    quantity = excessBuyQuantity;
+                    costBasis = netAmount.subtract(coverCost);
+                } else {
+                    if (coverProceeds.compareTo(costBasis) != 0) {
+                        throw new IllegalStateException("A fully covered short must consume its complete proceeds basis");
+                    }
+                    quantity = ZERO;
+                    costBasis = ZERO;
+                }
+                validatePosition(transaction.instrumentId());
+                return;
+            }
+
+            BigDecimal availableLong = quantity.max(ZERO);
+            BigDecimal longQuantitySold = transactionQuantity.min(availableLong);
+            BigDecimal shortQuantityOpened = transactionQuantity.subtract(longQuantitySold);
+            BigDecimal longProceeds = proportionalAmount(netAmount, longQuantitySold, transactionQuantity);
+            BigDecimal longCostRemoved = transaction.longCostRemoved();
+            if (longCostRemoved.compareTo(costBasis) > 0) {
+                throw new IllegalStateException("Allocated long cost exceeds the current position cost basis");
+            }
+            if (shortQuantityOpened.signum() == 0 && transaction.shortProceeds().signum() > 0) {
+                throw new IllegalStateException("A sale without a short opening has unexpected short proceeds");
+            }
+            if (shortQuantityOpened.signum() > 0 && transaction.shortProceeds().signum() == 0) {
+                throw new IllegalStateException("A short opening must have its persisted short-proceeds allocation");
+            }
+
+            BigDecimal remainingLongQuantity = availableLong.subtract(longQuantitySold);
+            if (remainingLongQuantity.signum() > 0) {
+                quantity = remainingLongQuantity;
+                costBasis = costBasis.subtract(longCostRemoved);
+            } else if (shortQuantityOpened.signum() > 0) {
+                BigDecimal existingShortQuantity = quantity.signum() < 0 ? quantity.abs() : ZERO;
+                BigDecimal existingShortProceeds = quantity.signum() < 0 ? costBasis : ZERO;
+                quantity = existingShortQuantity.add(shortQuantityOpened).negate();
+                costBasis = existingShortProceeds.add(transaction.shortProceeds());
+            } else {
+                quantity = ZERO;
+                costBasis = ZERO;
+            }
+            realizedPnl = realizedPnl.add(longProceeds.subtract(longCostRemoved));
+            validatePosition(transaction.instrumentId());
+        }
+
+        private void applyDeltas(
+                BigDecimal quantityDelta,
+                BigDecimal costBasisDelta,
+                BigDecimal realizedPnlDelta,
+                UUID instrumentId) {
+            quantity = quantity.add(quantityDelta);
+            costBasis = costBasis.add(costBasisDelta);
+            realizedPnl = realizedPnl.add(realizedPnlDelta);
+            validatePosition(instrumentId);
+        }
+
+        private void validatePosition(UUID instrumentId) {
+            if (costBasis.signum() < 0 || (quantity.signum() == 0 && costBasis.signum() > 0)) {
+                throw new IllegalStateException(
+                        "Historical movement creates a negative or unbalanced position for instrument " + instrumentId);
+            }
+        }
+
+        private BigDecimal proportionalAmount(BigDecimal total, BigDecimal part, BigDecimal whole) {
+            if (part.signum() == 0) {
+                return ZERO;
+            }
+            if (part.compareTo(whole) == 0) {
+                return total;
+            }
+            return total.multiply(part).divide(whole, SCALE, RoundingMode.HALF_UP);
         }
     }
 
@@ -214,12 +318,20 @@ public class HistoricalPositionEngine {
         private BigDecimal principalReturned = ZERO;
         private BigDecimal otherCashDistributions = ZERO;
 
-        private void apply(HistoricalPositionMovement movement) {
-            purchaseAmount = purchaseAmount.add(movement.purchaseAmount());
-            saleAmount = saleAmount.add(movement.saleAmount());
-            interestIncome = interestIncome.add(movement.interestIncome());
-            principalReturned = principalReturned.add(movement.principalReturned());
-            otherCashDistributions = otherCashDistributions.add(movement.otherCashDistribution());
+        private void apply(HistoricalPositionEvent event) {
+            if (event instanceof HistoricalPositionMovement movement) {
+                purchaseAmount = purchaseAmount.add(movement.purchaseAmount());
+                saleAmount = saleAmount.add(movement.saleAmount());
+                interestIncome = interestIncome.add(movement.interestIncome());
+                principalReturned = principalReturned.add(movement.principalReturned());
+                otherCashDistributions = otherCashDistributions.add(movement.otherCashDistribution());
+            } else if (event instanceof HistoricalInvestmentTransaction transaction) {
+                if (transaction.side() == HistoricalInvestmentTransaction.Side.BUY) {
+                    purchaseAmount = purchaseAmount.add(transaction.netAmount());
+                } else {
+                    saleAmount = saleAmount.add(transaction.netAmount());
+                }
+            }
         }
     }
 }
