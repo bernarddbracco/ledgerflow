@@ -49,6 +49,6 @@ public record CreateInvestmentTransactionRequest(
             LocalDate settlementDate, LotAllocationMethod allocationMethod,
             FixedIncomeContractTerms ignoredTerms, BigDecimal confirmedShortQuantity) {
         this(portfolioId, instrumentId, null, side, quantity, unitPrice, fees,
-                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity, null, null, null, null);
+                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity, null, null, null, null, null);
     }
 }
