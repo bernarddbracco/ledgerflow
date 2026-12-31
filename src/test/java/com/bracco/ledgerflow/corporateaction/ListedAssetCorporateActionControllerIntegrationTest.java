@@ -15,6 +15,7 @@ import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
+import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
@@ -60,6 +61,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
     @Autowired FinancialInstitutionRepository institutions;
     @Autowired InvestmentInstrumentRepository instruments;
     @Autowired InvestmentTransactionRepository transactions;
+    @Autowired InvestmentTransactionService investmentTransactionService;
     @Autowired InvestmentLotRepository lots;
     @Autowired PortfolioPositionRepository positions;
     @Autowired JdbcTemplate jdbc;
@@ -154,6 +156,12 @@ class ListedAssetCorporateActionControllerIntegrationTest {
         assertThat(position.getQuantity()).isEqualByComparingTo("200.00000000");
         assertThat(position.getCostBasis()).isEqualByComparingTo("1000.00000000");
         assertThat(position.getAverageCost()).isEqualByComparingTo("5.00000000");
+        var postSplitSale = investmentTransactionService.create(
+                holding.portfolio().getId(), instrument.getId(), InvestmentTransactionSide.SELL,
+                new BigDecimal("150"), new BigDecimal("6"), BigDecimal.ZERO,
+                LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 17),
+                owner, "listed-split-post-event-sale-001");
+        assertThat(postSplitSale.transaction().getQuantity()).isEqualByComparingTo("150.00000000");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
                  WHERE portfolio_id = ? AND instrument_id = ?
