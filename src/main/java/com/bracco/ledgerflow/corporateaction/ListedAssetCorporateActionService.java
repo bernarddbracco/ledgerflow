@@ -832,6 +832,8 @@ public class ListedAssetCorporateActionService {
                 + "\",\"currency\":\"" + currency
                 + "\",\"amountPerUnit\":\"" + amountPerUnit
                 + "\",\"taxPerUnit\":\"" + taxPerUnit
+                + "\",\"interestPercent\":\"" + interestPercent
+                + "\",\"interestAmountPerUnit\":\"" + interestAmountPerUnit
                 + "\",\"quantityFactor\":\"" + quantityFactor
                 + "\",\"subscriptionPricePerUnit\":\"" + subscriptionPrice + "\"}";
     }
