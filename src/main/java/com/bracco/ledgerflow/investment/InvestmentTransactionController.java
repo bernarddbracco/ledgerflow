@@ -137,12 +137,27 @@ public class InvestmentTransactionController {
                 """, id, owner.getId());
         CorrectInvestmentTransactionResponse response = correctionService.correct(id, owner.getId(), request,
                 cancelLaterTransactions, cascadeCancellationReason);
-        if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null || request.clearManualTaxOverride()) {
-            java.util.Map<String, Object> previous = previousAssessments.isEmpty()
-                    ? java.util.Map.of() : previousAssessments.getFirst();
+        java.util.Map<String, Object> previous = previousAssessments.isEmpty()
+                ? java.util.Map.of() : previousAssessments.getFirst();
+        boolean hasPreviousTaxAssessment = !previousAssessments.isEmpty();
+        InvestmentTaxCalculationService.TaxCalculation recalculated = request.side() == InvestmentTransactionSide.SELL
+                ? taxCalculationService.calculateFromTransactionAllocations(
+                        owner.getId(), id, request.tradeDate(), request.quantity(), request.unitPrice(),
+                        request.fees(), (String) previous.get("income_tax_regime"))
+                : InvestmentTaxCalculationService.TaxCalculation.unavailable(
+                        null, "Corrected operation is not a sale.");
+        boolean hasManualTaxChange = request.manualIncomeTaxAmount() != null
+                || request.manualIofAmount() != null || request.clearManualTaxOverride();
+        if (request.side() == InvestmentTransactionSide.SELL
+                && (recalculated.available() || hasManualTaxChange || hasPreviousTaxAssessment)
+                || request.side() != InvestmentTransactionSide.SELL && hasPreviousTaxAssessment) {
             Integer version = jdbc.queryForObject(
                     "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
                     Integer.class, id);
+            String calculationDetails = recalculated.available()
+                    ? recalculated.details()
+                    : "{\"warning\":\"" + (recalculated.warning() == null
+                            ? "Tax estimate is unavailable after this correction." : recalculated.warning().replace("\"", "'")) + "\"}";
             jdbc.update("""
                     INSERT INTO investment_transaction_tax_entries
                     (id, investment_transaction_id, owner_id, version_number,
@@ -150,8 +165,10 @@ public class InvestmentTransactionController {
                      manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
                     VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
                     """, UUID.randomUUID(), id, owner.getId(), version,
-                    previous.get("calculated_income_tax_amount"), previous.get("calculated_iof_amount"),
-                    previous.get("calculation_details"), previous.get("income_tax_regime"),
+                    recalculated.available() ? recalculated.incomeTax() : null,
+                    recalculated.available() ? recalculated.iof() : null,
+                    calculationDetails, recalculated.available() ? recalculated.taxRegime()
+                            : previous.get("income_tax_regime"),
                     request.clearManualTaxOverride() ? null : request.manualIncomeTaxAmount(),
                     request.clearManualTaxOverride() ? null : request.manualIofAmount(),
                     request.reason(), request.taxEvidenceReference());
