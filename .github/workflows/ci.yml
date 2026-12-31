@@ -22,9 +22,11 @@ on:
 permissions:
   contents: read
 
+# Do not cancel a running main pipeline while it is deploying. A newer run can
+# wait for the active run rather than interrupting a deployment halfway through.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   backend:
@@ -38,7 +40,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -64,7 +66,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -82,13 +84,114 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+  # Enable coordinated production deployments only after the Render API
+  # credential is stored in GitHub and Render Auto-Deploy is disabled.
+  deploy-backend:
+    name: Deploy backend to Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs:
+      - backend
+      - frontend
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.CI_CD_DEPLOY_ENABLED == 'true'
+    steps:
+      - name: Validate Render deployment configuration
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$RENDER_API_KEY" || { echo "::error::Missing repository secret RENDER_API_KEY"; exit 1; }
+          test -n "$RENDER_SERVICE_ID" || { echo "::error::Missing repository variable RENDER_SERVICE_ID"; exit 1; }
+
+      - name: Trigger Render deploy for the exact CI-validated commit
+        id: trigger
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          response="$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
+            --header "Authorization: Bearer ${RENDER_API_KEY}" \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --data "$(jq -n --arg commitId "$DEPLOY_SHA" '{commitId: $commitId}')")"
+          deploy_id="$(jq -r '.id // .deploy.id // empty' <<< "$response")"
+          test -n "$deploy_id" || { echo "::error::Render did not return a deploy ID: $response"; exit 1; }
+          echo "deploy_id=$deploy_id" >> "$GITHUB_OUTPUT"
+          echo "Render deploy created: $deploy_id"
+
+      - name: Wait for Render deploy to become live
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          DEPLOY_ID: ${{ steps.trigger.outputs.deploy_id }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 180); do
+            response="$(curl --fail-with-body --silent --show-error \
+              --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys/${DEPLOY_ID}" \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Accept: application/json")"
+            status="$(jq -r '.status // empty' <<< "$response")"
+            echo "Render deploy status (${attempt}/180): ${status:-unknown}"
+
+            case "$status" in
+              live)
+                echo "Render deploy is live."
+                exit 0
+                ;;
+              build_failed|update_failed|canceled|deactivated)
+                echo "::error::Render deploy ended with status '$status'."
+                jq . <<< "$response"
+                exit 1
+                ;;
+              created|build_in_progress|build_succeeded|update_in_progress)
+                sleep 10
+                ;;
+              *)
+                echo "::error::Unexpected Render deploy status '$status'."
+                jq . <<< "$response"
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::Timed out waiting for Render deploy to become live."
+          exit 1
+
+      - name: Verify Core API liveness
+        env:
+          CORE_API_URL: https://ledgerflow-x1x4.onrender.com
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent --show-error "$CORE_API_URL/actuator/health/liveness"; then
+              echo
+              echo "Core API liveness check passed."
+              exit 0
+            fi
+            echo "Core API is not healthy yet (${attempt}/18)."
+            sleep 10
+          done
+          echo "::error::Core API liveness endpoint did not become healthy."
+          exit 1
+
   deploy-frontend:
     name: Deploy frontend to Cloudflare Workers
     runs-on: ubuntu-latest
     needs:
       - backend
       - frontend
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.CI_CD_DEPLOY_ENABLED == 'true'
     defaults:
       run:
         working-directory: frontend
@@ -100,7 +203,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -120,3 +223,29 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  post-deploy-validation:
+    name: Validate deployed services
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - deploy-backend
+      - deploy-frontend
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.CI_CD_DEPLOY_ENABLED == 'true' &&
+      needs.deploy-backend.result == 'success' &&
+      needs.deploy-frontend.result == 'success'
+    steps:
+      - name: Verify Core API and frontend availability
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors \
+            https://ledgerflow-x1x4.onrender.com/actuator/health/liveness
+          echo
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors \
+            https://ledgerflow.bernarddbracco.workers.dev/
+          echo
+          echo "Both deployed services passed their availability checks."
