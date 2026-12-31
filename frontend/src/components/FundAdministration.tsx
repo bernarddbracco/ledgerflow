@@ -29,6 +29,21 @@ type FundRule = {
   confidence: number | string
   reviewStatus: string
 }
+type FundRuleDraft = {
+  id?: string
+  ruleCode: string
+  valueNumeric: string
+  valueText: string
+  unit: string
+  sourceType: string
+  sourceDocumentUrl: string
+  sourceDocumentSha256: string
+  sourcePage: string
+  evidenceText: string
+  extractionMethod: string
+  confidence: string
+  reviewStatus: string
+}
 
 type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
 
@@ -91,6 +106,13 @@ export default function FundAdministration({
   const [selectedFundId, setSelectedFundId] = useState('')
   const [fundSearch, setFundSearch] = useState('')
   const [rulesList, setRulesList] = useState<FundRule[]>([])
+  const [ruleDrafts, setRuleDrafts] = useState<FundRuleDraft[]>([])
+  const [bulkEffectiveFrom, setBulkEffectiveFrom] = useState(new Date().toISOString().slice(0, 10))
+  const [newRuleOpen, setNewRuleOpen] = useState(false)
+  const [newRuleCode, setNewRuleCode] = useState('applicationSettlement')
+  const [newRuleNumeric, setNewRuleNumeric] = useState('')
+  const [newRuleText, setNewRuleText] = useState('')
+  const [newRuleUnit, setNewRuleUnit] = useState('BUSINESS_DAYS')
   const [providers, setProviders] = useState<FundProvider[]>([])
   const [selectedProviderId, setSelectedProviderId] = useState('')
   const [providerRole, setProviderRole] = useState('ADMINISTRATOR')
@@ -136,7 +158,27 @@ export default function FundAdministration({
     if (!fundId) { setRulesList([]); return }
     const response = await apiFetch(`${apiBaseUrl}/api/instruments/${fundId}/fund-rules`)
     if (!response.ok) throw new Error(await response.text())
-    setRulesList(await response.json() as FundRule[])
+    const data = await response.json() as FundRule[]
+    setRulesList(data)
+    const latestByCode = new Map<string, FundRule>()
+    for (const rule of data) {
+      const current = latestByCode.get(rule.ruleCode)
+      if (!current || rule.effectiveFrom > current.effectiveFrom) latestByCode.set(rule.ruleCode, rule)
+    }
+    const latest = [...latestByCode.values()].sort((a, b) =>
+      Number(b.essential) - Number(a.essential) || a.ruleCode.localeCompare(b.ruleCode))
+    setRuleDrafts(latest.map(rule => ({
+      id: rule.id, ruleCode: rule.ruleCode,
+      valueNumeric: rule.valueNumeric === '' || rule.valueNumeric == null ? '' : String(rule.valueNumeric),
+      valueText: rule.valueText || '', unit: rule.unit,
+      sourceType: rule.sourceType || 'MANUAL', sourceDocumentUrl: rule.sourceDocumentUrl || '',
+      sourceDocumentSha256: rule.sourceDocumentSha256 || '',
+      sourcePage: rule.sourcePage === '' || rule.sourcePage == null ? '' : String(rule.sourcePage),
+      evidenceText: rule.evidenceText || '', extractionMethod: rule.extractionMethod || 'MANUAL',
+      confidence: rule.confidence === '' || rule.confidence == null ? '' : String(rule.confidence),
+      reviewStatus: rule.reviewStatus || 'PENDING_REVIEW',
+    })))
+    if (latest[0]?.effectiveFrom) setBulkEffectiveFrom(latest[0].effectiveFrom)
   }
 
   async function loadProviders(query = providerSearch) {
@@ -217,6 +259,60 @@ export default function FundAdministration({
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to link issuer.')
     } finally { setBusy(false) }
+  }
+
+  async function saveRulesBatch() {
+    if (!selectedFundId || !bulkEffectiveFrom || ruleDrafts.length === 0) return
+    const configuredRules = ruleDrafts.filter(rule => rule.valueNumeric.trim() !== '' || rule.valueText.trim() !== '')
+    if (configuredRules.length === 0) {
+      setError(t('Enter a value for at least one fund rule.'))
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/instruments/${selectedFundId}/fund-rules/batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          effectiveFrom: bulkEffectiveFrom,
+          rules: configuredRules.map(rule => ({
+            id: rule.id || null, ruleCode: rule.ruleCode,
+            valueNumeric: rule.valueNumeric.trim() ? Number(rule.valueNumeric) : null,
+            valueText: rule.valueText.trim() || null, unit: rule.unit,
+            sourceType: rule.sourceType || 'MANUAL',
+            sourceDocumentUrl: rule.sourceDocumentUrl || null,
+            sourceDocumentSha256: rule.sourceDocumentSha256 || null,
+            sourcePage: rule.sourcePage ? Number(rule.sourcePage) : null,
+            evidenceText: rule.evidenceText || null,
+            extractionMethod: rule.extractionMethod || 'MANUAL',
+            confidence: rule.confidence ? Number(rule.confidence) : null,
+            reviewStatus: rule.reviewStatus || 'CONFIRMED',
+          })),
+        }),
+      })
+      if (!response.ok) {
+        const message = await response.text()
+        throw new Error(message || 'Unable to save fund rules.')
+      }
+      await loadRules(selectedFundId)
+      setNotice(t('Fund rules saved with the shared start date. Previous versions were closed automatically.'))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to save fund rules.')
+    } finally { setBusy(false) }
+  }
+
+  function addRuleDraft() {
+    if (ruleDrafts.some(rule => rule.ruleCode === newRuleCode)) {
+      setError(t('This rule is already in the list. Edit its value to create a new version.'))
+      return
+    }
+    setRuleDrafts(current => [...current, {
+      ruleCode: newRuleCode, valueNumeric: newRuleNumeric, valueText: newRuleText,
+      unit: newRuleUnit, sourceType: 'MANUAL', sourceDocumentUrl: '',
+      sourceDocumentSha256: '', sourcePage: '', evidenceText: '',
+      extractionMethod: 'MANUAL', confidence: '', reviewStatus: 'CONFIRMED',
+    }])
+    setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setError('')
   }
 
   async function saveRule(event: FormEvent<HTMLFormElement>) {
@@ -361,36 +457,121 @@ export default function FundAdministration({
               <h3 className="font-bold">{t('Operating rules')}</h3>
               <p className="mt-1 text-sm text-slate-500">{t('The three highlighted settlement and quotation deadlines are essential. All other fund rules can also be recorded.')}</p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>
-                  <th className="px-4 py-3">{t('Rule')}</th><th className="px-4 py-3">{t('Value')}</th><th className="px-4 py-3">{t('Day basis / unit')}</th><th className="px-4 py-3">{t('Valid from')}</th><th className="px-4 py-3">{t('Valid until')}</th><th className="px-4 py-3">{t('Review')}</th><th className="px-4 py-3">{t('Source / evidence')}</th><th className="px-4 py-3">{t('Actions')}</th>
-                </tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rulesList.map(rule => <tr key={rule.id} className={rule.essential ? 'bg-blue-50/60' : ''}>
-                    <td className="px-4 py-3 font-semibold">{t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)} {rule.essential && <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{t('ESSENTIAL')}</span>}</td>
-                    <td className="px-4 py-3">{rule.valueNumeric !== '' && rule.valueNumeric != null ? rule.valueNumeric : rule.valueText || '—'}</td>
-                    <td className="px-4 py-3">{t(rule.unit === 'BUSINESS_DAYS' ? 'Business days' : rule.unit === 'CALENDAR_DAYS' ? 'Calendar days' : rule.unit)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveFrom)}</td><td className="px-4 py-3">{fmtDate(rule.effectiveTo)}</td><td className="px-4 py-3">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td><td className="max-w-sm px-4 py-3 text-xs text-slate-500">{rule.sourceDocumentUrl && <a className="font-semibold text-blue-600 hover:underline" href={rule.sourceDocumentUrl} target="_blank" rel="noreferrer">{t('Source document')}{rule.sourcePage ? ` · p. ${rule.sourcePage}` : ''}</a>}{rule.evidenceText && <p className="mt-1 line-clamp-3">{rule.evidenceText}</p>}{rule.confidence !== '' && rule.confidence != null && <p className="mt-1">{t('Extraction confidence')}: {Math.round(Number(rule.confidence) * 100)}%</p>}</td><td className="px-4 py-3"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Review / edit')}</button></td>
-                  </tr>)}
-                </tbody>
-              </table>
-              {rulesList.length === 0 && <p className="p-5 text-sm text-slate-500">{t('No rules registered for this fund yet.')}</p>}
-            </div>
-          </section>
+            <div className="space-y-4 p-4 sm:p-5">
+              <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <label className="block flex-1 text-xs font-semibold text-slate-700">
+                    {t('Shared start date for this batch')}
+                    <input type="date" required className={inputClass + ' mt-1'} value={bulkEffectiveFrom}
+                      onChange={event => setBulkEffectiveFrom(event.target.value)} />
+                  </label>
+                  <button type="button" className={secondaryButtonClass} disabled={!bulkEffectiveFrom || ruleDrafts.length === 0}
+                    onClick={() => setNotice(t('The shared date will be applied to every rule when you save.'))}>
+                    {t('Apply date to all rules')}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-600">
+                  {t('One date controls every rule below. When a new version starts, the previous version ends automatically on the day before.')}
+                </p>
+              </div>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h3 className="font-bold">{t(editingRuleId ? 'Edit fund rule' : 'Add fund rule')}</h3>
-            <form onSubmit={event => void saveRule(event)} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <label className="text-xs font-semibold text-slate-600">{t('Rule')}<select className={inputClass} value={ruleCode} onChange={event => setRuleCode(event.target.value)}>{ruleOptions.map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</select></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}<input type="number" step="any" className={inputClass} value={valueNumeric} onChange={event => setValueNumeric(event.target.value)} placeholder="e.g. 2" /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Text value')}<input className={inputClass} value={valueText} onChange={event => setValueText(event.target.value)} placeholder={t('Optional description')} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Unit / day basis')}<select className={inputClass} value={unit} onChange={event => setUnit(event.target.value)}><option value="BUSINESS_DAYS">{t('Business days')}</option><option value="CALENDAR_DAYS">{t('Calendar days')}</option><option value="PERCENTAGE">{t('Percentage')}</option><option value="CURRENCY">{t('Currency')}</option><option value="AMOUNT">{t('Amount')}</option><option value="TEXT">{t('Text')}</option><option value="BOOLEAN">{t('Yes / no')}</option><option value="MONTHS">{t('Months')}</option></select></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Valid from')}<input type="date" className={inputClass} value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Valid until')}<input type="date" className={inputClass} value={effectiveTo} onChange={event => setEffectiveTo(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Source document URL')}<input className={inputClass} value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-slate-600">{t('Source page')}<input type="number" min="1" className={inputClass} value={sourcePage} onChange={event => setSourcePage(event.target.value)} /></label><label className="text-xs font-semibold text-slate-600">{t('Review status')}<select className={inputClass} value={reviewStatus} onChange={event => setReviewStatus(event.target.value)}><option value="PENDING_REVIEW">{t('Pending review')}</option><option value="CONFIRMED">{t('Confirmed')}</option><option value="REJECTED">{t('Rejected')}</option></select></label>
-              <div className="flex gap-2 md:col-span-2 xl:col-span-4"><button className={buttonClass} disabled={busy || (!valueNumeric.trim() && !valueText.trim())}>{busy ? t('Saving...') : t(editingRuleId ? 'Update rule' : 'Save rule')}</button>{editingRuleId && <button type="button" className={secondaryButtonClass} onClick={cancelRuleEdit}>{t('Cancel edit')}</button>}</div>
-            </form>
+              <div className="space-y-3">
+                {ruleDrafts.map((rule, index) => (
+                  <div key={rule.id || rule.ruleCode} className="rounded-xl border border-slate-200 p-3 sm:p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-800">
+                        {t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)}
+                        {essentialRules.some(item => item.value === rule.ruleCode) && <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{t('ESSENTIAL')}</span>}
+                      </div>
+                      <span className="text-xs text-slate-500">{t('Starts on')}: {fmtDate(bulkEffectiveFrom)}</span>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                      <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}
+                        <input type="number" step="any" className={inputClass + ' mt-1'} value={rule.valueNumeric}
+                          onChange={event => setRuleDrafts(current => current.map((item, i) => i === index ? { ...item, valueNumeric: event.target.value } : item))} />
+                      </label>
+                      <label className="text-xs font-semibold text-slate-600">{t('Text value')}
+                        <input className={inputClass + ' mt-1'} value={rule.valueText}
+                          onChange={event => setRuleDrafts(current => current.map((item, i) => i === index ? { ...item, valueText: event.target.value } : item))} />
+                      </label>
+                      <label className="text-xs font-semibold text-slate-600">{t('Unit / day basis')}
+                        <select className={inputClass + ' mt-1'} value={rule.unit}
+                          onChange={event => setRuleDrafts(current => current.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))}>
+                          <option value="BUSINESS_DAYS">{t('Business days')}</option><option value="CALENDAR_DAYS">{t('Calendar days')}</option>
+                          <option value="PERCENTAGE">{t('Percentage')}</option><option value="CURRENCY">{t('Currency')}</option>
+                          <option value="AMOUNT">{t('Amount')}</option><option value="TEXT">{t('Text')}</option>
+                          <option value="BOOLEAN">{t('Yes / no')}</option><option value="MONTHS">{t('Months')}</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                ))}
+                {ruleDrafts.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{t('No rules registered for this fund yet. Add the first rule below.')}</p>}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(value => !value)}>
+                  {newRuleOpen ? t('Close') : '+ ' + t('Add another rule')}
+                </button>
+                <button type="button" className={buttonClass} disabled={busy || !bulkEffectiveFrom || ruleDrafts.length === 0}
+                  onClick={() => void saveRulesBatch()}>
+                  {busy ? t('Saving...') : t('Save all rules')}
+                </button>
+              </div>
+
+              {newRuleOpen && (
+                <div className="rounded-xl border border-blue-200 bg-slate-50 p-4">
+                  <h4 className="font-semibold text-slate-800">{t('New fund rule')}</h4>
+                  <div className="mt-3 grid gap-3 md:grid-cols-3">
+                    <label className="text-xs font-semibold text-slate-600">{t('Rule')}
+                      <select className={inputClass + ' mt-1'} value={newRuleCode} onChange={event => setNewRuleCode(event.target.value)}>
+                        {ruleOptions.filter(option => !ruleDrafts.some(rule => rule.ruleCode === option.value)).map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">{t('Numeric value')}
+                      <input type="number" step="any" className={inputClass + ' mt-1'} value={newRuleNumeric} onChange={event => setNewRuleNumeric(event.target.value)} />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">{t('Text value')}
+                      <input className={inputClass + ' mt-1'} value={newRuleText} onChange={event => setNewRuleText(event.target.value)} />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">{t('Unit / day basis')}
+                      <select className={inputClass + ' mt-1'} value={newRuleUnit} onChange={event => setNewRuleUnit(event.target.value)}>
+                        <option value="BUSINESS_DAYS">{t('Business days')}</option><option value="CALENDAR_DAYS">{t('Calendar days')}</option>
+                        <option value="PERCENTAGE">{t('Percentage')}</option><option value="CURRENCY">{t('Currency')}</option>
+                        <option value="AMOUNT">{t('Amount')}</option><option value="TEXT">{t('Text')}</option>
+                        <option value="BOOLEAN">{t('Yes / no')}</option><option value="MONTHS">{t('Months')}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" className={buttonClass} onClick={addRuleDraft} disabled={!newRuleNumeric.trim() && !newRuleText.trim()}>{t('Add rule to list')}</button>
+                    <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(false)}>{t('Cancel')}</button>
+                  </div>
+                </div>
+              )}
+
+              <details className="rounded-xl border border-slate-200 p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-700">{t('Version history')} ({rulesList.length})</summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-500"><tr>
+                      <th className="px-3 py-2">{t('Rule')}</th><th className="px-3 py-2">{t('Value')}</th>
+                      <th className="px-3 py-2">{t('Valid from')}</th><th className="px-3 py-2">{t('Valid until')}</th>
+                      <th className="px-3 py-2">{t('Review')}</th><th className="px-3 py-2">{t('Actions')}</th>
+                    </tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rulesList.map(rule => <tr key={rule.id}>
+                        <td className="px-3 py-2 font-medium">{t(ruleOptions.find(item => item.value === rule.ruleCode)?.label ?? rule.ruleCode)}</td>
+                        <td className="px-3 py-2">{rule.valueNumeric !== '' && rule.valueNumeric != null ? rule.valueNumeric : rule.valueText || '—'}</td>
+                        <td className="px-3 py-2">{fmtDate(rule.effectiveFrom)}</td><td className="px-3 py-2">{fmtDate(rule.effectiveTo)}</td>
+                        <td className="px-3 py-2">{t(rule.reviewStatus === 'CONFIRMED' ? 'Confirmed' : rule.reviewStatus === 'PENDING_REVIEW' ? 'Pending review' : rule.reviewStatus)}</td>
+                        <td className="px-3 py-2"><button type="button" className={secondaryButtonClass} onClick={() => editRule(rule)}>{t('Review / edit')}</button></td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
           </section>
 
           <div className="grid gap-5 xl:grid-cols-3">
