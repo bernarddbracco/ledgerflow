@@ -146,20 +146,3 @@ ALTER TABLE public.portfolio_position_snapshots
     FOREIGN KEY (current_version_id, portfolio_id, instrument_id, reference_date)
     REFERENCES public.portfolio_position_snapshot_versions(id, portfolio_id, instrument_id, reference_date)
     ON DELETE RESTRICT;
-
-CREATE OR REPLACE FUNCTION public.prevent_portfolio_position_snapshot_version_mutation()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION 'portfolio_position_snapshot_versions is append-only';
-END;
-$$;
-
-CREATE TRIGGER trg_portfolio_position_snapshot_versions_append_only
-BEFORE UPDATE OR DELETE ON public.portfolio_position_snapshot_versions
-FOR EACH ROW EXECUTE FUNCTION public.prevent_portfolio_position_snapshot_version_mutation();
-
-CREATE TRIGGER trg_portfolio_position_snapshot_versions_no_truncate
-BEFORE TRUNCATE ON public.portfolio_position_snapshot_versions
-FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_portfolio_position_snapshot_version_mutation();
