@@ -111,6 +111,54 @@ class HistoricalPositionEngineTest {
     }
 
     @Test
+    void appliesLongTradesUsingPersistedLotCostAllocations() {
+        LocalDate buyDate = LocalDate.of(2026, 6, 1);
+        HistoricalInvestmentTransaction buy = trade(
+                "00000000-0000-0000-0000-000000000051", buyDate,
+                HistoricalInvestmentTransaction.Side.BUY, "10", "100", "0", "0");
+        HistoricalInvestmentTransaction sell = trade(
+                "00000000-0000-0000-0000-000000000052", buyDate.plusDays(1),
+                HistoricalInvestmentTransaction.Side.SELL, "4", "60", "40", "0");
+
+        List<DailyPositionSnapshot> snapshots = collect(List.of(sell, buy), List.of(),
+                buyDate, buyDate.plusDays(1));
+
+        assertThat(snapshots).hasSize(2);
+        assertThat(snapshots.get(1).quantity()).isEqualByComparingTo("6");
+        assertThat(snapshots.get(1).costBasis()).isEqualByComparingTo("60");
+        assertThat(snapshots.get(1).realizedPnl()).isEqualByComparingTo("20");
+        assertThat(snapshots.get(0).purchaseAmount()).isEqualByComparingTo("100");
+        assertThat(snapshots.get(1).saleAmount()).isEqualByComparingTo("60");
+    }
+
+    @Test
+    void appliesShortOpeningPartialCoverAndLongFlipFromImmutableLotAllocations() {
+        LocalDate day = LocalDate.of(2026, 6, 10);
+        HistoricalInvestmentTransaction shortSale = trade(
+                "00000000-0000-0000-0000-000000000061", day,
+                HistoricalInvestmentTransaction.Side.SELL, "5", "500", "0", "500");
+        HistoricalInvestmentTransaction partialCover = trade(
+                "00000000-0000-0000-0000-000000000062", day.plusDays(1),
+                HistoricalInvestmentTransaction.Side.BUY, "2", "180", "0", "200");
+        HistoricalInvestmentTransaction coverAndFlip = trade(
+                "00000000-0000-0000-0000-000000000063", day.plusDays(2),
+                HistoricalInvestmentTransaction.Side.BUY, "4", "360", "0", "300");
+
+        List<DailyPositionSnapshot> snapshots = collect(
+                List.of(coverAndFlip, shortSale, partialCover), List.of(),
+                day, day.plusDays(2));
+
+        DailyPositionSnapshot partial = snapshots.get(1);
+        DailyPositionSnapshot flipped = snapshots.get(2);
+        assertThat(partial.quantity()).isEqualByComparingTo("-3");
+        assertThat(partial.costBasis()).isEqualByComparingTo("300");
+        assertThat(partial.realizedPnl()).isEqualByComparingTo("20");
+        assertThat(flipped.quantity()).isEqualByComparingTo("1");
+        assertThat(flipped.costBasis()).isEqualByComparingTo("90");
+        assertThat(flipped.realizedPnl()).isEqualByComparingTo("50");
+    }
+
+    @Test
     void rejectsDuplicateMovementIdsAndInvalidDateRange() {
         LocalDate day = LocalDate.of(2026, 5, 1);
         HistoricalPositionMovement event = movement("00000000-0000-0000-0000-000000000041",
@@ -125,7 +173,7 @@ class HistoricalPositionEngineTest {
     }
 
     private List<DailyPositionSnapshot> collect(
-            List<HistoricalPositionMovement> movements,
+            List<? extends HistoricalPositionEvent> movements,
             List<HistoricalPriceObservation> prices,
             LocalDate from,
             LocalDate to) {
@@ -139,6 +187,14 @@ class HistoricalPositionEngineTest {
                 UUID.nameUUIDFromBytes(("price-" + date + "-" + value).getBytes()),
                 INSTRUMENT, date, new BigDecimal(value), BRL, "test-provider",
                 Instant.parse("2026-01-01T00:00:00Z").plusSeconds(date.toEpochDay()));
+    }
+
+    private HistoricalInvestmentTransaction trade(
+            String id, LocalDate date, HistoricalInvestmentTransaction.Side side,
+            String quantity, String netAmount, String longCostRemoved, String shortProceeds) {
+        return new HistoricalInvestmentTransaction(UUID.fromString(id), INSTRUMENT, date,
+                10, 1, BRL, side, new BigDecimal(quantity), new BigDecimal(netAmount),
+                new BigDecimal(longCostRemoved), new BigDecimal(shortProceeds));
     }
 
     private HistoricalPositionMovement movement(
