@@ -33,13 +33,18 @@ class PortfolioServiceTest {
     @Test
     void shouldCreatePortfolioWithBRLAsDefaultCurrency() {
         User owner = new User("Portfolio Owner", null);
+        Investor investor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "Jane Investor", "jane investor",
+                "52998224725", "jane@example.com", null);
+        when(investorRepository.findByIdAndOwnerId(investor.getId(), owner.getId()))
+                .thenReturn(Optional.of(investor));
         when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "long term"))
                 .thenReturn(false);
         when(portfolioRepository.saveAndFlush(any(Portfolio.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Portfolio portfolio = portfolioService.create(
-                " Long Term ", " Retirement allocation ", null, owner);
+                " Long Term ", " Retirement allocation ", null, investor.getId(), owner);
 
         assertEquals("Long Term", portfolio.getName());
         assertEquals("Retirement allocation", portfolio.getDescription());
@@ -51,11 +56,16 @@ class PortfolioServiceTest {
     @Test
     void shouldRejectDuplicatePortfolioNameForSameOwner() {
         User owner = new User("Portfolio Owner", null);
+        Investor investor = new Investor(
+                owner, InvestorType.INDIVIDUAL, "Jane Investor", "jane investor",
+                "52998224725", "jane@example.com", null);
+        when(investorRepository.findByIdAndOwnerId(investor.getId(), owner.getId()))
+                .thenReturn(Optional.of(investor));
         when(portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), "long term"))
                 .thenReturn(true);
 
         assertThrows(PortfolioAlreadyExistsException.class, () ->
-                portfolioService.create("Long Term", null, "BRL", owner));
+                portfolioService.create("Long Term", null, "BRL", investor.getId(), owner));
     }
 
     @Test
@@ -65,7 +75,7 @@ class PortfolioServiceTest {
         portfolio.archive();
 
         assertThrows(PortfolioArchivedException.class, () ->
-                portfolio.updateDetails("New Name", "new name", null));
+                portfolio.updateDetails("New Name", "new name", null, "BRL", "BR", null));
     }
 
 
@@ -110,6 +120,14 @@ class PortfolioServiceTest {
 
         assertThrows(InvestorArchivedException.class, () ->
                 portfolioService.create("Retirement", null, "BRL", investor.getId(), owner));
+    }
+
+    @Test
+    void shouldRejectPortfolioWithoutInvestor() {
+        User owner = new User("Portfolio Owner", null);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                portfolioService.create("Retirement", null, "BRL", owner));
     }
 
     @Test
