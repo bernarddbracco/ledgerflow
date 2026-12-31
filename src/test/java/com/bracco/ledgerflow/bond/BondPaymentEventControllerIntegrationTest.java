@@ -117,10 +117,22 @@ class BondPaymentEventControllerIntegrationTest {
                  WHERE portfolio_id = ? AND instrument_id = ?
                 """, BigDecimal.class, holding.portfolio().getId(), fixture.instrument().getId()))
                 .isEqualByComparingTo("38.00000000");
+        Map<String, Object> repeatedOverride = controller.updateActualTax(
+                principal(owner), eventId, holding.portfolio().getId(),
+                new UpdateBondPaymentActualTaxRequest(
+                        new BigDecimal("12.00"), BigDecimal.ZERO,
+                        "BROKER_STATEMENT", "Tax amount confirmed by broker statement", "broker-statement-001.pdf"));
+        Map<String, Object> repeatedAllocation =
+                (Map<String, Object>) ((List<?>) repeatedOverride.get("portfolios")).getFirst();
+        assertThat((BigDecimal) repeatedAllocation.get("actualIr")).isEqualByComparingTo("12.00000000");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.bond_payment_event_tax_audit_history
                  WHERE event_id = ? AND portfolio_id = ?
                 """, Integer.class, eventId, holding.portfolio().getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
+                 WHERE portfolio_id = ? AND instrument_id = ? AND entry_type = 'TAX'
+                """, Integer.class, holding.portfolio().getId(), fixture.instrument().getId())).isEqualTo(1);
     }
 
     @Test
