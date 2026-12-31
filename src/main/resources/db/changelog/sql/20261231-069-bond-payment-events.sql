@@ -74,7 +74,7 @@ CREATE TABLE public.bond_payment_event_portfolios (
         eligible_quantity >= 0 AND interest_amount >= 0
         AND principal_amortized_amount >= 0 AND principal_redeemed_amount >= 0
         AND realized_loss >= 0 AND gross_cash_amount >= 0
-        AND calculated_ir >= 0 AND calculated_iof >= 0 AND net_cash_amount >= 0
+        AND calculated_ir >= 0 AND calculated_iof >= 0
         AND quantity_before >= 0 AND quantity_after >= 0
         AND cost_basis_before >= 0 AND cost_basis_after >= 0
         AND (actual_ir IS NULL OR actual_ir >= 0)
