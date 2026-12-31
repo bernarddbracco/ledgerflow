@@ -19,7 +19,16 @@ public record HistoricalPriceObservation(
         BigDecimal price,
         String currency,
         String source,
+        SourceType sourceType,
+        Instant effectiveAt,
         Instant recordedAt) {
+
+    public HistoricalPriceObservation(
+            UUID id, UUID instrumentId, LocalDate referenceDate, BigDecimal price,
+            String currency, String source, Instant recordedAt) {
+        this(id, instrumentId, referenceDate, price, currency, source, SourceType.OTHER,
+                referenceDate.atStartOfDay(java.time.ZoneId.of("America/Sao_Paulo")).toInstant(), recordedAt);
+    }
 
     public HistoricalPriceObservation {
         Objects.requireNonNull(id, "Price observation id is required");
@@ -35,6 +44,9 @@ public record HistoricalPriceObservation(
             throw new IllegalArgumentException("Price source is required");
         }
         source = source.trim();
+        Objects.requireNonNull(sourceType, "Price source type is required");
+        Objects.requireNonNull(effectiveAt, "Price effective-at timestamp is required");
         Objects.requireNonNull(recordedAt, "Price recorded-at timestamp is required");
     }
+    public enum SourceType { OFFICIAL, PERSONAL, OTHER }
 }
