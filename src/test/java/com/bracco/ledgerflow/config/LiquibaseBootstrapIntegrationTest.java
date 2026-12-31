@@ -197,6 +197,17 @@ class LiquibaseBootstrapIntegrationTest {
                 "trg_fund_tax_previews_immutable", "trg_fund_tax_preview_allocations_immutable",
                 "trg_fund_tax_executions_immutable", "trg_fund_tax_audit_immutable",
                 "trg_transaction_tax_entries_immutable");
+        java.util.UUID taxOwnerId = java.util.UUID.randomUUID();
+        jdbc.update("INSERT INTO app_users (id, created_at, name) VALUES (?, CURRENT_TIMESTAMP, 'Tax trigger test owner')",
+                taxOwnerId);
+        java.util.UUID taxEventId = java.util.UUID.randomUUID();
+        jdbc.update("INSERT INTO fund_tax_events (id, owner_id, event_date, description, justification) "
+                        + "VALUES (?, ?, DATE '2026-12-31', 'Trigger test', 'Verify append-only behavior')",
+                taxEventId, taxOwnerId);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE fund_tax_events SET description = 'mutated' WHERE id = ?", taxEventId));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM fund_tax_events WHERE id = ?", taxEventId));
         assertEquals(6, jdbc.queryForObject("SELECT COUNT(*) FROM fund_tax_rate_brackets", Integer.class));
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM fund_tax_rate_brackets WHERE tax_regime = 'SHORT_TERM'", Integer.class));
         assertEquals(4, jdbc.queryForObject("SELECT COUNT(*) FROM fund_tax_rate_brackets WHERE tax_regime = 'LONG_TERM'", Integer.class));
@@ -223,7 +234,7 @@ class LiquibaseBootstrapIntegrationTest {
         for (String name : names) assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pg_trigger WHERE tgname = ? AND NOT tgisinternal", Integer.class, name), "Missing trigger: " + name);
     }
     private String liquibaseHistoryFingerprint() {
-        return jdbc.queryForObject("SELECT md5(string_agg(id || ':' || author || ':' || filename || ':' || md5 || ':' || exectype, '|' ORDER BY orderexecuted)) FROM databasechangelog", String.class);
+        return jdbc.queryForObject("SELECT md5(string_agg(id || ':' || author || ':' || filename || ':' || md5sum || ':' || exectype, '|' ORDER BY orderexecuted)) FROM databasechangelog", String.class);
     }
 
     @Test
