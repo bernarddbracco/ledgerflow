@@ -82,6 +82,10 @@ public class FundTaxController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Enabled come-cotas requires a rate and at least one calendar month");
         }
+        if (request.comeCotasMonths() != null && request.comeCotasMonths().stream()
+                .anyMatch(month -> month == null || month < 1 || month > 12)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Come-cotas months must be between 1 and 12");
+        }
         // Versions may overlap in calendar coverage; the highest applicable version wins for each date.
         int version = jdbc.queryForObject(
                 "SELECT COALESCE(MAX(version_number), 0) + 1 FROM fund_tax_rules WHERE instrument_id = ?",
@@ -92,10 +96,11 @@ public class FundTaxController {
                 (id, instrument_id, version_number, effective_from, effective_to, come_cotas_enabled,
                  come_cotas_rate, come_cotas_months, income_tax_rate, tax_regime, source_type,
                  source_reference, evidence_text, review_status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS integer[]), ?, ?, ?, ?, ?, ?, ?)
                 """, id, instrumentId, version, request.effectiveFrom(), request.effectiveTo(),
                 request.comeCotasEnabled(), request.comeCotasRate(),
-                request.comeCotasMonths() == null ? new Integer[] {5, 11} : request.comeCotasMonths().toArray(Integer[]::new),
+                request.comeCotasMonths() == null ? "{5,11}" : "{" + request.comeCotasMonths().stream()
+                        .map(String::valueOf).collect(java.util.stream.Collectors.joining(",")) + "}",
                 request.incomeTaxRate(), request.taxRegime() == null ? "REGRESSIVE" : request.taxRegime(),
                 request.sourceType() == null ? "MANUAL" : request.sourceType(),
                 request.sourceReference(), request.evidenceText(),
