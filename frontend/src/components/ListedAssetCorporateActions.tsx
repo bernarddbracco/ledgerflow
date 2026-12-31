@@ -499,7 +499,7 @@ export default function ListedAssetCorporateActions({
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900">{item.nickname}</p>
                     <p className="mt-1 text-xs text-slate-500">{item.instrumentCode} · {item.instrumentName} · {eventTypeLabel(item.eventType, t)}</p>
-                    <p className="mt-1 text-xs text-slate-500">{t('Date-com')}: {item.dateCom} · {t('Ex-date')}: {item.exDate}{item.paymentDate ? ` · ${t('Payment date')}: ${item.paymentDate}` : ''}</p>
+                    <p className="mt-1 text-xs text-slate-500">{item.announcedDate ? `${t('Announcement date')}: ${item.announcedDate} · ` : ''}{t('Date-com')}: {item.dateCom} · {t('Ex-date')}: {item.exDate}{item.paymentDate ? ` · ${t('Payment date')}: ${item.paymentDate}` : ''}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold text-slate-900">
