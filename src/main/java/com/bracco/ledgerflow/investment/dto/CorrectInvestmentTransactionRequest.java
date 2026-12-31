@@ -24,6 +24,7 @@ public record CorrectInvestmentTransactionRequest(
         @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal confirmedShortQuantity,
         @DecimalMin("0.00") @Digits(integer = 16, fraction = 8) BigDecimal manualIncomeTaxAmount,
         @DecimalMin("0.00") @Digits(integer = 16, fraction = 8) BigDecimal manualIofAmount,
-        @Size(max = 1500) String taxEvidenceReference
+        @Size(max = 1500) String taxEvidenceReference,
+        boolean clearManualTaxOverride
 ) {
 }
