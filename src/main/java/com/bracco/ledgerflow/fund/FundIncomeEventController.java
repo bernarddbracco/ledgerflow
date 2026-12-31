@@ -341,6 +341,10 @@ public class FundIncomeEventController {
             BigDecimal taxToPay = (manual == null || manual.actualIncomeTax() == null
                     ? calculatedIr : manual.actualIncomeTax())
                     .add(manual == null || manual.actualIof() == null ? calculatedIof : manual.actualIof());
+            if (taxToPay.compareTo(interestAmount) > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Combined IR and IOF cannot exceed the event's interest component");
+            }
             if (taxToPay.signum() > 0) {
                 var entry = cashLedger.createEntry(portfolioId, owner.getId(),
                         new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.TAX,
@@ -398,7 +402,7 @@ public class FundIncomeEventController {
         }
     }
 
-    private PuBreakdown resolvePu(CreateFundIncomeEventRequest request) {
+    PuBreakdown resolvePu(CreateFundIncomeEventRequest request) {
         BigDecimal total = request.totalPu().setScale(SCALE, RoundingMode.HALF_UP);
         BigDecimal interest = request.interestPu();
         BigDecimal amortization = request.amortizationPu();
@@ -612,7 +616,7 @@ public class FundIncomeEventController {
             List<@Valid ManualTaxInput> manualTaxes) {}
 
     private record EligibleLot(InvestmentLot lot, BigDecimal quantity) {}
-    private record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
+    record PuBreakdown(BigDecimal total, BigDecimal interest, BigDecimal amortization,
             BigDecimal interestPercent, BigDecimal amortizationPercent) {}
     private record TaxAmounts(long holdingDays, UUID ruleId, BigDecimal rate,
             BigDecimal comeCotasCredit, BigDecimal incomeTax, BigDecimal iof) {}
