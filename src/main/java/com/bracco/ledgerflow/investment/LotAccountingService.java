@@ -134,11 +134,14 @@ public class LotAccountingService {
         BigDecimal totalCostRemoved = BigDecimal.ZERO.setScale(SCALE);
         List<InvestmentLot> lots = lotRepository.findOpenLotsForUpdate(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
-        Map<UUID, BigDecimal> manualPlan = method == LotAllocationMethod.MANUAL ? MANUAL_ALLOCATION_PLAN.get() : Map.of();
-        if (method == LotAllocationMethod.MANUAL) {
-            if (manualPlan == null || manualPlan.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+        Map<UUID, BigDecimal> configuredPlan = MANUAL_ALLOCATION_PLAN.get();
+        boolean useConfiguredPlan = (method == LotAllocationMethod.MANUAL || method == LotAllocationMethod.LOWEST_TAX)
+                && configuredPlan != null && !configuredPlan.isEmpty();
+        Map<UUID, BigDecimal> manualPlan = useConfiguredPlan ? configuredPlan : Map.of();
+        if (method == LotAllocationMethod.MANUAL || useConfiguredPlan) {
+            if (manualPlan.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                     .compareTo(transaction.getQuantity()) != 0) {
-                throw new IllegalArgumentException("Manual allocations must match the transaction quantity exactly");
+                throw new IllegalArgumentException("Configured lot allocations must match the transaction quantity exactly");
             }
         } else if (method == LotAllocationMethod.LIFO) {
             lots.sort(Comparator.comparing(InvestmentLot::getAcquisitionDate).reversed()
@@ -160,7 +163,7 @@ public class LotAccountingService {
             if (remaining.signum() == 0) {
                 break;
             }
-            BigDecimal allocatedQuantity = method == LotAllocationMethod.MANUAL
+            BigDecimal allocatedQuantity = useConfiguredPlan
                     ? manualPlan.getOrDefault(lot.getId(), BigDecimal.ZERO)
                     : remaining.min(lot.getQuantityRemaining());
             if (allocatedQuantity.signum() == 0) continue;
@@ -175,7 +178,7 @@ public class LotAccountingService {
         }
 
         BigDecimal shortProceeds = BigDecimal.ZERO.setScale(SCALE);
-        if (method == LotAllocationMethod.MANUAL && remaining.signum() > 0) {
+        if (useConfiguredPlan && remaining.signum() > 0) {
             throw new IllegalArgumentException("Manual allocations refer to unavailable lots or insufficient quantity");
         }
         if (remaining.signum() > 0) {
