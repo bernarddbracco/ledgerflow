@@ -152,3 +152,34 @@ CREATE INDEX ix_investment_lots_parent_lot
 CREATE INDEX ix_investment_lots_corporate_action
     ON public.investment_lots (corporate_action_event_id)
     WHERE corporate_action_event_id IS NOT NULL;
+
+ALTER TABLE public.investment_lots
+    DROP CONSTRAINT investment_lots_origin_check,
+    DROP CONSTRAINT investment_lots_origin_transaction_check;
+
+ALTER TABLE public.investment_lots
+    ADD CONSTRAINT investment_lots_origin_check
+        CHECK (origin IN ('PURCHASE', 'LEGACY_OPENING', 'SHORT_OPENING', 'CORPORATE_ACTION')),
+    ADD CONSTRAINT investment_lots_origin_transaction_check
+        CHECK (
+            (origin = 'PURCHASE'
+                AND purchase_transaction_id IS NOT NULL
+                AND short_opening_transaction_id IS NULL
+                AND parent_lot_id IS NULL
+                AND corporate_action_event_id IS NULL)
+            OR (origin = 'LEGACY_OPENING'
+                AND purchase_transaction_id IS NULL
+                AND short_opening_transaction_id IS NULL
+                AND parent_lot_id IS NULL
+                AND corporate_action_event_id IS NULL)
+            OR (origin = 'SHORT_OPENING'
+                AND purchase_transaction_id IS NULL
+                AND short_opening_transaction_id IS NOT NULL
+                AND parent_lot_id IS NULL
+                AND corporate_action_event_id IS NULL)
+            OR (origin = 'CORPORATE_ACTION'
+                AND purchase_transaction_id IS NULL
+                AND short_opening_transaction_id IS NULL
+                AND parent_lot_id IS NOT NULL
+                AND corporate_action_event_id IS NOT NULL)
+        );
