@@ -33,15 +33,26 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
+@Testcontainers
 @SpringBootTest(properties = {
         "app.kafka.enabled=false",
-        "app.outbox.publisher.enabled=false"
+        "app.outbox.publisher.enabled=false",
+        "spring.liquibase.enabled=true",
+        "spring.jpa.hibernate.ddl-auto=validate"
 })
 @Transactional
 class BondPaymentEventControllerIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
     @Autowired BondPaymentEventController controller;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
