@@ -110,7 +110,7 @@ public class InstrumentController {
     }
 
     private void applyCvmCnpj(String cnpj, UUID instrumentId, AssetClass assetClass) {
-        if (cnpj == null) return;
+        if (cnpj == null || cnpj.isBlank()) return;
         if (assetClass != AssetClass.INVESTMENT_FUND && assetClass != AssetClass.ETF
                 && assetClass != AssetClass.REAL_ESTATE_FUND) {
             throw new IllegalArgumentException("CNPJ can only be assigned to fund instruments");
