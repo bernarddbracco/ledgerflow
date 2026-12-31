@@ -872,7 +872,7 @@ class TransferServiceIntegrationTest {
                 1, InvestmentTransactionSide.BUY, new BigDecimal("11.00000000"),
                 new BigDecimal("20.00000000"), BigDecimal.ZERO,
                 LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 29),
-                null, "Corrected purchase quantity", null);
+                null, "Corrected purchase quantity", null, null, null, null);
         DependentInvestmentTransactionsException dependency = assertThrows(
                 DependentInvestmentTransactionsException.class,
                 () -> investmentTransactionCorrectionService.correct(
