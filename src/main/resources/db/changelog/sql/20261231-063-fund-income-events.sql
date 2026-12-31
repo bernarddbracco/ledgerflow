@@ -44,6 +44,8 @@ CREATE TABLE public.fund_income_event_portfolios (
     gross_amount numeric(24, 8) NOT NULL CHECK (gross_amount >= 0),
     interest_amount numeric(24, 8) NOT NULL CHECK (interest_amount >= 0),
     amortization_amount numeric(24, 8) NOT NULL CHECK (amortization_amount >= 0),
+    come_cotas_credit numeric(24, 8) NOT NULL DEFAULT 0 CHECK (come_cotas_credit >= 0),
+    come_cotas_credit numeric(24, 8) NOT NULL DEFAULT 0 CHECK (come_cotas_credit >= 0),
     calculated_income_tax numeric(24, 8) NOT NULL DEFAULT 0 CHECK (calculated_income_tax >= 0),
     calculated_iof numeric(24, 8) NOT NULL DEFAULT 0 CHECK (calculated_iof >= 0),
     actual_income_tax numeric(24, 8) CHECK (actual_income_tax IS NULL OR actual_income_tax >= 0),
