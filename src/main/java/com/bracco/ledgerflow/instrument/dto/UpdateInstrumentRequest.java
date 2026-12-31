@@ -39,6 +39,8 @@ public record UpdateInstrumentRequest(
         @jakarta.validation.constraints.Digits(integer = 16, fraction = 8)
         BigDecimal futuresPointValue,
         FundType fundType,
-        java.util.UUID issuerId
+        java.util.UUID issuerId,
+        @Pattern(regexp = "|[0-9]{14}", message = "CNPJ must contain 14 digits")
+        String cvmCnpj
 ) {
 }
