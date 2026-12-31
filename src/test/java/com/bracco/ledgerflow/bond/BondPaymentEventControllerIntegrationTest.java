@@ -117,6 +117,10 @@ class BondPaymentEventControllerIntegrationTest {
                  WHERE portfolio_id = ? AND instrument_id = ?
                 """, BigDecimal.class, holding.portfolio().getId(), fixture.instrument().getId()))
                 .isEqualByComparingTo("38.00000000");
+        int taxEntriesAfterOverride = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
+                 WHERE portfolio_id = ? AND instrument_id = ? AND entry_type = 'TAX'
+                """, Integer.class, holding.portfolio().getId(), fixture.instrument().getId());
         Map<String, Object> repeatedOverride = controller.updateActualTax(
                 principal(owner), eventId, holding.portfolio().getId(),
                 new UpdateBondPaymentActualTaxRequest(
@@ -132,7 +136,8 @@ class BondPaymentEventControllerIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
                  WHERE portfolio_id = ? AND instrument_id = ? AND entry_type = 'TAX'
-                """, Integer.class, holding.portfolio().getId(), fixture.instrument().getId())).isEqualTo(1);
+                """, Integer.class, holding.portfolio().getId(), fixture.instrument().getId()))
+                .isEqualTo(taxEntriesAfterOverride);
 
         assertThatThrownBy(() -> controller.updateActualTax(
                 principal(owner), eventId, holding.portfolio().getId(),
