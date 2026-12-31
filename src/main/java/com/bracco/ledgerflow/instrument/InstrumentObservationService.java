@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.bracco.ledgerflow.portfolio.PortfolioSnapshotPriceInvalidationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +19,13 @@ public class InstrumentObservationService {
 
     private final PortfolioInstrumentAliasRepository aliases;
     private final UserInstrumentPriceRepository prices;
+    private final PortfolioSnapshotPriceInvalidationService snapshotInvalidations;
 
-    public InstrumentObservationService(PortfolioInstrumentAliasRepository aliases, UserInstrumentPriceRepository prices) {
+    public InstrumentObservationService(PortfolioInstrumentAliasRepository aliases, UserInstrumentPriceRepository prices,
+            PortfolioSnapshotPriceInvalidationService snapshotInvalidations) {
         this.aliases = aliases;
         this.prices = prices;
+        this.snapshotInvalidations = snapshotInvalidations;
     }
 
     @Transactional
@@ -63,6 +67,9 @@ public class InstrumentObservationService {
                     previous.supersede(now);
                     prices.saveAndFlush(previous);
                 });
-        return prices.saveAndFlush(observation);
+        UserInstrumentPrice saved = prices.saveAndFlush(observation);
+        snapshotInvalidations.markPriceChanged(instrumentId, referenceDate, saved.getId(), "PERSONAL",
+                "Personal historical price changed: " + reason.trim(), userId);
+        return saved;
     }
 }
