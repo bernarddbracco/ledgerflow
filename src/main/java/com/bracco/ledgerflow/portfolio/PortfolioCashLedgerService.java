@@ -290,7 +290,6 @@ public class PortfolioCashLedgerService {
                     FROM public.portfolio_cash_ledger_entries
                     WHERE portfolio_id = ?
                     ORDER BY effective_date DESC, created_at DESC, id DESC
-                    LIMIT 250
                     """, (rs, row) -> mapEntry(rs), portfolioId);
         }
         return jdbcTemplate.query("""
@@ -301,7 +300,6 @@ public class PortfolioCashLedgerService {
                 FROM public.portfolio_cash_ledger_entries
                 WHERE portfolio_id = ? AND currency = ?
                 ORDER BY effective_date DESC, created_at DESC, id DESC
-                LIMIT 250
                 """, (rs, row) -> mapEntry(rs), portfolioId, currency);
     }
 
