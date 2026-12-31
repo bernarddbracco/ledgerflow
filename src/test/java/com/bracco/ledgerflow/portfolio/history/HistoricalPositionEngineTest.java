@@ -194,7 +194,8 @@ class HistoricalPositionEngineTest {
             String quantity, String netAmount, String longCostRemoved, String shortProceeds) {
         return new HistoricalInvestmentTransaction(UUID.fromString(id), INSTRUMENT, date,
                 10, 1, BRL, side, new BigDecimal(quantity), new BigDecimal(netAmount),
-                new BigDecimal(longCostRemoved), new BigDecimal(shortProceeds));
+                new BigDecimal(longCostRemoved), new BigDecimal(shortProceeds),
+                Instant.parse("2026-01-01T00:00:00Z").plusSeconds(date.toEpochDay()));
     }
 
     private HistoricalPositionMovement movement(
