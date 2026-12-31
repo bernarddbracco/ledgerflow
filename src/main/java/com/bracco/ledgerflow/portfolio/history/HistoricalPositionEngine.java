@@ -33,6 +33,7 @@ public class HistoricalPositionEngine {
     private static final Comparator<HistoricalPositionEvent> MOVEMENT_ORDER =
             Comparator.comparing(HistoricalPositionEvent::effectiveDate)
                     .thenComparingInt(HistoricalPositionEvent::orderingPriority)
+                    .thenComparing(HistoricalPositionEvent::sourceRecordedAt)
                     .thenComparing(movement -> movement.id().toString());
     private static final Comparator<HistoricalPriceObservation> PRICE_ORDER =
             Comparator.comparing(HistoricalPriceObservation::referenceDate)
