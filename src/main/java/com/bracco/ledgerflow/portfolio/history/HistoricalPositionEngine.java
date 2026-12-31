@@ -204,7 +204,7 @@ public class HistoricalPositionEngine {
                 ? PortfolioSnapshotQualityStatus.PARTIAL
                 : price.referenceDate().equals(date) || weekend
                         ? PortfolioSnapshotQualityStatus.COMPLETE
-                        : PortfolioSnapshotQualityStatus.STALE;
+                        : PortfolioSnapshotQualityStatus.CARRIED_FORWARD;
 
         return new DailyPositionSnapshot(
                 instrumentId, date, state.currency, quantity, averageCost, costBasis,
