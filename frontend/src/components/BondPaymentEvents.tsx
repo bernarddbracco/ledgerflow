@@ -177,8 +177,8 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
       setError(t('Enter a positive interest PU for the coupon.'))
       return
     }
-    if (eventType === 'AMORTIZATION' && (!interestPu || !amortizedPu || (Number(interestPu) <= 0 && Number(amortizedPu) <= 0))) {
-      setError(t('Enter interest PU and/or amortized PU.'))
+    if (eventType === 'AMORTIZATION' && (!amortizedPu || Number(amortizedPu) <= 0)) {
+      setError(t('Enter a positive amortized principal PU.'))
       return
     }
     if (eventType === 'MATURITY' && (!maturityPu || Number(maturityPu) <= 0)) {
