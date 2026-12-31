@@ -88,7 +88,7 @@ public class PortfolioPositionSnapshotService {
             throw new IllegalArgumentException("Every published snapshot version must reference a recalculation run");
         }
         PortfolioSnapshotRecalculationRun run = runRepository
-                .findByIdAndOwnerId(version.getRecalculationRunId(), ownerId)
+                .findByIdAndOwnerIdForUpdate(version.getRecalculationRunId(), ownerId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Snapshot recalculation run does not belong to the requested owner"));
         if (run.getStatus() != PortfolioSnapshotRecalculationStatus.RUNNING
