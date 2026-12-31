@@ -1047,3 +1047,13 @@ Os adaptadores de eventos convertem fatos persistidos em movimentos normalizados
 - **Ordenação:** ações corporativas têm precedência sobre operações de mercado no mesmo dia ex; eventos de renda fixa/fundos precedem compras/vendas no dia de pagamento. Dentro de cada fonte, timestamp de gravação e identificador estável desempata. Essa ordem é explícita e testada, não depende da ordem de retorno do banco.
 - **Escopo:** todas as consultas filtram proprietário e carteira. Os adaptadores são somente leitura e não alteram lotes, transações, eventos ou ledger de caixa.
 
+# 20. Reconstrução por carteira, saldos legados e preços
+
+- Saldos anteriores ao ledger de transações são semeados pelos lotes-raiz `LEGACY_OPENING` (`baseline_lot_id IS NULL`). Cópias de baseline geradas por reprocessamento não podem ser somadas novamente.
+- A reconstrução é isolada por carteira e executada sob uma visão consistente `REPEATABLE_READ`. O chamador pode paralelizar carteiras com limite explícito de concorrência; uma carteira não compartilha estado mutável com outra.
+- A primeira orquestração Java combina lotes legados, transações confirmadas, eventos de fundos, eventos de renda fixa e ações corporativas; carrega observações de preço separadamente e entrega cada snapshot diário a um consumidor sequencial.
+- Preços oficiais/licenciados vêm de `instrument_prices` ativos e preços pessoais de `user_instrument_prices` não supersedidos do proprietário. A política é aplicada em cada data histórica segundo o contrato existente: `PREFER_PERSONAL` escolhe preço pessoal elegível antes do oficial, mesmo quando o oficial é mais recente; `OFFICIAL_ONLY` e `PERSONAL_ONLY` respeitam seus escopos.
+- Cada observação mantém ID, moeda, origem/tipo, timestamp efetivo e timestamp de gravação. Preço carregado de dia anterior pode ser exibido, mas deixa a qualidade como PARTIAL até uma política de frescor ser aprovada. Sem observação válida, preço e valor de mercado ficam nulos.
+- Conversão cambial não é inventada: até existir uma fonte histórica de FX e política de conversão, cada posição permanece em sua moeda nativa e não se publica agregado multi-moeda como se fosse BRL.
+- A orquestração atual é somente de leitura e não publica snapshots. O próximo estágio é transformar cada resultado em versão imutável com fingerprint e referências de origem, persistir em lotes limitados e avançar o progresso do run sem manter todos os dias/ativos na memória.
+
