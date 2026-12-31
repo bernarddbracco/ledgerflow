@@ -1639,6 +1639,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Official or licensed historical price added": "Preço histórico oficial ou licenciado incluído",
     "Official or licensed historical price corrected": "Preço histórico oficial ou licenciado corrigido",
     "A snapshot recalculation is already running for this portfolio": "Já existe um reprocessamento de snapshots em andamento para esta carteira.",
+    "Price effective at": "Preço válido em",
+    "Price recorded at": "Preço registrado em",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -3268,6 +3270,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Official or licensed historical price added": "Prix historique officiel ou sous licence ajouté",
     "Official or licensed historical price corrected": "Prix historique officiel ou sous licence corrigé",
     "A snapshot recalculation is already running for this portfolio": "Un recalcul des instantanés est déjà en cours pour ce portefeuille.",
+    "Price effective at": "Prix effectif le",
+    "Price recorded at": "Prix enregistré le",
 
   }
 }
