@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowLeftRight,
+  CalendarDays,
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
@@ -19,6 +20,7 @@ import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
 import FundIncomeEvents from './FundIncomeEvents'
+import ListedAssetCorporateActions from './ListedAssetCorporateActions'
 import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
@@ -202,7 +204,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'corporateActions' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
   FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
@@ -1402,6 +1404,7 @@ export default function PortfolioWorkspace({
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
     { id: 'funds', label: 'Funds - CVM', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'corporateActions', label: 'Corporate actions', icon: <CalendarDays size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1572,35 +1575,65 @@ export default function PortfolioWorkspace({
 
           {tab === 'funds' && (
             <>
-            <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
-            <FundAdministration
-              apiBaseUrl={apiBaseUrl}
-              preferredFundId={selectedInstrumentId}
-              instruments={instruments.map(item => ({
-                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
-                cvmCnpj: item.cvmCnpj,
-              }))}
-            />
-            <FundIncomeEvents
-              apiBaseUrl={apiBaseUrl}
-              instruments={instruments
-                .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
-                .map(item => ({
-                  id: item.id,
-                  code: item.code,
-                  name: item.name,
-                  assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
-                  currency: item.currency,
+              <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
+              <FundAdministration
+                apiBaseUrl={apiBaseUrl}
+                preferredFundId={selectedInstrumentId}
+                instruments={instruments.map(item => ({
+                  id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                  cvmCnpj: item.cvmCnpj,
                 }))}
-              portfolios={portfolios.map(item => ({
-                id: item.id, name: item.name, baseCurrency: item.baseCurrency,
-              }))}
-              onSuccess={message => {
-                onSuccess(message)
-                void Promise.all([loadPositions(), loadLots(), loadCashData()])
-              }}
-            />
+              />
             </>
+          )}
+
+          {tab === 'corporateActions' && (
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Fund income and amortization")}</h3>
+                <FundIncomeEvents
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Listed asset corporate actions")}</h3>
+                <ListedAssetCorporateActions
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['EQUITY', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'EQUITY' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+            </div>
           )}
 
           {tab === 'instruments' && (
