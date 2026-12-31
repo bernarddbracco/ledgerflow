@@ -175,6 +175,15 @@ export default function FundIncomeEvents({
 
   function changeEventType(value: FundIncomeEvent['eventType']) {
     setEventType(value)
+    if (value === 'DISTRIBUTION') {
+      setSplitMode('PERCENT')
+      setInterestPercent('50')
+      setAmortizationPercent('50')
+      const total = decimalValue(totalPu) ?? 0
+      setInterestPu(decimalText(total / 2))
+      setAmortizationPu(decimalText(total - total / 2))
+      return
+    }
     applyTotalPu(totalPu, value, splitMode)
   }
 
@@ -390,12 +399,14 @@ export default function FundIncomeEvents({
                         value={interestPercent} onChange={event => changeInterestPercent(event.target.value)} />
                     </label>
                   )}
-                  <div className="min-w-0">
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
-                    <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
-                      {formatPu(decimalValue(interestPu) ?? (eventType === 'INTEREST' ? decimalValue(totalPu) ?? 0 : 0))}
+                  {(eventType !== 'DISTRIBUTION' || splitMode === 'PERCENT') && (
+                    <div className="min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest PU')}</span>
+                      <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+                        {formatPu(decimalValue(interestPu) ?? (eventType === 'INTEREST' ? decimalValue(totalPu) ?? 0 : 0))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="min-w-0">
                     <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Amortization PU')}</span>
                     <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
