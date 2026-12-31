@@ -1253,7 +1253,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Follow confirmed fund rule": "Seguir regra confirmada do fundo",
     "No confirmed income interest percentage rule is effective on the payment date.": "Não existe regra confirmada de percentual de juros vigente na data do pagamento.",
     "Following confirmed fund rule": "Seguindo regra confirmada do fundo",
-    "MANUAL": "Manual",
     "FUND_RULE": "Regra do fundo",
   },
 "fr-FR": {
@@ -2499,7 +2498,6 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Follow confirmed fund rule": "Suivre la règle confirmée du fonds",
     "No confirmed income interest percentage rule is effective on the payment date.": "Aucune règle confirmée de pourcentage d’intérêts n’est valable à la date de paiement.",
     "Following confirmed fund rule": "Suivant la règle confirmée du fonds",
-    "MANUAL": "Manuel",
     "FUND_RULE": "Règle du fonds",
 
   }
