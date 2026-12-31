@@ -130,8 +130,8 @@ export default function Transfers({
       setPortfolioTransferError(t('Select two different portfolios.'))
       return
     }
-    if (source.baseCurrency !== destination.baseCurrency) {
-      setPortfolioTransferError(t('Transfers between portfolios with different base currencies are not supported.'))
+    if (!/^[A-Z]{3}$/.test(portfolioTransferCurrency)) {
+      setPortfolioTransferError(t('Enter a valid three-letter ISO currency code.'))
       return
     }
     if (!/^\\d+(\\.\\d{1,2})?$/.test(portfolioTransferAmount) || Number(portfolioTransferAmount) <= 0) {
