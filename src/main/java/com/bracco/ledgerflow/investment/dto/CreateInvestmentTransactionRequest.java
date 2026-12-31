@@ -21,7 +21,11 @@ public record CreateInvestmentTransactionRequest(
         @NotNull LocalDate tradeDate,
         @NotNull LocalDate settlementDate,
         LotAllocationMethod allocationMethod,
-        @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal confirmedShortQuantity
+        @DecimalMin("0.00000001") @Digits(integer = 16, fraction = 8) BigDecimal confirmedShortQuantity,
+        @DecimalMin("0.00") @Digits(integer = 16, fraction = 8) BigDecimal manualIncomeTaxAmount,
+        @DecimalMin("0.00") @Digits(integer = 16, fraction = 8) BigDecimal manualIofAmount,
+        @jakarta.validation.constraints.Size(max = 1000) String manualTaxReason,
+        @jakarta.validation.constraints.Size(max = 1500) String taxEvidenceReference
 ) {
     /**
      * Compatibility constructor for older internal callers. Contractual bond terms are
@@ -34,7 +38,7 @@ public record CreateInvestmentTransactionRequest(
             LocalDate settlementDate, LotAllocationMethod allocationMethod,
             FixedIncomeContractTerms ignoredTerms, BigDecimal confirmedShortQuantity) {
         this(portfolioId, instrumentId, accountId, side, quantity, unitPrice, fees,
-                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity);
+                tradeDate, settlementDate, allocationMethod, confirmedShortQuantity, null, null, null, null);
     }
 
     @Deprecated
