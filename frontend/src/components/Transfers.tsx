@@ -1,5 +1,6 @@
 
 import { useState, type FormEvent } from 'react'
+import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowDownUp,
   AlertCircle,
@@ -307,7 +308,7 @@ export default function Transfers({
                 min="0.01"
                 step="0.01"
                 value={amount}
-                onChange={event => setAmount(event.target.value)}
+                onChange={event => setAmount(limitDecimalPlaces(event.target.value))}
                 disabled={Boolean(pendingRequest) || loading}
                 required
                 placeholder="0.00"
