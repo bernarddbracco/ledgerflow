@@ -756,7 +756,9 @@ databaseChangeLog:
             path: sql/20261231-063-fund-income-events.sql
             relativeToChangelogFile: true
             splitStatements: true
-            stripComments: false  - changeSet:
+            stripComments: false
+
+  - changeSet:
       id: 20261231-064-fund-income-audit-function
       author: ledgerflow
       comment: Install the append-only guard for fund income event audit history.
