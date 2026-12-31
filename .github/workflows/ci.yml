@@ -147,12 +147,12 @@ jobs:
                 echo "Render deploy is live."
                 exit 0
                 ;;
-              build_failed|update_failed|canceled|deactivated)
+              build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
                 echo "::error::Render deploy ended with status '$status'."
                 jq . <<< "$response"
                 exit 1
                 ;;
-              created|build_in_progress|build_succeeded|update_in_progress)
+              created|queued|build_in_progress|pre_deploy_in_progress|update_in_progress)
                 sleep 10
                 ;;
               *)
