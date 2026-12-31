@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.springframework.stereotype.Component;
 
 /**
  * Deterministic, in-memory historical position replay.
@@ -28,6 +29,7 @@ import java.util.function.Consumer;
  * processed concurrently by an orchestrator, while events inside a portfolio
  * are replayed in deterministic chronological order.</p>
  */
+@Component
 public class HistoricalPositionEngine {
     private static final int SCALE = 8;
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(SCALE);
