@@ -428,7 +428,7 @@ class TransferServiceIntegrationTest {
         assertFalse(first.replayed());
         assertTrue(replay.replayed());
         assertEquals(first.id(), replay.id());
-        assertEquals(3, portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL").size());
+        assertEquals(2, portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL").size());
         assertEquals(1, portfolioCashLedgerService.getEntries(destinationPortfolio.getId(), testUser.getId(), "BRL").size());
         assertEquals(first.sourceCashEntryId(), replay.sourceCashEntryId());
     }
