@@ -5,16 +5,19 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Marks only owner/portfolio/instrument histories whose published dates can use a changed quote. */
 @Service
 public class PortfolioSnapshotPriceInvalidationService {
     private final PortfolioSnapshotPriceInvalidationRepository invalidations;
+    private final JdbcTemplate jdbcTemplate;
 
     public PortfolioSnapshotPriceInvalidationService(
-            PortfolioSnapshotPriceInvalidationRepository invalidations) {
+            PortfolioSnapshotPriceInvalidationRepository invalidations, JdbcTemplate jdbcTemplate) {
         this.invalidations = invalidations;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -32,15 +35,27 @@ public class PortfolioSnapshotPriceInvalidationService {
             UUID portfolioId = (UUID) row[1];
             LocalDate firstAffectedDate = row[2] instanceof Date date
                     ? date.toLocalDate() : (LocalDate) row[2];
-            var existing = invalidations.findByOwnerIdAndPortfolioIdAndInstrumentId(
-                    ownerId, portfolioId, instrumentId);
-            if (existing.isPresent()) {
-                existing.get().mergeChange(firstAffectedDate, effectiveDate, sourcePriceId, source, reason);
-                invalidations.save(existing.get());
-            } else {
-                invalidations.save(new PortfolioSnapshotPriceInvalidation(ownerId, portfolioId,
-                        instrumentId, firstAffectedDate, effectiveDate, sourcePriceId, source, reason));
-            }
+            jdbcTemplate.update("""
+                    INSERT INTO public.portfolio_snapshot_price_invalidations (
+                        owner_id, portfolio_id, instrument_id, earliest_reference_date,
+                        latest_price_reference_date, source_price_id, price_source, reason,
+                        status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    ON CONFLICT (owner_id, portfolio_id, instrument_id) DO UPDATE SET
+                        earliest_reference_date = LEAST(
+                            portfolio_snapshot_price_invalidations.earliest_reference_date,
+                            EXCLUDED.earliest_reference_date),
+                        latest_price_reference_date = GREATEST(
+                            portfolio_snapshot_price_invalidations.latest_price_reference_date,
+                            EXCLUDED.latest_price_reference_date),
+                        source_price_id = EXCLUDED.source_price_id,
+                        price_source = EXCLUDED.price_source,
+                        reason = EXCLUDED.reason,
+                        status = 'PENDING',
+                        recalculation_run_id = NULL,
+                        updated_at = CURRENT_TIMESTAMP
+                    """, ownerId, portfolioId, instrumentId, firstAffectedDate, effectiveDate,
+                    sourcePriceId, source, reason);
             marked++;
         }
         return marked;
