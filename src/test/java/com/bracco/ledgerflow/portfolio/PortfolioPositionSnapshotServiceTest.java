@@ -56,7 +56,7 @@ class PortfolioPositionSnapshotServiceTest {
 
         when(portfolioRepository.findByIdAndOwnerIdForUpdate(portfolioId, ownerId))
                 .thenReturn(Optional.of(mock(Portfolio.class)));
-        when(runRepository.findByIdAndOwnerId(run.getId(), ownerId)).thenReturn(Optional.of(run));
+        when(runRepository.findByIdAndOwnerIdForUpdate(run.getId(), ownerId)).thenReturn(Optional.of(run));
         when(snapshotRepository.findByPortfolioIdAndInstrumentIdAndReferenceDate(
                 portfolioId, instrumentId, version.getReferenceDate())).thenReturn(Optional.empty());
         when(versionRepository.findTopByPortfolioIdAndInstrumentIdAndReferenceDateOrderByVersionNumberDesc(
