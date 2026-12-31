@@ -124,7 +124,7 @@ public class InvestmentTransactionController {
             @RequestParam(required = false) String cascadeCancellationReason,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        if ((request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)
+        if ((request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null || request.clearManualTaxOverride())
                 && request.reason().isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "A reason is required when manually correcting tax amounts");
@@ -137,7 +137,7 @@ public class InvestmentTransactionController {
                 """, id, owner.getId());
         CorrectInvestmentTransactionResponse response = correctionService.correct(id, owner.getId(), request,
                 cancelLaterTransactions, cascadeCancellationReason);
-        if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null) {
+        if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null || request.clearManualTaxOverride()) {
             java.util.Map<String, Object> previous = previousAssessments.isEmpty()
                     ? java.util.Map.of() : previousAssessments.getFirst();
             Integer version = jdbc.queryForObject(
