@@ -1322,7 +1322,12 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "No remaining rights to exercise.": "Não há direitos restantes para exercer.",
     "rights": "direitos",
   },
-  "fr-FR": {
+      "Interest portion of this event (%)": "Parcela de juros deste evento (%)",
+    "Optional; starts at 15%": "Opcional; começa em 15%",
+    "Optional composition field. It does not change the cash amount or tax charged. Disabled for split, reverse split and non-cash events.": "Campo opcional de composição. Não altera o valor em dinheiro nem o imposto lançado. Desabilitado para split, inplit e eventos sem pagamento em dinheiro.",
+    "Interest amount per unit": "Valor de juros por unidade",
+    "Interest percentage must be between 0 and 100.": "O percentual de juros deve estar entre 0 e 100.",
+"fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
     "Write email manually": "Rédiger l’e-mail manuellement",
     "Support": "Assistance",
@@ -2633,6 +2638,12 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Exercise rights": "Exercer les droits",
     "No remaining rights to exercise.": "Aucun droit restant à exercer.",
     "rights": "droits",
+    "Interest portion of this event (%)": "Part des intérêts de cet événement (%)",
+    "Optional; starts at 15%": "Facultatif ; commence à 15 %",
+    "Optional composition field. It does not change the cash amount or tax charged. Disabled for split, reverse split and non-cash events.": "Champ de composition facultatif. Il ne modifie ni le montant en espèces ni l’impôt saisi. Désactivé pour les divisions, regroupements et événements sans paiement en espèces.",
+    "Interest amount per unit": "Montant des intérêts par unité",
+    "Interest percentage must be between 0 and 100.": "Le pourcentage d’intérêts doit être compris entre 0 et 100.",
+
   }
 }
 function detectLocale(): Locale {
