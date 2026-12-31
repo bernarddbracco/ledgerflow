@@ -1642,6 +1642,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Price effective at": "Preço válido em",
     "Price recorded at": "Preço registrado em",
     "CARRIED_FORWARD": "Preço carregado",
+    "Snapshot end date cannot be in the future": "A data final do snapshot não pode estar no futuro.",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -3274,6 +3275,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Price effective at": "Prix effectif le",
     "Price recorded at": "Prix enregistré le",
     "CARRIED_FORWARD": "Prix reporté",
+    "Snapshot end date cannot be in the future": "La date de fin de l’instantané ne peut pas être dans le futur.",
 
   }
 }
