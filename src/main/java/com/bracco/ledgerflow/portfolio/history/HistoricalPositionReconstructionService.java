@@ -86,6 +86,24 @@ public class HistoricalPositionReconstructionService {
         return new ReconstructionResult(portfolioId, events.size(), prices.size(), snapshotsEmitted[0]);
     }
 
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public LocalDate findFirstSourceDate(UUID ownerId, UUID portfolioId, LocalDate toDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(toDate, "End date is required");
+        portfolios.findByIdAndOwnerId(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+        List<HistoricalPositionEvent> events = new ArrayList<>();
+        events.addAll(eventSources.loadLegacyOpeningMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadConfirmedTransactions(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadFundIncomeMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadBondPaymentMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadListedAssetCorporateActionMovements(ownerId, portfolioId, toDate));
+        return events.stream().map(HistoricalPositionEvent::effectiveDate)
+                .min(LocalDate::compareTo).orElse(toDate);
+    }
+
     public record ReconstructionResult(
             UUID portfolioId, int sourceEventCount, int priceObservationCount, long snapshotsEmitted) {
     }
