@@ -136,6 +136,8 @@ CREATE TABLE public.listed_asset_subscription_exercises (
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_listed_asset_subscription_exercise_idempotency
         UNIQUE (owner_id, idempotency_key),
+    CONSTRAINT uk_listed_asset_subscription_exercise_fingerprint
+        UNIQUE (owner_id, request_fingerprint),
     CONSTRAINT ck_listed_asset_subscription_exercise_amounts
         CHECK (quantity > 0 AND unit_price > 0 AND gross_amount > 0)
 );
