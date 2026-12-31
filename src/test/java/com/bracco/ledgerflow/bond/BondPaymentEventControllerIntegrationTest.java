@@ -204,7 +204,7 @@ class BondPaymentEventControllerIntegrationTest {
         String code = codePrefix + "-" + suffix;
         InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
                 code, code.toLowerCase(), "Bond " + code, AssetClass.FIXED_INCOME,
-                "BRL", "B3", maturityDate, null, null, null, null));
+                "BRL", null, null, "B3", maturityDate, null, null));
         jdbc.update("""
                 INSERT INTO public.bonds (
                     code, maturity_date, instrument_id, coupon_payments_per_year,
