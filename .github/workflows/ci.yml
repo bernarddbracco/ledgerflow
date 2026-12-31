@@ -15,6 +15,7 @@ on:
       - feat/investment-lot-accounting
       - feat/fixed-income-purchase-workflow
       - feat/smart-import-core-ui
+      - feat/fund-income-amortization-and-market-proceeds
     paths-ignore:
       - "market-data-service/**"
   workflow_dispatch:
