@@ -10,7 +10,6 @@ import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
 import com.bracco.ledgerflow.investment.LotAllocationMethod;
-import com.bracco.ledgerflow.investment.dto.CreateInvestmentTransactionRequest;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
@@ -460,12 +459,9 @@ public class ListedAssetCorporateActionService {
         UUID instrumentId = (UUID) event.get("instrument_id");
         String transactionIdempotencyKey = "right-exercise-" + fingerprint.substring(0, 48);
         InvestmentTransactionResult transaction = investmentTransactions.create(
-                owner,
-                new CreateInvestmentTransactionRequest(
-                        request.portfolioId(), instrumentId, null, InvestmentTransactionSide.BUY,
-                        quantity, unitPrice, fees, request.tradeDate(), request.settlementDate(),
-                        LotAllocationMethod.FIFO, null, null, null, null, null, null),
-                transactionIdempotencyKey);
+                request.portfolioId(), instrumentId, InvestmentTransactionSide.BUY,
+                quantity, unitPrice, fees, request.tradeDate(), request.settlementDate(),
+                owner, transactionIdempotencyKey, LotAllocationMethod.FIFO);
         PortfolioCashLedgerEntryResponse cashEntry = cashLedger.createEntry(
                 request.portfolioId(), owner.getId(),
                 new CreatePortfolioCashEntryRequest(
