@@ -1250,10 +1250,6 @@ export default function PortfolioWorkspace({
       setFormError(t("Select a portfolio first."))
       return
     }
-    if (!cashSourceAccountId && !cashDestinationAccountId) {
-      setFormError(t("Select at least one source or destination account for this cash movement."))
-      return
-    }
     if (cashSourceAccountId && cashSourceAccountId === cashDestinationAccountId) {
       setFormError(t("Source and destination accounts must be different."))
       return
@@ -2145,10 +2141,10 @@ export default function PortfolioWorkspace({
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">{editingCashEntry ? t("Correct cash movement") : t("Record cash movement")}</h3>
-                      <p className="mt-1 text-xs text-slate-500">{t("Link at least one owner account to each cash movement. Use Source for contributions and payments such as fees/taxes; use Destination for withdrawals and income credits such as dividends, interest and amortization. For adjustments, choose the side that matches the documented direction. Account currency must match the ledger currency.")}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t("Manual entry: select an asset when relevant and enter the amount yourself. No yield, price, tax or payment is calculated automatically. Bank accounts are optional; leave both blank for an unallocated cash movement. Use Source for cash leaving an account and Destination for cash entering an account. Account currency must match the ledger currency.")}</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label={t("Movement type")}><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
-                          <option value="CONTRIBUTION">{t("Contribution / deposit")}</option><option value="WITHDRAWAL">{t("Withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
+                          <option value="CONTRIBUTION">{t("Dinheiro Novo — external contribution")}</option><option value="WITHDRAWAL">{t("Saída Definitiva — external withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
                         </select></Field>
                         <Field label={t("Effective date")}><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label={t("Currency")}><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
@@ -2166,7 +2162,7 @@ export default function PortfolioWorkspace({
                         <Field label={t("Reason / source")}><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? t("Save correction") : t("Record movement")}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
-                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Dinheiro Novo and Saída Definitiva are external capital flows; they do not require a bank account on the other side. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
                   </div>
                 </>
