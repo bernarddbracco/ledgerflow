@@ -1002,3 +1002,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-086-position-snapshot-staging
+      author: ledgerflow
+      comment: Stage reconstructed daily snapshots before one atomic publication transaction per run.
+      changes:
+        - sqlFile:
+            path: sql/20261231-086-position-snapshot-staging.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
