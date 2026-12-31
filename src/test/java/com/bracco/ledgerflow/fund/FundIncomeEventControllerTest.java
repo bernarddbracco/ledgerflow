@@ -6,8 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class FundIncomeEventControllerTest {
 
@@ -66,6 +74,42 @@ class FundIncomeEventControllerTest {
         assertEquals(new BigDecimal("15.000000"), result.interestPercent());
         assertEquals(new BigDecimal("85.000000"), result.amortizationPercent());
         assertEquals("MANUAL", result.interestPercentMode());
+    }
+
+    @Test
+    void shouldResolveInterestPercentageFromConfirmedEffectiveFundRule() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID ruleId = UUID.randomUUID();
+        when(jdbc.queryForList(anyString(), any(), any()))
+                .thenReturn(List.of(Map.of("id", ruleId, "value_numeric", new BigDecimal("22.5"))));
+        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
+
+        var result = ruleController.resolvePu(requestWithMode("FUND_RULE"));
+
+        assertEquals(new BigDecimal("0.45000000"), result.interest());
+        assertEquals(new BigDecimal("1.55000000"), result.amortization());
+        assertEquals(new BigDecimal("22.500000"), result.interestPercent());
+        assertEquals("FUND_RULE", result.interestPercentMode());
+        assertEquals(ruleId, result.interestPercentRuleId());
+    }
+
+    @Test
+    void shouldRejectFundRuleModeWhenNoConfirmedEffectiveRuleExists() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForList(anyString(), any(), any())).thenReturn(List.of());
+        FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
+
+        assertThrows(ResponseStatusException.class,
+                () -> ruleController.resolvePu(requestWithMode("FUND_RULE")));
+    }
+
+    private FundIncomeEventController.CreateFundIncomeEventRequest requestWithMode(String mode) {
+        return new FundIncomeEventController.CreateFundIncomeEventRequest(
+                UUID.randomUUID(), FundIncomeEventController.FundIncomeEventType.AMORTIZATION,
+                "Rule-based amortization", LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 9),
+                LocalDate.of(2026, 12, 20), "BRL", new BigDecimal("2.00"),
+                null, null, null, null, mode, List.of());
     }
 
     @Test
