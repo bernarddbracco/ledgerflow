@@ -306,10 +306,18 @@ public class FundTaxController {
                     : BigDecimal.ZERO.setScale(8);
             BigDecimal irBase = gain.subtract(iof).max(BigDecimal.ZERO);
             BigDecimal tax = lotRate == null ? BigDecimal.ZERO : irBase.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
-            allocations.add(Map.of("lotId", lot.get("id"), "acquisitionDate", lot.get("acquisition_date"),
-                    "holdingDays", holdingDays, "incomeTaxRate", lotRate == null ? BigDecimal.ZERO : lotRate,
-                    "taxRateAvailable", lotRate != null, "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
-                    "taxableGain", gain, "estimatedIof", iof, "estimatedTax", tax));
+            allocations.add(Map.ofEntries(
+                    Map.entry("lotId", lot.get("id")),
+                    Map.entry("acquisitionDate", lot.get("acquisition_date")),
+                    Map.entry("holdingDays", holdingDays),
+                    Map.entry("incomeTaxRate", lotRate == null ? BigDecimal.ZERO : lotRate),
+                    Map.entry("taxRateAvailable", lotRate != null),
+                    Map.entry("quantity", selected),
+                    Map.entry("allocatedCostBasis", cost),
+                    Map.entry("grossAmount", gross),
+                    Map.entry("taxableGain", gain),
+                    Map.entry("estimatedIof", iof),
+                    Map.entry("estimatedTax", tax)));
             remaining = remaining.subtract(selected);
             allocatedQuantity = allocatedQuantity.add(selected);
             costTotal = costTotal.add(cost);
