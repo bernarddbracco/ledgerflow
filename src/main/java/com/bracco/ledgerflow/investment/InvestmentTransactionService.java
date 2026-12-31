@@ -314,17 +314,30 @@ public class InvestmentTransactionService {
         }
 
         if (side == InvestmentTransactionSide.SELL) {
-            BigDecimal netPosition = legacyBaselineAt == null
-                    ? transactionRepository.calculateNetQuantity(
-                            portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
-                            InvestmentTransactionSide.BUY)
-                    : transactionRepository.calculateNetQuantityAfter(
-                            portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
-                            InvestmentTransactionSide.BUY, legacyBaselineAt);
-            BigDecimal legacyOpeningQuantity = lotRepository.sumLegacyOpeningQuantity(portfolioId, instrumentId);
-            BigDecimal availableQuantity = (netPosition == null ? BigDecimal.ZERO : netPosition)
-                    .add(legacyOpeningQuantity == null ? BigDecimal.ZERO : legacyOpeningQuantity)
-                    .max(BigDecimal.ZERO);
+            List<InvestmentLot> activeLots = lotRepository.findAllActiveForReprocessing(portfolioId, instrumentId);
+            boolean hasCorporateActionLots = activeLots.stream()
+                    .anyMatch(lot -> lot.getOrigin() == InvestmentLotOrigin.CORPORATE_ACTION);
+            BigDecimal availableQuantity;
+            if (hasCorporateActionLots) {
+                availableQuantity = lotRepository.findOpenLotsForUpdate(portfolioId, instrumentId)
+                        .stream()
+                        .map(InvestmentLot::getQuantityRemaining)
+                        .reduce(BigDecimal.ZERO.setScale(DECIMAL_SCALE), BigDecimal::add)
+                        .setScale(DECIMAL_SCALE, RoundingMode.HALF_UP)
+                        .max(BigDecimal.ZERO);
+            } else {
+                BigDecimal netPosition = legacyBaselineAt == null
+                        ? transactionRepository.calculateNetQuantity(
+                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
+                                InvestmentTransactionSide.BUY)
+                        : transactionRepository.calculateNetQuantityAfter(
+                                portfolioId, instrumentId, InvestmentTransactionStatus.CONFIRMED,
+                                InvestmentTransactionSide.BUY, legacyBaselineAt);
+                BigDecimal legacyOpeningQuantity = lotRepository.sumLegacyOpeningQuantity(portfolioId, instrumentId);
+                availableQuantity = (netPosition == null ? BigDecimal.ZERO : netPosition)
+                        .add(legacyOpeningQuantity == null ? BigDecimal.ZERO : legacyOpeningQuantity)
+                        .max(BigDecimal.ZERO);
+            }
             BigDecimal shortQuantity = normalizedQuantity.subtract(availableQuantity).max(BigDecimal.ZERO);
             if (shortQuantity.signum() > 0 && (confirmedShortQuantity == null
                     || confirmedShortQuantity.compareTo(shortQuantity) != 0)) {

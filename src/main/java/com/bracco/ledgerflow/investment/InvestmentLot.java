@@ -61,6 +61,13 @@ public class InvestmentLot {
     private Instant supersededAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_lot_id", updatable = false)
+    private InvestmentLot parentLot;
+
+    @Column(name = "corporate_action_event_id", updatable = false)
+    private UUID corporateActionEventId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "baseline_lot_id", updatable = false)
     private InvestmentLot baselineLot;
 
@@ -221,6 +228,47 @@ public class InvestmentLot {
         }
     }
 
+    public InvestmentLot copyAfterCorporateAction(
+            UUID eventId, BigDecimal newQuantity, BigDecimal newRemainingCostBasis) {
+        if (eventId == null || origin == InvestmentLotOrigin.SHORT_OPENING
+                || newQuantity == null || newQuantity.signum() <= 0
+                || newRemainingCostBasis == null || newRemainingCostBasis.signum() < 0) {
+            throw new IllegalArgumentException("A valid long lot corporate action adjustment is required");
+        }
+        InvestmentLot copy = new InvestmentLot();
+        copy.owner = owner;
+        copy.portfolio = portfolio;
+        copy.instrument = instrument;
+        copy.purchaseTransaction = null;
+        copy.shortOpeningTransaction = null;
+        copy.origin = InvestmentLotOrigin.CORPORATE_ACTION;
+        copy.calculationRevision = calculationRevision;
+        copy.parentLot = this;
+        copy.corporateActionEventId = eventId;
+        copy.acquisitionDate = acquisitionDate;
+        copy.quantityOriginal = newQuantity.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.quantityRemaining = copy.quantityOriginal;
+        copy.originalCostBasis = newRemainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.remainingCostBasis = copy.originalCostBasis;
+        copy.acquisitionUnitPrice = copy.quantityOriginal.signum() == 0
+                ? BigDecimal.ZERO.setScale(SCALE)
+                : copy.remainingCostBasis.divide(copy.quantityOriginal, SCALE, RoundingMode.HALF_UP);
+        copy.indexer = indexer;
+        copy.contractedRate = contractedRate;
+        copy.contractedRateUnit = contractedRateUnit;
+        copy.issueDate = issueDate;
+        copy.accrualStartDate = accrualStartDate;
+        copy.maturityDate = maturityDate;
+        copy.couponPaymentsPerYear = couponPaymentsPerYear;
+        copy.preFixedRatePercent = preFixedRatePercent;
+        copy.yieldDayBasis = yieldDayBasis;
+        copy.yieldRateConvention = yieldRateConvention;
+        copy.dayCountConvention = dayCountConvention;
+        copy.amortizationType = amortizationType;
+        return copy;
+    }
+
+
     public BigDecimal allocate(BigDecimal requestedQuantity) {
         if (requestedQuantity == null || requestedQuantity.signum() <= 0
                 || requestedQuantity.compareTo(quantityRemaining) > 0) {
@@ -308,6 +356,8 @@ public class InvestmentLot {
     public int getCalculationRevision() { return calculationRevision; }
     public Instant getSupersededAt() { return supersededAt; }
     public InvestmentLot getBaselineLot() { return baselineLot; }
+    public InvestmentLot getParentLot() { return parentLot; }
+    public UUID getCorporateActionEventId() { return corporateActionEventId; }
     public LocalDate getAcquisitionDate() { return acquisitionDate; }
     public BigDecimal getQuantityOriginal() { return quantityOriginal; }
     public BigDecimal getQuantityRemaining() { return quantityRemaining; }
