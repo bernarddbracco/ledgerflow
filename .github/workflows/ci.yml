@@ -119,11 +119,20 @@ jobs:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout exact validated commit and release tags
+      - name: Checkout main and release tags
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
+
+      - name: Checkout exact validated commit
+        env:
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
 
       - name: Calculate next release version
         id: version
@@ -349,11 +358,20 @@ jobs:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout exact deployed commit and tags
+      - name: Checkout main and release tags
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
+
+      - name: Checkout exact deployed commit
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$DEPLOY_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
 
       - name: Create immutable release tag
         env:
