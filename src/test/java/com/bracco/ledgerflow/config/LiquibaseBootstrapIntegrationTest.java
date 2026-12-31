@@ -178,7 +178,8 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-083-position-snapshot-version-immutability-function",
             "20261231-084-position-snapshot-version-immutability-trigger",
             "20261231-085-snapshot-price-invalidation",
-            "20261231-086-position-snapshot-staging");
+            "20261231-086-position-snapshot-staging",
+            "20261231-087-carried-forward-snapshot-quality");
 
     @Test
     void shouldReapplyLiquibaseWithoutChangingSchemaOrMigrationHistory() throws Exception {
