@@ -1,6 +1,6 @@
 CREATE TABLE public.portfolio_snapshot_price_invalidations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    owner_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    owner_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
     portfolio_id uuid NOT NULL REFERENCES public.portfolios(id) ON DELETE CASCADE,
     instrument_id uuid NOT NULL REFERENCES public.investment_instruments(id) ON DELETE RESTRICT,
     earliest_reference_date date NOT NULL,
