@@ -111,7 +111,7 @@ class HistoricalPositionEngineTest {
         assertThat(snapshot.closingPrice()).isEqualByComparingTo("90");
         assertThat(snapshot.priceReferenceDate()).isEqualTo(day.minusDays(4));
         assertThat(snapshot.priceObservationId()).isEqualTo(older.id());
-        assertThat(snapshot.qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.STALE);
+        assertThat(snapshot.qualityStatus()).isEqualTo(PortfolioSnapshotQualityStatus.CARRIED_FORWARD);
     }
 
     @Test
