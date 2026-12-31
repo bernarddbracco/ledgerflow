@@ -17,6 +17,9 @@ import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentLotCouponScheduleService;
 import com.bracco.ledgerflow.investment.dto.UpdateInvestmentLotCouponRequest;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.user.User;
@@ -51,6 +54,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired UserRepository users;
+    @Autowired InvestorRepository investors;
     @Autowired PortfolioRepository portfolios;
     @Autowired AccountRepository accounts;
     @Autowired JdbcTemplate jdbcTemplate;
@@ -84,7 +88,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldPersistSourceAndDestinationAccountsOnCashEntries() {
         User owner = users.saveAndFlush(new User("Cash account owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Cash account portfolio", "account links", null, "BRL", owner));
+                new Portfolio("Cash account portfolio", "account links", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
 
         Account source = createAccount(owner, institution, "BRL");
@@ -119,7 +123,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldLinkInvestmentBuyCashImpactToItsSettlementAccount() throws Exception {
         User owner = users.saveAndFlush(new User("Investment account owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Investment account portfolio", "settlement account", null, "BRL", owner));
+                new Portfolio("Investment account portfolio", "settlement account", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account settlementAccount = createAccount(owner, institution, "BRL");
         InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
@@ -171,7 +175,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldLinkManualCashEntryToAnAssetHeldInTheSelectedPortfolio() {
         User owner = users.saveAndFlush(new User("Cash asset owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Cash asset portfolio", "asset link", null, "BRL", owner));
+                new Portfolio("Cash asset portfolio", "asset link", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account account = createAccount(owner, institution, "BRL");
         InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
@@ -203,7 +207,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldRejectCashEntryLinkedToAnInstrumentOutsideTheSelectedPortfolio() {
         User owner = users.saveAndFlush(new User("Foreign cash asset owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Foreign cash asset portfolio", "asset membership", null, "BRL", owner));
+                new Portfolio("Foreign cash asset portfolio", "asset membership", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account account = createAccount(owner, institution, "BRL");
         InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
@@ -224,7 +228,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldGenerateAndEditPerCouponAmortizationInstructions() {
         User owner = users.saveAndFlush(new User("Coupon schedule owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Coupon schedule portfolio", "fixed income coupons", null, "BRL", owner));
+                new Portfolio("Coupon schedule portfolio", "fixed income coupons", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account account = createAccount(owner, institution, "BRL");
         InvestmentInstrument instrument = instruments.saveAndFlush(new InvestmentInstrument(
@@ -265,7 +269,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldAllowManualCashMovementWithoutAnyBankAccount() {
         User owner = users.saveAndFlush(new User("Manual cash owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Manual cash portfolio", "manual entry without bank account", null, "BRL", owner));
+                new Portfolio("Manual cash portfolio", "manual entry without bank account", null, "BRL", owner, createInvestor(owner)));
 
         var entry = cashLedger.createEntry(portfolio.getId(), owner.getId(),
                 new CreatePortfolioCashEntryRequest(
@@ -285,7 +289,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldRejectCashAccountWithDifferentCurrency() {
         User owner = users.saveAndFlush(new User("Currency owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Currency portfolio", "currency validation", null, "BRL", owner));
+                new Portfolio("Currency portfolio", "currency validation", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account usdAccount = createAccount(owner, institution, "USD");
 
@@ -302,7 +306,7 @@ class PortfolioCashLedgerAccountIntegrationTest {
     void shouldRebuildMultiYearCashHistoryWithCorrectOpeningAndClosingBalances() {
         User owner = users.saveAndFlush(new User("Historical cash owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Historical cash portfolio", "snapshot rebuild", null, "BRL", owner));
+                new Portfolio("Historical cash portfolio", "snapshot rebuild", null, "BRL", owner, createInvestor(owner)));
         FinancialInstitution institution = createInstitution();
         Account account = createAccount(owner, institution, "BRL");
 
@@ -345,5 +349,12 @@ class PortfolioCashLedgerAccountIntegrationTest {
         return accounts.saveAndFlush(new Account(
                 "ACC-" + UUID.randomUUID(), "Cash account owner",
                 BigDecimal.ZERO.setScale(2), owner, institution, currency, AccountType.CHECKING));
+    }
+
+    private Investor createInvestor(User owner) {
+        String suffix = UUID.randomUUID().toString();
+        return investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, "Test investor " + suffix,
+                "test-investor-" + suffix, null, null, null));
     }
 }
