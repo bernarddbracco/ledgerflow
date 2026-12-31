@@ -27,6 +27,11 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
+import com.bracco.ledgerflow.transfer.PortfolioTransferService;
+import com.bracco.ledgerflow.transfer.dto.CreatePortfolioTransferRequest;
+import com.bracco.ledgerflow.capital.CapitalFlowService;
+import com.bracco.ledgerflow.capital.CapitalFlowType;
+import com.bracco.ledgerflow.capital.dto.CreateCapitalFlowRequest;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -154,6 +159,12 @@ class TransferServiceIntegrationTest {
     private PortfolioCashLedgerService portfolioCashLedgerService;
 
     @Autowired
+    private PortfolioTransferService portfolioTransferService;
+
+    @Autowired
+    private CapitalFlowService capitalFlowService;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -263,6 +274,8 @@ class TransferServiceIntegrationTest {
                 CREATE INDEX IF NOT EXISTS idx_price_audit_price_occurred
                 ON public.instrument_price_audit_logs (instrument_price_id, occurred_at DESC)
                 """);
+        jdbcTemplate.update("DELETE FROM public.portfolio_transfer_operations");
+        jdbcTemplate.update("DELETE FROM public.capital_flow_events");
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
         // Audit rows intentionally restrict deletion of their source records in production.
         // Clear these dependent histories explicitly between isolated integration-test cases.
@@ -368,6 +381,63 @@ class TransferServiceIntegrationTest {
         assertEquals(new BigDecimal("975.00000000"), correctedHistory.get(2).closingBalance());
         assertEquals(4, portfolioCashLedgerService.getEntries(
                 testPortfolio.getId(), testUser.getId(), "BRL").size());
+    }
+
+
+    @Test
+    void shouldAllowManualCashMovementWithoutBankAccountLinks() {
+        var entry = portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
+                new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.DIVIDEND,
+                        LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
+                        new BigDecimal("25.00000000"), "Manual asset income", "Broker statement entered manually",
+                        testInstrument.getId(), null, null));
+        assertNotNull(entry.id());
+        assertEquals(new BigDecimal("25.00000000"), entry.signedAmount());
+        assertEquals(null, entry.sourceAccountId());
+        assertEquals(null, entry.destinationAccountId());
+    }
+
+    @Test
+    void shouldReflectBankTransferAsPairedPortfolioCashMovements() {
+        transferService.transfer(sourceAccount.getId(), destinationAccount.getId(),
+                testPortfolio.getId(), testPortfolio.getId(), new BigDecimal("100.00"),
+                testUser, java.util.UUID.randomUUID().toString());
+        var entries = portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL")
+                .stream().filter(entry -> "ADJUSTMENT".equals(entry.entryType())).toList();
+        assertEquals(2, entries.size());
+        assertEquals(0, entries.stream().map(com.bracco.ledgerflow.portfolio.dto.PortfolioCashLedgerEntryResponse::signedAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(BigDecimal.ZERO));
+        assertTrue(entries.stream().allMatch(entry -> entry.description().startsWith("Bank transfer ")));
+    }
+
+    @Test
+    void shouldTransferBetweenPortfoliosWithoutBankAccountsAndReplayIdempotently() {
+        Portfolio destinationPortfolio = portfolioRepository.saveAndFlush(
+                new Portfolio("Destination Portfolio", "internal destination", null, "BRL", testUser));
+        String key = java.util.UUID.randomUUID().toString();
+        CreatePortfolioTransferRequest request = new CreatePortfolioTransferRequest(
+                testPortfolio.getId(), destinationPortfolio.getId(),
+                LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
+                new BigDecimal("75.00"), "Internal allocation", "Move available cash between portfolios");
+        var first = portfolioTransferService.transfer(testUser, request, key);
+        var replay = portfolioTransferService.transfer(testUser, request, key);
+        assertFalse(first.replayed());
+        assertTrue(replay.replayed());
+        assertEquals(first.id(), replay.id());
+        assertEquals(1, portfolioCashLedgerService.getEntries(testPortfolio.getId(), testUser.getId(), "BRL").size());
+        assertEquals(1, portfolioCashLedgerService.getEntries(destinationPortfolio.getId(), testUser.getId(), "BRL").size());
+        assertEquals(first.sourceCashEntryId(), replay.sourceCashEntryId());
+    }
+
+    @Test
+    void shouldRecordOwnerLevelExternalCapitalFlowsWithoutPortfolioOrAccount() {
+        var flow = capitalFlowService.create(testUser.getId(),
+                new CreateCapitalFlowRequest(CapitalFlowType.NEW_MONEY,
+                        LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
+                        new BigDecimal("500.00"), "Initial capital", "External contribution"));
+        assertNotNull(flow.id());
+        assertEquals("NEW_MONEY", flow.flowType());
+        assertEquals(1, capitalFlowService.list(testUser.getId(), "BRL").size());
     }
 
     @Test
