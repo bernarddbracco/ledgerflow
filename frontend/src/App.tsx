@@ -116,6 +116,7 @@ type Section =
   | 'Accounts'
   | 'Transfers'
   | 'Portfolios'
+  | 'Historical snapshots'
   | 'Market Data'
   | 'Tax & Redemptions'
   | 'Assistant'
@@ -1060,7 +1061,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Dashboard', icon: <LayoutDashboard size={19} /> },
     { label: 'Accounts', icon: <Wallet size={19} /> },
     { label: 'Transfers', icon: <ArrowLeftRight size={19} /> },
-    { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },\n    { label: 'Historical snapshots', icon: <History size={19} /> },
+    { label: 'Portfolios', icon: <BriefcaseBusiness size={19} /> },
+    { label: 'Historical snapshots', icon: <History size={19} /> },
     { label: 'Market Data', icon: <Database size={19} /> },
     { label: 'Tax & Redemptions', icon: <ReceiptText size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
@@ -1076,7 +1078,8 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     Dashboard: "Welcome back! Here's your financial overview.",
     Accounts: 'Manage accounts registered in LedgerFlow.',
     Transfers: 'Move funds securely between accounts.',
-    Portfolios: 'Manage investment portfolios, instruments, operations and positions.',\n    'Historical snapshots': 'Review daily position history, inspect data quality and run manual recalculations.',
+    Portfolios: 'Manage investment portfolios, instruments, operations and positions.',
+    'Historical snapshots': 'Review daily position history, inspect data quality and run manual recalculations.',
     'Market Data': 'Import official market data and review provider execution history.',
     'Tax & Redemptions': 'Manage fund tax rules, come-cotas, redemption strategies and tax previews.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
@@ -1634,6 +1637,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
       case 'Portfolios':
         return <PortfolioWorkspace apiBaseUrl={API_BASE_URL} onSuccess={setSuccessMessage} />
+
+      case 'Historical snapshots':
+        return <HistoricalSnapshots apiBaseUrl={API_BASE_URL} />
 
       case 'Market Data':
         return <MarketDataImportCenter />
