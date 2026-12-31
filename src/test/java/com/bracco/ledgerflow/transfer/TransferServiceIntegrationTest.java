@@ -389,8 +389,8 @@ class TransferServiceIntegrationTest {
         var entry = portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
                 new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.DIVIDEND,
                         LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
-                        new BigDecimal("25.00000000"), "Manual asset income", "Broker statement entered manually",
-                        testInstrument.getId(), null, null));
+                        new BigDecimal("25.00000000"), "Manual cash income", "Broker statement entered manually",
+                        null, null, null));
         assertNotNull(entry.id());
         assertEquals(new BigDecimal("25.00000000"), entry.signedAmount());
         assertEquals(null, entry.sourceAccountId());
