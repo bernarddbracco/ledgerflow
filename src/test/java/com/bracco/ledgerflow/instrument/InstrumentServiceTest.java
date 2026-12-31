@@ -66,6 +66,27 @@ class InstrumentServiceTest {
     }
 
     @Test
+    void shouldDefaultBrazilianFundToOnshoreAndAllowExplicitOffshoreClassification() {
+        InvestmentInstrument fund = new InvestmentInstrument(
+                "FUND1", "fund1", "Example Fund", AssetClass.INVESTMENT_FUND,
+                "BRL", null, null, null, null, null, FundType.FIXED_INCOME);
+
+        assertEquals(FundDomicile.ONSHORE, fund.getFundDomicile());
+        fund.assignFundDomicile(FundDomicile.OFFSHORE);
+        assertEquals(FundDomicile.OFFSHORE, fund.getFundDomicile());
+    }
+
+    @Test
+    void shouldRejectFundDomicileForNonFundInstruments() {
+        InvestmentInstrument equity = new InvestmentInstrument(
+                "PETR4", "petr4", "Petrobras PN", AssetClass.EQUITY,
+                "BRL", null, "Petrobras", "B3", null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> equity.assignFundDomicile(FundDomicile.OFFSHORE));
+    }
+
+    @Test
     void shouldReuseAnAlreadyOnboardedCvmFundByCnpj() {
         InvestmentInstrument existing = new InvestmentInstrument(
                 "CVM-12345678000195", "cvm-12345678000195", "Example CVM Fund",

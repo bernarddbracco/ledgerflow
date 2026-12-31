@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowDownUp,
@@ -19,6 +19,8 @@ interface Account {
   createdAt: string
 }
 
+interface Portfolio { id: string; name: string; baseCurrency: string; status: 'ACTIVE' | 'ARCHIVED' }
+
 interface TransfersProps {
   accounts: Account[]
   apiBaseUrl: string
@@ -31,6 +33,7 @@ export default function Transfers({
   onTransferSuccess,
 }: TransfersProps) {
   const { t } = useI18n()
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
   const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
     try {
@@ -44,11 +47,15 @@ export default function Transfers({
         sourceAccountId?: string
         destinationAccountId?: string
         amount?: number
+        sourcePortfolioId?: string
+        destinationPortfolioId?: string
       }
       if (
         typeof payload.sourceAccountId !== 'string' ||
         typeof payload.destinationAccountId !== 'string' ||
-        typeof payload.amount !== 'number'
+        typeof payload.amount !== 'number' ||
+        typeof payload.sourcePortfolioId !== 'string' ||
+        typeof payload.destinationPortfolioId !== 'string'
       ) return null
 
       return { key: parsed.key, payload: parsed.payload }
@@ -62,6 +69,20 @@ export default function Transfers({
     }
   })
   const [isRecoveredRequest, setIsRecoveredRequest] = useState(Boolean(pendingRequest))
+  const [sourcePortfolioId, setSourcePortfolioId] = useState(() => pendingRequest
+    ? (JSON.parse(pendingRequest.payload) as { sourcePortfolioId: string }).sourcePortfolioId : '')
+  const [destinationPortfolioId, setDestinationPortfolioId] = useState(() => pendingRequest
+    ? (JSON.parse(pendingRequest.payload) as { destinationPortfolioId: string }).destinationPortfolioId : '')
+  useEffect(() => {
+    let active = true
+    apiFetch(`${apiBaseUrl}/api/portfolios`).then(async response => {
+      if (!response.ok) throw new Error(t('Unable to load portfolios for transfer.'))
+      const data = await response.json() as Portfolio[]
+      if (active) setPortfolios(data.filter(portfolio => portfolio.status === 'ACTIVE'))
+    }).catch(err => { if (active) setError(err instanceof Error ? t(err.message) : t('Unable to load portfolios for transfer.')) })
+    return () => { active = false }
+  }, [apiBaseUrl])
+
   const [sourceAccountId, setSourceAccountId] = useState(() => {
     if (!pendingRequest) return ''
     return (JSON.parse(pendingRequest.payload) as { sourceAccountId: string }).sourceAccountId
@@ -77,6 +98,19 @@ export default function Transfers({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [portfolioTransferSourceId, setPortfolioTransferSourceId] = useState('')
+  const [portfolioTransferDestinationId, setPortfolioTransferDestinationId] = useState('')
+  const [portfolioTransferDate, setPortfolioTransferDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  const [portfolioTransferCurrency, setPortfolioTransferCurrency] = useState('BRL')
+  const [portfolioTransferAmount, setPortfolioTransferAmount] = useState('')
+  const [portfolioTransferDescription, setPortfolioTransferDescription] = useState('')
+  const [portfolioTransferReason, setPortfolioTransferReason] = useState('')
+  const [portfolioTransferKey, setPortfolioTransferKey] = useState('')
+  const [portfolioTransferError, setPortfolioTransferError] = useState('')
+  const [portfolioTransferSuccess, setPortfolioTransferSuccess] = useState('')
+
+  const sourcePortfolio = portfolios.find(portfolio => portfolio.id === sourcePortfolioId)
+  const destinationPortfolio = portfolios.find(portfolio => portfolio.id === destinationPortfolioId)
 
   const sourceAccount = accounts.find(
     account => account.id === sourceAccountId,
@@ -86,11 +120,69 @@ export default function Transfers({
     account => account.id === destinationAccountId,
   )
 
+  async function handlePortfolioTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPortfolioTransferError('')
+    setPortfolioTransferSuccess('')
+    const source = portfolios.find(item => item.id === portfolioTransferSourceId)
+    const destination = portfolios.find(item => item.id === portfolioTransferDestinationId)
+    if (!source || !destination || source.id === destination.id) {
+      setPortfolioTransferError(t('Select two different portfolios.'))
+      return
+    }
+    if (!/^[A-Z]{3}$/.test(portfolioTransferCurrency)) {
+      setPortfolioTransferError(t('Enter a valid three-letter ISO currency code.'))
+      return
+    }
+    if (!/^\\d+(\\.\\d{1,2})?$/.test(portfolioTransferAmount) || Number(portfolioTransferAmount) <= 0) {
+      setPortfolioTransferError(t('Enter a valid transfer amount with up to two decimal places.'))
+      return
+    }
+    const key = portfolioTransferKey || crypto.randomUUID()
+    setPortfolioTransferKey(key)
+    setLoading(true)
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/portfolio-transfers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify({
+          sourcePortfolioId: source.id,
+          destinationPortfolioId: destination.id,
+          effectiveDate: portfolioTransferDate,
+          currency: portfolioTransferCurrency,
+          amount: Number(portfolioTransferAmount),
+          description: portfolioTransferDescription,
+          reason: portfolioTransferReason,
+        }),
+      })
+      if (!response.ok) {
+        if (response.status >= 400 && response.status < 500) setPortfolioTransferKey('')
+        let message = `Unable to complete portfolio transfer: HTTP ${response.status}`
+        try { const body = await response.json() as { message?: string }; if (body.message) message = body.message } catch { /* Keep HTTP message. */ }
+        throw new Error(message)
+      }
+      setPortfolioTransferSuccess(t(response.status === 200 ? 'This portfolio transfer had already been completed.' : 'Portfolio transfer completed. Both cash ledgers were updated.'))
+      setPortfolioTransferAmount('')
+      setPortfolioTransferDescription('')
+      setPortfolioTransferReason('')
+      setPortfolioTransferKey('')
+    } catch (err) {
+      setPortfolioTransferError(err instanceof Error ? t(err.message) : t('Unable to complete portfolio transfer.'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function handleTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     setError('')
     setSuccess('')
+
+    if (!sourcePortfolioId || !destinationPortfolioId) {
+      setError(t("Please select both source and destination portfolios so the cash ledger can reflect the transfer."))
+      return
+    }
 
     if (!sourceAccountId || !destinationAccountId) {
       setError(t("Please select both accounts."))
@@ -124,7 +216,7 @@ export default function Transfers({
       return
     }
 
-    const payload = { sourceAccountId, destinationAccountId, amount: transferAmount }
+    const payload = { sourceAccountId, destinationAccountId, sourcePortfolioId, destinationPortfolioId, amount: transferAmount }
     const serializedPayload = JSON.stringify(payload)
 
     // An uncertain operation must be retried with its original payload and key.
@@ -199,6 +291,8 @@ export default function Transfers({
       setSourceAccountId('')
       setDestinationAccountId('')
       setAmount('')
+      setSourcePortfolioId('')
+      setDestinationPortfolioId('')
 
       try {
         await onTransferSuccess()
@@ -238,6 +332,11 @@ export default function Transfers({
           </div>
 
           <form onSubmit={handleTransfer} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><label htmlFor="sourcePortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("From portfolio")}</label><select id="sourcePortfolio" value={sourcePortfolioId} onChange={event => setSourcePortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
+              <div><label htmlFor="destinationPortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("To portfolio")}</label><select id="destinationPortfolio" value={destinationPortfolioId} onChange={event => setDestinationPortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
+            </div>
+            <p className="text-xs text-slate-500">{t("Both portfolio cash ledgers will receive linked debit and credit movements. Transfers are not income or expenses.")}</p>
             <div>
               <label
                 htmlFor="sourceAccount"
@@ -339,7 +438,7 @@ export default function Transfers({
 
             <button
               type="submit"
-              disabled={loading || accounts.length < 2}
+              disabled={loading || accounts.length < 2 || portfolios.length === 0}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowDownUp size={18} />
@@ -350,6 +449,7 @@ export default function Transfers({
                   : t("Submit Transfer")}
             </button>
 
+            {portfolios.length === 0 && <p className="text-center text-sm text-amber-700">{t("Create an active portfolio before making a bank transfer.")}</p>}
             {accounts.length < 2 && (
               <p className="text-center text-sm text-amber-700">{t("At least two accounts are required to make a transfer.")}</p>
             )}
@@ -364,14 +464,14 @@ export default function Transfers({
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">{t("Source")}</p>
               <p className="mt-1 font-medium">
-                {sourceAccount?.accountHolder ?? t("Not selected")}
+                {sourceAccount?.accountHolder ?? t("Not selected")} · {sourcePortfolio?.name ?? t("No portfolio")}
               </p>
             </div>
 
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">{t("Destination")}</p>
               <p className="mt-1 font-medium">
-                {destinationAccount?.accountHolder ?? t("Not selected")}
+                {destinationAccount?.accountHolder ?? t("Not selected")} · {destinationPortfolio?.name ?? t("No portfolio")}
               </p>
             </div>
 
@@ -397,6 +497,41 @@ export default function Transfers({
           <p className="mt-5 text-xs leading-relaxed text-slate-500">{t("The backend is responsible for validating and executing the transfer. The frontend never changes account balances directly.")}</p>
         </aside>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="mb-5">
+          <h3 className="text-lg font-bold text-slate-900">{t("Transfer between portfolios")}</h3>
+          <p className="mt-1 text-sm text-slate-500">{t("Move cash directly between portfolios without selecting bank accounts. The operation creates a debit and a credit linked by one transfer record; it is not income or an expense.")}</p>
+        </div>
+        <form onSubmit={handlePortfolioTransfer} className="grid gap-4 md:grid-cols-2">
+          <label className="block text-sm font-semibold text-slate-700">{t("From portfolio")}
+            <select required value={portfolioTransferSourceId} onChange={event => { const selected = portfolios.find(item => item.id === event.target.value); setPortfolioTransferSourceId(event.target.value); if (selected) setPortfolioTransferCurrency(selected.baseCurrency) }} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name} · {item.baseCurrency}</option>)}</select>
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">{t("To portfolio")}
+            <select required value={portfolioTransferDestinationId} onChange={event => setPortfolioTransferDestinationId(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.filter(item => item.id !== portfolioTransferSourceId).map(item => <option key={item.id} value={item.id}>{item.name} · {item.baseCurrency}</option>)}</select>
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">{t("Effective date")}
+            <input required type="date" value={portfolioTransferDate} onChange={event => setPortfolioTransferDate(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">{t("Currency")}
+            <input required minLength={3} maxLength={3} value={portfolioTransferCurrency} onChange={event => setPortfolioTransferCurrency(event.target.value.toUpperCase())} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm uppercase" />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">{t("Amount")}
+            <input required type="number" min="0.01" step="0.01" value={portfolioTransferAmount} onChange={event => setPortfolioTransferAmount(limitDecimalPlaces(event.target.value))} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700 md:col-span-2">{t("Description")}
+            <input maxLength={500} value={portfolioTransferDescription} onChange={event => setPortfolioTransferDescription(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700 md:col-span-2">{t("Reason / source")}
+            <textarea required maxLength={500} rows={2} value={portfolioTransferReason} onChange={event => setPortfolioTransferReason(event.target.value)} disabled={loading || Boolean(portfolioTransferKey)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
+          </label>
+          {portfolioTransferError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 md:col-span-2">{portfolioTransferError}</p>}
+          {portfolioTransferSuccess && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 md:col-span-2">{portfolioTransferSuccess}</p>}
+          <div className="flex flex-wrap gap-2 md:col-span-2">
+            <button type="submit" disabled={loading || portfolios.length < 2 || !portfolioTransferAmount || !portfolioTransferReason.trim()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading ? t("Processing...") : portfolioTransferKey ? t("Retry pending portfolio transfer") : t("Transfer between portfolios")}</button>
+          </div>
+        </form>
+      </section>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="font-semibold text-slate-800">{t("How transfers work")}</h3>

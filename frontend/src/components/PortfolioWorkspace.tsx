@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowLeftRight,
+  CalendarDays,
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
@@ -18,6 +19,10 @@ import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
+import FundIncomeEvents from './FundIncomeEvents'
+import BondPaymentEvents from './BondPaymentEvents'
+import ListedAssetCorporateActions from './ListedAssetCorporateActions'
+import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -34,6 +39,7 @@ type AssetClass =
   | 'OTHER'
 
 type Issuer = { id: string; code: string; name: string; federal: boolean; countryCode: string | null }
+type FundDomicile = 'ONSHORE' | 'OFFSHORE'
 type FundType = 'EQUITY' | 'FIXED_INCOME' | 'MULTIMARKET' | 'FOREIGN_EXCHANGE' | 'INDEX' | 'REAL_ESTATE' | 'COMMODITIES' | 'OTHER'
 type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; institutionName: string; currency: string; accountType: string }
 type PortfolioStatus = 'ACTIVE' | 'ARCHIVED'
@@ -45,6 +51,17 @@ type TransactionTaxAssessment = { version: number; calculatedIncomeTaxAmount: nu
 type TransactionAssetGroup = 'FIXED_INCOME' | 'FUTURES' | 'EQUITY' | 'OPTIONS' | 'FUNDS' | 'OTHER'
 type InvestorType = 'INDIVIDUAL' | 'INSTITUTIONAL'
 
+type InvestorTaxSetting = {
+  id: string
+  incomeTaxEnabled: boolean
+  iofEnabled: boolean
+  effectiveFrom: string
+  effectiveTo: string | null
+  reason: string | null
+  evidenceReference: string | null
+  createdAt: string
+}
+
 type Investor = {
   id: string
   type: InvestorType
@@ -52,6 +69,22 @@ type Investor = {
   documentNumber: string | null
   email: string | null
   phone: string | null
+  nationalityCountryCode: string
+  taxResidenceCountryCode: string
+  taxResidencyStatus: string
+  foreignTaxId: string | null
+  foreignTaxIdCountryCode: string | null
+  taxJurisdictionStatus: string
+  nonResidentRegime: string
+  brazilianRepresentativeName: string | null
+  brazilianCustodianName: string | null
+  brazilianSettlementBankName: string | null
+  brazilianRegistrationReference: string | null
+  taxDocumentationReference: string | null
+  legalEntityType: string | null
+  brazilianTaxRegime: string
+  taxTreatyBenefitClaimed: boolean
+  taxProfileEffectiveFrom: string
   status: 'ACTIVE' | 'ARCHIVED'
   createdAt: string
   updatedAt: string
@@ -85,6 +118,7 @@ type Instrument = {
   maturityDate: string | null
   futuresPointValue: number | null
   fundType: FundType | null
+  fundDomicile: FundDomicile | null
   status: InstrumentStatus
   editableByCurrentUser: boolean
 }
@@ -148,7 +182,7 @@ type InvestmentLot = {
   instrumentCode: string
   instrumentName: string
   currency: string
-  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING'
+  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING' | 'CORPORATE_ACTION'
   acquisitionDate: string
   quantityOriginal: number
   quantityRemaining: number
@@ -200,7 +234,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'corporateActions' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
   FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
@@ -328,6 +362,8 @@ export default function PortfolioWorkspace({
   const [cashEntryType, setCashEntryType] = useState<CashEntryType>('CONTRIBUTION')
   const [cashEffectiveDate, setCashEffectiveDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()))
   const [cashCurrency, setCashCurrency] = useState('BRL')
+  const [cashHistoryFromDate, setCashHistoryFromDate] = useState('')
+  const [cashHistoryToDate, setCashHistoryToDate] = useState('')
   const [cashAmount, setCashAmount] = useState('')
   const [cashDescription, setCashDescription] = useState('')
   const [cashReason, setCashReason] = useState('')
@@ -382,11 +418,38 @@ export default function PortfolioWorkspace({
   const [portfolioDescription, setPortfolioDescription] = useState('')
   const [portfolioCurrency, setPortfolioCurrency] = useState('BRL')
   const [portfolioCountry, setPortfolioCountry] = useState('BR')
+  const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null)
   const [investorType, setInvestorType] = useState<InvestorType>('INDIVIDUAL')
   const [investorName, setInvestorName] = useState('')
   const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
   const [investorEmail, setInvestorEmail] = useState('')
   const [investorPhone, setInvestorPhone] = useState('')
+  const [investorNationalityCountryCode, setInvestorNationalityCountryCode] = useState('BR')
+  const [investorTaxResidenceCountryCode, setInvestorTaxResidenceCountryCode] = useState('BR')
+  const [investorTaxResidencyStatus, setInvestorTaxResidencyStatus] = useState('BRAZIL_RESIDENT')
+  const [investorForeignTaxId, setInvestorForeignTaxId] = useState('')
+  const [investorForeignTaxIdCountryCode, setInvestorForeignTaxIdCountryCode] = useState('BR')
+  const [investorTaxJurisdictionStatus, setInvestorTaxJurisdictionStatus] = useState('NON_FAVORED')
+  const [investorNonResidentRegime, setInvestorNonResidentRegime] = useState('NOT_APPLICABLE')
+  const [investorBrazilianRepresentativeName, setInvestorBrazilianRepresentativeName] = useState('')
+  const [investorBrazilianCustodianName, setInvestorBrazilianCustodianName] = useState('')
+  const [investorBrazilianSettlementBankName, setInvestorBrazilianSettlementBankName] = useState('')
+  const [investorBrazilianRegistrationReference, setInvestorBrazilianRegistrationReference] = useState('')
+  const [investorTaxDocumentationReference, setInvestorTaxDocumentationReference] = useState('')
+  const [investorLegalEntityType, setInvestorLegalEntityType] = useState('COMPANY')
+  const [investorBrazilianTaxRegime, setInvestorBrazilianTaxRegime] = useState('NOT_APPLICABLE')
+  const [investorTaxTreatyBenefitClaimed, setInvestorTaxTreatyBenefitClaimed] = useState(false)
+  const [investorTaxProfileEffectiveFrom, setInvestorTaxProfileEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [editingInvestorId, setEditingInvestorId] = useState<string | null>(null)
+  const [investorIncomeTaxEnabled, setInvestorIncomeTaxEnabled] = useState(true)
+  const [investorIofEnabled, setInvestorIofEnabled] = useState(true)
+  const [investorTaxSettingsReason, setInvestorTaxSettingsReason] = useState('')
+  const [investorTaxSettingsEvidence, setInvestorTaxSettingsEvidence] = useState('')
+  const [investorTaxSettingsEffectiveFrom, setInvestorTaxSettingsEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [initialInvestorTaxSettingsEffectiveFrom, setInitialInvestorTaxSettingsEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [investorTaxSettingsEffectiveTo, setInvestorTaxSettingsEffectiveTo] = useState('')
+  const [investorTaxSettingsHistory, setInvestorTaxSettingsHistory] = useState<InvestorTaxSetting[]>([])
+  const [initialInvestorTaxSettings, setInitialInvestorTaxSettings] = useState<InvestorTaxSetting | null>(null)
 
   const [editingInstrumentId, setEditingInstrumentId] = useState<string | null>(null)
   const [editingPersonalNameOnly, setEditingPersonalNameOnly] = useState(false)
@@ -402,6 +465,7 @@ export default function PortfolioWorkspace({
   const [instrumentMaturity, setInstrumentMaturity] = useState('')
   const [instrumentFuturesPointValue, setInstrumentFuturesPointValue] = useState('')
   const [instrumentFundType, setInstrumentFundType] = useState<FundType | ''>('')
+  const [instrumentFundDomicile, setInstrumentFundDomicile] = useState<FundDomicile>('ONSHORE')
   const [instrumentCnpj, setInstrumentCnpj] = useState('')
 
   const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
@@ -684,6 +748,14 @@ export default function PortfolioWorkspace({
     return [item.code, item.name, item.personalName, item.isin, item.issuer]
       .some(value => value?.toLocaleLowerCase().includes(query))
   })
+  const filteredCashEntries = useMemo(() => cashEntries.filter(entry =>
+    (!cashHistoryFromDate || entry.effectiveDate >= cashHistoryFromDate)
+    && (!cashHistoryToDate || entry.effectiveDate <= cashHistoryToDate)),
+  [cashEntries, cashHistoryFromDate, cashHistoryToDate])
+  const filteredCashSnapshots = useMemo(() => cashSnapshots.filter(day =>
+    (!cashHistoryFromDate || day.referenceDate >= cashHistoryFromDate)
+    && (!cashHistoryToDate || day.referenceDate <= cashHistoryToDate)),
+  [cashSnapshots, cashHistoryFromDate, cashHistoryToDate])
   useEffect(() => {
     if (!transactionInstruments.some(item => item.id === transactionInstrumentId)) {
       setTransactionInstrumentId(transactionInstruments[0]?.id ?? '')
@@ -719,33 +791,134 @@ export default function PortfolioWorkspace({
     [baseCurrencyPositions],
   )
 
+  function beginEditPortfolio(portfolio: Portfolio) {
+    setFormError(null)
+    setEditingPortfolioId(portfolio.id)
+    setSelectedPortfolioId(portfolio.id)
+    setPortfolioName(portfolio.name)
+    setPortfolioDescription(portfolio.description || '')
+    setPortfolioCurrency(portfolio.baseCurrency)
+    setPortfolioCountry(portfolio.countryCode || '')
+    setSelectedInvestorId(portfolio.investorId || '')
+  }
+
+  function resetPortfolioForm() {
+    setEditingPortfolioId(null)
+    setPortfolioName('')
+    setPortfolioDescription('')
+    setPortfolioCurrency('BRL')
+    setPortfolioCountry('BR')
+    setSelectedInvestorId('')
+  }
+
   async function submitPortfolio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setFormError(null)
+    const editing = Boolean(editingPortfolioId)
     try {
-      const created = await request<Portfolio>('/api/portfolios', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: portfolioName,
-          description: portfolioDescription || null,
-          baseCurrency: portfolioCurrency,
-          countryCode: portfolioCountry,
-          investorId: selectedInvestorId || null,
-        }),
-      })
-      setPortfolioName('')
-      setPortfolioDescription('')
+      const saved = await request<Portfolio>(
+        editing ? `/api/portfolios/${editingPortfolioId}` : '/api/portfolios',
+        {
+          method: editing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: portfolioName,
+            description: portfolioDescription || null,
+            baseCurrency: portfolioCurrency,
+            countryCode: portfolioCountry,
+            investorId: selectedInvestorId,
+          }),
+        },
+      )
+      resetPortfolioForm()
       await loadPortfolios()
-      setSelectedPortfolioId(created.id)
-      setLocalSuccess(t("Portfolio created."))
-      onSuccess(t("Portfolio created successfully."))
+      setSelectedPortfolioId(saved.id)
+      setLocalSuccess(t(editing ? "Portfolio updated." : "Portfolio created."))
+      onSuccess(t(editing ? "Portfolio updated successfully." : "Portfolio created successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create portfolio.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to save portfolio.')
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function beginEditInvestor(investor: Investor) {
+    setFormError(null)
+    setEditingInvestorId(investor.id)
+    setSelectedInvestorId(investor.id)
+    setInvestorType(investor.type)
+    setInvestorName(investor.name)
+    // The API deliberately masks personal/company identifiers. Blank means keep the current identifier.
+    setInvestorDocumentNumber('')
+    setInvestorEmail(investor.email || '')
+    setInvestorPhone(investor.phone || '')
+    setInvestorNationalityCountryCode(investor.nationalityCountryCode || 'BR')
+    setInvestorTaxResidenceCountryCode(investor.taxResidenceCountryCode)
+    setInvestorTaxResidencyStatus(investor.taxResidencyStatus)
+    setInvestorForeignTaxId('')
+    setInvestorForeignTaxIdCountryCode(investor.foreignTaxIdCountryCode || investor.taxResidenceCountryCode)
+    setInvestorTaxJurisdictionStatus(investor.taxJurisdictionStatus)
+    setInvestorNonResidentRegime(investor.nonResidentRegime)
+    setInvestorBrazilianRepresentativeName(investor.brazilianRepresentativeName || '')
+    setInvestorBrazilianCustodianName(investor.brazilianCustodianName || '')
+    setInvestorBrazilianSettlementBankName(investor.brazilianSettlementBankName || '')
+    setInvestorBrazilianRegistrationReference(investor.brazilianRegistrationReference || '')
+    setInvestorTaxDocumentationReference(investor.taxDocumentationReference || '')
+    setInvestorLegalEntityType(investor.legalEntityType || 'COMPANY')
+    setInvestorBrazilianTaxRegime(investor.brazilianTaxRegime)
+    setInvestorTaxTreatyBenefitClaimed(investor.taxTreatyBenefitClaimed)
+    setInvestorTaxProfileEffectiveFrom(investor.taxProfileEffectiveFrom)
+    setInvestorTaxSettingsReason('')
+    setInvestorTaxSettingsEvidence('')
+    setInvestorTaxSettingsEffectiveTo('')
+    const history = await request<InvestorTaxSetting[]>(`/api/investors/${investor.id}/tax-settings`)
+    setInvestorTaxSettingsHistory(history)
+    const today = new Date().toISOString().slice(0, 10)
+    const active = history.find(item => item.effectiveFrom <= today
+      && (!item.effectiveTo || item.effectiveTo >= today)) || history[0] || null
+    setInitialInvestorTaxSettings(active)
+    setInvestorIncomeTaxEnabled(active?.incomeTaxEnabled ?? true)
+    setInvestorIofEnabled(active?.iofEnabled ?? true)
+    setInvestorTaxSettingsEffectiveTo(active?.effectiveTo || '')
+    // Keep the form's comparison baseline at today: unchanged edits must not
+    // create a new tax version, while an actual change starts a new version today.
+    setInitialInvestorTaxSettingsEffectiveFrom(today)
+    setInvestorTaxSettingsEffectiveFrom(today)
+  }
+
+  function resetInvestorForm() {
+    setEditingInvestorId(null)
+    setInvestorType('INDIVIDUAL')
+    setInvestorName('')
+    setInvestorDocumentNumber('')
+    setInvestorEmail('')
+    setInvestorPhone('')
+    setInvestorNationalityCountryCode('BR')
+    setInvestorTaxResidenceCountryCode('BR')
+    setInvestorTaxResidencyStatus('BRAZIL_RESIDENT')
+    setInvestorForeignTaxId('')
+    setInvestorForeignTaxIdCountryCode('BR')
+    setInvestorTaxJurisdictionStatus('NON_FAVORED')
+    setInvestorNonResidentRegime('NOT_APPLICABLE')
+    setInvestorBrazilianRepresentativeName('')
+    setInvestorBrazilianCustodianName('')
+    setInvestorBrazilianSettlementBankName('')
+    setInvestorBrazilianRegistrationReference('')
+    setInvestorTaxDocumentationReference('')
+    setInvestorLegalEntityType('COMPANY')
+    setInvestorBrazilianTaxRegime('NOT_APPLICABLE')
+    setInvestorTaxTreatyBenefitClaimed(false)
+    setInvestorTaxProfileEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInvestorTaxSettingsEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInitialInvestorTaxSettingsEffectiveFrom(new Date().toISOString().slice(0, 10))
+    setInvestorIncomeTaxEnabled(true)
+    setInvestorIofEnabled(true)
+    setInvestorTaxSettingsReason('')
+    setInvestorTaxSettingsEvidence('')
+    setInvestorTaxSettingsEffectiveTo('')
+    setInvestorTaxSettingsHistory([])
+    setInitialInvestorTaxSettings(null)
   }
 
   async function submitInvestor(event: FormEvent<HTMLFormElement>) {
@@ -753,8 +926,8 @@ export default function PortfolioWorkspace({
     setSubmitting(true)
     setFormError(null)
     try {
-      const created = await request<Investor>('/api/investors', {
-        method: 'POST',
+      const saved = await request<Investor>(editingInvestorId ? `/api/investors/${editingInvestorId}` : '/api/investors', {
+        method: editingInvestorId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: investorType,
@@ -762,16 +935,68 @@ export default function PortfolioWorkspace({
           documentNumber: investorDocumentNumber || null,
           email: investorEmail || null,
           phone: investorPhone || null,
+          nationalityCountryCode: investorNationalityCountryCode,
+          taxResidenceCountryCode: investorTaxResidenceCountryCode,
+          taxResidencyStatus: investorTaxResidencyStatus,
+          foreignTaxId: investorForeignTaxId || null,
+          foreignTaxIdCountryCode: investorForeignTaxIdCountryCode || investorTaxResidenceCountryCode,
+          taxJurisdictionStatus: investorTaxJurisdictionStatus,
+          nonResidentRegime: investorNonResidentRegime,
+          brazilianRepresentativeName: investorBrazilianRepresentativeName || null,
+          brazilianCustodianName: investorBrazilianCustodianName || null,
+          brazilianSettlementBankName: investorBrazilianSettlementBankName || null,
+          brazilianRegistrationReference: investorBrazilianRegistrationReference || null,
+          taxDocumentationReference: investorTaxDocumentationReference || null,
+          legalEntityType: investorType === 'INSTITUTIONAL' ? investorLegalEntityType : null,
+          brazilianTaxRegime: investorType === 'INSTITUTIONAL' ? investorBrazilianTaxRegime : 'NOT_APPLICABLE',
+          taxTreatyBenefitClaimed: investorTaxTreatyBenefitClaimed,
+          taxProfileEffectiveFrom: investorTaxProfileEffectiveFrom,
         }),
       })
+      const taxSettingsChanged = !editingInvestorId
+        || !initialInvestorTaxSettings
+        || initialInvestorTaxSettings.incomeTaxEnabled !== investorIncomeTaxEnabled
+        || initialInvestorTaxSettings.iofEnabled !== investorIofEnabled
+        || initialInvestorTaxSettingsEffectiveFrom !== investorTaxSettingsEffectiveFrom
+        || (initialInvestorTaxSettings.effectiveTo || '') !== investorTaxSettingsEffectiveTo
+      if (taxSettingsChanged) {
+        await request<InvestorTaxSetting>(`/api/investors/${saved.id}/tax-settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            incomeTaxEnabled: investorIncomeTaxEnabled,
+            iofEnabled: investorIofEnabled,
+            effectiveFrom: investorTaxSettingsEffectiveFrom,
+            effectiveTo: investorTaxSettingsEffectiveTo || null,
+            reason: investorTaxSettingsReason || (editingInvestorId ? null : 'Initial investor tax settings'),
+            evidenceReference: investorTaxSettingsEvidence || null,
+          }),
+        })
+      }
       setInvestorName('')
       setInvestorDocumentNumber('')
       setInvestorEmail('')
       setInvestorPhone('')
+      setInvestorTaxResidenceCountryCode('BR')
+      setInvestorTaxResidencyStatus('BRAZIL_RESIDENT')
+      setInvestorForeignTaxId('')
+      setInvestorForeignTaxIdCountryCode('BR')
+      setInvestorTaxJurisdictionStatus('NON_FAVORED')
+      setInvestorNonResidentRegime('NOT_APPLICABLE')
+      setInvestorBrazilianRepresentativeName('')
+      setInvestorBrazilianCustodianName('')
+      setInvestorBrazilianSettlementBankName('')
+      setInvestorBrazilianRegistrationReference('')
+      setInvestorTaxDocumentationReference('')
+      setInvestorLegalEntityType('COMPANY')
+      setInvestorBrazilianTaxRegime('NOT_APPLICABLE')
+      setInvestorTaxTreatyBenefitClaimed(false)
+      setInvestorTaxProfileEffectiveFrom(new Date().toISOString().slice(0, 10))
       await loadInvestors()
-      setSelectedInvestorId(created.id)
-      setLocalSuccess(t("Investor created. The document number is masked in API responses."))
-      onSuccess(t("Investor created successfully."))
+      setSelectedInvestorId(saved.id)
+      setLocalSuccess(editingInvestorId ? t("Investor updated.") : t("Investor created. The document number is masked in API responses."))
+      onSuccess(editingInvestorId ? t("Investor updated successfully.") : t("Investor created successfully."))
+      resetInvestorForm()
     } catch (submitError) {
       setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create investor.')
     } finally {
@@ -827,6 +1052,7 @@ export default function PortfolioWorkspace({
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
       setInstrumentFundType(instrument.fundType ?? '')
+      setInstrumentFundDomicile(instrument.fundDomicile ?? 'ONSHORE')
       setInstrumentCnpj(instrument.cvmCnpj ?? '')
     }
     setFormError(null)
@@ -853,6 +1079,7 @@ export default function PortfolioWorkspace({
     setInstrumentMaturity('')
     setInstrumentFuturesPointValue('')
     setInstrumentFundType('')
+    setInstrumentFundDomicile('ONSHORE')
     setInstrumentCnpj('')
     setFormError(null)
   }
@@ -879,6 +1106,7 @@ export default function PortfolioWorkspace({
           maturityDate: instrumentMaturity || null,
           futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
           fundType: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundType || null : null,
+          fundDomicile: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundDomicile : null,
           cvmCnpj: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentCnpj || null : null,
         }),
       })
@@ -1250,10 +1478,6 @@ export default function PortfolioWorkspace({
       setFormError(t("Select a portfolio first."))
       return
     }
-    if (!cashSourceAccountId && !cashDestinationAccountId) {
-      setFormError(t("Select at least one source or destination account for this cash movement."))
-      return
-    }
     if (cashSourceAccountId && cashSourceAccountId === cashDestinationAccountId) {
       setFormError(t("Source and destination accounts must be different."))
       return
@@ -1404,6 +1628,7 @@ export default function PortfolioWorkspace({
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
     { id: 'funds', label: 'Funds - CVM', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'corporateActions', label: 'Corporate actions', icon: <CalendarDays size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1509,13 +1734,13 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Portfolios")} subtitle={t("Owner-scoped investment portfolios.")} />
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Name")}</th><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Base currency")}</th><th className="px-5 py-3">{t("Country / calendar")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Created")}</th></tr></thead>
+                  <table className="w-full min-w-[900px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Name")}</th><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Base currency")}</th><th className="px-5 py-3">{t("Country / calendar")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Created")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? t(e.message) : "Unable to update portfolio country.") } }}><option value="" disabled>{t("Set country")}</option><option value="BR">{t("BR · Brazil")}</option><option value="US">{t("US · United States")}</option><option value="GB">{t("GB · United Kingdom")}</option><option value="DE">{t("DE · Germany")}</option><option value="FR">{t("FR · France")}</option><option value="CH">{t("CH · Switzerland")}</option><option value="JP">{t("JP · Japan")}</option><option value="CA">{t("CA · Canada")}</option><option value="MX">{t("MX · Mexico")}</option><option value="AU">{t("AU · Australia")}</option><option value="NZ">{t("NZ · New Zealand")}</option></select></td><td className="px-5 py-4">{t(item.status)}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4 text-slate-600">{item.countryCode || "—"}</td><td className="px-5 py-4">{t(item.status)}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td><td className="px-5 py-4"><button type="button" className={secondaryButtonClass} onClick={event => { event.stopPropagation(); beginEditPortfolio(item) }}>{t("Edit portfolio")}</button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1524,14 +1749,17 @@ export default function PortfolioWorkspace({
                 </div>
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">{t("Create portfolio")}</h3>
+                <h3 className="font-bold">{t(editingPortfolioId ? "Edit portfolio" : "Create portfolio")}</h3>
                 <form onSubmit={submitPortfolio} className="mt-4 space-y-4">
                   <Field label={t("Portfolio name")}><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder={t("Long-term investments")} /></Field>
                   <Field label={t("Description")}><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder={t("Investment objective")} /></Field>
                   <Field label={t("Base currency")}><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
-                  <Field label={t("Portfolio country (holiday calendar)")}><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="BR">{t("Brazil")}</option><option value="US">{t("United States")}</option><option value="GB">{t("United Kingdom")}</option><option value="DE">{t("Germany")}</option><option value="FR">{t("France")}</option><option value="CH">{t("Switzerland")}</option><option value="JP">{t("Japan")}</option><option value="CA">{t("Canada")}</option><option value="MX">{t("Mexico")}</option><option value="AU">{t("Australia")}</option><option value="NZ">{t("New Zealand")}</option></select></Field>
-                  <Field label={t("Investor (optional)")}><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">{t("No investor linked")}</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</option>)}</select></Field>
-                  <button disabled={submitting} className={buttonClass}>{t("Create portfolio")}</button>
+                  <Field label={t("Portfolio country (holiday calendar)")}><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="">{t("Select country")}</option><option value="BR">{t("Brazil")}</option><option value="US">{t("United States")}</option><option value="GB">{t("United Kingdom")}</option><option value="DE">{t("Germany")}</option><option value="FR">{t("France")}</option><option value="CH">{t("Switzerland")}</option><option value="JP">{t("Japan")}</option><option value="CA">{t("Canada")}</option><option value="MX">{t("Mexico")}</option><option value="AU">{t("Australia")}</option><option value="NZ">{t("New Zealand")}</option></select></Field>
+                  <Field label={t("Investor")}><select required className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">{t("Select investor")}</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</option>)}</select></Field>
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={submitting} className={buttonClass}>{t(editingPortfolioId ? "Save portfolio changes" : "Create portfolio")}</button>
+                    {editingPortfolioId && <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={resetPortfolioForm}>{t("Cancel")}</button>}
+                  </div>
                 </form>
               </section>
             </div>
@@ -1543,13 +1771,14 @@ export default function PortfolioWorkspace({
                 <SectionHeading title={t("Investors and clients")} subtitle={t("Individual and institutional investor records. CPF/CNPJ is masked after creation.")} />
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Document")}</th><th className="px-5 py-3">{t("Contact")}</th><th className="px-5 py-3">{t("Nationality")}</th><th className="px-5 py-3">{t("Tax residence")}</th><th className="px-5 py-3">{t("Status")}</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {investors.map(item => <tr key={item.id} onClick={() => setSelectedInvestorId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedInvestorId === item.id ? 'bg-blue-50/60' : ''}`}>
-                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || t("No email")}</p></td>
+                        <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.email || t("No email")}</p><button type="button" className="mt-2 text-xs font-semibold text-blue-700 hover:underline" onClick={event => { event.stopPropagation(); void beginEditInvestor(item).catch(error => setFormError(error instanceof Error ? t(error.message) : 'Unable to load investor details.')) }}>{t("Edit investor")}</button></td>
                         <td className="px-5 py-4">{item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</td>
                         <td className="px-5 py-4 font-mono text-xs">{item.documentNumber || '—'}</td>
                         <td className="px-5 py-4 text-slate-500">{item.phone || '—'}</td>
+                        <td className="px-5 py-4">{item.nationalityCountryCode}</td><td className="px-5 py-4"><p>{item.taxResidenceCountryCode} · {t(item.taxResidencyStatus)}</p><p className="mt-1 text-xs text-slate-500">{t(item.taxJurisdictionStatus)} · {t(item.nonResidentRegime)}</p></td>
                         <td className="px-5 py-4">{t(item.status)}</td>
                       </tr>)}
                     </tbody>
@@ -1558,15 +1787,135 @@ export default function PortfolioWorkspace({
                 </div>
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">{t("Create investor")}</h3>
+                <h3 className="font-bold">{t(editingInvestorId ? "Edit investor" : "Create investor")}</h3>
                 <p className="mt-1 text-xs text-slate-500">{t("Individuals use CPF; institutions use CNPJ. Document numbers are validated and masked in responses.")}</p>
                 <form onSubmit={submitInvestor} className="mt-4 space-y-4">
                   <Field label={t("Investor type")}><select className={inputClass} value={investorType} onChange={event => setInvestorType(event.target.value as InvestorType)}><option value="INDIVIDUAL">{t("Individual")}</option><option value="INSTITUTIONAL">{t("Institutional")}</option></select></Field>
                   <Field label={t("Name")}><input required maxLength={150} className={inputClass} value={investorName} onChange={event => setInvestorName(event.target.value)} placeholder={t("Investor or institution name")} /></Field>
-                  <Field label={investorType === 'INDIVIDUAL' ? 'CPF (optional)' : 'CNPJ (optional)'}><input maxLength={20} className={inputClass} value={investorDocumentNumber} onChange={event => setInvestorDocumentNumber(event.target.value)} placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} /></Field>
+                  <Field label={t(investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED' ? "Brazilian CPF/CNPJ (required for CMN registration)" : "Brazilian CPF/CNPJ (optional)")}>
+                    <input required={investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED'}
+                      maxLength={20} className={inputClass} value={investorDocumentNumber}
+                      onChange={event => setInvestorDocumentNumber(event.target.value)}
+                      placeholder={investorType === 'INDIVIDUAL' ? '000.000.000-00' : '00.000.000/0000-00'} />
+                  </Field>
+                  {editingInvestorId && <p className="text-xs text-slate-500">{t("Leave the document blank to keep the existing masked identifier. Enter a new valid CPF/CNPJ when changing from individual to institutional or vice versa.")}</p>}
                   <Field label={t("Email")}><input type="email" maxLength={254} className={inputClass} value={investorEmail} onChange={event => setInvestorEmail(event.target.value)} /></Field>
                   <Field label={t("Phone")}><input maxLength={30} className={inputClass} value={investorPhone} onChange={event => setInvestorPhone(event.target.value)} /></Field>
-                  <button disabled={submitting} className={buttonClass}>{t("Create investor")}</button>
+                  <div className="border-t border-slate-200 pt-4">
+                    <h4 className="font-semibold text-slate-800">{t("Tax residency and international investor profile")}</h4>
+                    <p className="mt-1 text-xs text-slate-500">{t("Tax rules are selected from the investor residence, jurisdiction and investment instrument. This profile is not a tax filing.")}</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={t("Nationality / country of origin (ISO-2)")}>
+                      <input required maxLength={2} pattern="[A-Za-z]{2}" className={inputClass}
+                        value={investorNationalityCountryCode}
+                        onChange={event => setInvestorNationalityCountryCode(event.target.value.toUpperCase())}
+                        placeholder="BR, US, PT..." />
+                    </Field>
+                    <Field label={t("Tax residence country (ISO-2)")}>
+                      <input required maxLength={2} pattern="[A-Za-z]{2}" className={inputClass} value={investorTaxResidenceCountryCode} onChange={event => {
+                        const country = event.target.value.toUpperCase()
+                        setInvestorTaxResidenceCountryCode(country)
+                        setInvestorTaxResidencyStatus(country === 'BR' ? 'BRAZIL_RESIDENT' : 'BRAZIL_NON_RESIDENT')
+                        setInvestorTaxJurisdictionStatus(country === 'BR' ? 'NON_FAVORED' : 'UNVERIFIED')
+                        setInvestorNonResidentRegime('NOT_APPLICABLE')
+                      }} placeholder="BR, US, PT..." />
+                    </Field>
+                    <Field label={t("Brazilian tax residency status")}>
+                      <select className={inputClass} value={investorTaxResidencyStatus} onChange={event => setInvestorTaxResidencyStatus(event.target.value)}>
+                        <option value="BRAZIL_RESIDENT">{t("Brazilian tax resident")}</option><option value="BRAZIL_NON_RESIDENT">{t("Non-resident in Brazil")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Foreign tax identification number")}>
+                      <input maxLength={80} className={inputClass} value={investorForeignTaxId} onChange={event => setInvestorForeignTaxId(event.target.value)} placeholder={t("TIN / NIF / SSN (if applicable)")} />
+                    </Field>
+                    <Field label={t("Tax ID issuing country (ISO-2)")}>
+                      <input maxLength={2} pattern="[A-Za-z]{2}" className={inputClass} value={investorForeignTaxIdCountryCode} onChange={event => setInvestorForeignTaxIdCountryCode(event.target.value.toUpperCase())} placeholder="US, PT..." />
+                    </Field>
+                    <Field label={t("Tax jurisdiction classification")}>
+                      <select className={inputClass} value={investorTaxJurisdictionStatus} onChange={event => setInvestorTaxJurisdictionStatus(event.target.value)}>
+                        <option value="NON_FAVORED">{t("Non-favored jurisdiction")}</option><option value="FAVORED">{t("Favored tax jurisdiction")}</option><option value="UNVERIFIED">{t("Unverified jurisdiction")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Brazil non-resident investment regime")}>
+                      <select className={inputClass} value={investorNonResidentRegime} onChange={event => setInvestorNonResidentRegime(event.target.value)}>
+                        <option value="NOT_APPLICABLE">{t("Not applicable / not confirmed")}</option><option value="CMN_REGISTERED">{t("CMN-compliant non-resident")}</option><option value="STANDARD">{t("Standard non-resident")}</option>
+                      </select>
+                    </Field>
+                    {investorType === 'INSTITUTIONAL' && <Field label={t("Legal entity type")}>
+                      <select className={inputClass} value={investorLegalEntityType} onChange={event => setInvestorLegalEntityType(event.target.value)}>
+                        <option value="COMPANY">{t("Company")}</option><option value="FUND">{t("Investment fund")}</option><option value="TRUST">{t("Trust")}</option><option value="PENSION_FUND">{t("Pension fund")}</option><option value="SOVEREIGN_WEALTH_FUND">{t("Sovereign wealth fund")}</option><option value="OTHER">{t("Other legal entity")}</option>
+                      </select>
+                    </Field>}
+                    {investorType === 'INSTITUTIONAL' && investorTaxResidenceCountryCode === 'BR' && <Field label={t("Brazilian corporate tax regime")}>
+                      <select className={inputClass} value={investorBrazilianTaxRegime} onChange={event => setInvestorBrazilianTaxRegime(event.target.value)}>
+                        <option value="NOT_APPLICABLE">{t("Not informed / requires tax review")}</option><option value="LUCRO_REAL">{t("Actual profit (Lucro Real)")}</option><option value="LUCRO_PRESUMIDO">{t("Presumed profit (Lucro Presumido)")}</option><option value="SIMPLES_NACIONAL">{t("Simples Nacional")}</option><option value="OTHER">{t("Other corporate tax regime")}</option>
+                      </select>
+                    </Field>}
+                    <Field label={t("Tax profile effective from")}>
+                      <input required type="date" className={inputClass} value={investorTaxProfileEffectiveFrom} onChange={event => setInvestorTaxProfileEffectiveFrom(event.target.value)} />
+                    </Field>
+                    <div className="rounded-lg border border-slate-200 p-3 space-y-3">
+                      <h5 className="text-sm font-semibold text-slate-800">{t("Investor tax collection settings")}</h5>
+                      <p className="text-xs text-slate-500">{t("IR and IOF can be enabled independently. Changes create a dated history and do not rewrite prior periods. When a temporary period ends, the previous setting resumes.")}</p>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" checked={investorIncomeTaxEnabled} onChange={event => setInvestorIncomeTaxEnabled(event.target.checked)} />
+                        {t("Collect income tax (IR)")}
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" checked={investorIofEnabled} onChange={event => setInvestorIofEnabled(event.target.checked)} />
+                        {t("Collect IOF")}
+                      </label>
+                      <Field label={t("Tax settings effective from")}>
+                        <input required type="date" className={inputClass} value={investorTaxSettingsEffectiveFrom} onChange={event => setInvestorTaxSettingsEffectiveFrom(event.target.value)} />
+                      </Field>
+                      <Field label={t("Tax settings effective until (optional)")}>
+                        <input type="date" min={investorTaxSettingsEffectiveFrom} className={inputClass} value={investorTaxSettingsEffectiveTo} onChange={event => setInvestorTaxSettingsEffectiveTo(event.target.value)} />
+                      </Field>
+                      <Field label={t("Reason for tax settings or exemption")}>
+                        <input required={!investorIncomeTaxEnabled || !investorIofEnabled} maxLength={500} className={inputClass} value={investorTaxSettingsReason} onChange={event => setInvestorTaxSettingsReason(event.target.value)} placeholder={t("Reason for this IR / IOF configuration or legal basis for non-collection")} />
+                      </Field>
+                      <Field label={t("Tax exemption evidence reference (optional)")}>
+                        <input maxLength={1000} className={inputClass} value={investorTaxSettingsEvidence} onChange={event => setInvestorTaxSettingsEvidence(event.target.value)} placeholder={t("Secure document reference")} />
+                      </Field>
+                      {investorTaxSettingsHistory.length > 0 && <div className="border-t border-slate-100 pt-2">
+                        <p className="text-xs font-semibold text-slate-600">{t("Previous tax settings")}</p>
+                        <ul className="mt-1 space-y-1 text-xs text-slate-500">
+                          {[...investorTaxSettingsHistory].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)).map(item => <li key={item.id} className="rounded-md bg-slate-50 p-2"><p>{item.effectiveFrom} – {item.effectiveTo || t("No end date")}: IR {item.incomeTaxEnabled ? t("enabled") : t("exempt")}, IOF {item.iofEnabled ? t("enabled") : t("exempt")}</p>{item.reason && <p className="mt-1">{t("Reason")}: {item.reason}</p>}{item.evidenceReference && <p className="mt-1">{t("Evidence")}: {item.evidenceReference}</p>}<p className="mt-1 text-[10px] text-slate-400">{t("Recorded")}: {dateTime(item.createdAt)}</p></li>)}
+                        </ul>
+                      </div>}
+                    </div>
+                  </div>
+                  {investorTaxResidencyStatus === 'BRAZIL_NON_RESIDENT' && investorNonResidentRegime === 'CMN_REGISTERED' && (
+                    <div className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+                      <p className="sm:col-span-2 text-xs text-slate-600">{t("CMN-compliant non-resident registration requires Brazilian CPF/CNPJ, local representative, custodian, settlement bank and registration reference.")}</p>
+                      <Field label={t("Brazilian representative")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianRepresentativeName} onChange={event => setInvestorBrazilianRepresentativeName(event.target.value)} />
+                      </Field>
+                      <Field label={t("Brazilian custodian")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianCustodianName} onChange={event => setInvestorBrazilianCustodianName(event.target.value)} />
+                      </Field>
+                      <Field label={t("Brazilian settlement bank")}>
+                        <input required maxLength={150} className={inputClass} value={investorBrazilianSettlementBankName} onChange={event => setInvestorBrazilianSettlementBankName(event.target.value)} />
+                      </Field>
+                      <Field label={t("CMN / CVM / BCB registration reference")}>
+                        <input required maxLength={100} className={inputClass} value={investorBrazilianRegistrationReference} onChange={event => setInvestorBrazilianRegistrationReference(event.target.value)} />
+                      </Field>
+                    </div>
+                  )}
+                  <Field label={t("Tax documentation reference (TIN evidence, tax residence certificate, W-8BEN, treaty documents)")}>
+                    <input maxLength={1000} required={investorTaxTreatyBenefitClaimed} className={inputClass}
+                      value={investorTaxDocumentationReference} onChange={event => setInvestorTaxDocumentationReference(event.target.value)}
+                      placeholder={t("Document ID, secure file reference or evidence location")} />
+                  </Field>
+                  <label className="flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" className="mt-1" checked={investorTaxTreatyBenefitClaimed} onChange={event => setInvestorTaxTreatyBenefitClaimed(event.target.checked)} />
+                    <span>{t("Investor claims tax treaty benefit (requires validation and supporting documents)")}</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <button disabled={submitting} className={buttonClass}>{t(editingInvestorId ? "Save investor changes" : "Create investor")}</button>
+                    {editingInvestorId && <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={resetInvestorForm}>{t("Cancel edit")}</button>}
+                  </div>
                 </form>
               </section>
             </div>
@@ -1574,19 +1923,79 @@ export default function PortfolioWorkspace({
 
           {tab === 'funds' && (
             <>
-            <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
-            <FundAdministration
-              apiBaseUrl={apiBaseUrl}
-              preferredFundId={selectedInstrumentId}
-              instruments={instruments.map(item => ({
-                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
-                cvmCnpj: item.cvmCnpj,
-              }))}
-            />
+              <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
+              <FundAdministration
+                apiBaseUrl={apiBaseUrl}
+                preferredFundId={selectedInstrumentId}
+                instruments={instruments.map(item => ({
+                  id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                  cvmCnpj: item.cvmCnpj,
+                }))}
+              />
             </>
           )}
 
+          {tab === 'corporateActions' && (
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Bond coupons, amortizations and maturities")}</h3>
+                <BondPaymentEvents
+                  apiBaseUrl={apiBaseUrl}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Fund income and amortization")}</h3>
+                <FundIncomeEvents
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Listed asset corporate actions")}</h3>
+                <ListedAssetCorporateActions
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['EQUITY', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'EQUITY' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+            </div>
+          )}
+
           {tab === 'instruments' && (
+            <>
             <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Instrument catalog")} subtitle={t("Separate views for each asset category.")} />
@@ -1722,6 +2131,7 @@ export default function PortfolioWorkspace({
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.01" step="0.01" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(limitDecimalPlaces(event.target.value))} placeholder="0.20" /></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("CNPJ")}><input inputMode="numeric" autoComplete="off" maxLength={14} pattern="[0-9]{14}" className={inputClass} value={instrumentCnpj} onChange={event => setInstrumentCnpj(event.target.value.replace(/\D/g, '').slice(0, 14))} placeholder="14 digits, numbers only" /><span className="mt-1 block text-xs text-slate-500">{t("Enter the fund's 14-digit CNPJ without punctuation.")}</span></Field>}
+                                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund domicile")}><select required className={inputClass} value={instrumentFundDomicile} onChange={event => setInstrumentFundDomicile(event.target.value as FundDomicile)}><option value="ONSHORE">{t("Onshore — Brazilian fund")}</option><option value="OFFSHORE">{t("Offshore — foreign fund")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Legal domicile of the fund. This is separate from currency, fund type and investor tax residence.")}</span></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
                                     {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
                                     <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>
@@ -1732,6 +2142,15 @@ export default function PortfolioWorkspace({
                 
               </section>
             </div>
+            <FundAdministration
+              apiBaseUrl={apiBaseUrl}
+              preferredFundId={selectedInstrumentId}
+              instruments={instruments.map(item => ({
+                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                cvmCnpj: item.cvmCnpj,
+              }))}
+            />
+            </>
           )}
 
           {tab === 'transactions' && (
@@ -2101,7 +2520,10 @@ export default function PortfolioWorkspace({
           {tab === 'cash' && (
             <div className="space-y-5">
               {!selectedPortfolioId ? (
-                <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+                <>
+                  <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
+                  <CapitalFlows apiBaseUrl={apiBaseUrl} />
+                </>
               ) : (
                 <>
                   <div className="grid gap-4 sm:grid-cols-3">
@@ -2111,16 +2533,24 @@ export default function PortfolioWorkspace({
                   </div>
                   <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
                     <div className="space-y-5">
+                      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div className="min-w-[180px] flex-1"><Field label={t("From date")}><input type="date" max={cashHistoryToDate || undefined} className={inputClass} value={cashHistoryFromDate} onChange={event => setCashHistoryFromDate(event.target.value)} /></Field></div>
+                          <div className="min-w-[180px] flex-1"><Field label={t("To date")}><input type="date" min={cashHistoryFromDate || undefined} className={inputClass} value={cashHistoryToDate} onChange={event => setCashHistoryToDate(event.target.value)} /></Field></div>
+                          <button type="button" className={secondaryButtonClass} disabled={!cashHistoryFromDate && !cashHistoryToDate} onClick={() => { setCashHistoryFromDate(''); setCashHistoryToDate('') }}>{t("Clear period")}</button>
+                          <span className="pb-2 text-xs text-slate-500">{filteredCashEntries.length} / {cashEntries.length} {t("ledger entries shown")}</span>
+                        </div>
+                      </section>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                         <SectionHeading title={t("Daily cash history")} subtitle={t("Balances are rebuilt from the append-only cash ledger. Each calendar day carries forward the previous closing balance.")} />
                         <div className="overflow-x-auto">
                           <table className="w-full min-w-[760px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Opening")}</th><th className="px-5 py-3">{t("Inflows")}</th><th className="px-5 py-3">{t("Outflows")}</th><th className="px-5 py-3">{t("Closing")}</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
+                              {filteredCashSnapshots.map(day => <tr key={day.referenceDate}><td className="px-5 py-3 text-slate-500">{dateOnly(day.referenceDate)}</td><td className="px-5 py-3">{money(day.openingBalance, day.currency)}</td><td className="px-5 py-3 text-emerald-700">{money(day.inflows, day.currency)}</td><td className="px-5 py-3 text-rose-700">{money(day.outflows, day.currency)}</td><td className="px-5 py-3 font-semibold">{money(day.closingBalance, day.currency)}</td></tr>)}
                             </tbody>
                           </table>
-                          {cashSnapshots.length === 0 && <EmptyState text="No cash movements recorded for this currency yet." />}
+                          {filteredCashSnapshots.length === 0 && <EmptyState text={cashSnapshots.length === 0 ? "No cash movements recorded for this currency yet." : "No daily cash balances in the selected period."} />}
                         </div>
                       </section>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -2129,10 +2559,10 @@ export default function PortfolioWorkspace({
                           <table className="w-full min-w-[950px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Date")}</th><th className="px-5 py-3">{t("Type")}</th><th className="px-5 py-3">{t("Amount")}</th><th className="px-5 py-3">{t("Asset")}</th><th className="px-5 py-3">{t("Source account")}</th><th className="px-5 py-3">{t("Destination account")}</th><th className="px-5 py-3">{t("Description")}</th><th className="px-5 py-3">{t("Reason")}</th><th className="px-5 py-3">{t("Actor")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">
-                              {cashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{t(entry.entryType)}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>{t("Edit")}</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>{t("Reverse")}</button></>}</div></td></tr>)}
+                              {filteredCashEntries.map(entry => <tr key={entry.id}><td className="px-5 py-3 text-slate-500">{dateOnly(entry.effectiveDate)}</td><td className="px-5 py-3 font-semibold">{t(entry.entryType)}</td><td className={`px-5 py-3 font-semibold ${entry.signedAmount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{money(entry.signedAmount, entry.currency)}</td><td className="px-5 py-3">{entry.instrumentId ? (instruments.find(item => item.id === entry.instrumentId)?.code ?? "Asset unavailable") : "—"}</td><td className="px-5 py-3">{entry.sourceAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.sourceAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.destinationAccountId ? (() => { const account = settlementAccounts.find(item => item.id === entry.destinationAccountId); return account ? `${account.institutionName} · ${account.accountNumber}` : 'Account unavailable' })() : '—'}</td><td className="px-5 py-3">{entry.description ?? '—'}</td><td className="px-5 py-3">{entry.reason}</td><td className="px-5 py-3 text-xs text-slate-500">{entry.actor}</td><td className="px-5 py-3"><div className="flex gap-2">{entry.entryType !== 'REVERSAL' && !entry.sourceTransactionId && <><button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(entry); setCashEntryType(entry.entryType as CashEntryType); setCashEffectiveDate(entry.effectiveDate); setCashCurrency(entry.currency); setCashAmount(String(entry.entryType === 'ADJUSTMENT' ? entry.signedAmount : Math.abs(entry.signedAmount))); setCashDescription(entry.description ?? ''); setCashReason(''); setCashSourceAccountId(entry.sourceAccountId ?? ''); setCashDestinationAccountId(entry.destinationAccountId ?? ''); setCashInstrumentId(entry.instrumentId ?? ''); setReversingCashEntry(null) }}>{t("Edit")}</button><button type="button" className={secondaryButtonClass} onClick={() => { setReversingCashEntry(entry); setEditingCashEntry(null); setCashReversalReason('') }}>{t("Reverse")}</button></>}</div></td></tr>)}
                             </tbody>
                           </table>
-                          {cashEntries.length === 0 && <EmptyState text="No cash ledger entries yet." />}
+                          {filteredCashEntries.length === 0 && <EmptyState text={cashEntries.length === 0 ? "No cash ledger entries yet." : "No ledger entries in the selected period."} />}
                         </div>
                         {reversingCashEntry && (
                           <form onSubmit={submitCashReversal} className="border-t border-slate-100 bg-amber-50/50 p-4">
@@ -2145,10 +2575,10 @@ export default function PortfolioWorkspace({
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">{editingCashEntry ? t("Correct cash movement") : t("Record cash movement")}</h3>
-                      <p className="mt-1 text-xs text-slate-500">{t("Link at least one owner account to each cash movement. Use Source for contributions and payments such as fees/taxes; use Destination for withdrawals and income credits such as dividends, interest and amortization. For adjustments, choose the side that matches the documented direction. Account currency must match the ledger currency.")}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t("Manual entry: select an asset when relevant and enter the amount yourself. No yield, price, tax or payment is calculated automatically. Bank accounts are optional; leave both blank for an unallocated cash movement. Use Source for cash leaving an account and Destination for cash entering an account. Account currency must match the ledger currency.")}</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label={t("Movement type")}><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
-                          <option value="CONTRIBUTION">{t("Contribution / deposit")}</option><option value="WITHDRAWAL">{t("Withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
+                          <option value="CONTRIBUTION">{t("Portfolio contribution / deposit")}</option><option value="WITHDRAWAL">{t("Portfolio withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
                         </select></Field>
                         <Field label={t("Effective date")}><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label={t("Currency")}><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
@@ -2166,8 +2596,9 @@ export default function PortfolioWorkspace({
                         <Field label={t("Reason / source")}><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? t("Save correction") : t("Record movement")}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
-                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Use the External capital flows section below for owner-level Dinheiro Novo and Saída Definitiva events that are not assigned to a portfolio. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
+                    <CapitalFlows apiBaseUrl={apiBaseUrl} />
                   </div>
                 </>
               )}

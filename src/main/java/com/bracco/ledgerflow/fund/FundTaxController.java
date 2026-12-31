@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.fund;
 
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
+import com.bracco.ledgerflow.investor.InvestorTaxSettingsService;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.LotAccountingService;
 import com.bracco.ledgerflow.investment.LotAllocationMethod;
@@ -36,11 +37,20 @@ public class FundTaxController {
     private final JdbcTemplate jdbc;
     private final CurrentUserService users;
     private final InvestmentTransactionService transactions;
+    private final InvestorTaxSettingsService investorTaxSettingsService;
 
-    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users, InvestmentTransactionService transactions) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users,
+            InvestmentTransactionService transactions, InvestorTaxSettingsService investorTaxSettingsService) {
         this.jdbc = jdbc;
         this.users = users;
         this.transactions = transactions;
+        this.investorTaxSettingsService = investorTaxSettingsService;
+    }
+
+    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users,
+            InvestmentTransactionService transactions) {
+        this(jdbc, users, transactions, null);
     }
 
     @GetMapping("/rate-brackets")
@@ -224,6 +234,11 @@ public class FundTaxController {
         User owner = users.getAuthenticatedUser(principal);
         requireOwnedPortfolio(request.portfolioId(), owner.getId());
         requireFund(request.instrumentId());
+        requireOnshoreFundForAutomaticBrazilianTax(request.instrumentId(), request.portfolioId(), owner.getId());
+        InvestorTaxSettingsService.TaxSettings investorSettings = effectiveInvestorSettings(
+                request.portfolioId(), owner.getId(), request.previewDate());
+        boolean investorIncomeTaxEnabled = investorSettings.incomeTaxEnabled();
+        boolean investorIofEnabled = investorSettings.iofEnabled();
         Map<String, Object> rule = activeRule(request.instrumentId(), request.previewDate());
         BigDecimal fallbackRate = rule == null ? null : (BigDecimal) rule.get("income_tax_rate");
         String taxRegime = rule == null ? null : (String) rule.get("tax_regime");
@@ -243,18 +258,22 @@ public class FundTaxController {
             for (Map<String, Object> lot : lots) {
                 long holdingDays = java.time.temporal.ChronoUnit.DAYS.between(
                         (LocalDate) lot.get("acquisition_date"), request.previewDate());
-                BigDecimal lotRate = resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate());
-                if (lotRate == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                BigDecimal lotRate = investorIncomeTaxEnabled
+                        ? resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate())
+                        : BigDecimal.ZERO;
+                if (investorIncomeTaxEnabled && lotRate == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Lowest-tax strategy requires a confirmed rate bracket for every selected lot");
                 BigDecimal unitCost = ((BigDecimal) lot.get("remaining_cost_basis"))
                         .divide((BigDecimal) lot.get("quantity_remaining"), 8, RoundingMode.HALF_UP);
                 BigDecimal unitGain = request.unitPrice().subtract(unitCost).max(BigDecimal.ZERO);
-                boolean iofEnabled = rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
+                boolean iofEnabled = investorIofEnabled && rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
                 BigDecimal unitIof = iofEnabled
                         ? com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates.calculateIof(unitGain, holdingDays)
                         : BigDecimal.ZERO;
                 lot.put("estimated_tax_per_unit",
-                        unitIof.add(unitGain.subtract(unitIof).max(BigDecimal.ZERO).multiply(lotRate)));
+                        unitIof.add(investorIncomeTaxEnabled
+                                ? unitGain.subtract(unitIof).max(BigDecimal.ZERO).multiply(lotRate)
+                                : BigDecimal.ZERO));
             }
             byDate = Comparator.comparing((Map<String, Object> lot) ->
                     (BigDecimal) lot.get("estimated_tax_per_unit"))
@@ -299,13 +318,16 @@ public class FundTaxController {
             BigDecimal gain = gross.subtract(cost).max(BigDecimal.ZERO);
             long holdingDays = java.time.temporal.ChronoUnit.DAYS.between(
                     (LocalDate) lot.get("acquisition_date"), request.previewDate());
-            BigDecimal lotRate = resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate());
-            boolean iofEnabled = rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
+            BigDecimal lotRate = investorIncomeTaxEnabled
+                    ? resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate())
+                    : BigDecimal.ZERO;
+            boolean iofEnabled = investorIofEnabled && rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
             BigDecimal iof = iofEnabled
                     ? com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates.calculateIof(gain, holdingDays)
                     : BigDecimal.ZERO.setScale(8);
             BigDecimal irBase = gain.subtract(iof).max(BigDecimal.ZERO);
-            BigDecimal tax = lotRate == null ? BigDecimal.ZERO : irBase.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
+            BigDecimal tax = !investorIncomeTaxEnabled || lotRate == null ? BigDecimal.ZERO
+                    : irBase.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
             allocations.add(Map.ofEntries(
                     Map.entry("lotId", lot.get("id")),
                     Map.entry("acquisitionDate", lot.get("acquisition_date")),
@@ -317,7 +339,10 @@ public class FundTaxController {
                     Map.entry("grossAmount", gross),
                     Map.entry("taxableGain", gain),
                     Map.entry("estimatedIof", iof),
-                    Map.entry("estimatedTax", tax)));
+                    Map.entry("estimatedTax", tax),
+                    Map.entry("investorTaxSettingsId", investorSettings.id() == null ? "" : investorSettings.id().toString()),
+                    Map.entry("investorIncomeTaxEnabled", investorIncomeTaxEnabled),
+                    Map.entry("investorIofEnabled", investorIofEnabled)));
             remaining = remaining.subtract(selected);
             allocatedQuantity = allocatedQuantity.add(selected);
             costTotal = costTotal.add(cost);
@@ -330,15 +355,15 @@ public class FundTaxController {
         }
         BigDecimal gross = request.quantity().multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
         BigDecimal gain = gross.subtract(costTotal).max(BigDecimal.ZERO);
-        boolean taxEstimateAvailable = rule != null && allocations.stream()
-                .allMatch(a -> Boolean.TRUE.equals(a.get("taxRateAvailable")));
+        boolean taxEstimateAvailable = (rule != null || (!investorIncomeTaxEnabled && !investorIofEnabled))
+                && allocations.stream().allMatch(a -> Boolean.TRUE.equals(a.get("taxRateAvailable")));
         BigDecimal tax = allocations.stream().map(a -> (BigDecimal) a.get("estimatedTax"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal estimatedIof = allocations.stream().map(a -> (BigDecimal) a.get("estimatedIof"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         String displayedRate = allocations.stream().map(a -> a.get("incomeTaxRate").toString()).distinct().count() == 1
                 ? allocations.getFirst().get("incomeTaxRate").toString() : "BY_HOLDING_PERIOD";
-        BigDecimal credit = jdbc.queryForObject("""
+        BigDecimal credit = investorIncomeTaxEnabled ? jdbc.queryForObject("""
                 SELECT COALESCE(SUM(latest.come_cotas_advance), 0)
                   FROM investment_lot_tax_snapshots latest
                  WHERE latest.owner_id = ? AND latest.snapshot_date = (
@@ -348,7 +373,7 @@ public class FundTaxController {
                    AND latest.investment_lot_id IN (SELECT (value->>'lotId')::uuid
                        FROM jsonb_array_elements(CAST(? AS jsonb)) value)
                 """, BigDecimal.class, owner.getId(), request.previewDate(),
-                allocationsJson(allocations));
+                allocationsJson(allocations)) : BigDecimal.ZERO;
         if (credit == null) credit = BigDecimal.ZERO;
         BigDecimal due = estimatedIof.add(tax.subtract(credit).max(BigDecimal.ZERO));
         UUID previewId = UUID.randomUUID();
@@ -399,6 +424,9 @@ public class FundTaxController {
                 Map.entry("estimatedIof", estimatedIof),
                 Map.entry("comeCotasCredit", credit),
                 Map.entry("estimatedTaxDue", due),
+                Map.entry("investorTaxSettingsId", investorSettings.id() == null ? "" : investorSettings.id().toString()),
+                Map.entry("investorIncomeTaxEnabled", investorIncomeTaxEnabled),
+                Map.entry("investorIofEnabled", investorIofEnabled),
                 Map.entry("allocations", allocations),
                 Map.entry("taxEstimateAvailable", taxEstimateAvailable),
                 Map.entry("warnings", !taxEstimateAvailable
@@ -621,6 +649,19 @@ public class FundTaxController {
 
     private Map<String, Object> calculateComeCotas(UUID ownerId, UUID portfolioId, UUID instrumentId,
             LocalDate date, BigDecimal unitPrice, UUID eventId) {
+        requireOnshoreFundForAutomaticBrazilianTax(instrumentId, portfolioId, ownerId);
+        InvestorTaxSettingsService.TaxSettings investorSettings = effectiveInvestorSettings(portfolioId, ownerId, date);
+        if (!investorSettings.incomeTaxEnabled()) {
+            UUID auditId = eventId == null ? UUID.randomUUID() : eventId;
+            audit(ownerId, eventId == null ? "REGULAR_COME_COTAS" : "SPECIAL_COME_COTAS",
+                    auditId, "SKIPPED_INVESTOR_IR_EXEMPT",
+                    "portfolioId=" + portfolioId + "; investorTaxSettingsId=" + investorSettings.id());
+            return Map.of("instrumentId", instrumentId, "referenceDate", date, "lotsProcessed", 0,
+                    "comeCotasRate", BigDecimal.ZERO, "newTaxAdvance", BigDecimal.ZERO,
+                    "eventId", eventId == null ? "" : eventId, "investorTaxSettingsId",
+                    investorSettings.id() == null ? "" : investorSettings.id().toString(),
+                    "investorIncomeTaxEnabled", false, "provenance", "SKIPPED_INVESTOR_IR_EXEMPT");
+        }
         Map<String, Object> rule = activeRule(instrumentId, date);
         if (rule == null || !Boolean.TRUE.equals(rule.get("come_cotas_enabled"))
                 || rule.get("come_cotas_rate") == null) {
@@ -743,10 +784,53 @@ public class FundTaxController {
         return rows.getFirst();
     }
 
+    private InvestorTaxSettingsService.TaxSettings effectiveInvestorSettings(
+            UUID portfolioId, UUID ownerId, LocalDate date) {
+        if (investorTaxSettingsService == null) {
+            return new InvestorTaxSettingsService.TaxSettings(null, true, true, null, null, null, null);
+        }
+        List<UUID> investorIds = jdbc.queryForList("""
+                SELECT investor_id FROM portfolios
+                 WHERE id = ? AND owner_id = ? AND investor_id IS NOT NULL
+                """, UUID.class, portfolioId, ownerId);
+        return investorIds.isEmpty()
+                ? new InvestorTaxSettingsService.TaxSettings(null, true, true, null, null, null, null)
+                : investorTaxSettingsService.effective(investorIds.getFirst(), ownerId, date);
+    }
+
     private void requireOwnedPortfolio(UUID portfolioId, UUID ownerId) {
         Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM portfolios WHERE id = ? AND owner_id = ?)",
                 Boolean.class, portfolioId, ownerId);
         if (!Boolean.TRUE.equals(exists)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Portfolio not found");
+    }
+
+    private void requireOnshoreFundForAutomaticBrazilianTax(
+            UUID instrumentId, UUID portfolioId, UUID ownerId) {
+        List<Map<String, Object>> profiles = jdbc.queryForList("""
+                SELECT ii.fund_domicile AS "fundDomicile",
+                       i.type AS "investorType",
+                       i.tax_residency_status AS "taxResidencyStatus",
+                       i.tax_residence_country_code AS "taxResidenceCountryCode"
+                  FROM public.investment_instruments ii
+                  LEFT JOIN public.portfolios p ON p.id = ? AND p.owner_id = ?
+                  LEFT JOIN public.investors i ON i.id = p.investor_id AND i.owner_id = p.owner_id
+                 WHERE ii.id = ?
+                   AND ii.asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND')
+                """, portfolioId, ownerId, instrumentId);
+        if (profiles.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund instrument not found");
+        }
+        Map<String, Object> profile = profiles.getFirst();
+        if (!"ONSHORE".equals(profile.get("fundDomicile"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Automatic Brazilian fund tax and come-cotas require an explicitly classified onshore fund");
+        }
+        if (!"INDIVIDUAL".equals(profile.get("investorType"))
+                || !"BRAZIL_RESIDENT".equals(profile.get("taxResidencyStatus"))
+                || !"BR".equals(profile.get("taxResidenceCountryCode"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Automatic Brazilian individual fund tax and come-cotas require a linked Brazilian tax-resident individual investor; use reviewed actual tax values for other profiles");
+        }
     }
 
     private void requireFund(UUID instrumentId) {

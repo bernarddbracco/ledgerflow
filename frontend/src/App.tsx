@@ -39,6 +39,7 @@ import {
   FileUp,
   UserRound,
   ReceiptText,
+  LifeBuoy,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
@@ -47,10 +48,12 @@ import MarketDataImportCenter from './components/MarketDataImportCenter'
 import Assistant from './components/Assistant'
 import SmartImport from './components/SmartImport'
 import FundTaxSection from './components/FundTaxSection'
+import Support from './components/Support'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import { profileInitials } from './profileInitials'
+import { APP_COMMIT, APP_ENVIRONMENT, APP_VERSION } from './version'
 
 type Account = {
   id: string
@@ -115,6 +118,7 @@ type Section =
   | 'Market Data'
   | 'Tax & Redemptions'
   | 'Assistant'
+  | 'Support'
   | 'Smart Import'
   | 'Transactions'
   | 'Settings'
@@ -228,10 +232,24 @@ function LoginScreen({
             <span className="text-xl font-bold">LedgerFlow</span>
           </div>
 
-          <div className="max-w-xl">
-            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Financial platform")}</p>
-            <h1 className="text-5xl font-bold leading-tight">{t("Accounts and transfers, clear and under control.")}</h1>
-            <p className="mt-6 text-lg leading-8 text-slate-300">{t("Sign in to monitor balances and keep your financial workspace moving.")}</p>
+          <div className="max-w-2xl">
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Investment management platform")}</p>
+            <h1 className="text-5xl font-bold leading-tight">{t("Your investments. One complete view. More control.")}</h1>
+            <p className="mt-6 text-lg leading-8 text-slate-300">{t("A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.")}</p>
+            <div className="mt-9 grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <BriefcaseBusiness size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Portfolios & assets")}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <Activity size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Events & proceeds")}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <ReceiptText size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Tax & traceability")}</p>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-slate-400">
@@ -241,11 +259,16 @@ function LoginScreen({
         <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
           <div className="w-full max-w-md">
             <div className="mb-5 flex justify-end"><LanguageSwitcher /></div>
-            <div className="mb-9 flex items-center gap-3 lg:hidden">
+            <div className="mb-6 flex items-center gap-3 lg:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
                 <Wallet size={21} />
               </div>
               <span className="text-xl font-bold">LedgerFlow</span>
+            </div>
+            <div className="mb-8 lg:hidden">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">{t("Investment management platform")}</p>
+              <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight text-slate-950">{t("Your investments. One complete view. More control.")}</h1>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{t("A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.")}</p>
             </div>
 
             <div>
@@ -462,6 +485,32 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
         <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
+  )
+}
+
+function ApplicationVersion() {
+  const { t } = useI18n()
+
+  return (
+    <section aria-label={t("Application version")} className="mt-6 max-w-2xl rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">{t("LedgerFlow version")}</h3>
+          <p className="mt-1 text-xs text-slate-500">{t("Build and release information")}</p>
+        </div>
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">{APP_VERSION}</span>
+      </div>
+      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-2">
+        <div>
+          <dt className="text-slate-400">{t("Environment")}</dt>
+          <dd className="mt-1 font-medium text-slate-700">{t(APP_ENVIRONMENT)}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">{t("Commit")}</dt>
+          <dd className="mt-1 font-mono font-medium text-slate-700">{APP_COMMIT}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }
 
@@ -1014,6 +1063,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Market Data', icon: <Database size={19} /> },
     { label: 'Tax & Redemptions', icon: <ReceiptText size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
+    { label: 'Support', icon: <LifeBuoy size={19} /> },
   ]
 
   const intelligenceItems: { label: 'Assistant' | 'Smart Import'; icon: ReactNode }[] = [
@@ -1029,6 +1079,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     'Market Data': 'Import official market data and review provider execution history.',
     'Tax & Redemptions': 'Manage fund tax rules, come-cotas, redemption strategies and tax previews.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
+    Support: 'Ask the support assistant or send a reviewed email to the LedgerFlow team.',
     'Smart Import': 'Extract and review financial data from statements and documents.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
@@ -1036,7 +1087,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   const globalSearchSections: Section[] = [
     'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data', 'Tax & Redemptions',
-    'Transactions', 'Assistant', 'Smart Import', 'Settings',
+    'Transactions', 'Assistant', 'Support', 'Smart Import', 'Settings',
   ]
   const globalSearchResults = globalSearch.trim()
     ? globalSearchSections.filter(section =>
@@ -1592,6 +1643,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
       case 'Assistant':
         return <Assistant apiBaseUrl={API_BASE_URL} />
 
+      case 'Support':
+        return <Support apiBaseUrl={API_BASE_URL} />
+
       case 'Smart Import':
         return <SmartImport apiBaseUrl={API_BASE_URL} />
 
@@ -1599,7 +1653,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         return renderTransactions()
 
       case 'Settings':
-        return <PasswordSettings />
+        return <><PasswordSettings /><ApplicationVersion /></>
     }
   }
 
@@ -1792,7 +1846,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {renderContent()}
 
-          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Financial Transaction Management Platform")}</p>
+          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Investment Management Platform")}</p>
         </div>
       </main>
 

@@ -15,6 +15,12 @@ public record CreateTransferRequest(
         @NotNull(message = "Destination account ID is required")
         UUID destinationAccountId,
 
+        @NotNull(message = "Source portfolio ID is required")
+        UUID sourcePortfolioId,
+
+        @NotNull(message = "Destination portfolio ID is required")
+        UUID destinationPortfolioId,
+
         @NotNull(message = "Transfer amount is required")
         @DecimalMin(value = "0.01", message = "Transfer amount must be greater than zero")
         @Digits(integer = 17, fraction = 2,

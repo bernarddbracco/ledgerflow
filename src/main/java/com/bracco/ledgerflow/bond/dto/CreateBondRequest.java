@@ -35,6 +35,22 @@ public record CreateBondRequest(
         String businessDayConvention,
         @Valid List<BondCouponInput> coupons,
         UUID instrumentId,
-        UUID issuerId
+        UUID issuerId,
+        @Pattern(regexp = "[A-Za-z]{2}") String issuerCountryCode,
+        String bondCategory,
+        String brazilianTaxIncentive
 ) {
+    public CreateBondRequest(
+            String code, String name, String currency, String isin, String issuer, String exchange,
+            String indexer, BigDecimal contractedRate, String contractedRateUnit,
+            LocalDate issueDate, LocalDate accrualStartDate, LocalDate maturityDate,
+            Integer couponPaymentsPerYear, BigDecimal preFixedRatePercent, String yieldDayBasis,
+            String yieldRateConvention, String dayCountConvention, String amortizationType,
+            String amortizationBasis, String businessDayConvention, List<BondCouponInput> coupons,
+            UUID instrumentId, UUID issuerId) {
+        this(code, name, currency, isin, issuer, exchange, indexer, contractedRate, contractedRateUnit,
+                issueDate, accrualStartDate, maturityDate, couponPaymentsPerYear, preFixedRatePercent,
+                yieldDayBasis, yieldRateConvention, dayCountConvention, amortizationType, amortizationBasis,
+                businessDayConvention, coupons, instrumentId, issuerId, "BR", "OTHER", "NONE");
+    }
 }

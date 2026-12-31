@@ -61,7 +61,7 @@ public class Portfolio {
     private User owner;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "investor_id", updatable = false)
+    @JoinColumn(name = "investor_id")
     private Investor investor;
 
     @Column(nullable = false, updatable = false)
@@ -111,13 +111,18 @@ public class Portfolio {
         this.updatedAt = Instant.now();
     }
 
-    public void updateDetails(String name, String normalizedName, String description) {
+    public void updateDetails(
+            String name, String normalizedName, String description, String baseCurrency,
+            String countryCode, Investor investor) {
         if (this.status == PortfolioStatus.ARCHIVED) {
             throw new PortfolioArchivedException();
         }
         this.name = name;
         this.normalizedName = normalizedName;
         this.description = description;
+        this.baseCurrency = baseCurrency;
+        this.countryCode = countryCode;
+        this.investor = investor;
     }
 
     public void updateCountryCode(String countryCode) {

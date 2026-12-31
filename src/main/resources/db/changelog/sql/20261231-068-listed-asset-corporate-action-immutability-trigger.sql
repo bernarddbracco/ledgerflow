@@ -1,0 +1,31 @@
+CREATE TRIGGER trg_listed_asset_corporate_actions_no_update_delete
+BEFORE UPDATE OR DELETE ON public.listed_asset_corporate_actions
+FOR EACH ROW EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_corporate_actions_no_truncate
+BEFORE TRUNCATE ON public.listed_asset_corporate_actions
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_corporate_action_lots_no_update_delete
+BEFORE UPDATE OR DELETE ON public.listed_asset_corporate_action_lot_allocations
+FOR EACH ROW EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_corporate_action_lots_no_truncate
+BEFORE TRUNCATE ON public.listed_asset_corporate_action_lot_allocations
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_corporate_action_audit_no_update_delete
+BEFORE UPDATE OR DELETE ON public.listed_asset_corporate_action_audit_history
+FOR EACH ROW EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_corporate_action_audit_no_truncate
+BEFORE TRUNCATE ON public.listed_asset_corporate_action_audit_history
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_subscription_exercises_no_update_delete
+BEFORE UPDATE OR DELETE ON public.listed_asset_subscription_exercises
+FOR EACH ROW EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
+
+CREATE TRIGGER trg_listed_asset_subscription_exercises_no_truncate
+BEFORE TRUNCATE ON public.listed_asset_subscription_exercises
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_listed_asset_corporate_action_mutation();
