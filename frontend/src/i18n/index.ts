@@ -1634,6 +1634,10 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Snapshot run does not belong to this portfolio": "A execução de snapshots não pertence a esta carteira.",
     "From date cannot be after end date": "A data inicial não pode ser posterior à data final.",
     "Portfolio and end date are required for price preflight": "A carteira e a data final são obrigatórias para verificar a cobertura de preços.",
+    "Provider historical price revised": "Preço histórico do provedor revisado",
+    "Provider historical price added": "Preço histórico do provedor incluído",
+    "Official or licensed historical price added": "Preço histórico oficial ou licenciado incluído",
+    "Official or licensed historical price corrected": "Preço histórico oficial ou licenciado corrigido",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -3258,6 +3262,10 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Snapshot run does not belong to this portfolio": "L’exécution d’instantanés n’appartient pas à ce portefeuille.",
     "From date cannot be after end date": "La date de début ne peut pas être postérieure à la date de fin.",
     "Portfolio and end date are required for price preflight": "Le portefeuille et la date de fin sont obligatoires pour vérifier la couverture des prix.",
+    "Provider historical price revised": "Prix historique du fournisseur révisé",
+    "Provider historical price added": "Prix historique du fournisseur ajouté",
+    "Official or licensed historical price added": "Prix historique officiel ou sous licence ajouté",
+    "Official or licensed historical price corrected": "Prix historique officiel ou sous licence corrigé",
 
   }
 }
