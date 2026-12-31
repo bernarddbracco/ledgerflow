@@ -71,11 +71,15 @@ public class PortfolioSnapshotPriceInvalidationService {
     }
 
     @Transactional
-    public void complete(UUID ownerId, UUID portfolioId, UUID instrumentId, UUID runId) {
+    public boolean complete(UUID ownerId, UUID portfolioId, UUID instrumentId, UUID runId, UUID expectedPriceId) {
         PortfolioSnapshotPriceInvalidation invalidation = invalidations
                 .findByOwnerIdAndPortfolioIdAndInstrumentId(ownerId, portfolioId, instrumentId)
                 .orElseThrow(() -> new IllegalArgumentException("Pending price recalculation was not found"));
+        if (!java.util.Objects.equals(invalidation.getSourcePriceId(), expectedPriceId)) {
+            return false;
+        }
         invalidation.complete(runId);
         invalidations.saveAndFlush(invalidation);
+        return true;
     }
 }
