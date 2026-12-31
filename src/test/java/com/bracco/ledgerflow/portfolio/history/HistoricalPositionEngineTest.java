@@ -96,6 +96,21 @@ class HistoricalPositionEngineTest {
     }
 
     @Test
+    void calculatesShortPositionUnrealizedPnlUsingShortProceedsConvention() {
+        LocalDate day = LocalDate.of(2026, 4, 20);
+        HistoricalPositionMovement shortSale = movement("00000000-0000-0000-0000-000000000035",
+                day, 10, "-5", "500", "0", "500", "0", "0", "0", "0");
+
+        DailyPositionSnapshot snapshot = collect(List.of(shortSale),
+                List.of(price(day, "80")), day, day).get(0);
+
+        assertThat(snapshot.quantity()).isEqualByComparingTo("-5");
+        assertThat(snapshot.costBasis()).isEqualByComparingTo("500");
+        assertThat(snapshot.marketValue()).isEqualByComparingTo("-400");
+        assertThat(snapshot.unrealizedPnl()).isEqualByComparingTo("100");
+    }
+
+    @Test
     void rejectsDuplicateMovementIdsAndInvalidDateRange() {
         LocalDate day = LocalDate.of(2026, 5, 1);
         HistoricalPositionMovement event = movement("00000000-0000-0000-0000-000000000041",
