@@ -3,7 +3,7 @@ import { limitDecimalPlaces } from '../numberInput'
 import { apiFetch } from '../api'
 
 type Portfolio = { id: string; name: string; baseCurrency: string }
-type Instrument = { id: string; code: string; name: string; assetClass: string }
+type Instrument = { id: string; code: string; name: string; assetClass: string; cvmCnpj?: string | null }
 type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; currency: string }
 type OpenLot = { id: string; acquisitionDate: string; quantityRemaining: number; remainingCostBasis: number }
 type TaxRule = {
@@ -46,13 +46,16 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [comeCotasRate, setComeCotasRate] = useState('0.15')
   const [comeCotasMonths, setComeCotasMonths] = useState('5,11')
   const [incomeTaxRate, setIncomeTaxRate] = useState('0.15')
-  const [taxRegime, setTaxRegime] = useState('REGRESSIVE')
+  const [taxRegime, setTaxRegime] = useState('LONG_TERM')
   const [confirmRule, setConfirmRule] = useState(false)
   const [eventDate, setEventDate] = useState(today)
   const [eventDescription, setEventDescription] = useState('')
   const [eventJustification, setEventJustification] = useState('')
   const [eventEvidence, setEventEvidence] = useState('')
   const [eventFunds, setEventFunds] = useState<string[]>([])
+  const [showFundPicker, setShowFundPicker] = useState(false)
+  const [fundPickerSearch, setFundPickerSearch] = useState('')
+  const [fundPickerSelection, setFundPickerSelection] = useState<string[]>([])
   const [previewDate, setPreviewDate] = useState(today)
   const [quantity, setQuantity] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
@@ -168,9 +171,31 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
       effectiveFrom, effectiveTo: effectiveTo || null, comeCotasEnabled, iofEnabled,
       comeCotasRate: comeCotasEnabled ? Number(comeCotasRate) : null,
       comeCotasMonths: comeCotasEnabled ? comeCotasMonths.split(',').map(value => Number(value.trim())).filter(Number.isInteger) : [],
-      incomeTaxRate: incomeTaxRate === '' ? null : Number(incomeTaxRate),
+      incomeTaxRate: ['FIXED', 'CUSTOM'].includes(taxRegime) && incomeTaxRate !== '' ? Number(incomeTaxRate) : null,
       taxRegime, reviewStatus: confirmRule ? 'CONFIRMED' : 'PENDING_REVIEW', sourceType: 'MANUAL',
     }, confirmRule ? 'Confirmed tax rule version registered.' : 'Tax rule version registered as pending review.')
+  }
+
+  const selectedEventFunds = funds.filter(fund => eventFunds.includes(fund.id))
+  const filteredPickerFunds = funds.filter(fund => {
+    const query = fundPickerSearch.trim().toLocaleLowerCase('pt-BR')
+    if (!query) return true
+    const normalizedQuery = query.replace(/\D/g, '')
+    const cnpj = (fund.cvmCnpj ?? '').replace(/\\D/g, '')
+    return fund.name.toLocaleLowerCase('pt-BR').includes(query)
+      || fund.code.toLocaleLowerCase('pt-BR').includes(query)
+      || (normalizedQuery.length > 0 && cnpj.includes(normalizedQuery))
+  })
+
+  function openFundPicker() {
+    setFundPickerSelection(eventFunds)
+    setFundPickerSearch('')
+    setShowFundPicker(true)
+  }
+
+  function applyFundPickerSelection() {
+    setEventFunds(fundPickerSelection)
+    setShowFundPicker(false)
   }
 
   function createEvent(event: FormEvent<HTMLFormElement>) {
@@ -320,7 +345,9 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
         <form onSubmit={createRule} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm text-slate-600">Início da vigência<input required type="date" className={field + ' mt-1'} value={effectiveFrom} onChange={e => setEffectiveFrom(e.target.value)} /></label>
           <label className="text-sm text-slate-600">Fim da vigência<input type="date" className={field + ' mt-1'} value={effectiveTo} onChange={e => setEffectiveTo(e.target.value)} /></label>
-          <label className="text-sm text-slate-600">Alíquota IR (fração, ex. 0,15)<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={incomeTaxRate} onChange={e => setIncomeTaxRate(e.target.value)} /></label>
+          {['FIXED', 'CUSTOM'].includes(taxRegime) && <label className="text-sm text-slate-600">Alíquota fixa de IR (fração, ex. 0,15)<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={incomeTaxRate} onChange={e => setIncomeTaxRate(e.target.value)} /></label>}
+          {['SHORT_TERM', 'LONG_TERM'].includes(taxRegime) && <div className="flex items-center rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-800">IR calculado automaticamente pela tabela regressiva, conforme o prazo de cada lote.</div>}
+          {taxRegime === 'EXEMPT' && <div className="flex items-center rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">Regime isento: não há alíquota de IR a preencher.</div>}
           <label className="flex items-center gap-2 self-end pb-3 text-sm text-slate-700"><input type="checkbox" checked={comeCotasEnabled} onChange={e => setComeCotasEnabled(e.target.checked)} /> Sujeito a come-cotas</label>
           <label className="flex items-center gap-2 self-end pb-3 text-sm text-slate-700"><input type="checkbox" checked={iofEnabled} onChange={e => setIofEnabled(e.target.checked)} /> Sujeito a IOF no resgate em menos de 30 dias</label>
           {comeCotasEnabled && <>
@@ -339,6 +366,18 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
         </div>
       </section>
 
+      {showFundPicker && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowFundPicker(false) }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="fund-picker-title" className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl">
+          <div className="border-b border-slate-200 p-5"><div className="flex items-start justify-between gap-3"><div><h2 id="fund-picker-title" className="text-lg font-bold text-slate-900">Adicionar fundos para regime especial</h2><p className="mt-1 text-sm text-slate-500">Pesquise por nome ou CNPJ e selecione todos os fundos que participarão deste evento.</p></div><button type="button" aria-label="Fechar" className="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" onClick={() => setShowFundPicker(false)}>×</button></div>
+            <input autoFocus className={field + ' mt-4'} value={fundPickerSearch} onChange={event => setFundPickerSearch(event.target.value)} placeholder="Buscar fundo pelo nome ou CNPJ" />
+            <p className="mt-2 text-xs text-slate-500">{fundPickerSelection.length} selecionado(s) · {filteredPickerFunds.length} resultado(s)</p>
+          </div>
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">{filteredPickerFunds.map(fund => <label key={fund.id} className="flex cursor-pointer items-start gap-3 rounded-xl p-3 hover:bg-slate-50"><input type="checkbox" className="mt-1" checked={fundPickerSelection.includes(fund.id)} onChange={event => setFundPickerSelection(current => event.target.checked ? [...current, fund.id] : current.filter(id => id !== fund.id))} /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-800">{fund.name}</span><span className="mt-0.5 block text-xs text-slate-500">{fund.cvmCnpj ? `CNPJ ${fund.cvmCnpj}` : fund.code} · {fund.assetClass}</span></span></label>)}
+            {filteredPickerFunds.length === 0 && <p className="p-6 text-center text-sm text-slate-500">Nenhum fundo encontrado para essa pesquisa.</p>}</div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-4"><button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => setShowFundPicker(false)}>Cancelar</button><button type="button" className={button} onClick={applyFundPickerSelection}>Adicionar {fundPickerSelection.length} fundo(s)</button></div>
+        </section>
+      </div>}
+
       <section className="grid gap-6 xl:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-lg font-bold text-slate-900">Come-cotas especial</h2>
@@ -348,8 +387,12 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             <label className="block text-sm text-slate-600">Descrição<input required className={field + ' mt-1'} value={eventDescription} onChange={e => setEventDescription(e.target.value)} /></label>
             <label className="block text-sm text-slate-600">Justificativa<textarea required rows={2} className={field + ' mt-1'} value={eventJustification} onChange={e => setEventJustification(e.target.value)} /></label>
             <label className="block text-sm text-slate-600">Referência/evidência<input className={field + ' mt-1'} value={eventEvidence} onChange={e => setEventEvidence(e.target.value)} /></label>
-            <div className="max-h-36 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
-              {funds.map(fund => <label key={fund.id} className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={eventFunds.includes(fund.id)} onChange={e => setEventFunds(current => e.target.checked ? [...current, fund.id] : current.filter(id => id !== fund.id))} />{fund.name}</label>)}
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="text-sm font-semibold text-slate-800">Fundos participantes</p><p className="text-xs text-slate-500">{eventFunds.length} fundo(s) selecionado(s)</p></div>
+                <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100" onClick={openFundPicker}>Adicionar fundos para regime especial</button>
+              </div>
+              {selectedEventFunds.length > 0 ? <div className="mt-3 flex flex-wrap gap-2">{selectedEventFunds.map(fund => <span key={fund.id} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700">{fund.name}<button type="button" aria-label={`Remover ${fund.name}`} className="font-bold text-slate-500 hover:text-red-600" onClick={() => setEventFunds(current => current.filter(id => id !== fund.id))}>×</button></span>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum fundo adicionado. Use o botão para pesquisar e selecionar os participantes.</p>}
             </div>
             <button className={button} disabled={busy || eventFunds.length === 0}>Registrar evento especial</button>
           </form>
