@@ -198,7 +198,7 @@ public class BondPaymentEventService {
                 request.eventType().name(), request.nickname().trim(), request.paymentDate(),
                 instrument.getCurrency(), nullablePu(interestPu), nullablePu(amortizedPu),
                 nullablePu(maturityPu), totalPu, interestReincorporated, taxRegime,
-                idempotencyKey, fingerprint, createdAt);
+                idempotencyKey, fingerprint, Timestamp.from(createdAt));
 
         List<UUID> portfolioIds = jdbc.queryForList("""
                 SELECT portfolio_id
