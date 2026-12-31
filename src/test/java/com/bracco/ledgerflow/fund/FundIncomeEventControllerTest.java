@@ -80,7 +80,7 @@ class FundIncomeEventControllerTest {
     void shouldResolveInterestPercentageFromConfirmedEffectiveFundRule() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID ruleId = UUID.randomUUID();
-        when(jdbc.queryForList(anyString(), any(), any()))
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(Map.of("id", ruleId, "value_numeric", new BigDecimal("22.5"))));
         FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
 
@@ -96,7 +96,7 @@ class FundIncomeEventControllerTest {
     @Test
     void shouldRejectFundRuleModeWhenNoConfirmedEffectiveRuleExists() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.queryForList(anyString(), any(), any())).thenReturn(List.of());
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
         FundIncomeEventController ruleController = new FundIncomeEventController(jdbc, null, null, null);
 
         assertThrows(ResponseStatusException.class,
