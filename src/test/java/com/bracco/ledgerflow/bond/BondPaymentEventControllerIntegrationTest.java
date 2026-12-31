@@ -17,6 +17,9 @@ import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
 import com.bracco.ledgerflow.investment.InvestmentTransactionRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
@@ -56,6 +59,7 @@ class BondPaymentEventControllerIntegrationTest {
     @Autowired BondPaymentEventController controller;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
+    @Autowired InvestorRepository investors;
     @Autowired InvestmentInstrumentRepository instruments;
     @Autowired PortfolioRepository portfolios;
     @Autowired InvestmentTransactionRepository transactions;
@@ -259,8 +263,9 @@ class BondPaymentEventControllerIntegrationTest {
 
     private Holding createHolding(User owner, InvestmentInstrument instrument, String portfolioName,
             BigDecimal quantity, BigDecimal unitPrice) {
+        Investor investor = createInvestor(owner, portfolioName);
         Portfolio portfolio = portfolios.saveAndFlush(new Portfolio(
-                portfolioName, portfolioName.toLowerCase().replace(' ', '-'), null, "BRL", owner));
+                portfolioName, portfolioName.toLowerCase().replace(' ', '-'), null, "BRL", owner, investor));
         FinancialInstitution institution = institutions.findByCatalogKey("OTHER")
                 .orElseThrow(() -> new AssertionError("Liquibase must provision OTHER"));
         Account account = accounts.saveAndFlush(new Account(
@@ -285,4 +290,11 @@ class BondPaymentEventControllerIntegrationTest {
 
     private record BondFixture(InvestmentInstrument instrument, UUID couponId) { }
     private record Holding(Portfolio portfolio, InvestmentLot lot) { }
+
+    private Investor createInvestor(User owner, String portfolioName) {
+        String normalized = portfolioName.toLowerCase().replace(' ', '-') + "-investor";
+        return investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, portfolioName + " Investor",
+                normalized, null, null, null));
+    }
 }

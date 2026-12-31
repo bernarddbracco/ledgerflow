@@ -9,6 +9,9 @@ import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
 import com.bracco.ledgerflow.portfolio.InvestmentPositionProjectionService;
 import com.bracco.ledgerflow.portfolio.PortfolioRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investor.Investor;
+import com.bracco.ledgerflow.investor.InvestorRepository;
+import com.bracco.ledgerflow.investor.InvestorType;
 import com.bracco.ledgerflow.user.User;
 import com.bracco.ledgerflow.user.UserRepository;
 import com.bracco.ledgerflow.referenceindex.EconomicIndicatorProjectionService;
@@ -47,6 +50,7 @@ class MarketPriceProjectionIntegrationTest {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired private UserRepository users;
+    @Autowired private InvestorRepository investors;
     @Autowired private PortfolioRepository portfolios;
     @Autowired private PortfolioPositionRepository positions;
     @Autowired private InstrumentService instruments;
@@ -200,7 +204,7 @@ class MarketPriceProjectionIntegrationTest {
     void mapsB3TickerToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
         User user = users.saveAndFlush(new User("B3 Market Data Projection", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("B3 Projection", "b3-projection-" + UUID.randomUUID(), null, "BRL", user));
+                new Portfolio("B3 Projection", "b3-projection-" + UUID.randomUUID(), null, "BRL", user, createInvestor(user)));
         InvestmentInstrument instrument = instruments.create(
                 "PETR4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
@@ -252,7 +256,7 @@ class MarketPriceProjectionIntegrationTest {
     void quarantinesB3PriceWhenTickerMatchesButIsinDoesNot() throws Exception {
         User user = users.saveAndFlush(new User("B3 ISIN Validation", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user));
+                new Portfolio("B3 ISIN Validation", "b3-isin-" + UUID.randomUUID(), null, "BRL", user, createInvestor(user)));
         InvestmentInstrument instrument = instruments.create(
                 "ZTEST4", "Petrobras PN", AssetClass.EQUITY,
                 "BRL", "BRPETRACNPR6", "Petrobras", "B3", null);
@@ -306,7 +310,7 @@ class MarketPriceProjectionIntegrationTest {
     void mapsTesouroProviderIdentifierToCoreInstrumentAndUpdatesPortfolioPosition() throws Exception {
         User user = users.saveAndFlush(new User("Market Data Projection", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user));
+                new Portfolio("Projection", "projection-" + UUID.randomUUID(), null, "BRL", user, createInvestor(user)));
         InvestmentInstrument instrument = instruments.create(
                 "NTN-B-PRINCIPAL", "Tesouro IPCA+ 2035", AssetClass.FIXED_INCOME,
                 "BRL", null, "Tesouro Nacional", "TESOURO DIRETO", LocalDate.of(2035, 1, 1));
@@ -415,7 +419,7 @@ class MarketPriceProjectionIntegrationTest {
     void mapsCvmFundPriceByOfficialRegistrationIdAndUpdatesPortfolioPosition() throws Exception {
         User user = users.saveAndFlush(new User("CVM Market Data Projection", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("CVM Projection", "cvm-projection-" + UUID.randomUUID(), null, "BRL", user));
+                new Portfolio("CVM Projection", "cvm-projection-" + UUID.randomUUID(), null, "BRL", user, createInvestor(user)));
         InvestmentInstrument instrument = instruments.create(
                 "CVM-F-REG-2026-001", "Fundo CVM Teste", AssetClass.INVESTMENT_FUND,
                 "BRL", null, "CVM", null, null, null, FundType.OTHER);
@@ -472,4 +476,11 @@ class MarketPriceProjectionIntegrationTest {
                 Long.class, instrument.getId())).isEqualTo(1L);
     }
 
+
+    private Investor createInvestor(User owner) {
+        String suffix = UUID.randomUUID().toString();
+        return investors.saveAndFlush(new Investor(
+                owner, InvestorType.INDIVIDUAL, "Test investor " + suffix,
+                "test-investor-" + suffix, null, null, null));
+    }
 }

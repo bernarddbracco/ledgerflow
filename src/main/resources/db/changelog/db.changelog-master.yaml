@@ -958,3 +958,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-082-portfolio-investor-required
+      author: ledgerflow
+      comment: Require an investor for new and updated portfolios while preserving historical rows.
+      changes:
+        - sqlFile:
+            path: sql/20261231-082-portfolio-investor-required.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false

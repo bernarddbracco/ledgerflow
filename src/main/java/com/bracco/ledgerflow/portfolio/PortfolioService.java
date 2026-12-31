@@ -43,14 +43,7 @@ public class PortfolioService {
         String normalizedCurrency = normalizeCurrency(baseCurrency);
         String normalizedCountry = normalizeCountryCode(countryCode);
 
-        Investor investor = null;
-        if (investorId != null) {
-            investor = investorRepository.findByIdAndOwnerId(investorId, owner.getId())
-                    .orElseThrow(() -> new InvestorNotFoundException(investorId));
-            if (investor.getStatus() != InvestorStatus.ACTIVE) {
-                throw new InvestorArchivedException();
-            }
-        }
+        Investor investor = requireActiveInvestor(investorId, owner.getId());
 
         String normalizedKey = normalizedKey(normalizedName);
         if (portfolioRepository.existsByOwnerIdAndNormalizedName(owner.getId(), normalizedKey)) {
@@ -89,7 +82,9 @@ public class PortfolioService {
     }
 
     @Transactional
-    public Portfolio update(UUID id, String name, String description, UUID ownerId) {
+    public Portfolio update(
+            UUID id, String name, String description, String baseCurrency,
+            String countryCode, UUID investorId, UUID ownerId) {
         Portfolio portfolio = getById(id, ownerId);
         String normalizedName = normalizeName(name);
         String normalizedKey = normalizedKey(normalizedName);
@@ -97,8 +92,11 @@ public class PortfolioService {
                 && portfolioRepository.existsByOwnerIdAndNormalizedName(ownerId, normalizedKey)) {
             throw new PortfolioAlreadyExistsException(normalizedName);
         }
+        Investor investor = requireActiveInvestor(investorId, ownerId);
         try {
-            portfolio.updateDetails(normalizedName, normalizedKey, normalizeDescription(description));
+            portfolio.updateDetails(
+                    normalizedName, normalizedKey, normalizeDescription(description),
+                    normalizeCurrency(baseCurrency), normalizeCountryCode(countryCode), investor);
             return portfolioRepository.saveAndFlush(portfolio);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uk_portfolios_owner_name")) {
@@ -106,6 +104,18 @@ public class PortfolioService {
             }
             throw exception;
         }
+    }
+
+    private Investor requireActiveInvestor(UUID investorId, UUID ownerId) {
+        if (investorId == null) {
+            throw new IllegalArgumentException("Investor is required");
+        }
+        Investor investor = investorRepository.findByIdAndOwnerId(investorId, ownerId)
+                .orElseThrow(() -> new InvestorNotFoundException(investorId));
+        if (investor.getStatus() != InvestorStatus.ACTIVE) {
+            throw new InvestorArchivedException();
+        }
+        return investor;
     }
 
     @Transactional
