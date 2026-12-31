@@ -5,6 +5,8 @@ const STORAGE_KEY = 'ledgerflow.locale'
 const listeners = new Set<() => void>()
 export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
   "pt-BR": {
+    "Support request - LedgerFlow": "Solicitação de suporte - LedgerFlow",
+    "Write email manually": "Escrever e-mail manualmente",
     "Support": "Suporte",
     "Ask the support assistant or send a reviewed email to the LedgerFlow team.": "Converse com o assistente de suporte ou envie um e-mail revisado à equipe LedgerFlow.",
     "LedgerFlow Support": "Suporte LedgerFlow",
@@ -1166,6 +1168,8 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Pending events are retained until successfully replayed; no automatic expiry is applied.": "Os eventos pendentes são mantidos até o reprocessamento bem-sucedido; não há expiração automática.",
   },
   "fr-FR": {
+    "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
+    "Write email manually": "Rédiger l’e-mail manuellement",
     "Support": "Assistance",
     "Ask the support assistant or send a reviewed email to the LedgerFlow team.": "Posez vos questions à l’assistant ou envoyez un e-mail relu à l’équipe LedgerFlow.",
     "LedgerFlow Support": "Assistance LedgerFlow",
