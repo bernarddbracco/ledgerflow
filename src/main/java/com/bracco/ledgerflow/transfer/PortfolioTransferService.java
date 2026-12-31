@@ -86,6 +86,14 @@ public class PortfolioTransferService {
         UUID secondId = firstId.equals(request.sourcePortfolioId()) ? request.destinationPortfolioId() : request.sourcePortfolioId();
         cashLedgerService.lockPortfolioForProjection(firstId, lockedOwner.getId());
         cashLedgerService.lockPortfolioForProjection(secondId, lockedOwner.getId());
+        BigDecimal availableCash = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(signed_amount), 0)
+                FROM public.portfolio_cash_ledger_entries
+                WHERE portfolio_id = ? AND currency = ?
+                """, BigDecimal.class, request.sourcePortfolioId(), currency);
+        if (availableCash == null || availableCash.compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Source portfolio has insufficient cash for this transfer");
+        }
 
         UUID transferId = UUID.randomUUID();
         String description = request.description() == null || request.description().isBlank()
