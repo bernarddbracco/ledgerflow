@@ -59,6 +59,14 @@ type BondEvent = {
   actualOrCalculatedIr?: number
   actualOrCalculatedIof?: number
   portfolios?: BondPortfolioAllocation[]
+  taxAuditHistory?: Array<{
+    id: string
+    portfolioId: string
+    sourceType: string
+    reason: string
+    evidenceReference: string | null
+    createdAt: string
+  }>
 }
 
 type Props = {
@@ -392,6 +400,20 @@ export default function BondPaymentEvents({ apiBaseUrl, onSuccess }: Props) {
                       <button type="button" className={secondaryButtonClass + ' mt-2'} onClick={() => void saveActualTax(item.id, allocation.portfolioId)}>
                         {t('Save actual tax and audit')}
                       </button>
+                      {(details[item.id].taxAuditHistory ?? []).filter(audit => audit.portfolioId === allocation.portfolioId).length > 0 && (
+                        <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                          <p className="text-xs font-semibold text-slate-700">{t('Tax audit history')}</p>
+                          <ul className="mt-2 space-y-2">
+                            {(details[item.id].taxAuditHistory ?? []).filter(audit => audit.portfolioId === allocation.portfolioId).map(audit => (
+                              <li key={audit.id} className="text-xs text-slate-600">
+                                <span className="font-medium">{new Date(audit.createdAt).toLocaleString(getIntlLocale())}</span>
+                                {' · '}{audit.sourceType}{' · '}{audit.reason}
+                                {audit.evidenceReference ? <span className="block text-slate-500">{t('Evidence reference')}: {audit.evidenceReference}</span> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )
                 })}
