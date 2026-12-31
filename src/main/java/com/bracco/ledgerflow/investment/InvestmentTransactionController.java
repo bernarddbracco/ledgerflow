@@ -207,6 +207,34 @@ public class InvestmentTransactionController {
                 (java.math.BigDecimal) tax.get("manual_iof_amount"));
     }
 
+    @GetMapping("/{id}/tax-assessments")
+    public java.util.List<java.util.Map<String, Object>> getTaxAssessments(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        Boolean owned = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM investment_transactions
+                 WHERE id = ? AND owner_id = ?)
+                """, Boolean.class, id, owner.getId());
+        if (!Boolean.TRUE.equals(owned)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Investment transaction not found");
+        }
+        return jdbc.queryForList("""
+                SELECT version_number AS "version",
+                       calculated_income_tax_amount AS "calculatedIncomeTaxAmount",
+                       calculated_iof_amount AS "calculatedIofAmount",
+                       manual_income_tax_amount AS "manualIncomeTaxAmount",
+                       manual_iof_amount AS "manualIofAmount",
+                       income_tax_regime AS "incomeTaxRegime",
+                       reason, evidence_reference AS "evidenceReference",
+                       created_at AS "createdAt"
+                  FROM investment_transaction_tax_entries
+                 WHERE investment_transaction_id = ? AND owner_id = ?
+                 ORDER BY version_number DESC
+                """, id, owner.getId());
+    }
+
     @GetMapping("/{id}")
     public InvestmentTransactionResponse getById(
             @PathVariable UUID id,
