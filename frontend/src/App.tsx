@@ -53,6 +53,7 @@ import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import { profileInitials } from './profileInitials'
+import { APP_COMMIT, APP_ENVIRONMENT, APP_VERSION } from './version'
 
 type Account = {
   id: string
@@ -465,6 +466,32 @@ function ResetPasswordScreen({ onGoToLogin }: { onGoToLogin: () => void }) {
         <button type="button" onClick={onGoToLogin} className="mt-6 text-sm font-semibold text-blue-600">{t("Back to sign in")}</button>
       </div>
     </main>
+  )
+}
+
+function ApplicationVersion() {
+  const { t } = useI18n()
+
+  return (
+    <section aria-label={t("Application version")} className="mt-6 max-w-2xl rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">{t("LedgerFlow version")}</h3>
+          <p className="mt-1 text-xs text-slate-500">{t("Build and release information")}</p>
+        </div>
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">{APP_VERSION}</span>
+      </div>
+      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-2">
+        <div>
+          <dt className="text-slate-400">{t("Environment")}</dt>
+          <dd className="mt-1 font-medium text-slate-700">{t(APP_ENVIRONMENT)}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">{t("Commit")}</dt>
+          <dd className="mt-1 font-mono font-medium text-slate-700">{APP_COMMIT}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }
 
@@ -1607,7 +1634,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
         return renderTransactions()
 
       case 'Settings':
-        return <PasswordSettings />
+        return <><PasswordSettings /><ApplicationVersion /></>
     }
   }
 
