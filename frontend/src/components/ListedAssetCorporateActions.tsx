@@ -502,7 +502,13 @@ export default function ListedAssetCorporateActions({
                     <p className="mt-1 text-xs text-slate-500">{t('Date-com')}: {item.dateCom} · {t('Ex-date')}: {item.exDate}{item.paymentDate ? ` · ${t('Payment date')}: ${item.paymentDate}` : ''}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-bold text-slate-900">{formatMoney(item.grossAmount, item.currency)}</p>
+                    <p className="text-sm font-bold text-slate-900">
+                      {isCashEvent(item.eventType)
+                        ? formatMoney(item.grossAmount, item.currency)
+                        : item.eventType === 'SUBSCRIPTION_RIGHT'
+                          ? `${formatQuantity(item.rightsQuantity)} ${t('rights')}`
+                          : `×${formatQuantity(item.quantityFactor ?? 0)}`}
+                    </p>
                     <p className="mt-1 text-xs text-slate-500">{formatQuantity(item.eligibleQuantity)} {t('eligible units')} · {item.portfoliosAffected} {t('portfolios')}</p>
                     {item.taxAmount > 0 && <p className="mt-1 text-xs text-slate-500">{t('Tax')}: {formatMoney(item.taxAmount, item.currency)}</p>}
                   </div>
