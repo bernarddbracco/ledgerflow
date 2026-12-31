@@ -98,7 +98,15 @@ public class HistoricalSnapshotPreflightService {
                 noPriorPriceCandidates, false, coverage);
     }
 
-    private boolean hasPriorPrice(List<LocalDate> dates, LocalDate date) {\n        for (LocalDate priceDate : dates) {\n            if (!priceDate.isAfter(date)) return true;\n            break;\n        }\n        return false;\n    }\n\n    private boolean isWeekday(LocalDate date) {
+    private boolean hasPriorPrice(List<LocalDate> dates, LocalDate date) {
+        for (LocalDate priceDate : dates) {
+            if (!priceDate.isAfter(date)) return true;
+            break;
+        }
+        return false;
+    }
+
+    private boolean isWeekday(LocalDate date) {
         return date.getDayOfWeek() != DayOfWeek.SATURDAY
                 && date.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
