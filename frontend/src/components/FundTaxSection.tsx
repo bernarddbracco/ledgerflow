@@ -16,7 +16,7 @@ type Preview = {
   id: string; strategy: string; quantity: number; grossAmount: number; allocatedCostBasis: number
   taxableGain: number; incomeTaxRate: number | string; estimatedIncomeTax: number; estimatedIof: number
   comeCotasCredit: number; estimatedTaxDue: number; taxEstimateAvailable: boolean
-  warnings: string[]; allocations: Array<{ lotId: string; acquisitionDate: string; quantity: number; allocatedCostBasis: number; taxableGain: number; estimatedTax: number }>
+  warnings: string[]; allocations: Array<{ lotId: string; acquisitionDate: string; quantity: number; allocatedCostBasis: number; taxableGain: number; estimatedTax: number; estimatedIof: number }>
 }
 const field = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50'
@@ -345,7 +345,8 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
               <div><span className="text-slate-500">Valor bruto</span><strong className="mt-1 block">{money(preview.grossAmount)}</strong></div>
               <div><span className="text-slate-500">Custo alocado</span><strong className="mt-1 block">{money(preview.allocatedCostBasis)}</strong></div>
               <div><span className="text-slate-500">Ganho tributável</span><strong className="mt-1 block">{money(preview.taxableGain)}</strong></div>
-              <div><span className="text-slate-500">IR estimado</span><strong className="mt-1 block">{money(preview.estimatedIncomeTax)}</strong></div>
+              <div><span className="text-slate-500">IOF estimado</span><strong className="mt-1 block">{money(preview.estimatedIof)}</strong></div>
+              <div><span className="text-slate-500">IR estimado (após IOF)</span><strong className="mt-1 block">{money(preview.estimatedIncomeTax)}</strong></div>
               <div><span className="text-slate-500">Crédito come-cotas</span><strong className="mt-1 block">{money(preview.comeCotasCredit)}</strong></div>
               <div><span className="text-slate-500">Imposto estimado</span><strong className="mt-1 block">{money(preview.estimatedTaxDue)}</strong></div>
             </div>
@@ -365,7 +366,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
               </div>
             </div>
             <button type="button" className={button + ' mt-4'} disabled={busy || !settlementAccountId || strategy === 'MANUAL' && !manualAllocations || (manualIncomeTaxAmount !== '' || manualIofAmount !== '') && !manualTaxReason.trim()} onClick={() => void executeRedemption()}>Confirmar resgate parcial</button>
-            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr><th className="py-2">Lote</th><th>Quantidade</th><th>Custo</th><th>Ganho</th><th>IR</th></tr></thead><tbody>{preview.allocations.map(item => <tr key={item.lotId} className="border-t border-blue-100"><td className="py-2 font-mono">{item.lotId.slice(0, 8)}</td><td>{item.quantity}</td><td>{money(item.allocatedCostBasis)}</td><td>{money(item.taxableGain)}</td><td>{money(item.estimatedTax)}</td></tr>)}</tbody></table></div>
+            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr><th className="py-2">Lote</th><th>Quantidade</th><th>Custo</th><th>Ganho</th><th>IOF</th><th>IR</th></tr></thead><tbody>{preview.allocations.map(item => <tr key={item.lotId} className="border-t border-blue-100"><td className="py-2 font-mono">{item.lotId.slice(0, 8)}</td><td>{item.quantity}</td><td>{money(item.allocatedCostBasis)}</td><td>{money(item.taxableGain)}</td><td>{money(item.estimatedIof)}</td><td>{money(item.estimatedTax)}</td></tr>)}</tbody></table></div>
           </div>}
         </div>
       </section>
