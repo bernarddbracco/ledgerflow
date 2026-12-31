@@ -232,7 +232,7 @@ public class FundIncomeEventController {
                     try {
                         lot.applyCapitalAmortization(lotAmortization);
                         costAfter = lot.getRemainingCostBasis();
-                        lots.save(lot);
+                        lots.saveAndFlush(lot);
                     } catch (IllegalArgumentException exception) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT,
                                 "Fund principal amortization exceeds remaining cost basis for lot " + lot.getId(),
