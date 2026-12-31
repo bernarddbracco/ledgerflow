@@ -801,6 +801,7 @@ public class ListedAssetCorporateActionService {
         return "{\"instrumentId\":\"" + request.instrumentId()
                 + "\",\"eventType\":\"" + request.eventType().name()
                 + "\",\"nickname\":\"" + escapeJson(request.nickname().trim())
+                + "\",\"announcedDate\":\"" + request.announcedDate()
                 + "\",\"dateCom\":\"" + request.dateCom()
                 + "\",\"exDate\":\"" + request.exDate()
                 + "\",\"paymentDate\":\"" + request.paymentDate()
