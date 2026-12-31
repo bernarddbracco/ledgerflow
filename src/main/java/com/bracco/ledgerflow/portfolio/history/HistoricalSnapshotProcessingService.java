@@ -51,9 +51,7 @@ public class HistoricalSnapshotProcessingService {
         if (fromDate == null || endDate == null || fromDate.isAfter(endDate) || instrumentId == null) {
             throw new IllegalArgumentException("Targeted price recalculation scope is invalid");
         }
-        String idempotencyKey = UUID.nameUUIDFromBytes(("price:" + portfolioId + ":" + instrumentId + ":"
-                + fromDate + ":" + endDate + ":" + (changedPriceId == null ? "unknown" : changedPriceId))
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String idempotencyKey = UUID.randomUUID().toString();
         return runs.create(ownerId, portfolioId, fromDate, endDate,
                 reason == null || reason.isBlank() ? "Historical price correction" : reason,
                 PortfolioSnapshotTriggerType.PRICE_CORRECTION, ownerId, CALCULATION_VERSION,
