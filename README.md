@@ -57,7 +57,7 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 **Repository configuration**
 - Secret: `RENDER_API_KEY`.
 - Variable: `RENDER_SERVICE_ID`.
-- Variable: `CI_CD_DEPLOY_ENABLED=true` to enable the coordinated Render backend deployment.
+- Variable: `CI_CD_DEPLOY_ENABLED=true` to enable the coordinated Render backend deployment (currently enabled in the repository configuration).
 - Secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - Render Auto-Deploy must remain disabled while GitHub Actions controls backend releases.
 
@@ -154,7 +154,13 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 - The cash ledger already supports generic income and principal movement categories such as dividends, interest, amortization, taxes and signed adjustments.
 - Bond master data and coupon schedule generation are implemented, including coupon calendars and business-day date adjustment.
 - These primitives do **not** yet mean that the complete event lifecycle is available. A unified event registry, entitlement calculation, allocation across all eligible portfolios, lot-basis treatment, tax handling and idempotent settlement are tracked separately in the roadmap below.
-- Listed-asset corporate actions and the full fund/bond income-payment workflows are not yet part of the merged `main` implementation. Related work is isolated in feature branches and draft pull requests; do not treat those workflows as released functionality.
+- Listed-asset corporate actions and the full fund/bond income-payment workflows are not yet part of the merged `main` implementation.
+
+**Work in progress — not merged into `main`:**
+- `feat/listed-asset-corporate-actions` contains the isolated workstream for the unified listed-asset event registry.
+- Draft PR #127 (`feat/fund-income-amortization-and-market-proceeds`) covers owner-level external capital flows and portfolio transfers. Its fund-interest/amortization and listed-asset income workflows remain outside the completed scope of that draft.
+- Draft PR #130 (`feat/bond-interest-amortization-maturity`) builds on the PR #127 feature branch and covers bond coupon, principal amortization and maturity payment events. It targets the feature branch, not `main`.
+
 
 ### Fixed-income taxation and fund taxation
 
@@ -174,11 +180,11 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 - Tax recalculation during operation corrections uses reconstructed lot allocations.
 - Tax-only corrections do not change positions or cash and do not cancel later operations.
 - Financial corrections that affect dependent operations identify those operations and require explicit authorization before a reverse-chronological cancellation cascade.
-- Regular come-cotas dates and applicability are configured by versioned fund tax rules, with effective start/end dates; special events are registered separately with event date, description, justification/evidence and explicit fund selection.
+- Come-cotas applicability, rate and applicable calendar months are stored in versioned fund tax rules with effective start/end dates; standard calendar dates and regime-specific scheduling still require formal validation. Special events are registered separately with event date, description, justification/evidence and explicit fund selection.
 - Special-event participation is user-scoped: only funds explicitly selected by the user who configured the event participate. The searchable multi-select supports fund name, code and CNPJ; selections are staged and saved together.
 - Redemption previews support FIFO, LIFO, lowest-estimated-tax and manual lot allocation strategies, including partial redemptions and per-lot allocation details.
 - The first redemption before the first applicable come-cotas event uses the acquisition cost basis; after a come-cotas event, subsequent calculations use the updated accounting/fiscal basis.
-- Come-cotas snapshots preserve original acquisition cost separately from the event basis (quantity × unit price), the tax advance paid on yield (including the applicable 15% rate where configured), and any remaining tax differential.
+- Per-lot tax snapshots store quantity, unit price, gross market value, acquisition cost basis, taxable-gain basis, applicable rates and come-cotas tax advance; append-only tax adjustments preserve subsequent cost-basis/tax-base corrections.
 - Regressive regimes do not ask users to enter a fixed IR rate; fixed rates are entered only for fixed/custom regimes.
 
 > **Tax disclaimer:** these implementations are experimental software behavior, not tax advice. Validate all tax rules and calculations against applicable legislation and professional guidance before any real-world use.
@@ -412,6 +418,8 @@ The roadmap distinguishes completed capabilities from work that is still require
 - [ ] Extend accounting and audit reports for corrections, cancellations, reversals and lot reconstruction.
 - [ ] Add formal accounting invariants and property-based tests for positions, cash and realized P&L.
 - [ ] Expand securities-lending lifecycle, collateral valuation and settlement reconciliation.
+- [ ] Complete and test the come-cotas calendar by tax regime, including standardized dates and effective-date transitions.
+- [ ] Ensure redemption after a come-cotas event uses the updated accounting/fiscal basis, while redemption before the first event uses acquisition cost; test partial redemptions, snapshots and residual tax differences per lot.
 - [ ] Validate all tax regimes, edge cases and effective-date transitions against authoritative legal/tax sources before any real-world use.
 - [ ] Add regression fixtures for tax-rule changes and historical recalculation.
 - [ ] Expand tax reporting and exportable calculation evidence without replacing professional tax review.
