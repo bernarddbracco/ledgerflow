@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { limitDecimalPlaces } from '../numberInput'
 import { apiFetch } from '../api'
 
 type Portfolio = { id: string; name: string; baseCurrency: string }
@@ -334,7 +335,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             <label className="block text-sm text-slate-600">Data de referência<input type="date" className={field + ' mt-1'} value={previewDate} onChange={e => setPreviewDate(e.target.value)} /></label>
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm text-slate-600">Quantidade<input required type="number" min="0.00000001" step="0.00000001" className={field + ' mt-1'} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
-              <label className="text-sm text-slate-600">Valor da cota (R$)<input required type="number" min="0.00000001" step="0.00000001" className={field + ' mt-1'} value={unitPrice} onChange={e => setUnitPrice(e.target.value)} /></label>
+              <label className="text-sm text-slate-600">Valor da cota (R$)<input required type="number" min="0.01" step="0.01" className={field + ' mt-1'} value={unitPrice} onChange={e => setUnitPrice(limitDecimalPlaces(e.target.value))} /></label>
             </div>
             <label className="block text-sm text-slate-600">Estratégia de alocação<select className={field + ' mt-1'} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="LOWEST_TAX">Menor imposto estimado</option><option value="MANUAL">Alocação manual</option></select></label>
             {strategy === 'MANUAL' && <div className="space-y-2"><p className="text-xs text-slate-500">Lotes disponíveis: use os IDs abaixo para montar as alocações manuais.</p><div className="max-h-32 overflow-auto rounded-lg border border-slate-200 p-2 text-xs">{lots.map(lot => <div key={lot.id} className="flex justify-between gap-3 py-1"><code>{lot.id}</code><span>{lot.quantityRemaining} cotas · custo {money(lot.remainingCostBasis)}</span></div>)}</div><label className="block text-sm text-slate-600">Alocações JSON<textarea required rows={3} className={field + ' mt-1 font-mono'} placeholder='[{"lotId":"...","quantity":10}]' value={manualAllocations} onChange={e => setManualAllocations(e.target.value)} /></label></div>}
