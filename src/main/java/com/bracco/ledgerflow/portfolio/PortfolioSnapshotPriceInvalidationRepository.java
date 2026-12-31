@@ -30,14 +30,6 @@ public interface PortfolioSnapshotPriceInvalidationRepository
                        st.snapshot_data ->> 'priceSource' AS price_source
                 FROM public.portfolio_position_snapshot_staging st
                 JOIN public.portfolios p ON p.id = st.portfolio_id
-                UNION ALL
-                SELECT p.owner_id, r.portfolio_id, :instrumentId,
-                       GREATEST(r.reference_date_from, :effectiveDate), NULL::varchar
-                FROM public.portfolio_snapshot_recalculation_runs r
-                JOIN public.portfolios p ON p.id = r.portfolio_id
-                WHERE r.status = 'RUNNING'
-                  AND r.reference_date_to >= :effectiveDate
-                  AND (:ownerId IS NULL OR p.owner_id = :ownerId)
             )
             SELECT owner_id, portfolio_id, MIN(reference_date)
             FROM affected_snapshots
