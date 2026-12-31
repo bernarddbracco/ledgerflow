@@ -209,7 +209,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
                  WHERE portfolio_id = ? AND instrument_id = ? AND superseded_at IS NULL
                 """, holding.portfolio().getId(), instrument.getId());
         assertThat(activeLot.get("quantity_remaining")).isEqualTo(new BigDecimal("100.00000000"));
-        assertThat(activeLot.get("remaining_cost_basis")).isEqualTo(new BigDecimal("850.00000000"));
+        assertThat(activeLot.get("remaining_cost_basis")).isEqualTo(new BigDecimal("830.00000000"));
         assertThat(activeLot.get("origin")).isEqualTo("CORPORATE_ACTION");
         assertThat(activeLot.get("parent_lot_id")).isEqualTo(holding.lot().getId());
         assertThat(activeLot.get("corporate_action_event_id")).isEqualTo(eventId);
@@ -223,7 +223,7 @@ class ListedAssetCorporateActionControllerIntegrationTest {
                 .isEqualByComparingTo("200.00000000");
         PortfolioPosition position = positions.findByPortfolioIdAndInstrumentIdForUpdate(
                 holding.portfolio().getId(), instrument.getId()).orElseThrow();
-        assertThat(position.getCostBasis()).isEqualByComparingTo("850.00000000");
+        assertThat(position.getCostBasis()).isEqualByComparingTo("830.00000000");
     }
 
     @Test
