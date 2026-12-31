@@ -153,6 +153,18 @@ public class InvestmentTransactionCorrectionService {
             cancelLaterTransactions(ownerId, transaction.getPortfolio().getId(), transaction.getInstrument().getId(),
                     request.tradeDate(), transactionId, cancelLaterTransactions, cascadeCancellationReason,
                     "correction");
+        } else {
+            List<Integer> revisions = jdbcTemplate.queryForList("""
+                    SELECT calculation_version FROM portfolio_positions
+                     WHERE portfolio_id = ? AND instrument_id = ?
+                    """, Integer.class, transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+            int calculationRevision = revisions.isEmpty() ? 0 : revisions.getFirst();
+            return new CorrectInvestmentTransactionResponse(
+                    InvestmentTransactionResponse.from(transaction),
+                    calculationRevision,
+                    "TAX_ONLY",
+                    transaction.getTradeDate(),
+                    List.of("Tax assessment updated; portfolio positions and cash projections were not changed."));
         }
         int nextRevision = transaction.getRevision() + 1;
         transaction.correct(request.side(), quantity, unitPrice, fees, grossAmount, netAmount,
