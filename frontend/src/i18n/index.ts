@@ -1373,6 +1373,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Manual confirmation": "Confirmação manual",
     "Reason (required)": "Motivo (obrigatório)",
     "Save actual tax and audit": "Salvar imposto efetivo e auditoria",
+    "Tax audit history": "Histórico de auditoria dos impostos",
     "No bond payment events recorded yet.": "Nenhum evento de pagamento de título registrado.",
   },
   "fr-FR": {
@@ -2735,6 +2736,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Manual confirmation": "Confirmation manuelle",
     "Reason (required)": "Motif (obligatoire)",
     "Save actual tax and audit": "Enregistrer l’impôt réel et l’audit",
+    "Tax audit history": "Historique d’audit des impôts",
     "No bond payment events recorded yet.": "Aucun événement de paiement d’obligation enregistré.",
     "Gross cash": "Montant brut reçu",
     "COUPON": "Coupon",
