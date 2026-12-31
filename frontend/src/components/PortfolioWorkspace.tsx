@@ -1928,7 +1928,7 @@ export default function PortfolioWorkspace({
             <div className="space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="max-w-3xl">
-                  <h3 className="text-lg font-bold text-slate-900">{t("Income, events & proceeds")}</h3>
+                  <h3 className="text-lg font-bold text-slate-900">{t("Income / events / proceeds")}</h3>
                   <p className="mt-1 text-sm text-slate-500">{t("Choose the investment category to see only its relevant income and event workflows.")}</p>
                 </div>
                 <div className="mt-4 grid gap-3 lg:grid-cols-3">
