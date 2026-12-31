@@ -857,9 +857,10 @@ export default function PortfolioWorkspace({
     setInvestorIncomeTaxEnabled(active?.incomeTaxEnabled ?? true)
     setInvestorIofEnabled(active?.iofEnabled ?? true)
     setInvestorTaxSettingsEffectiveTo(active?.effectiveTo || '')
-    const activeEffectiveFrom = active?.effectiveFrom || today
-    setInitialInvestorTaxSettingsEffectiveFrom(activeEffectiveFrom)
-    setInvestorTaxSettingsEffectiveFrom(activeEffectiveFrom)
+    // Keep the form's comparison baseline at today: unchanged edits must not
+    // create a new tax version, while an actual change starts a new version today.
+    setInitialInvestorTaxSettingsEffectiveFrom(today)
+    setInvestorTaxSettingsEffectiveFrom(today)
   }
 
   function resetInvestorForm() {
