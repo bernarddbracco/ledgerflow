@@ -1,0 +1,86 @@
+package com.bracco.ledgerflow.portfolio.history;
+
+import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
+import com.bracco.ledgerflow.portfolio.PortfolioRepository;
+import com.bracco.ledgerflow.portfolio.PortfolioNotFoundException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Consumer;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Consistent, owner-scoped reconstruction boundary for one portfolio.
+ * Different portfolios are deliberately orchestrated independently so callers
+ * can apply bounded concurrency without sharing mutable calculation state.
+ */
+@Service
+public class HistoricalPositionReconstructionService {
+    private final PortfolioRepository portfolios;
+    private final HistoricalPositionSourceRepository eventSources;
+    private final HistoricalPriceSourceRepository priceSources;
+    private final HistoricalPositionEngine engine;
+
+    public HistoricalPositionReconstructionService(
+            PortfolioRepository portfolios,
+            HistoricalPositionSourceRepository eventSources,
+            HistoricalPriceSourceRepository priceSources,
+            HistoricalPositionEngine engine) {
+        this.portfolios = portfolios;
+        this.eventSources = eventSources;
+        this.priceSources = priceSources;
+        this.engine = engine;
+    }
+
+    /**
+     * Reads all source facts under one repeatable-read view, replays them in Java,
+     * and emits each daily position to a consumer. The consumer must not perform
+     * writes in this read-only transaction; persistence is a separate publication
+     * phase that consumes bounded batches after reconstruction.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ReconstructionResult reconstructPortfolio(
+            UUID ownerId,
+            UUID portfolioId,
+            LocalDate fromDate,
+            LocalDate toDate,
+            ValuationPriceSelection.Policy pricePolicy,
+            Consumer<DailyPositionSnapshot> snapshotConsumer) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(fromDate, "From date is required");
+        Objects.requireNonNull(toDate, "To date is required");
+        Objects.requireNonNull(pricePolicy, "Price policy is required");
+        Objects.requireNonNull(snapshotConsumer, "Snapshot consumer is required");
+        if (toDate.isBefore(fromDate)) {
+            throw new IllegalArgumentException("To date cannot precede from date");
+        }
+
+        portfolios.findByIdAndOwnerId(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+
+        List<HistoricalPositionEvent> events = new ArrayList<>();
+        events.addAll(eventSources.loadLegacyOpeningMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadConfirmedTransactions(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadFundIncomeMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadBondPaymentMovements(ownerId, portfolioId, toDate));
+        events.addAll(eventSources.loadListedAssetCorporateActionMovements(ownerId, portfolioId, toDate));
+        List<HistoricalPriceObservation> prices =
+                priceSources.loadPriceObservations(ownerId, portfolioId, toDate, pricePolicy);
+
+        long[] snapshotsEmitted = {0};
+        engine.reconstruct(events, prices, fromDate, toDate, pricePolicy, snapshot -> {
+            snapshotConsumer.accept(snapshot);
+            snapshotsEmitted[0]++;
+        });
+        return new ReconstructionResult(portfolioId, events.size(), prices.size(), snapshotsEmitted[0]);
+    }
+
+    public record ReconstructionResult(
+            UUID portfolioId, int sourceEventCount, int priceObservationCount, long snapshotsEmitted) {
+    }
+}
