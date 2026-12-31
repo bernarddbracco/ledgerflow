@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotQualityStatus;
+import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -172,6 +174,39 @@ class HistoricalPositionEngineTest {
                 day, day.plusDays(1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("complete long cost basis");
+    }
+
+    @Test
+    void appliesExistingPersonalVersusOfficialPricePreferenceAndKeepsExactProvenance() {
+        LocalDate day = LocalDate.of(2026, 8, 1);
+        HistoricalPositionMovement opening = movement("00000000-0000-0000-0000-000000000081",
+                day, 10, "1", "50", "50", "0", "0", "0", "0", "0");
+        Instant officialRecordedAt = Instant.parse("2026-08-02T18:00:00Z");
+        Instant personalRecordedAt = Instant.parse("2026-08-01T18:00:00Z");
+        HistoricalPriceObservation personal = new HistoricalPriceObservation(
+                UUID.fromString("00000000-0000-0000-0000-000000000082"),
+                INSTRUMENT, day, new BigDecimal("90"), BRL, "PERSONAL/MANUAL",
+                HistoricalPriceObservation.SourceType.PERSONAL,
+                day.atStartOfDay(ZoneId.of("America/Sao_Paulo")).toInstant(), personalRecordedAt);
+        HistoricalPriceObservation official = new HistoricalPriceObservation(
+                UUID.fromString("00000000-0000-0000-0000-000000000083"),
+                INSTRUMENT, day.plusDays(1), new BigDecimal("110"), BRL, "OFFICIAL_PROVIDER/provider/CLOSE",
+                HistoricalPriceObservation.SourceType.OFFICIAL,
+                day.plusDays(1).atTime(18, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(),
+                officialRecordedAt);
+
+        List<DailyPositionSnapshot> preferred = new ArrayList<>();
+        engine.reconstruct(List.of(opening), List.of(official, personal), day.plusDays(1), day.plusDays(1),
+                ValuationPriceSelection.Policy.PREFER_PERSONAL, preferred::add);
+        List<DailyPositionSnapshot> officialOnly = new ArrayList<>();
+        engine.reconstruct(List.of(opening), List.of(official, personal), day.plusDays(1), day.plusDays(1),
+                ValuationPriceSelection.Policy.OFFICIAL_ONLY, officialOnly::add);
+
+        assertThat(preferred.getFirst().closingPrice()).isEqualByComparingTo("90");
+        assertThat(preferred.getFirst().priceSource()).isEqualTo("PERSONAL/MANUAL");
+        assertThat(preferred.getFirst().priceRecordedAt()).isEqualTo(personalRecordedAt);
+        assertThat(officialOnly.getFirst().closingPrice()).isEqualByComparingTo("110");
+        assertThat(officialOnly.getFirst().priceEffectiveAt()).isEqualTo(official.effectiveAt());
     }
 
     @Test
