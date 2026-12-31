@@ -690,3 +690,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-060-fixed-income-tax-regime-granularity
+      author: ledgerflow
+      comment: Distinguish income-tax-exempt fixed-income instruments from instruments exempt from both IR and IOF.
+      changes:
+        - sqlFile:
+            path: sql/20261231-060-fixed-income-tax-regime-granularity.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
