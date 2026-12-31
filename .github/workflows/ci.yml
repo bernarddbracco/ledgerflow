@@ -33,10 +33,22 @@ jobs:
     name: Backend tests (Java 25)
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+
+      - name: Checkout exact workflow commit
+        env:
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -55,10 +67,22 @@ jobs:
       run:
         working-directory: frontend
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+
+      - name: Checkout exact workflow commit
+        env:
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -187,10 +211,22 @@ jobs:
       run:
         working-directory: frontend
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+
+      - name: Checkout exact workflow commit
+        env:
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
