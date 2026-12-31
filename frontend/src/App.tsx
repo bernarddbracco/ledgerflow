@@ -232,10 +232,24 @@ function LoginScreen({
             <span className="text-xl font-bold">LedgerFlow</span>
           </div>
 
-          <div className="max-w-xl">
-            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Financial platform")}</p>
-            <h1 className="text-5xl font-bold leading-tight">{t("Accounts and transfers, clear and under control.")}</h1>
-            <p className="mt-6 text-lg leading-8 text-slate-300">{t("Sign in to monitor balances and keep your financial workspace moving.")}</p>
+          <div className="max-w-2xl">
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">{t("Investment management platform")}</p>
+            <h1 className="text-5xl font-bold leading-tight">{t("Your investments. One complete view. More control.")}</h1>
+            <p className="mt-6 text-lg leading-8 text-slate-300">{t("A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.")}</p>
+            <div className="mt-9 grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <BriefcaseBusiness size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Portfolios & assets")}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <Activity size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Events & proceeds")}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <ReceiptText size={20} className="mb-3 text-blue-300" />
+                <p className="text-sm font-semibold text-white">{t("Tax & traceability")}</p>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-slate-400">
@@ -245,11 +259,16 @@ function LoginScreen({
         <section className="flex items-center justify-center bg-slate-50 px-5 py-10 sm:px-10">
           <div className="w-full max-w-md">
             <div className="mb-5 flex justify-end"><LanguageSwitcher /></div>
-            <div className="mb-9 flex items-center gap-3 lg:hidden">
+            <div className="mb-6 flex items-center gap-3 lg:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
                 <Wallet size={21} />
               </div>
               <span className="text-xl font-bold">LedgerFlow</span>
+            </div>
+            <div className="mb-8 lg:hidden">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">{t("Investment management platform")}</p>
+              <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight text-slate-950">{t("Your investments. One complete view. More control.")}</h1>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{t("A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.")}</p>
             </div>
 
             <div>
@@ -1827,7 +1846,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
           {renderContent()}
 
-          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Financial Transaction Management Platform")}</p>
+          <p className="pb-4 text-center text-xs text-slate-400">{t("LedgerFlow · Investment Management Platform")}</p>
         </div>
       </main>
 

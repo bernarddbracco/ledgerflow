@@ -1397,6 +1397,13 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "FUND_RULE": "Regra do fundo",
     "Amortization (interest + principal)": "Amortização (juros + principal)",
 
+    "Investment management platform": "PLATAFORMA DE GESTÃO DE INVESTIMENTOS",
+    "Your investments. One complete view. More control.": "Seus investimentos. Uma visão completa. Mais controle.",
+    "A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.": "Um espaço integrado para organizar carteiras, ativos, eventos financeiros e controles fiscais, com transparência e rastreabilidade.",
+    "Portfolios & assets": "Carteiras e ativos",
+    "Events & proceeds": "Eventos e proventos",
+    "Tax & traceability": "Fiscal e rastreabilidade",
+    "LedgerFlow · Investment Management Platform": "LedgerFlow · Plataforma de Gestão de Investimentos",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -2809,4 +2816,11 @@ export function useI18n() {
     "Homologation environment": "Environnement de recette",
     "Commit": "Commit",
 
-}
+
+    "Investment management platform": "PLATEFORME DE GESTION DES INVESTISSEMENTS",
+    "Your investments. One complete view. More control.": "Vos investissements. Une vision complète. Plus de contrôle.",
+    "A unified workspace for portfolios, assets, financial events and tax controls—built around transparency and traceability.": "Un espace unifié pour organiser les portefeuilles, les actifs, les événements financiers et le suivi fiscal, avec transparence et traçabilité.",
+    "Portfolios & assets": "Portefeuilles et actifs",
+    "Events & proceeds": "Événements et revenus",
+    "Tax & traceability": "Fiscalité et traçabilité",
+    "LedgerFlow · Investment Management Platform": "LedgerFlow · Plateforme de gestion des investissements",}
