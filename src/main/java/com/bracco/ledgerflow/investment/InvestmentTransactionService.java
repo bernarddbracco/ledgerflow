@@ -315,10 +315,11 @@ public class InvestmentTransactionService {
 
         if (side == InvestmentTransactionSide.SELL) {
             List<InvestmentLot> activeLots = lotRepository.findAllActiveForReprocessing(portfolioId, instrumentId);
-            boolean hasCorporateActionLots = activeLots.stream()
-                    .anyMatch(lot -> lot.getOrigin() == InvestmentLotOrigin.CORPORATE_ACTION);
+            boolean hasPositionAdjustedLots = activeLots.stream()
+                    .anyMatch(lot -> lot.getOrigin() == InvestmentLotOrigin.CORPORATE_ACTION
+                            || lot.getOrigin() == InvestmentLotOrigin.BOND_PAYMENT);
             BigDecimal availableQuantity;
-            if (hasCorporateActionLots) {
+            if (hasPositionAdjustedLots) {
                 availableQuantity = lotRepository.findOpenLotsForUpdate(portfolioId, instrumentId)
                         .stream()
                         .map(InvestmentLot::getQuantityRemaining)
