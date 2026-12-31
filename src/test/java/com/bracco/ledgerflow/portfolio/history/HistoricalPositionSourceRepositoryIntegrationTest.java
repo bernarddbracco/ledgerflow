@@ -30,6 +30,7 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
     private static final UUID LONG_LOT_REVISION_2 = UUID.fromString("50000000-0000-0000-0000-000000000002");
     private static final UUID SHORT_LOT = UUID.fromString("50000000-0000-0000-0000-000000000003");
     private static final UUID SUPERSEDED_SHORT_LOT = UUID.fromString("50000000-0000-0000-0000-000000000004");
+    private static final UUID LEGACY_LOT = UUID.fromString("50000000-0000-0000-0000-000000000005");
 
     private JdbcTemplate jdbc;
     private HistoricalPositionSourceRepository repository;
@@ -41,6 +42,7 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("DROP TABLE IF EXISTS user_instrument_prices");
+        jdbc.execute("DROP TABLE IF EXISTS investment_instruments");
         jdbc.execute("DROP TABLE IF EXISTS instrument_prices");
         jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_action_portfolios");
         jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_actions");
@@ -75,7 +77,9 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                     superseded_at timestamptz,
                     short_opening_transaction_id uuid,
                     original_cost_basis numeric(24,8) NOT NULL,
-                    owner_id uuid, portfolio_id uuid, instrument_id uuid
+                    owner_id uuid, portfolio_id uuid, instrument_id uuid,
+                    acquisition_date date, quantity_original numeric(24,8),
+                    calculation_revision integer, baseline_lot_id uuid, created_at timestamptz
                 )
                 """);
         jdbc.execute("""
@@ -87,6 +91,12 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                     calculation_revision integer NOT NULL
                 )
                 """);
+        jdbc.execute("""
+                CREATE TABLE investment_instruments (
+                    id uuid PRIMARY KEY, currency varchar(3) NOT NULL
+                )
+                """);
+        jdbc.update("INSERT INTO investment_instruments VALUES (?, 'BRL')", INSTRUMENT);
         jdbc.execute("""
                 CREATE TABLE fund_income_events (
                     id uuid PRIMARY KEY, owner_id uuid NOT NULL, instrument_id uuid NOT NULL,
@@ -200,6 +210,15 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         insertAllocation(UUID.fromString("60000000-0000-0000-0000-000000000003"),
                 SELL_ID, LONG_LOT_REVISION_2, "45", 2);
 
+        jdbc.update("""
+                INSERT INTO investment_lots
+                    (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
+                     owner_id, portfolio_id, instrument_id, acquisition_date, quantity_original,
+                     calculation_revision, baseline_lot_id, created_at)
+                VALUES (?, 'LEGACY_OPENING', NULL, NULL, 300, ?, ?, ?, '2025-12-31', 3, 1, NULL,
+                    '2025-12-31T12:00:00Z')
+                """, LEGACY_LOT, OWNER, PORTFOLIO, INSTRUMENT);
+
         UUID fundEvent = UUID.fromString("70000000-0000-0000-0000-000000000001");
         UUID fundPortfolioEvent = UUID.fromString("71000000-0000-0000-0000-000000000001");
         jdbc.update("""
@@ -254,6 +273,20 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
 
         repository = new HistoricalPositionSourceRepository(jdbc);
         priceRepository = new HistoricalPriceSourceRepository(jdbc);
+    }
+
+
+    @Test
+    void loadsOnlyOriginalLegacyOpeningLotsAsHistoricalStartingBalances() {
+        List<HistoricalPositionMovement> movements =
+                repository.loadLegacyOpeningMovements(OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31));
+
+        assertThat(movements).hasSize(1);
+        HistoricalPositionMovement opening = movements.getFirst();
+        assertThat(opening.id()).isEqualTo(LEGACY_LOT);
+        assertThat(opening.effectiveDate()).isEqualTo(LocalDate.of(2025, 12, 31));
+        assertThat(opening.quantityDelta()).isEqualByComparingTo("3");
+        assertThat(opening.costBasisDelta()).isEqualByComparingTo("300");
     }
 
     @Test
