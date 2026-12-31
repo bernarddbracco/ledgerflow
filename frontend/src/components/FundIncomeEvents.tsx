@@ -403,7 +403,7 @@ export default function FundIncomeEvents({
                   <span className="mb-1.5 block text-xs font-semibold text-slate-600">{t('Event type')}</span>
                   <select className={inputClass} value={eventType} onChange={event => changeEventType(event.target.value as FundIncomeEvent['eventType'])}>
                     <option value="INTEREST">{t('Interest only')}</option>
-                    <option value="AMORTIZATION">{t('Principal amortization only')}</option>
+                    <option value="AMORTIZATION">{t('Amortization (interest + principal)')}</option>
                     <option value="DISTRIBUTION">{t('Interest + amortization')}</option>
                   </select>
                 </label>
