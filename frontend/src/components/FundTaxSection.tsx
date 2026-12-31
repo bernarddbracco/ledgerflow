@@ -10,6 +10,7 @@ type TaxRule = {
   comeCotasEnabled: boolean; comeCotasRate: number | null; comeCotasMonths: number[]
   incomeTaxRate: number | null; taxRegime: string; reviewStatus: string
 }
+type RateBracket = { taxRegime: string; minHoldingDays: number; maxHoldingDays: number | null; incomeTaxRate: number }
 type TaxEvent = { id: string; eventDate: string; description: string; eventType: string; instrumentIds: string[] }
 type Preview = {
   id: string; strategy: string; quantity: number; grossAmount: number; allocatedCostBasis: number
@@ -31,6 +32,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [portfolioId, setPortfolioId] = useState('')
   const [instrumentId, setInstrumentId] = useState('')
   const [rules, setRules] = useState<TaxRule[]>([])
+  const [rateBrackets, setRateBrackets] = useState<RateBracket[]>([])
   const [events, setEvents] = useState<TaxEvent[]>([])
   const [audit, setAudit] = useState<Array<Record<string, unknown>>>([])
   const [busy, setBusy] = useState(false)
@@ -42,7 +44,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [comeCotasRate, setComeCotasRate] = useState('0.15')
   const [comeCotasMonths, setComeCotasMonths] = useState('5,11')
   const [incomeTaxRate, setIncomeTaxRate] = useState('0.15')
-  const [taxRegime, setTaxRegime] = useState('REGRESSIVE')
+  const [taxRegime, setTaxRegime] = useState('LONG_TERM')
   const [confirmRule, setConfirmRule] = useState(false)
   const [eventDate, setEventDate] = useState(today)
   const [eventDescription, setEventDescription] = useState('')
@@ -91,13 +93,15 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
 
   const loadDetails = useCallback(async () => {
     if (!instrumentId) return
-    const [rulesResponse, eventsResponse, auditResponse] = await Promise.all([
+    const [rulesResponse, eventsResponse, auditResponse, bracketsResponse] = await Promise.all([
       apiFetch(`${apiBaseUrl}/api/fund-tax/instruments/${instrumentId}/rules`),
       apiFetch(`${apiBaseUrl}/api/fund-tax/events`),
       apiFetch(`${apiBaseUrl}/api/fund-tax/audit`),
+      apiFetch(`${apiBaseUrl}/api/fund-tax/rate-brackets`),
     ])
-    if (!rulesResponse.ok || !eventsResponse.ok || !auditResponse.ok) throw new Error('Unable to load tax history.')
+    if (!rulesResponse.ok || !eventsResponse.ok || !auditResponse.ok || !bracketsResponse.ok) throw new Error('Unable to load tax history.')
     setRules(await rulesResponse.json() as TaxRule[])
+    setRateBrackets(await bracketsResponse.json() as RateBracket[])
     setEvents(await eventsResponse.json() as TaxEvent[])
     setAudit(await auditResponse.json() as Array<Record<string, unknown>>)
   }, [apiBaseUrl, instrumentId])
@@ -248,10 +252,29 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
           </label>
           <label className="text-sm font-medium text-slate-700">Regime tributário
             <select className={field + ' mt-1'} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}>
-              <option value="REGRESSIVE">Regressivo</option><option value="FIXED">Alíquota fixa</option>
+              <option value="SHORT_TERM">Curto prazo (22,5% / 20%)</option><option value="LONG_TERM">Longo prazo (22,5% / 20% / 17,5% / 15%)</option><option value="FIXED">Alíquota fixa</option>
               <option value="EXEMPT">Isento</option><option value="CUSTOM">Personalizado</option>
             </select>
           </label>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 p-4">
+          <h3 className="text-sm font-semibold text-slate-800">Tabela regressiva de IR por prazo de aplicação</h3>
+          <p className="mt-1 text-xs text-slate-500">Dias corridos entre aquisição do lote e resgate. A classificação curto/longo prazo é definida na regra do fundo.</p>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            {(['SHORT_TERM', 'LONG_TERM'] as const).map(regime => (
+              <div key={regime}>
+                <p className="mb-2 text-xs font-semibold text-slate-700">{regime === 'SHORT_TERM' ? 'Fundos de curto prazo' : 'Fundos de longo prazo'}</p>
+                <div className="space-y-1 text-xs text-slate-600">
+                  {rateBrackets.filter(item => item.taxRegime === regime).map(item => (
+                    <div key={item.minHoldingDays} className="flex justify-between border-b border-slate-100 py-1">
+                      <span>{item.maxHoldingDays == null ? `A partir de ${item.minHoldingDays} dias` : `${item.minHoldingDays} a ${item.maxHoldingDays} dias`}</span>
+                      <strong>{percent(item.incomeTaxRate)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
         <form onSubmit={createRule} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm text-slate-600">Início da vigência<input required type="date" className={field + ' mt-1'} value={effectiveFrom} onChange={e => setEffectiveFrom(e.target.value)} /></label>

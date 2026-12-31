@@ -43,6 +43,19 @@ public class FundTaxController {
         this.transactions = transactions;
     }
 
+    @GetMapping("/rate-brackets")
+    public List<Map<String, Object>> rateBrackets() {
+        return jdbc.queryForList("""
+                SELECT tax_regime AS "taxRegime", min_holding_days AS "minHoldingDays",
+                       max_holding_days AS "maxHoldingDays", income_tax_rate AS "incomeTaxRate"
+                  FROM fund_tax_rate_brackets
+                 WHERE effective_from <= CURRENT_DATE
+                   AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+                   AND review_status = 'CONFIRMED'
+                 ORDER BY tax_regime, min_holding_days
+                """);
+    }
+
     @GetMapping("/instruments/{instrumentId}/rules")
     public List<Map<String, Object>> rules(@PathVariable UUID instrumentId) {
         requireFund(instrumentId);
@@ -212,7 +225,8 @@ public class FundTaxController {
         requireOwnedPortfolio(request.portfolioId(), owner.getId());
         requireFund(request.instrumentId());
         Map<String, Object> rule = activeRule(request.instrumentId(), request.previewDate());
-        BigDecimal rate = rule == null ? null : (BigDecimal) rule.get("income_tax_rate");
+        BigDecimal fallbackRate = rule == null ? null : (BigDecimal) rule.get("income_tax_rate");
+        String taxRegime = rule == null ? null : (String) rule.get("tax_regime");
         List<Map<String, Object>> lots = jdbc.queryForList("""
                 SELECT id, acquisition_date, quantity_remaining, remaining_cost_basis
                   FROM investment_lots
@@ -226,12 +240,20 @@ public class FundTaxController {
                 .thenComparing(lot -> lot.get("id").toString());
         if ("LIFO".equals(request.strategy())) byDate = byDate.reversed();
         if ("LOWEST_TAX".equals(request.strategy())) {
-            if (rate == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Lowest-tax strategy requires a confirmed tax rate valid on the preview date");
+            for (Map<String, Object> lot : lots) {
+                long holdingDays = java.time.temporal.ChronoUnit.DAYS.between(
+                        (LocalDate) lot.get("acquisition_date"), request.previewDate());
+                BigDecimal lotRate = resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate());
+                if (lotRate == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Lowest-tax strategy requires a confirmed rate bracket for every selected lot");
+                BigDecimal unitCost = ((BigDecimal) lot.get("remaining_cost_basis"))
+                        .divide((BigDecimal) lot.get("quantity_remaining"), 8, RoundingMode.HALF_UP);
+                BigDecimal unitGain = request.unitPrice().subtract(unitCost).max(BigDecimal.ZERO);
+                lot.put("estimated_tax_per_unit", unitGain.multiply(lotRate));
+            }
             byDate = Comparator.comparing((Map<String, Object> lot) ->
-                    ((BigDecimal) lot.get("remaining_cost_basis"))
-                            .divide((BigDecimal) lot.get("quantity_remaining"), 8, RoundingMode.HALF_UP))
-                    .reversed().thenComparing(lot -> (LocalDate) lot.get("acquisition_date"));
+                    (BigDecimal) lot.get("estimated_tax_per_unit"))
+                    .thenComparing(lot -> (LocalDate) lot.get("acquisition_date"));
         }
         if ("MANUAL".equals(request.strategy())) {
             if (request.manualAllocations() == null || request.manualAllocations().isEmpty()) {
@@ -270,8 +292,12 @@ public class FundTaxController {
                         .divide(available, 8, RoundingMode.HALF_UP);
             BigDecimal gross = selected.multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
             BigDecimal gain = gross.subtract(cost).max(BigDecimal.ZERO);
-            BigDecimal tax = rate == null ? BigDecimal.ZERO : gain.multiply(rate).setScale(8, RoundingMode.HALF_UP);
+            long holdingDays = java.time.temporal.ChronoUnit.DAYS.between(
+                    (LocalDate) lot.get("acquisition_date"), request.previewDate());
+            BigDecimal lotRate = resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate());
+            BigDecimal tax = lotRate == null ? BigDecimal.ZERO : gain.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
             allocations.add(Map.of("lotId", lot.get("id"), "acquisitionDate", lot.get("acquisition_date"),
+                    "holdingDays", holdingDays, "incomeTaxRate", lotRate == null ? BigDecimal.ZERO : lotRate,
                     "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
                     "taxableGain", gain, "estimatedTax", tax));
             remaining = remaining.subtract(selected);
@@ -286,8 +312,11 @@ public class FundTaxController {
         }
         BigDecimal gross = request.quantity().multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
         BigDecimal gain = gross.subtract(costTotal).max(BigDecimal.ZERO);
+        boolean taxEstimateAvailable = rule != null && allocations.stream().allMatch(a -> a.get("incomeTaxRate") != null);
         BigDecimal tax = allocations.stream().map(a -> (BigDecimal) a.get("estimatedTax"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        String displayedRate = allocations.stream().map(a -> a.get("incomeTaxRate").toString()).distinct().count() == 1
+                ? allocations.getFirst().get("incomeTaxRate").toString() : "BY_HOLDING_PERIOD";
         BigDecimal credit = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(latest.come_cotas_advance), 0)
                   FROM investment_lot_tax_snapshots latest
@@ -323,7 +352,7 @@ public class FundTaxController {
                     """, UUID.randomUUID(), owner.getId(), request.portfolioId(), request.instrumentId(), lotId,
                     request.previewDate(), allocation.get("quantity"), request.unitPrice(),
                     allocation.get("grossAmount"), allocation.get("allocatedCostBasis"), allocation.get("taxableGain"),
-                    rate, rule == null ? null : rule.get("come_cotas_rate"), ruleId,
+                    fallbackRate, rule == null ? null : rule.get("come_cotas_rate"), ruleId,
                     "{\"previewId\":\"" + previewId + "\"}");
         }
         for (Map<String, Object> allocation : allocations) {
@@ -339,11 +368,11 @@ public class FundTaxController {
                 "strategy=" + request.strategy() + "; quantity=" + request.quantity());
         return Map.of("id", previewId, "strategy", request.strategy(), "quantity", allocatedQuantity,
                 "grossAmount", gross, "allocatedCostBasis", costTotal, "taxableGain", gain,
-                "incomeTaxRate", rate == null ? "" : rate, "estimatedIncomeTax", tax,
+                "incomeTaxRate", displayedRate, "estimatedIncomeTax", tax,
                 "comeCotasCredit", credit, "estimatedTaxDue", due, "allocations", allocations,
-                "taxEstimateAvailable", rate != null,
-                "warnings", rate == null ? List.of("No confirmed tax rule covers the preview date; tax estimate is incomplete.")
-                        : List.of("Preview only. Confirm current fund rules and tax evidence before recording a redemption."));
+                "taxEstimateAvailable", taxEstimateAvailable,
+                "warnings", !taxEstimateAvailable ? List.of("No confirmed tax rule or holding-period bracket covers every selected lot; tax estimate is incomplete.")
+                        : List.of("Rates are selected by fund classification and calendar holding days. Preview only; confirm current legal treatment before recording a redemption."));
     }
 
 
@@ -620,9 +649,30 @@ public class FundTaxController {
                 """, owner.getId());
     }
 
+    private BigDecimal resolveIncomeTaxRate(String taxRegime, long holdingDays,
+            BigDecimal fallbackRate, LocalDate referenceDate) {
+        if (taxRegime == null) return null;
+        if ("EXEMPT".equals(taxRegime)) return BigDecimal.ZERO;
+        if ("FIXED".equals(taxRegime) || "CUSTOM".equals(taxRegime)) return fallbackRate;
+        String bracketRegime = "SHORT_TERM".equals(taxRegime) ? "SHORT_TERM" : "LONG_TERM";
+        List<BigDecimal> rates = jdbc.query("""
+                SELECT income_tax_rate FROM fund_tax_rate_brackets
+                 WHERE tax_regime = ? AND min_holding_days <= ?
+                   AND (max_holding_days IS NULL OR max_holding_days >= ?)
+                   AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                   AND review_status = 'CONFIRMED'
+                 ORDER BY effective_from DESC LIMIT 1
+                """, (rs, rowNum) -> rs.getBigDecimal("income_tax_rate"),
+                bracketRegime, holdingDays, holdingDays, referenceDate, referenceDate);
+        if (rates.isEmpty() && "REGRESSIVE".equals(taxRegime)) {
+            return resolveIncomeTaxRate("LONG_TERM", holdingDays, fallbackRate, referenceDate);
+        }
+        return rates.isEmpty() ? null : rates.getFirst();
+    }
+
     private Map<String, Object> activeRule(UUID instrumentId, LocalDate date) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, income_tax_rate, come_cotas_rate, come_cotas_enabled
+                SELECT id, income_tax_rate, come_cotas_rate, come_cotas_enabled, tax_regime
                   FROM fund_tax_rules WHERE instrument_id = ? AND review_status = 'CONFIRMED'
                    AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
                  ORDER BY version_number DESC LIMIT 1

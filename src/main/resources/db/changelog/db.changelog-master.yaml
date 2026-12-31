@@ -658,3 +658,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+  - changeSet:
+      id: 20261231-057-fund-tax-rate-brackets
+      author: ledgerflow
+      comment: Add effective-dated short- and long-term income-tax brackets by lot holding period.
+      changes:
+        - sqlFile:
+            path: sql/20261231-057-fund-tax-rate-brackets.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
