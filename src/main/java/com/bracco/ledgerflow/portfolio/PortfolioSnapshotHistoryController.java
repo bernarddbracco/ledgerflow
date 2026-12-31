@@ -131,7 +131,7 @@ public class PortfolioSnapshotHistoryController {
                 owner.getId(), portfolioId, instrumentId, invalidation.getEarliestReferenceDate(),
                 request.endDate(), invalidation.getSourcePriceId(), invalidation.getReason());
         processing.executeInstrument(owner.getId(), portfolioId, instrumentId, run.getId(),
-                run.getReferenceDateFrom(), run.getReferenceDateTo());
+                invalidation.getSourcePriceId(), run.getReferenceDateFrom(), run.getReferenceDateTo());
         return RunResponse.from(run);
     }
 
