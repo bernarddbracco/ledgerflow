@@ -219,7 +219,7 @@ public class InvestmentTaxCalculationService {
                 rate = resolveFundIncomeTaxRate(fundRegime, holdingDays, fallbackRate, tradeDate);
                 if (rate == null) {
                     return TaxCalculation.unavailable(fundRegime,
-                            "No confirmed income-tax bracket covers an allocated fund lot.");
+                            "No confirmed income-tax rate covers an allocated fund lot.");
                 }
             }
             BigDecimal ir = gain.subtract(iof).max(BigDecimal.ZERO)
