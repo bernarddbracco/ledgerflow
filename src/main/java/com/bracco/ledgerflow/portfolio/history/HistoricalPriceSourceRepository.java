@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.portfolio.history;
 
 import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -61,7 +62,7 @@ public class HistoricalPriceSourceRepository {
                         HistoricalPriceObservation.SourceType.OFFICIAL,
                         effectiveAt,
                         rs.getTimestamp("recorded_at").toInstant());
-            }, throughDate.plusDays(1).atStartOfDay(MARKET_ZONE).toInstant().minusNanos(1),
+            }, Timestamp.from(throughDate.plusDays(1).atStartOfDay(MARKET_ZONE).toInstant().minusNanos(1)),
                     ownerId, portfolioId));
         }
         if (policy != ValuationPriceSelection.Policy.OFFICIAL_ONLY) {

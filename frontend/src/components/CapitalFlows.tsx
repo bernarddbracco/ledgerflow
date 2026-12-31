@@ -76,7 +76,7 @@ export default function CapitalFlows({ apiBaseUrl }: { apiBaseUrl: string }) {
         <h3 className="font-bold text-slate-900">{t('External capital flows')}</h3>
         <p className="mt-1 text-xs text-slate-500">{t('Record Dinheiro Novo or Saída Definitiva at owner level. No portfolio or bank account is required; these events do not change an individual portfolio cash balance.')}</p>
       </div>
-      <div className="grid gap-5 p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 p-5">
         <form onSubmit={submit} className="space-y-3">
           <label className="block text-xs font-semibold text-slate-600">{t('Capital flow type')}
             <select className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={flowType} onChange={event => setFlowType(event.target.value as CapitalFlow['flowType'])}>

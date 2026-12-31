@@ -64,6 +64,30 @@ class PortfolioCashLedgerAccountIntegrationTest {
     @Autowired JsonMapper jsonMapper;
 
     @Test
+    void shouldReturnAllCashLedgerEntriesBeyondThePrevious250EntryLimit() {
+        User owner = users.saveAndFlush(new User("Complete cash history owner", null));
+        Portfolio portfolio = portfolios.saveAndFlush(
+                new Portfolio("Complete cash history portfolio", "unlimited cash history", null, "BRL", owner));
+        Instant createdAt = Instant.now();
+        for (int index = 0; index < 260; index++) {
+            jdbcTemplate.update("""
+                    INSERT INTO public.portfolio_cash_ledger_entries (
+                        id, owner_id, portfolio_id, currency, entry_type, effective_date,
+                        signed_amount, description, actor, reason, created_at
+                    )
+                    VALUES (?, ?, ?, 'BRL', 'CONTRIBUTION', DATE '2026-12-01', 1,
+                            ?, ?, 'Pagination regression test', ?)
+                    """,
+                    UUID.randomUUID(), owner.getId(), portfolio.getId(),
+                    "Cash entry " + index, owner.getId().toString(),
+                    java.sql.Timestamp.from(createdAt.plusNanos(index)));
+        }
+
+        assertThat(cashLedger.getEntries(portfolio.getId(), owner.getId(), "BRL"))
+                .hasSize(260);
+    }
+
+    @Test
     void shouldAssignOtherInstitutionWhenAccountIsPersistedWithoutInstitution() {
         User owner = users.saveAndFlush(new User("Default institution owner", null));
         Account account = accounts.saveAndFlush(new Account(
