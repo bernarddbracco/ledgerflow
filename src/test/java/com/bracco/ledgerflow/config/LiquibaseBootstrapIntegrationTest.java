@@ -171,10 +171,10 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-080-investor-tax-settings-immutability-trigger",
             "20261231-081-fund-domicile-and-tax-profile-snapshot",
             "20261231-075-fund-income-interest-percent-source",
-            "20261231-076-listed-asset-corporate-action-interest-percent"
-            "20261231-084-position-snapshot-version-immutability-trigger"
+            "20261231-076-listed-asset-corporate-action-interest-percent",
+            "20261231-082-position-snapshot-versioning",
             "20261231-083-position-snapshot-version-immutability-function",
-            "20261231-082-position-snapshot-versioning",);
+            "20261231-084-position-snapshot-version-immutability-trigger");
 
     @Test
     void shouldReapplyLiquibaseWithoutChangingSchemaOrMigrationHistory() throws Exception {
