@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { FileText, MessageCircle, Send, Sparkles, TrendingUp, ShieldCheck, LoaderCircle } from 'lucide-react'
+import { AlertTriangle, FileText, MessageCircle, Send, Sparkles, TrendingUp, ShieldCheck, LoaderCircle } from 'lucide-react'
 import { apiFetch } from '../api'
 import { useI18n } from '../i18n'
 
@@ -119,6 +119,14 @@ export default function Assistant({ apiBaseUrl = '' }: { apiBaseUrl?: string }) 
             <p className="mt-1 text-xs text-slate-500">{t('Ask questions about your portfolio and the market.')}</p>
           </div>
           <span className="ml-auto shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">Gemini</span>
+        </div>
+
+        <div role="alert" className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 sm:mx-5">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
+          <div>
+            <p className="text-xs font-bold">{t('Do not use AI with real data')}</p>
+            <p className="mt-1 text-xs leading-5">{t('If you have entered or imported real personal, banking or financial data into LedgerFlow, do not use this AI assistant. Your prompts and selected portfolio context are sent to Google Gemini. Stop using AI and contact support to request a version specifically designed and approved for real-data use. Until then, use only synthetic or fully anonymized data.')}</p>
+          </div>
         </div>
 
         <div className="min-h-[360px] space-y-4 p-4 sm:p-6">
