@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowDownUp,
@@ -19,6 +19,8 @@ interface Account {
   createdAt: string
 }
 
+interface Portfolio { id: string; name: string; baseCurrency: string; status: 'ACTIVE' | 'ARCHIVED' }
+
 interface TransfersProps {
   accounts: Account[]
   apiBaseUrl: string
@@ -31,6 +33,9 @@ export default function Transfers({
   onTransferSuccess,
 }: TransfersProps) {
   const { t } = useI18n()
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([])
+  const [sourcePortfolioId, setSourcePortfolioId] = useState('')
+  const [destinationPortfolioId, setDestinationPortfolioId] = useState('')
   const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
   const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
     try {
@@ -44,11 +49,15 @@ export default function Transfers({
         sourceAccountId?: string
         destinationAccountId?: string
         amount?: number
+        sourcePortfolioId?: string
+        destinationPortfolioId?: string
       }
       if (
         typeof payload.sourceAccountId !== 'string' ||
         typeof payload.destinationAccountId !== 'string' ||
-        typeof payload.amount !== 'number'
+        typeof payload.amount !== 'number' ||
+        typeof payload.sourcePortfolioId !== 'string' ||
+        typeof payload.destinationPortfolioId !== 'string'
       ) return null
 
       return { key: parsed.key, payload: parsed.payload }
@@ -62,6 +71,16 @@ export default function Transfers({
     }
   })
   const [isRecoveredRequest, setIsRecoveredRequest] = useState(Boolean(pendingRequest))
+  useEffect(() => {
+    let active = true
+    apiFetch(`${apiBaseUrl}/api/portfolios`).then(async response => {
+      if (!response.ok) throw new Error(t('Unable to load portfolios for transfer.'))
+      const data = await response.json() as Portfolio[]
+      if (active) setPortfolios(data.filter(portfolio => portfolio.status === 'ACTIVE'))
+    }).catch(err => { if (active) setError(err instanceof Error ? t(err.message) : t('Unable to load portfolios for transfer.')) })
+    return () => { active = false }
+  }, [apiBaseUrl])
+
   const [sourceAccountId, setSourceAccountId] = useState(() => {
     if (!pendingRequest) return ''
     return (JSON.parse(pendingRequest.payload) as { sourceAccountId: string }).sourceAccountId
@@ -78,6 +97,9 @@ export default function Transfers({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const sourcePortfolio = portfolios.find(portfolio => portfolio.id === sourcePortfolioId)
+  const destinationPortfolio = portfolios.find(portfolio => portfolio.id === destinationPortfolioId)
+
   const sourceAccount = accounts.find(
     account => account.id === sourceAccountId,
   )
@@ -91,6 +113,11 @@ export default function Transfers({
 
     setError('')
     setSuccess('')
+
+    if (!sourcePortfolioId || !destinationPortfolioId) {
+      setError(t("Please select both source and destination portfolios so the cash ledger can reflect the transfer."))
+      return
+    }
 
     if (!sourceAccountId || !destinationAccountId) {
       setError(t("Please select both accounts."))
@@ -124,7 +151,7 @@ export default function Transfers({
       return
     }
 
-    const payload = { sourceAccountId, destinationAccountId, amount: transferAmount }
+    const payload = { sourceAccountId, destinationAccountId, sourcePortfolioId, destinationPortfolioId, amount: transferAmount }
     const serializedPayload = JSON.stringify(payload)
 
     // An uncertain operation must be retried with its original payload and key.
@@ -199,6 +226,8 @@ export default function Transfers({
       setSourceAccountId('')
       setDestinationAccountId('')
       setAmount('')
+      setSourcePortfolioId('')
+      setDestinationPortfolioId('')
 
       try {
         await onTransferSuccess()
@@ -238,6 +267,11 @@ export default function Transfers({
           </div>
 
           <form onSubmit={handleTransfer} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><label htmlFor="sourcePortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("From portfolio")}</label><select id="sourcePortfolio" value={sourcePortfolioId} onChange={event => setSourcePortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
+              <div><label htmlFor="destinationPortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("To portfolio")}</label><select id="destinationPortfolio" value={destinationPortfolioId} onChange={event => setDestinationPortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.filter(portfolio => !sourcePortfolio || portfolio.baseCurrency === sourcePortfolio.baseCurrency).map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
+            </div>
+            <p className="text-xs text-slate-500">{t("Both portfolio cash ledgers will receive linked debit and credit movements. Transfers are not income or expenses.")}</p>
             <div>
               <label
                 htmlFor="sourceAccount"
@@ -339,7 +373,7 @@ export default function Transfers({
 
             <button
               type="submit"
-              disabled={loading || accounts.length < 2}
+              disabled={loading || accounts.length < 2 || portfolios.length === 0}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowDownUp size={18} />
@@ -350,6 +384,7 @@ export default function Transfers({
                   : t("Submit Transfer")}
             </button>
 
+            {portfolios.length === 0 && <p className="text-center text-sm text-amber-700">{t("Create an active portfolio before making a bank transfer.")}</p>}
             {accounts.length < 2 && (
               <p className="text-center text-sm text-amber-700">{t("At least two accounts are required to make a transfer.")}</p>
             )}
@@ -364,14 +399,14 @@ export default function Transfers({
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">{t("Source")}</p>
               <p className="mt-1 font-medium">
-                {sourceAccount?.accountHolder ?? t("Not selected")}
+                {sourceAccount?.accountHolder ?? t("Not selected")} · {sourcePortfolio?.name ?? t("No portfolio")}
               </p>
             </div>
 
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">{t("Destination")}</p>
               <p className="mt-1 font-medium">
-                {destinationAccount?.accountHolder ?? t("Not selected")}
+                {destinationAccount?.accountHolder ?? t("Not selected")} · {destinationPortfolio?.name ?? t("No portfolio")}
               </p>
             </div>
 
