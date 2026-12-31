@@ -482,7 +482,8 @@ public class FundTaxController {
                     "replayed", true);
         }
         List<Map<String, Object>> previews = jdbc.queryForList("""
-                SELECT portfolio_id, instrument_id, preview_date, requested_quantity, unit_price, allocation_strategy
+                SELECT portfolio_id, instrument_id, preview_date, requested_quantity, unit_price, allocation_strategy,
+                       estimated_income_tax, estimated_iof, allocation_details
                   FROM fund_redemption_tax_previews WHERE id = ? AND owner_id = ?
                 """, request.previewId(), owner.getId());
         if (previews.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Redemption preview not found");
@@ -491,6 +492,11 @@ public class FundTaxController {
         if (!previewDate.equals(request.tradeDate()) || request.settlementDate().isBefore(request.tradeDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Trade date must match the preview date and settlement cannot precede trade date");
+        }
+        if ((request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)
+                && (request.manualTaxReason() == null || request.manualTaxReason().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A reason is required when manually reporting tax amounts");
         }
         String strategy = (String) preview.get("allocation_strategy");
         LotAllocationMethod method = LotAllocationMethod.valueOf(strategy);
@@ -529,23 +535,16 @@ public class FundTaxController {
                     (id, preview_id, owner_id, investment_transaction_id)
                     VALUES (?, ?, ?, ?)
                     """, UUID.randomUUID(), request.previewId(), owner.getId(), transactionId);
-            if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null) {
-                if (request.manualTaxReason() == null || request.manualTaxReason().isBlank()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                            "A reason is required when manually reporting tax amounts");
-                }
-                Integer version = jdbc.queryForObject(
-                        "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
-                        Integer.class, transactionId);
-                jdbc.update("""
-                        INSERT INTO investment_transaction_tax_entries
-                        (id, investment_transaction_id, owner_id, version_number,
-                         manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        """, UUID.randomUUID(), transactionId, owner.getId(), version,
-                        request.manualIncomeTaxAmount(), request.manualIofAmount(),
-                        request.manualTaxReason(), request.taxEvidenceReference());
-            }
+            jdbc.update("""
+                    INSERT INTO investment_transaction_tax_entries
+                    (id, investment_transaction_id, owner_id, version_number,
+                     calculated_income_tax_amount, calculated_iof_amount, calculation_details,
+                     manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
+                    VALUES (?, ?, ?, 1, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
+                    """, UUID.randomUUID(), transactionId, owner.getId(),
+                    preview.get("estimated_income_tax"), preview.get("estimated_iof"),
+                    preview.get("allocation_details"), request.manualIncomeTaxAmount(), request.manualIofAmount(),
+                    request.manualTaxReason(), request.taxEvidenceReference());
             audit(owner.getId(), "FUND_REDEMPTION", transactionId, "EXECUTED",
                     "previewId=" + request.previewId() + "; strategy=" + strategy
                     + "; manualIR=" + request.manualIncomeTaxAmount()
