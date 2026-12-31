@@ -43,6 +43,16 @@ public class ListedAssetCorporateActionController {
         return service.detail(owner, eventId);
     }
 
+    @PostMapping("/{eventId}/exercise")
+    public Map<String, Object> exercise(
+            @AuthenticationPrincipal Object principal,
+            @PathVariable UUID eventId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody ExerciseSubscriptionRightsRequest request) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return service.exerciseSubscriptionRights(owner, eventId, request, idempotencyKey);
+    }
+
     @PostMapping
     public Map<String, Object> create(
             @AuthenticationPrincipal Object principal,
