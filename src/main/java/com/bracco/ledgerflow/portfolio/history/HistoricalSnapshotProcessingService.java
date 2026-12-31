@@ -37,6 +37,7 @@ public class HistoricalSnapshotProcessingService {
         if (endDate == null) {
             throw new IllegalArgumentException("Snapshot end date is required");
         }
+        runs.ensureNoActiveRun(ownerId, portfolioId);
         LocalDate firstDate = reconstruction.findFirstSourceDate(ownerId, portfolioId, endDate);
         return runs.create(ownerId, portfolioId, firstDate, endDate,
                 "Manual historical position snapshot processing",
@@ -51,6 +52,7 @@ public class HistoricalSnapshotProcessingService {
         if (fromDate == null || endDate == null || fromDate.isAfter(endDate) || instrumentId == null) {
             throw new IllegalArgumentException("Targeted price recalculation scope is invalid");
         }
+        runs.ensureNoActiveRun(ownerId, portfolioId);
         String idempotencyKey = UUID.randomUUID().toString();
         return runs.create(ownerId, portfolioId, fromDate, endDate,
                 reason == null || reason.isBlank() ? "Historical price correction" : reason,
