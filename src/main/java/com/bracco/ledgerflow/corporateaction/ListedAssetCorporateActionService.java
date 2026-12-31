@@ -222,9 +222,9 @@ public class ListedAssetCorporateActionService {
                 } else if (isShareQuantityEvent(request.eventType())) {
                     quantityAfter = lot.getQuantityRemaining().multiply(quantityFactor)
                             .setScale(SCALE, RoundingMode.HALF_UP);
-                    if (quantityAfter.signum() == 0 && lot.getRemainingCostBasis().signum() > 0) {
+                    if (quantityAfter.signum() == 0) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT,
-                                "Reverse split would leave cost basis without any remaining shares; register the fractional-share cash settlement first");
+                                "Reverse split would leave no representable shares; register the fractional-share cash settlement first");
                     }
                     lot.supersede(createdAt);
                     supersededLots.add(lot);
