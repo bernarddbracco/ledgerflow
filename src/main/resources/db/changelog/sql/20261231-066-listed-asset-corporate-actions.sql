@@ -40,7 +40,9 @@ CREATE TABLE public.listed_asset_corporate_actions (
                 OR (subscription_price_per_unit IS NOT NULL AND subscription_price_per_unit > 0))
         ),
     CONSTRAINT uk_listed_asset_corporate_actions_owner_idempotency
-        UNIQUE (owner_id, idempotency_key)
+        UNIQUE (owner_id, idempotency_key),
+    CONSTRAINT uk_listed_asset_corporate_actions_owner_fingerprint
+        UNIQUE (owner_id, request_fingerprint)
 );
 
 CREATE INDEX ix_listed_asset_corporate_actions_instrument_date
