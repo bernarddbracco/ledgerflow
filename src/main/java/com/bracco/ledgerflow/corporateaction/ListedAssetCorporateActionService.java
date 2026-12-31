@@ -6,10 +6,10 @@ import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotOrigin;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
-import com.bracco.ledgerflow.portfolio.CreatePortfolioCashEntryRequest;
+import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
-import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerEntryResponse;
+import com.bracco.ledgerflow.portfolio.dto.PortfolioCashLedgerEntryResponse;
 import com.bracco.ledgerflow.portfolio.PortfolioCashLedgerService;
 import com.bracco.ledgerflow.portfolio.PortfolioPosition;
 import com.bracco.ledgerflow.portfolio.PortfolioPositionRepository;
@@ -42,8 +42,6 @@ public class ListedAssetCorporateActionService {
 
     private static final int SCALE = 8;
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(SCALE);
-    private static final String POSITION_CHANGING_TYPES =
-            "'BONUS_SHARES', 'SPLIT', 'REVERSE_SPLIT', 'CAPITAL_REDUCTION'";
 
     private final JdbcTemplate jdbc;
     private final InvestmentInstrumentRepository instruments;
@@ -134,7 +132,6 @@ public class ListedAssetCorporateActionService {
                  ORDER BY portfolio_id
                 """, UUID.class, owner.getId(), instrument.getId(), request.dateCom());
 
-        int processedPortfolios = 0;
         for (UUID portfolioId : portfolioIds) {
             Portfolio portfolio = portfolios.findByIdAndOwnerIdForUpdate(portfolioId, owner.getId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Portfolio was not found"));
@@ -342,7 +339,6 @@ public class ListedAssetCorporateActionService {
                             + quantityAfter.toPlainString() + "\",\"costBasisBefore\":\""
                             + costBasisBefore.toPlainString() + "\",\"costBasisAfter\":\""
                             + costBasisAfter.toPlainString() + "\"}");
-            processedPortfolios++;
         }
 
         recordAudit(owner.getId(), eventId, "CREATED", "Corporate action registered",
