@@ -547,6 +547,7 @@ public class ListedAssetCorporateActionService {
                        e.nickname, e.announced_date AS "announcedDate", e.date_com AS "dateCom",
                        e.ex_date AS "exDate", e.payment_date AS "paymentDate", e.currency,
                        e.amount_per_unit AS "amountPerUnit", e.tax_per_unit AS "taxPerUnit",
+                       e.interest_percent AS "interestPercent", e.interest_amount_per_unit AS "interestAmountPerUnit",
                        e.quantity_factor AS "quantityFactor",
                        e.subscription_price_per_unit AS "subscriptionPricePerUnit",
                        e.created_at AS "createdAt"
