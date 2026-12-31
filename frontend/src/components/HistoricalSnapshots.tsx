@@ -19,7 +19,7 @@ type Preflight = {
   exchangeHolidayCalendarVerified: boolean; instruments: Coverage[]
 }
 type Snapshot = {
-  id: string; instrumentId: string; referenceDate: string; quantity: number; averageCost: number
+  id: string; instrumentId: string; instrumentCode: string | null; instrumentName: string | null; assetClass: string | null; referenceDate: string; quantity: number; averageCost: number
   costBasis: number; closingPrice: number | null; marketValue: number | null; realizedPnl: number
   unrealizedPnl: number | null; purchaseAmount: number; saleAmount: number
   cashDistributionsReceivedAmount: number; currency: string; qualityStatus: string; currentVersionId: string | null
@@ -277,10 +277,10 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>
-                <th className="px-4 py-3">{t('Date')}</th><th className="px-4 py-3">{t('Instrument ID')}</th><th className="px-4 py-3">{t('Quantity')}</th><th className="px-4 py-3">{t('Average cost')}</th><th className="px-4 py-3">{t('Price')}</th><th className="px-4 py-3">{t('Market value')}</th><th className="px-4 py-3">{t('Quality')}</th><th className="px-4 py-3">{t('Versions')}</th>
+                <th className="px-4 py-3">{t('Date')}</th><th className="px-4 py-3">{t('Instrument')}</th><th className="px-4 py-3">{t('Quantity')}</th><th className="px-4 py-3">{t('Average cost')}</th><th className="px-4 py-3">{t('Price')}</th><th className="px-4 py-3">{t('Market value')}</th><th className="px-4 py-3">{t('Quality')}</th><th className="px-4 py-3">{t('Versions')}</th>
               </tr></thead>
               <tbody>{snapshots.map(item => <tr key={item.id} className="border-t border-slate-100 hover:bg-slate-50">
-                <td className="whitespace-nowrap px-4 py-3">{dateLabel(item.referenceDate, moneyLocale)}</td><td className="px-4 py-3 font-mono text-xs">{item.instrumentId.slice(0, 12)}</td><td className="px-4 py-3">{number(item.quantity, moneyLocale)}</td><td className="px-4 py-3">{number(item.averageCost, moneyLocale)} {item.currency}</td><td className="px-4 py-3">{number(item.closingPrice, moneyLocale)}</td><td className="px-4 py-3">{number(item.marketValue, moneyLocale)} {item.currency}</td>
+                <td className="whitespace-nowrap px-4 py-3">{dateLabel(item.referenceDate, moneyLocale)}</td><td className="px-4 py-3"><span className="font-semibold">{item.instrumentCode ?? item.instrumentId.slice(0, 12)}</span><span className="ml-2 text-xs text-slate-500">{item.instrumentName ?? item.instrumentId}</span></td><td className="px-4 py-3">{number(item.quantity, moneyLocale)}</td><td className="px-4 py-3">{number(item.averageCost, moneyLocale)} {item.currency}</td><td className="px-4 py-3">{number(item.closingPrice, moneyLocale)}</td><td className="px-4 py-3">{number(item.marketValue, moneyLocale)} {item.currency}</td>
                 <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${item.qualityStatus === 'COMPLETE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{t(item.qualityStatus)}</span></td>
                 <td className="px-4 py-3"><button type="button" onClick={() => void showVersions(item)} className="font-semibold text-blue-700 hover:underline">{t('View history')}</button></td>
               </tr>)}</tbody>
@@ -290,7 +290,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
       </section>
 
       {selectedSnapshot && <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{t('Immutable version history')}</h3><p className="mt-1 text-xs text-slate-500">{selectedSnapshot.instrumentId} · {dateLabel(selectedSnapshot.referenceDate, moneyLocale)}</p></div><button type="button" onClick={() => { setSelectedSnapshot(null); setVersions([]) }} className="text-sm font-semibold text-slate-500">{t('Close')}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{t('Immutable version history')}</h3><p className="mt-1 text-xs text-slate-500">{selectedSnapshot.instrumentCode ?? selectedSnapshot.instrumentId} · {selectedSnapshot.instrumentName ?? selectedSnapshot.instrumentId} · {dateLabel(selectedSnapshot.referenceDate, moneyLocale)}</p></div><button type="button" onClick={() => { setSelectedSnapshot(null); setVersions([]) }} className="text-sm font-semibold text-slate-500">{t('Close')}</button></div>
         {versions.length === 0 ? <p className="py-5 text-sm text-slate-500">{t('No version records found.')}</p> : <div className="mt-4 space-y-3">{versions.map(version => <div key={version.id} className="rounded-xl border border-slate-200 p-4">
           <div className="flex flex-wrap justify-between gap-2"><p className="font-semibold">{t('Version')} {version.versionNumber} · {t(version.snapshotType)}</p><span className="text-xs text-slate-500">{t(version.qualityStatus)}</span></div>
           <p className="mt-2 text-sm">{t('Quantity')}: {number(version.quantity, moneyLocale)} · {t('Cost basis')}: {number(version.costBasis, moneyLocale)} {version.currency} · {t('Market value')}: {number(version.marketValue, moneyLocale)}</p>
