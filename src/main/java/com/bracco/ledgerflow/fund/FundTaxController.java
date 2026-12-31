@@ -513,7 +513,7 @@ public class FundTaxController {
         }
         String strategy = (String) preview.get("allocation_strategy");
         LotAllocationMethod method = LotAllocationMethod.valueOf(strategy);
-        if (method == LotAllocationMethod.MANUAL) {
+        if (method == LotAllocationMethod.MANUAL || method == LotAllocationMethod.LOWEST_TAX) {
             Map<UUID, BigDecimal> plan = new java.util.LinkedHashMap<>();
             for (Map<String, Object> allocation : jdbc.queryForList("""
                     SELECT investment_lot_id, quantity
@@ -521,7 +521,7 @@ public class FundTaxController {
                     """, request.previewId())) {
                 plan.put((UUID) allocation.get("investment_lot_id"), (BigDecimal) allocation.get("quantity"));
             }
-            if (plan.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Manual allocation plan is missing");
+            if (plan.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Preview allocation plan is missing");
             LotAccountingService.setManualAllocationPlan(plan);
         }
         try {
@@ -565,7 +565,7 @@ public class FundTaxController {
             return Map.of("previewId", request.previewId(), "transactionId", transactionId,
                     "replayed", result.replayed(), "strategy", strategy);
         } finally {
-            if (method == LotAllocationMethod.MANUAL) LotAccountingService.clearManualAllocationPlan();
+            if (method == LotAllocationMethod.MANUAL || method == LotAllocationMethod.LOWEST_TAX) LotAccountingService.clearManualAllocationPlan();
         }
     }
 
