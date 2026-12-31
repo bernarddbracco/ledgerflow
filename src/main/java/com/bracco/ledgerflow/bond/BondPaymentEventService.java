@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -556,14 +557,25 @@ public class BondPaymentEventService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bond payment portfolio allocation was not found");
         }
         Map<String, Object> allocation = allocations.getFirst();
+        if (allocation.get("actual_ir") != null
+                && ((BigDecimal) allocation.get("actual_ir")).compareTo(actualIr) == 0
+                && ((BigDecimal) allocation.get("actual_iof")).compareTo(actualIof) == 0
+                && source.equals(allocation.get("tax_source"))
+                && request.reason().trim().equals(allocation.get("tax_reason"))
+                && Objects.equals(request.evidenceReference(), allocation.get("tax_evidence_reference"))) {
+            return detail(owner, eventId);
+        }
         BigDecimal oldPostedTax = allocation.get("actual_ir") == null
                 ? ((BigDecimal) allocation.get("calculated_ir")).add((BigDecimal) allocation.get("calculated_iof"))
                 : ((BigDecimal) allocation.get("actual_ir")).add((BigDecimal) allocation.get("actual_iof"));
         UUID previousTaxEntryId = (UUID) allocation.get("tax_cash_entry_id");
+        UUID reversalEntryId = null;
         if (previousTaxEntryId != null) {
-            cashLedger.reverseEntry(portfolioId, previousTaxEntryId, owner.getId(),
+            PortfolioCashLedgerEntryResponse reversal = cashLedger.reverseEntry(
+                    portfolioId, previousTaxEntryId, owner.getId(),
                     new ReversePortfolioCashEntryRequest(paymentDate,
                             "Actual bond tax override: " + request.reason().trim()));
+            reversalEntryId = reversal.id();
         }
         BigDecimal actualTotal = actualIr.add(actualIof).setScale(SCALE, RoundingMode.HALF_UP);
         UUID newTaxEntryId = createCashEntry(
