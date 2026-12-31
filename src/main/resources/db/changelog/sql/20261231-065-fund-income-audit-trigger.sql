@@ -1,0 +1,7 @@
+CREATE TRIGGER trg_fund_income_event_audit_no_update_delete
+BEFORE UPDATE OR DELETE ON public.fund_income_event_audit_history
+FOR EACH ROW EXECUTE FUNCTION public.prevent_fund_income_event_audit_mutation();
+
+CREATE TRIGGER trg_fund_income_event_audit_no_truncate
+BEFORE TRUNCATE ON public.fund_income_event_audit_history
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_fund_income_event_audit_mutation();
