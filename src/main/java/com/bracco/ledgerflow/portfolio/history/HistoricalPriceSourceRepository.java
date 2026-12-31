@@ -57,8 +57,7 @@ public class HistoricalPriceSourceRepository {
                         effectiveAt.atZone(MARKET_ZONE).toLocalDate(),
                         rs.getBigDecimal("price"),
                         rs.getString("currency"),
-                        rs.getString("origin") + "/" + rs.getString("source")
-                                + "/" + rs.getString("price_type"),
+                        rs.getString("source"),
                         HistoricalPriceObservation.SourceType.OFFICIAL,
                         effectiveAt,
                         rs.getTimestamp("recorded_at").toInstant());
@@ -88,7 +87,7 @@ public class HistoricalPriceSourceRepository {
                         referenceDate,
                         rs.getBigDecimal("price"),
                         rs.getString("currency"),
-                        "PERSONAL/" + rs.getString("origin"),
+                        "PERSONAL",
                         HistoricalPriceObservation.SourceType.PERSONAL,
                         referenceDate.atStartOfDay(MARKET_ZONE).toInstant(),
                         rs.getTimestamp("recorded_at").toInstant());
