@@ -29,5 +29,8 @@ public record DailyPositionSnapshot(
         String priceSource,
         Instant priceEffectiveAt,
         Instant priceRecordedAt,
-        PortfolioSnapshotQualityStatus qualityStatus) {
+        PortfolioSnapshotQualityStatus qualityStatus,
+        int sourceEventCount,
+        UUID lastSourceEventId,
+        String sourceEventFingerprint) {
 }
