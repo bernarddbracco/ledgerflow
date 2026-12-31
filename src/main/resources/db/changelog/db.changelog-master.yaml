@@ -991,3 +991,14 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-085-snapshot-price-invalidation
+      author: ledgerflow
+      comment: Track owner-scoped historical snapshot recalculations required after historical price changes.
+      changes:
+        - sqlFile:
+            path: sql/20261231-085-snapshot-price-invalidation.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
