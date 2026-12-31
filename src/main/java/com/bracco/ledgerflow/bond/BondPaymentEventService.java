@@ -389,7 +389,7 @@ public class BondPaymentEventService {
                     """, portfolioAllocationId, owner.getId(), eventId, portfolioId, eligibleQuantity,
                     portfolioInterest, portfolioPrincipalAmortized, portfolioPrincipalRedeemed, portfolioLoss,
                     grossCash, portfolioIr, portfolioIof, netCash, quantityBefore, quantityAfter,
-                    costBasisBefore, costBasisAfter, interestEntryId, principalEntryId, taxEntryId, createdAt);
+                    costBasisBefore, costBasisAfter, interestEntryId, principalEntryId, taxEntryId, Timestamp.from(createdAt));
 
             for (LotPaymentAllocation allocation : allocations) {
                 jdbc.update("""
@@ -408,7 +408,7 @@ public class BondPaymentEventService {
                         allocation.realizedLoss(), allocation.eligibleQuantity(), allocation.quantityAfter(),
                         allocation.costBasisBefore(), allocation.costBasisAfter(), allocation.holdingDays(),
                         allocation.incomeTaxRate(), allocation.iofRate(), allocation.calculatedIr(),
-                        allocation.calculatedIof(), createdAt);
+                        allocation.calculatedIof(), Timestamp.from(createdAt));
             }
             recordAudit(owner.getId(), eventId, "PORTFOLIO_PROCESSED",
                     "Bond payment allocated to portfolio " + portfolioId,
