@@ -1,6 +1,7 @@
 package com.bracco.ledgerflow.portfolio.history;
 
 import com.bracco.ledgerflow.portfolio.PortfolioSnapshotQualityStatus;
+import com.bracco.ledgerflow.portfolio.ValuationPriceSelection;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -55,8 +56,20 @@ public class HistoricalPositionEngine {
             LocalDate fromDate,
             LocalDate toDate,
             Consumer<DailyPositionSnapshot> snapshotConsumer) {
+        reconstruct(sourceMovements, sourcePrices, fromDate, toDate,
+                ValuationPriceSelection.Policy.PREFER_PERSONAL, snapshotConsumer);
+    }
+
+    public void reconstruct(
+            List<? extends HistoricalPositionEvent> sourceMovements,
+            List<HistoricalPriceObservation> sourcePrices,
+            LocalDate fromDate,
+            LocalDate toDate,
+            ValuationPriceSelection.Policy pricePolicy,
+            Consumer<DailyPositionSnapshot> snapshotConsumer) {
 
         Objects.requireNonNull(sourceMovements, "Movements are required");
+        Objects.requireNonNull(pricePolicy, "Price selection policy is required");
         Objects.requireNonNull(sourcePrices, "Price observations are required");
         Objects.requireNonNull(fromDate, "From date is required");
         Objects.requireNonNull(toDate, "To date is required");
@@ -109,7 +122,7 @@ public class HistoricalPositionEngine {
             for (UUID instrumentId : instrumentIds) {
                 PositionState state = states.get(instrumentId);
                 HistoricalPriceObservation price = resolvePrice(
-                        pricesByInstrument.get(instrumentId), date, state.currency);
+                        pricesByInstrument.get(instrumentId), date, state.currency, pricePolicy);
                 snapshotConsumer.accept(toSnapshot(instrumentId, date, state,
                         dailyFlows.getOrDefault(instrumentId, new DailyFlows()), price));
             }
@@ -118,7 +131,8 @@ public class HistoricalPositionEngine {
     }
 
     private HistoricalPriceObservation resolvePrice(
-            List<HistoricalPriceObservation> observations, LocalDate asOf, String currency) {
+            List<HistoricalPriceObservation> observations, LocalDate asOf, String currency,
+            ValuationPriceSelection.Policy policy) {
         if (observations == null || observations.isEmpty()) {
             return null;
         }
@@ -134,9 +148,26 @@ public class HistoricalPositionEngine {
                 high = middle - 1;
             }
         }
+        HistoricalPriceObservation personal = latestPrice(observations, candidate, currency,
+                HistoricalPriceObservation.SourceType.PERSONAL);
+        HistoricalPriceObservation official = latestPrice(observations, candidate, currency,
+                HistoricalPriceObservation.SourceType.OFFICIAL);
+        if (personal == null && official == null) {
+            return latestPrice(observations, candidate, currency, HistoricalPriceObservation.SourceType.OTHER);
+        }
+        return switch (policy) {
+            case OFFICIAL_ONLY -> official;
+            case PERSONAL_ONLY -> personal;
+            case PREFER_PERSONAL -> personal != null ? personal : official;
+        };
+    }
+
+    private HistoricalPriceObservation latestPrice(
+            List<HistoricalPriceObservation> observations, int candidate, String currency,
+            HistoricalPriceObservation.SourceType sourceType) {
         for (int index = candidate; index >= 0; index--) {
             HistoricalPriceObservation observation = observations.get(index);
-            if (observation.currency().equals(currency)) {
+            if (observation.currency().equals(currency) && observation.sourceType() == sourceType) {
                 return observation;
             }
         }
@@ -180,7 +211,9 @@ public class HistoricalPositionEngine {
                 flows.otherCashDistributions.setScale(SCALE, RoundingMode.HALF_UP),
                 distributions, price == null ? null : price.id(),
                 price == null ? null : price.referenceDate(),
-                price == null ? null : price.source(), quality);
+                price == null ? null : price.source(),
+                price == null ? null : price.effectiveAt(),
+                price == null ? null : price.recordedAt(), quality);
     }
 
     private static final class PositionState {
