@@ -185,7 +185,25 @@ public class InvestmentTransactionController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         return transactionService.getAll(owner.getId(), portfolioId, pageable)
-                .map(InvestmentTransactionResponse::from);
+                .map(transaction -> enrichTaxAssessment(InvestmentTransactionResponse.from(transaction), owner.getId()));
+    }
+
+
+    private InvestmentTransactionResponse enrichTaxAssessment(InvestmentTransactionResponse response, UUID ownerId) {
+        java.util.List<java.util.Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT calculated_income_tax_amount, calculated_iof_amount,
+                       manual_income_tax_amount, manual_iof_amount
+                  FROM investment_transaction_tax_entries
+                 WHERE investment_transaction_id = ? AND owner_id = ?
+                 ORDER BY version_number DESC LIMIT 1
+                """, response.id(), ownerId);
+        if (rows.isEmpty()) return response;
+        java.util.Map<String, Object> tax = rows.getFirst();
+        return response.withTaxAssessment(
+                (java.math.BigDecimal) tax.get("calculated_income_tax_amount"),
+                (java.math.BigDecimal) tax.get("calculated_iof_amount"),
+                (java.math.BigDecimal) tax.get("manual_income_tax_amount"),
+                (java.math.BigDecimal) tax.get("manual_iof_amount"));
     }
 
     @GetMapping("/{id}")
@@ -193,6 +211,6 @@ public class InvestmentTransactionController {
             @PathVariable UUID id,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
-        return InvestmentTransactionResponse.from(transactionService.getById(id, owner.getId()));
+        return enrichTaxAssessment(InvestmentTransactionResponse.from(transactionService.getById(id, owner.getId())), owner.getId());
     }
 }
