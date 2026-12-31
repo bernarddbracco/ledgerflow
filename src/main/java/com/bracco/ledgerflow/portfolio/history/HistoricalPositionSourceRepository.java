@@ -1,0 +1,120 @@
+package com.bracco.ledgerflow.portfolio.history;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Read-only adapters from persisted financial source records to replay facts.
+ * SQL selects and groups immutable allocation facts; all position arithmetic
+ * remains in HistoricalPositionEngine.
+ */
+@Repository
+public class HistoricalPositionSourceRepository {
+    private static final int TRANSACTION_ORDERING_PRIORITY = 100;
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(8);
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public HistoricalPositionSourceRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /**
+     * Loads confirmed trades through the requested date, including their
+     * latest persisted lot-allocation revision. Earlier trades are intentionally
+     * included so the engine can seed the opening state for a partial backfill.
+     *
+     * <p>Position recognition follows trade_date, matching the existing
+     * transaction correction/reprocessing order. Cash recognition remains
+     * settlement_date in the separate cash ledger.</p>
+     */
+    public List<HistoricalInvestmentTransaction> loadConfirmedTransactions(
+            UUID ownerId, UUID portfolioId, LocalDate throughDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(throughDate, "Through date is required");
+
+        return List.copyOf(jdbcTemplate.query("""
+                WITH latest_allocation_revision AS (
+                    SELECT a.investment_transaction_id,
+                           MAX(a.calculation_revision) AS calculation_revision
+                      FROM public.investment_lot_allocations a
+                      JOIN public.investment_transactions tx
+                        ON tx.id = a.investment_transaction_id
+                     WHERE tx.owner_id = ?
+                       AND tx.portfolio_id = ?
+                     GROUP BY a.investment_transaction_id
+                ),
+                allocation_totals AS (
+                    SELECT a.investment_transaction_id,
+                           COALESCE(SUM(a.allocated_cost_basis)
+                               FILTER (WHERE l.origin <> 'SHORT_OPENING'), 0) AS long_cost_removed,
+                           COALESCE(SUM(a.allocated_cost_basis)
+                               FILTER (WHERE l.origin = 'SHORT_OPENING'), 0) AS covered_short_proceeds
+                      FROM public.investment_lot_allocations a
+                      JOIN latest_allocation_revision latest
+                        ON latest.investment_transaction_id = a.investment_transaction_id
+                       AND latest.calculation_revision = a.calculation_revision
+                      JOIN public.investment_lots l ON l.id = a.investment_lot_id
+                     GROUP BY a.investment_transaction_id
+                ),
+                short_opening_proceeds AS (
+                    SELECT l.short_opening_transaction_id AS transaction_id,
+                           COALESCE(SUM(l.original_cost_basis), 0) AS short_proceeds
+                      FROM public.investment_lots l
+                     WHERE l.origin = 'SHORT_OPENING'
+                       AND l.superseded_at IS NULL
+                       AND l.short_opening_transaction_id IS NOT NULL
+                     GROUP BY l.short_opening_transaction_id
+                )
+                SELECT tx.id,
+                       tx.instrument_id,
+                       tx.trade_date,
+                       tx.side,
+                       tx.quantity,
+                       tx.net_amount,
+                       tx.currency,
+                       tx.revision,
+                       tx.created_at,
+                       COALESCE(alloc.long_cost_removed, 0) AS long_cost_removed,
+                       COALESCE(alloc.covered_short_proceeds, 0) AS covered_short_proceeds,
+                       COALESCE(shorts.short_proceeds, 0) AS short_opening_proceeds
+                  FROM public.investment_transactions tx
+                  LEFT JOIN allocation_totals alloc
+                    ON alloc.investment_transaction_id = tx.id
+                  LEFT JOIN short_opening_proceeds shorts
+                    ON shorts.transaction_id = tx.id
+                 WHERE tx.owner_id = ?
+                   AND tx.portfolio_id = ?
+                   AND tx.status = 'CONFIRMED'
+                   AND tx.trade_date <= ?
+                 ORDER BY tx.trade_date ASC, tx.created_at ASC, tx.id ASC
+                """, (rs, rowNumber) -> {
+                    HistoricalInvestmentTransaction.Side side =
+                            HistoricalInvestmentTransaction.Side.valueOf(rs.getString("side"));
+                    BigDecimal longCostRemoved = side == HistoricalInvestmentTransaction.Side.SELL
+                            ? rs.getBigDecimal("long_cost_removed") : ZERO;
+                    BigDecimal shortProceeds = side == HistoricalInvestmentTransaction.Side.BUY
+                            ? rs.getBigDecimal("covered_short_proceeds")
+                            : rs.getBigDecimal("short_opening_proceeds");
+                    return new HistoricalInvestmentTransaction(
+                            rs.getObject("id", UUID.class),
+                            rs.getObject("instrument_id", UUID.class),
+                            rs.getObject("trade_date", LocalDate.class),
+                            TRANSACTION_ORDERING_PRIORITY,
+                            rs.getInt("revision"),
+                            rs.getString("currency"),
+                            side,
+                            rs.getBigDecimal("quantity"),
+                            rs.getBigDecimal("net_amount"),
+                            longCostRemoved,
+                            shortProceeds,
+                            rs.getTimestamp("created_at").toInstant());
+                }, ownerId, portfolioId, ownerId, portfolioId, throughDate));
+    }
+}
