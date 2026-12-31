@@ -357,6 +357,9 @@ export default function PortfolioWorkspace({
   const [correctionTradeDate, setCorrectionTradeDate] = useState('')
   const [correctionSettlementDate, setCorrectionSettlementDate] = useState('')
   const [correctionReason, setCorrectionReason] = useState('')
+  const [correctionManualIncomeTaxAmount, setCorrectionManualIncomeTaxAmount] = useState('')
+  const [correctionManualIofAmount, setCorrectionManualIofAmount] = useState('')
+  const [correctionTaxEvidenceReference, setCorrectionTaxEvidenceReference] = useState('')
   const [correctionShortConfirmation, setCorrectionShortConfirmation] = useState<ShortSaleConfirmation | null>(null)
   const [auditTransactionId, setAuditTransactionId] = useState<string | null>(null)
   const [transactionAuditEntries, setTransactionAuditEntries] = useState<TransactionAuditEntry[]>([])
@@ -1019,6 +1022,9 @@ export default function PortfolioWorkspace({
     setCorrectionTradeDate(item.tradeDate)
     setCorrectionSettlementDate(item.settlementDate)
     setCorrectionReason('')
+    setCorrectionManualIncomeTaxAmount('')
+    setCorrectionManualIofAmount('')
+    setCorrectionTaxEvidenceReference('')
     setCorrectionShortConfirmation(null)
     setFormError(null)
   }
@@ -1047,6 +1053,9 @@ export default function PortfolioWorkspace({
           allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
           reason: correctionReason,
           confirmedShortQuantity,
+          manualIncomeTaxAmount: correctionSide === 'SELL' && correctionManualIncomeTaxAmount !== '' ? Number(correctionManualIncomeTaxAmount) : null,
+          manualIofAmount: correctionSide === 'SELL' && correctionManualIofAmount !== '' ? Number(correctionManualIofAmount) : null,
+          taxEvidenceReference: correctionTaxEvidenceReference || null,
         }),
       })
       if (!response.ok) {
@@ -1796,6 +1805,17 @@ export default function PortfolioWorkspace({
                       <Field label={t("Settlement date")}><input required type="date" min={correctionTradeDate} className={inputClass} value={correctionSettlementDate} onChange={event => setCorrectionSettlementDate(event.target.value)} /></Field>
                     </div>
                     <Field label={t("Reason for correction")}><textarea required maxLength={500} rows={3} className={inputClass} value={correctionReason} onChange={event => setCorrectionReason(event.target.value)} placeholder={t("Explain what was recorded incorrectly and the source of the correction.")} /></Field>
+                    {correctionSide === 'SELL' && <>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <h4 className="text-sm font-semibold text-slate-800">Corrigir impostos do lançamento (opcional)</h4>
+                        <p className="mt-1 text-xs text-slate-500">Informe o IR e/ou IOF efetivamente cobrados. O cálculo anterior permanece no histórico; a correção cria uma nova versão. Se alterar quantidade ou data, o sistema também verifica operações posteriores e solicitará autorização para cancelá-las quando necessário.</p>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <Field label="IR efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIncomeTaxAmount} onChange={event => setCorrectionManualIncomeTaxAmount(event.target.value)} placeholder="Opcional" /></Field>
+                          <Field label="IOF efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIofAmount} onChange={event => setCorrectionManualIofAmount(event.target.value)} placeholder="Opcional" /></Field>
+                          <Field label="Referência/evidência (opcional)"><input className={inputClass} value={correctionTaxEvidenceReference} onChange={event => setCorrectionTaxEvidenceReference(event.target.value)} placeholder="Extrato, informe ou protocolo" /></Field>
+                        </div>
+                      </div>
+                    </>}
                     {correctionShortConfirmation && (
                       <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
                         <p className="font-semibold text-amber-950">{t("This correction opens or increases a short position.")}</p>
