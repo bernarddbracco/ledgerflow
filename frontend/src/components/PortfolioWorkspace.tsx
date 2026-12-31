@@ -982,6 +982,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setCascadeAuthorization(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
+      setManualIncomeTaxAmount(''); setManualIofAmount(''); setManualTaxReason(''); setTaxEvidenceReference('')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess(t("Investment transaction recorded successfully."))
       onSuccess(t("Investment transaction recorded successfully."))
