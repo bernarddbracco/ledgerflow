@@ -5,6 +5,7 @@ import java.util.Currency;
 import java.util.Locale;
 import java.util.Objects;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -23,12 +24,14 @@ public record HistoricalInvestmentTransaction(
         BigDecimal quantity,
         BigDecimal netAmount,
         BigDecimal longCostRemoved,
-        BigDecimal shortProceeds) implements HistoricalPositionEvent {
+        BigDecimal shortProceeds,
+        Instant sourceRecordedAt) implements HistoricalPositionEvent {
 
     public HistoricalInvestmentTransaction {
         Objects.requireNonNull(id, "Transaction id is required");
         Objects.requireNonNull(instrumentId, "Instrument id is required");
         Objects.requireNonNull(effectiveDate, "Trade effective date is required");
+        Objects.requireNonNull(sourceRecordedAt, "Transaction source timestamp is required");
         if (sourceRevision < 1) {
             throw new IllegalArgumentException("Source revision must be positive");
         }
