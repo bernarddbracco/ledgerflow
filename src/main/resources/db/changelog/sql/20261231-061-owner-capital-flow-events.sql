@@ -13,22 +13,3 @@ CREATE TABLE public.capital_flow_events (
 
 CREATE INDEX idx_capital_flow_owner_date
     ON public.capital_flow_events(owner_id, currency, effective_date DESC, created_at DESC);
-
-CREATE OR REPLACE FUNCTION public.prevent_capital_flow_event_mutation()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION 'capital_flow_events is append-only';
-END;
-$$;
-
-CREATE TRIGGER trg_capital_flow_events_no_update_delete
-BEFORE UPDATE OR DELETE ON public.capital_flow_events
-FOR EACH ROW
-EXECUTE FUNCTION public.prevent_capital_flow_event_mutation();
-
-CREATE TRIGGER trg_capital_flow_events_no_truncate
-BEFORE TRUNCATE ON public.capital_flow_events
-FOR EACH STATEMENT
-EXECUTE FUNCTION public.prevent_capital_flow_event_mutation();
