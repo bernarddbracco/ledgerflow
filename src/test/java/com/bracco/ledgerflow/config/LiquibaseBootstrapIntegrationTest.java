@@ -50,6 +50,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertTrue(tableExists("portfolio_cash_ledger_entries"));
         assertTrue(tableExists("smart_import_jobs"));
         assertTrue(tableExists("portfolio_position_snapshots"));
+        assertTrue(tableExists("portfolio_snapshot_price_invalidations"));
         assertTrue(tableExists("portfolio_cash_snapshots"));
         assertTrue(tableExists("reference_indices"));
         assertTrue(tableExists("reference_index_observations"));
@@ -174,7 +175,8 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-076-listed-asset-corporate-action-interest-percent",
             "20261231-082-position-snapshot-versioning",
             "20261231-083-position-snapshot-version-immutability-function",
-            "20261231-084-position-snapshot-version-immutability-trigger");
+            "20261231-084-position-snapshot-version-immutability-trigger",
+            "20261231-085-snapshot-price-invalidation");
 
     @Test
     void shouldReapplyLiquibaseWithoutChangingSchemaOrMigrationHistory() throws Exception {
