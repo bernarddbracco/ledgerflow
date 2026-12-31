@@ -457,7 +457,7 @@ export default function ListedAssetCorporateActions({
               <label className="block min-w-0">
                 <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Interest portion of this event (%)')}</span>
                 <input type="number" min="0" max="100" step="0.000001" className={inputClass}
-                  value={interestPercent} onChange={event => setInterestPercent(event.target.value)}
+                  disabled={!isCashEvent(eventType)} value={interestPercent} onChange={event => setInterestPercent(event.target.value)}
                   placeholder={t('Optional; starts at 15%')} />
                 <span className="mt-1 block text-[11px] text-slate-500">{t('Optional composition field. It does not change the cash amount or tax charged. Disabled for split, reverse split and non-cash events.')}</span>
               </label>
