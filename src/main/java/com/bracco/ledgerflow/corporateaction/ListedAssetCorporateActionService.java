@@ -9,7 +9,6 @@ import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
 import com.bracco.ledgerflow.investment.InvestmentTransactionResult;
 import com.bracco.ledgerflow.investment.InvestmentTransactionService;
-import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import com.bracco.ledgerflow.portfolio.dto.CreatePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.portfolio.Portfolio;
 import com.bracco.ledgerflow.portfolio.PortfolioCashEntryType;
