@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/investment-transactions")
@@ -49,6 +50,7 @@ public class InvestmentTransactionController {
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<InvestmentTransactionResponse> create(
             @Valid @RequestBody CreateInvestmentTransactionRequest request,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
@@ -56,6 +58,12 @@ public class InvestmentTransactionController {
             @RequestParam(required = false) String cascadeCancellationReason,
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
+        if (request.side() == InvestmentTransactionSide.SELL
+                && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)
+                && (request.manualTaxReason() == null || request.manualTaxReason().isBlank())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A reason is required when manually reporting tax amounts");
+        }
         InvestmentTransactionResult result = transactionService.createWithAccount(
                 request.portfolioId(),
                 request.instrumentId(),
@@ -76,10 +84,6 @@ public class InvestmentTransactionController {
         );
         if (!result.replayed() && request.side() == InvestmentTransactionSide.SELL
                 && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null)) {
-            if (request.manualTaxReason() == null || request.manualTaxReason().isBlank()) {
-                throw new org.springframework.web.server.ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "A reason is required when manually reporting tax amounts");
-            }
             Integer version = jdbc.queryForObject(
                     "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
                     Integer.class, result.transaction().getId());
