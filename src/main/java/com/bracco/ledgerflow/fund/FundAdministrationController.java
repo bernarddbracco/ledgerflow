@@ -117,6 +117,123 @@ public class FundAdministrationController {
                 """, this::ruleRow, id);
     }
 
+    @PostMapping("/api/instruments/{instrumentId}/fund-rules/batch")
+    @Transactional
+    @ResponseStatus(HttpStatus.OK)
+    public List<Map<String, Object>> saveFundRulesBatch(@PathVariable UUID instrumentId,
+            @Valid @RequestBody FundRulesBatchRequest request) {
+        requireFundInstrument(instrumentId);
+        if (request.effectiveFrom() == null || request.rules() == null || request.rules().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A start date and at least one fund rule are required");
+        }
+        if (request.rules().stream().map(FundRuleBatchItem::ruleCode).distinct().count() != request.rules().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rule can appear only once in a batch");
+        }
+
+        for (FundRuleBatchItem item : request.rules()) {
+            validateFundRule(item.ruleCode(), item.valueNumeric(), item.valueText(), item.unit(),
+                    item.confidence(), item.sourcePage(), item.sourceType(), item.extractionMethod(), item.reviewStatus());
+            UUID previousId = item.id();
+            Map<String, Object> previous = null;
+            if (previousId != null) {
+                List<Map<String, Object>> rows = jdbc.queryForList(
+                        "SELECT id, rule_code, effective_from FROM fund_rules WHERE id = ? AND instrument_id = ?",
+                        previousId, instrumentId);
+                if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund rule not found");
+                previous = rows.getFirst();
+                if (!item.ruleCode().equals(previous.get("rule_code"))) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rule version cannot change its rule type");
+                }
+            } else {
+                List<Map<String, Object>> rows = jdbc.queryForList("""
+                        SELECT id, effective_from FROM fund_rules
+                         WHERE instrument_id = ? AND rule_code = ?
+                         ORDER BY effective_from DESC, created_at DESC LIMIT 1
+                        """, instrumentId, item.ruleCode());
+                if (!rows.isEmpty()) previous = rows.getFirst();
+            }
+
+            String previousStartText = previous == null ? null : String.valueOf(previous.get("effective_from"));
+            boolean sameVersion = previous != null
+                    && request.effectiveFrom().toString().equals(previousStartText);
+            if (previous != null && !sameVersion) {
+                LocalDate previousStart = LocalDate.parse(previousStartText);
+                if (!request.effectiveFrom().isAfter(previousStart)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "A new rule version must start after the previous version");
+                }
+                jdbc.update("""
+                        UPDATE fund_rules SET effective_to = ?, updated_at = CURRENT_TIMESTAMP
+                         WHERE instrument_id = ? AND rule_code = ? AND effective_from < ?
+                           AND (effective_to IS NULL OR effective_to >= ?)
+                        """, request.effectiveFrom().minusDays(1), instrumentId, item.ruleCode(),
+                        request.effectiveFrom(), request.effectiveFrom());
+            }
+
+            String sourceType = item.sourceType() == null ? "MANUAL" : item.sourceType();
+            String extractionMethod = item.extractionMethod() == null ? "MANUAL" : item.extractionMethod();
+            String reviewStatus = item.reviewStatus() == null ? "PENDING_REVIEW" : item.reviewStatus();
+            if (sameVersion) {
+                jdbc.update("""
+                        UPDATE fund_rules SET value_numeric = ?, value_text = ?, unit = ?,
+                            effective_to = NULL, source_type = ?, source_document_url = ?,
+                            source_document_sha256 = ?, source_page = ?, evidence_text = ?,
+                            extraction_method = ?, confidence = ?, review_status = ?,
+                            updated_at = CURRENT_TIMESTAMP
+                         WHERE id = ? AND instrument_id = ?
+                        """, item.valueNumeric(), item.valueText(), item.unit(), sourceType,
+                        item.sourceDocumentUrl(), item.sourceDocumentSha256(), item.sourcePage(),
+                        item.evidenceText(), extractionMethod, item.confidence(), reviewStatus,
+                        previous.get("id"), instrumentId);
+            } else {
+                UUID id = UUID.randomUUID();
+                jdbc.update("""
+                        INSERT INTO fund_rules
+                        (id, instrument_id, rule_code, value_numeric, value_text, unit, effective_from, effective_to,
+                         is_essential, source_type, source_document_url, source_document_sha256, source_page,
+                         evidence_text, extraction_method, confidence, review_status)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, id, instrumentId, item.ruleCode(), item.valueNumeric(), item.valueText(),
+                        item.unit(), request.effectiveFrom(), ESSENTIAL_RULES.contains(item.ruleCode()),
+                        sourceType, item.sourceDocumentUrl(), item.sourceDocumentSha256(), item.sourcePage(),
+                        item.evidenceText(), extractionMethod, item.confidence(), reviewStatus);
+            }
+        }
+        return jdbc.query("""
+                SELECT id, instrument_id, rule_code, value_numeric, value_text, unit,
+                       effective_from, effective_to, is_essential, source_type,
+                       source_document_url, source_document_sha256, source_page,
+                       evidence_text, extraction_method, confidence, review_status,
+                       created_at, updated_at
+                  FROM fund_rules
+                 WHERE instrument_id = ?
+                 ORDER BY is_essential DESC, rule_code, effective_from DESC
+                """, this::ruleRow, instrumentId);
+    }
+
+    private void validateFundRule(String ruleCode, BigDecimal valueNumeric, String valueText, String unit,
+            BigDecimal confidence, Integer sourcePage, String sourceType, String extractionMethod, String reviewStatus) {
+        if (ruleCode == null || ruleCode.isBlank() || ruleCode.length() > 80
+                || !RULE_UNITS.contains(unit)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported fund-rule type or unit");
+        }
+        if (valueNumeric == null && (valueText == null || valueText.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric or textual rule value is required");
+        }
+        if (confidence != null && (confidence.signum() < 0 || confidence.compareTo(BigDecimal.ONE) > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confidence must be between 0 and 1");
+        }
+        if (sourcePage != null && sourcePage < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Source page must be positive");
+        }
+        if (!List.of("CVM_REGULATION", "CVM_PROSPECTUS", "CVM_FORM", "CVM_LAMINA", "MANUAL", "OTHER")
+                .contains(sourceType == null ? "MANUAL" : sourceType)
+                || !List.of("JAVA_RULE", "PDF_TEXT", "OCR", "MANUAL").contains(extractionMethod == null ? "MANUAL" : extractionMethod)
+                || !List.of("PENDING_REVIEW", "CONFIRMED", "REJECTED").contains(reviewStatus == null ? "PENDING_REVIEW" : reviewStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported source, extraction or review status");
+        }
+    }
+
     @PutMapping("/api/instruments/{instrumentId}/fund-rules/{ruleId}")
     @Transactional
     public Map<String, Object> updateFundRule(@PathVariable UUID instrumentId, @PathVariable UUID ruleId,
@@ -374,6 +491,23 @@ public class FundAdministrationController {
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
+
+    public record FundRulesBatchRequest(@NotNull LocalDate effectiveFrom,
+            @jakarta.validation.Valid @jakarta.validation.constraints.NotEmpty List<FundRuleBatchItem> rules) {}
+
+    public record FundRuleBatchItem(UUID id,
+            @NotBlank @Size(max = 80) String ruleCode,
+            BigDecimal valueNumeric,
+            @Size(max = 2000) String valueText,
+            @NotBlank String unit,
+            @Size(max = 40) String sourceType,
+            @Size(max = 1500) String sourceDocumentUrl,
+            @Pattern(regexp = "^[a-fA-F0-9]{64}$") String sourceDocumentSha256,
+            Integer sourcePage,
+            @Size(max = 4000) String evidenceText,
+            @Size(max = 30) String extractionMethod,
+            BigDecimal confidence,
+            @Size(max = 30) String reviewStatus) {}
 
     public record FundRuleRequest(
             @NotBlank @Size(max = 80) String ruleCode,
