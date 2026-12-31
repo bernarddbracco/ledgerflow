@@ -225,6 +225,9 @@ public class HistoricalPositionEngine {
                 BigDecimal coveredQuantity = transactionQuantity.min(shortQuantity);
                 BigDecimal coverCost = proportionalAmount(netAmount, coveredQuantity, transactionQuantity);
                 BigDecimal coverProceeds = transaction.shortProceeds();
+                if (coveredQuantity.signum() > 0 && costBasis.signum() > 0 && coverProceeds.signum() == 0) {
+                    throw new IllegalStateException("A short cover is missing its immutable lot-proceeds allocation");
+                }
                 if (coverProceeds.compareTo(costBasis) > 0) {
                     throw new IllegalStateException("Allocated short proceeds exceed the open short position");
                 }
@@ -262,8 +265,20 @@ public class HistoricalPositionEngine {
             if (shortQuantityOpened.signum() == 0 && transaction.shortProceeds().signum() > 0) {
                 throw new IllegalStateException("A sale without a short opening has unexpected short proceeds");
             }
-            if (shortQuantityOpened.signum() > 0 && transaction.shortProceeds().signum() == 0) {
-                throw new IllegalStateException("A short opening must have its persisted short-proceeds allocation");
+            if (shortQuantityOpened.signum() > 0) {
+                if (transaction.shortProceeds().signum() == 0) {
+                    throw new IllegalStateException("A short opening must have its persisted short-proceeds allocation");
+                }
+                BigDecimal expectedShortProceeds = proportionalAmount(
+                        netAmount, shortQuantityOpened, transactionQuantity);
+                if (transaction.shortProceeds().compareTo(expectedShortProceeds) != 0) {
+                    throw new IllegalStateException("Persisted short-opening proceeds do not reconcile to trade net amount");
+                }
+            }
+            if (longQuantitySold.compareTo(availableLong) == 0
+                    && availableLong.signum() > 0
+                    && longCostRemoved.compareTo(costBasis) != 0) {
+                throw new IllegalStateException("Closing all long units must remove the complete long cost basis");
             }
 
             BigDecimal remainingLongQuantity = availableLong.subtract(longQuantitySold);
