@@ -7,14 +7,14 @@ type SettlementAccount = { id: string; accountNumber: string; accountHolder: str
 type OpenLot = { id: string; acquisitionDate: string; quantityRemaining: number; remainingCostBasis: number }
 type TaxRule = {
   id: string; version: number; effectiveFrom: string; effectiveTo: string | null
-  comeCotasEnabled: boolean; comeCotasRate: number | null; comeCotasMonths: number[]
+  comeCotasEnabled: boolean; iofEnabled: boolean; comeCotasRate: number | null; comeCotasMonths: number[]
   incomeTaxRate: number | null; taxRegime: string; reviewStatus: string
 }
 type RateBracket = { taxRegime: string; minHoldingDays: number; maxHoldingDays: number | null; incomeTaxRate: number }
 type TaxEvent = { id: string; eventDate: string; description: string; eventType: string; instrumentIds: string[] }
 type Preview = {
   id: string; strategy: string; quantity: number; grossAmount: number; allocatedCostBasis: number
-  taxableGain: number; incomeTaxRate: number | string; estimatedIncomeTax: number
+  taxableGain: number; incomeTaxRate: number | string; estimatedIncomeTax: number; estimatedIof: number
   comeCotasCredit: number; estimatedTaxDue: number; taxEstimateAvailable: boolean
   warnings: string[]; allocations: Array<{ lotId: string; acquisitionDate: string; quantity: number; allocatedCostBasis: number; taxableGain: number; estimatedTax: number }>
 }
@@ -41,6 +41,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [effectiveFrom, setEffectiveFrom] = useState(today)
   const [effectiveTo, setEffectiveTo] = useState('')
   const [comeCotasEnabled, setComeCotasEnabled] = useState(true)
+  const [iofEnabled, setIofEnabled] = useState(false)
   const [comeCotasRate, setComeCotasRate] = useState('0.15')
   const [comeCotasMonths, setComeCotasMonths] = useState('5,11')
   const [incomeTaxRate, setIncomeTaxRate] = useState('0.15')
@@ -134,7 +135,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
 
   function createRule(event: FormEvent<HTMLFormElement>) {
     return submit(event, `/api/fund-tax/instruments/${instrumentId}/rules`, {
-      effectiveFrom, effectiveTo: effectiveTo || null, comeCotasEnabled,
+      effectiveFrom, effectiveTo: effectiveTo || null, comeCotasEnabled, iofEnabled,
       comeCotasRate: comeCotasEnabled ? Number(comeCotasRate) : null,
       comeCotasMonths: comeCotasEnabled ? comeCotasMonths.split(',').map(value => Number(value.trim())).filter(Number.isInteger) : [],
       incomeTaxRate: incomeTaxRate === '' ? null : Number(incomeTaxRate),
@@ -291,6 +292,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
           <label className="text-sm text-slate-600">Fim da vigência<input type="date" className={field + ' mt-1'} value={effectiveTo} onChange={e => setEffectiveTo(e.target.value)} /></label>
           <label className="text-sm text-slate-600">Alíquota IR (fração, ex. 0,15)<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={incomeTaxRate} onChange={e => setIncomeTaxRate(e.target.value)} /></label>
           <label className="flex items-center gap-2 self-end pb-3 text-sm text-slate-700"><input type="checkbox" checked={comeCotasEnabled} onChange={e => setComeCotasEnabled(e.target.checked)} /> Sujeito a come-cotas</label>
+          <label className="flex items-center gap-2 self-end pb-3 text-sm text-slate-700"><input type="checkbox" checked={iofEnabled} onChange={e => setIofEnabled(e.target.checked)} /> Sujeito a IOF no resgate em menos de 30 dias</label>
           {comeCotasEnabled && <>
             <label className="text-sm text-slate-600">Alíquota come-cotas<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={comeCotasRate} onChange={e => setComeCotasRate(e.target.value)} /></label>
             <label className="text-sm text-slate-600">Meses (separados por vírgula)<input className={field + ' mt-1'} value={comeCotasMonths} onChange={e => setComeCotasMonths(e.target.value)} /></label>
@@ -300,9 +302,9 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
         </form>
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-2">Versão</th><th>Vigência</th><th>Come-cotas</th><th>IR</th><th>Revisão</th></tr></thead>
-            <tbody>{rules.map(rule => <tr key={rule.id} className="border-t border-slate-100"><td className="py-3">v{rule.version}</td><td>{rule.effectiveFrom} – {rule.effectiveTo || 'atual'}</td><td>{rule.comeCotasEnabled ? percent(rule.comeCotasRate) + ' · ' + rule.comeCotasMonths.join(', ') : 'Não'}</td><td>{percent(rule.incomeTaxRate)}</td><td>{rule.reviewStatus}</td></tr>)}
-              {rules.length === 0 && <tr><td colSpan={5} className="py-4 text-slate-500">Nenhuma regra cadastrada para este fundo.</td></tr>}</tbody>
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-2">Versão</th><th>Vigência</th><th>Come-cotas</th><th>IOF</th><th>IR</th><th>Revisão</th></tr></thead>
+            <tbody>{rules.map(rule => <tr key={rule.id} className="border-t border-slate-100"><td className="py-3">v{rule.version}</td><td>{rule.effectiveFrom} – {rule.effectiveTo || 'atual'}</td><td>{rule.comeCotasEnabled ? percent(rule.comeCotasRate) + ' · ' + rule.comeCotasMonths.join(', ') : 'Não'}</td><td>{rule.iofEnabled ? 'Sim' : 'Não'}</td><td>{percent(rule.incomeTaxRate)}</td><td>{rule.reviewStatus}</td></tr>)}
+              {rules.length === 0 && <tr><td colSpan={6} className="py-4 text-slate-500">Nenhuma regra cadastrada para este fundo.</td></tr>}</tbody>
           </table>
         </div>
       </section>
