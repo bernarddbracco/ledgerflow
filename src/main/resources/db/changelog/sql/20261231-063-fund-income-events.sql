@@ -100,3 +100,20 @@ CREATE TABLE public.fund_income_event_audit_history (
 );
 CREATE INDEX ix_fund_income_event_audit_owner_created
     ON public.fund_income_event_audit_history(owner_id, created_at DESC);
+
+CREATE OR REPLACE FUNCTION public.prevent_fund_income_event_audit_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RAISE EXCEPTION 'fund_income_event_audit_history is append-only';
+END;
+$$;
+
+CREATE TRIGGER trg_fund_income_event_audit_no_update_delete
+BEFORE UPDATE OR DELETE ON public.fund_income_event_audit_history
+FOR EACH ROW EXECUTE FUNCTION public.prevent_fund_income_event_audit_mutation();
+
+CREATE TRIGGER trg_fund_income_event_audit_no_truncate
+BEFORE TRUNCATE ON public.fund_income_event_audit_history
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_fund_income_event_audit_mutation();
