@@ -3,6 +3,10 @@ package com.bracco.ledgerflow.instrument;
 import com.bracco.ledgerflow.instrument.dto.InstrumentPriceAuditEntryResponse;
 
 import com.bracco.ledgerflow.outbox.OutboxEventService;
+import com.bracco.ledgerflow.portfolio.PortfolioSnapshotPriceInvalidationService;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -23,16 +27,28 @@ public class InstrumentPriceService {
     private final InstrumentPriceRepository priceRepository;
     private final OutboxEventService outboxEventService;
     private final JdbcTemplate jdbcTemplate;
+    private final PortfolioSnapshotPriceInvalidationService snapshotInvalidations;
+
+    @Autowired
+    public InstrumentPriceService(
+            InvestmentInstrumentRepository instrumentRepository,
+            InstrumentPriceRepository priceRepository,
+            OutboxEventService outboxEventService,
+            JdbcTemplate jdbcTemplate,
+            PortfolioSnapshotPriceInvalidationService snapshotInvalidations) {
+        this.instrumentRepository = instrumentRepository;
+        this.priceRepository = priceRepository;
+        this.outboxEventService = outboxEventService;
+        this.jdbcTemplate = jdbcTemplate;
+        this.snapshotInvalidations = snapshotInvalidations;
+    }
 
     public InstrumentPriceService(
             InvestmentInstrumentRepository instrumentRepository,
             InstrumentPriceRepository priceRepository,
             OutboxEventService outboxEventService,
             JdbcTemplate jdbcTemplate) {
-        this.instrumentRepository = instrumentRepository;
-        this.priceRepository = priceRepository;
-        this.outboxEventService = outboxEventService;
-        this.jdbcTemplate = jdbcTemplate;
+        this(instrumentRepository, priceRepository, outboxEventService, jdbcTemplate, null);
     }
 
     /**
@@ -180,6 +196,7 @@ public class InstrumentPriceService {
                     instrument, normalizedPrice, normalizedCurrency, normalizedProvider,
                     origin, priceType, providerReference.trim(), methodology, null,
                     effectiveAt, observedAt));
+            markSnapshotPriceInvalidation(replacement, null, "Provider historical price revised");
             previous.linkReplacement(replacement.getId());
             priceRepository.saveAndFlush(previous);
             jdbcTemplate.update("""
@@ -201,10 +218,12 @@ public class InstrumentPriceService {
             return replacement;
         }
 
-        return priceRepository.saveAndFlush(new InstrumentPrice(
+        InstrumentPrice saved = priceRepository.saveAndFlush(new InstrumentPrice(
                 instrument, normalizedPrice, normalizedCurrency, normalizedProvider,
                 origin, priceType, providerReference.trim(), methodology, null,
                 effectiveAt, observedAt));
+        markSnapshotPriceInvalidation(saved, null, "Provider historical price added");
+        return saved;
     }
 
     private InstrumentPrice persistPrice(
@@ -258,6 +277,7 @@ public class InstrumentPriceService {
                     effectiveAt, observedAt));
             // Price history and the market-price event share one PostgreSQL transaction.
             outboxEventService.recordMarketPriceUpdated(saved);
+            markSnapshotPriceInvalidation(saved, null, "Official or licensed historical price added");
             return saved;
         } catch (DataIntegrityViolationException exception) {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
@@ -343,7 +363,20 @@ public class InstrumentPriceService {
                 previous.getEffectiveAt(), saved.getEffectiveAt(), saved.getId());
 
         outboxEventService.recordMarketPriceUpdated(saved);
+        markSnapshotPriceInvalidation(saved, null, "Official or licensed historical price corrected");
         return saved;
+    }
+
+    private void markSnapshotPriceInvalidation(InstrumentPrice price, UUID ownerScope, String reason) {
+        if (snapshotInvalidations == null || price == null
+                || (price.getOrigin() != PriceOrigin.OFFICIAL_PROVIDER
+                    && price.getOrigin() != PriceOrigin.LICENSED_PROVIDER)) {
+            return;
+        }
+        LocalDate referenceDate = price.getEffectiveAt()
+                .atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate();
+        snapshotInvalidations.markPriceChanged(price.getInstrument().getId(), referenceDate,
+                price.getId(), price.getSource(), reason, ownerScope);
     }
 
     @Transactional(readOnly = true)
