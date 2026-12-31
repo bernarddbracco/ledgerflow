@@ -350,8 +350,11 @@ class TransferServiceIntegrationTest {
                 )
         );
 
+        Investor testInvestor = investorRepository.saveAndFlush(new Investor(
+                testUser, InvestorType.INDIVIDUAL, "Integration Test Investor",
+                "integration-test-investor", null, null, null));
         testPortfolio = portfolioRepository.saveAndFlush(
-                new Portfolio("Integration Portfolio", "integration portfolio", null, "BRL", testUser)
+                new Portfolio("Integration Portfolio", "integration portfolio", null, "BRL", testUser, testInvestor)
         );
 
         testInstrument = instrumentRepository.saveAndFlush(
@@ -460,7 +463,7 @@ class TransferServiceIntegrationTest {
     @Test
     void shouldTransferBetweenPortfoliosWithoutBankAccountsAndReplayIdempotently() {
         Portfolio destinationPortfolio = portfolioRepository.saveAndFlush(
-                new Portfolio("Destination Portfolio", "internal destination", null, "BRL", testUser));
+                new Portfolio("Destination Portfolio", "internal destination", null, "BRL", testUser, testPortfolio.getInvestor()));
         portfolioCashLedgerService.createEntry(testPortfolio.getId(), testUser.getId(),
                 new CreatePortfolioCashEntryRequest(PortfolioCashEntryType.CONTRIBUTION,
                         LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), "BRL",
