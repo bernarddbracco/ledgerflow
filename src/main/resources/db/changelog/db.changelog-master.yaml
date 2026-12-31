@@ -737,23 +737,23 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: 20261231-063-fund-income-events
-      author: ledgerflow
-      comment: Record fund income and amortization events with PU components, portfolio and lot allocations, tax evidence and audit history.
-      changes:
-        - sqlFile:
-            path: sql/20261231-063-fund-income-events.sql
-            relativeToChangelogFile: true
-            splitStatements: true
-            stripComments: false
-
-  - changeSet:
       id: 20261231-062-portfolio-transfer-operations
       author: ledgerflow
       comment: Persist idempotent owner-scoped transfers between portfolios and link both cash ledger impacts.
       changes:
         - sqlFile:
             path: sql/20261231-062-portfolio-transfer-operations.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-063-fund-income-events
+      author: ledgerflow
+      comment: Record fund income and amortization events with PU components, portfolio and lot allocations, tax evidence and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-063-fund-income-events.sql
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
