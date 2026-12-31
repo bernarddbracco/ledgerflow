@@ -145,7 +145,7 @@ public class InvestmentTaxCalculationService {
         UUID instrumentId = (UUID) transaction.get("instrument_id");
         String assetClass = (String) transaction.get("asset_class");
         boolean fixedIncome = "FIXED_INCOME".equals(assetClass);
-        boolean fund = "FUNDS".equals(assetClass);
+        boolean fund = List.of("INVESTMENT_FUND", "ETF", "REAL_ESTATE_FUND").contains(assetClass);
         if (!fixedIncome && !fund) {
             return TaxCalculation.unavailable(null, "Automatic tax calculation is not configured for this asset class.");
         }
