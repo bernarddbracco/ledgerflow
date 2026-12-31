@@ -434,9 +434,13 @@ public class FundIncomeEventController {
             interest = fromPercentInterest;
             amortization = fromPercentAmortization;
         } else if (interest == null && amortization == null) {
-            if (request.eventType() == FundIncomeEventType.INTEREST) interest = total;
-            else if (request.eventType() == FundIncomeEventType.AMORTIZATION) amortization = total;
-            else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            if (request.eventType() == FundIncomeEventType.INTEREST) {
+                interest = total;
+                amortization = BigDecimal.ZERO;
+            } else if (request.eventType() == FundIncomeEventType.AMORTIZATION) {
+                interest = BigDecimal.ZERO;
+                amortization = total;
+            } else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "A distribution event requires interest/amortization PU or percentages");
         } else if (interest == null) {
             interest = total.subtract(amortization);
