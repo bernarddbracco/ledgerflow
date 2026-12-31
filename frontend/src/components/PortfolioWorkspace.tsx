@@ -1595,7 +1595,10 @@ export default function PortfolioWorkspace({
               portfolios={portfolios.map(item => ({
                 id: item.id, name: item.name, baseCurrency: item.baseCurrency,
               }))}
-              onSuccess={onSuccess}
+              onSuccess={message => {
+                onSuccess(message)
+                void Promise.all([loadPositions(), loadLots(), loadCashData()])
+              }}
             />
             </>
           )}
