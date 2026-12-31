@@ -243,7 +243,11 @@ public class ListedAssetCorporateActionService {
                     quantityDelta = quantityDelta.add(quantityAfter.subtract(lot.getQuantityRemaining()))
                             .setScale(SCALE, RoundingMode.HALF_UP);
                 } else if (request.eventType() == EventType.CAPITAL_REDUCTION) {
-                    BigDecimal reduction = lotQuantity.multiply(amountPerUnit).setScale(SCALE, RoundingMode.HALF_UP);
+                    BigDecimal principalAmountPerUnit = amountPerUnit.subtract(
+                            interestAmountPerUnit == null ? ZERO : interestAmountPerUnit)
+                            .max(BigDecimal.ZERO).setScale(SCALE, RoundingMode.HALF_UP);
+                    BigDecimal reduction = lotQuantity.multiply(principalAmountPerUnit)
+                            .setScale(SCALE, RoundingMode.HALF_UP);
                     if (reduction.compareTo(lot.getRemainingCostBasis()) > 0) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT,
                                 "Capital reduction exceeds the remaining acquisition cost of an eligible lot");
