@@ -96,6 +96,7 @@ type EventDetail = CorporateActionEvent & {
     quantity: number
     unitPrice: number
     grossAmount: number
+    fees: number
     investmentTransactionId: string | null
     cashEntryId: string | null
     createdAt: string
@@ -190,6 +191,8 @@ export default function ListedAssetCorporateActions({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [exerciseValues, setExerciseValues] = useState<Record<string, { quantity: string; fees: string; tradeDate: string; settlementDate: string }>>({})
+  const [exercisingKey, setExercisingKey] = useState<string | null>(null)
 
   const selectedInstrument = listedInstruments.find(item => item.id === instrumentId)
   const cashEvent = isCashEvent(eventType)
@@ -238,6 +241,64 @@ export default function ListedAssetCorporateActions({
     }
     setExpandedEventId(eventId)
     if (!details[eventId]) await loadDetail(eventId)
+  }
+
+  async function exerciseRights(
+    eventItem: CorporateActionEvent,
+    portfolio: PortfolioAllocation,
+  ) {
+    const key = `${eventItem.id}:${portfolio.portfolioId}`
+    const values = exerciseValues[key] ?? {
+      quantity: '',
+      fees: '0',
+      tradeDate: todayInBrazil(),
+      settlementDate: todayInBrazil(),
+    }
+    setError(null)
+    setSuccess(null)
+    if (!values.quantity || Number(values.quantity) <= 0) {
+      setError(t('Enter a positive subscription exercise quantity.'))
+      return
+    }
+    const exercised = (details[eventItem.id]?.subscriptionExercises ?? [])
+      .filter(item => item.portfolioId === portfolio.portfolioId)
+      .reduce((total, item) => total + item.quantity, 0)
+    const remaining = portfolio.rightsQuantity - exercised
+    if (Number(values.quantity) > remaining) {
+      setError(t('Exercise quantity exceeds the remaining rights.'))
+      return
+    }
+    if (!values.tradeDate || !values.settlementDate || values.settlementDate < values.tradeDate) {
+      setError(t('Settlement date cannot be before trade date.'))
+      return
+    }
+    setExercisingKey(key)
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/listed-asset-corporate-actions/${eventItem.id}/exercise`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          portfolioId: portfolio.portfolioId,
+          quantity: Number(values.quantity),
+          fees: Number(values.fees || 0),
+          tradeDate: values.tradeDate,
+          settlementDate: values.settlementDate,
+        }),
+      })
+      if (!response.ok) throw new Error(await readError(response, 'Unable to exercise subscription rights.'))
+      const detail = await response.json() as EventDetail
+      setDetails(current => ({ ...current, [eventItem.id]: detail }))
+      setSuccess(t('Subscription rights exercised successfully.'))
+      onSuccess?.(t('Subscription rights exercised successfully.'))
+      await loadEvents()
+    } catch (exerciseError) {
+      setError(exerciseError instanceof Error ? t(exerciseError.message) : t('Unable to exercise subscription rights.'))
+    } finally {
+      setExercisingKey(null)
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -489,6 +550,61 @@ export default function ListedAssetCorporateActions({
                             </table>
                           </div>
                         </div>
+                        {item.eventType === 'SUBSCRIPTION_RIGHT' && (
+                          <div>
+                            <h4 className="mb-2 text-sm font-bold text-slate-800">{t('Exercise subscription rights')}</h4>
+                            <div className="grid gap-3 lg:grid-cols-2">
+                              {details[item.id].portfolios.filter(portfolio => portfolio.rightsQuantity > 0).map(portfolio => {
+                                const exerciseKey = `${item.id}:${portfolio.portfolioId}`
+                                const values = exerciseValues[exerciseKey] ?? {
+                                  quantity: '',
+                                  fees: '0',
+                                  tradeDate: todayInBrazil(),
+                                  settlementDate: todayInBrazil(),
+                                }
+                                const exercised = details[item.id].subscriptionExercises
+                                  .filter(exercise => exercise.portfolioId === portfolio.portfolioId)
+                                  .reduce((total, exercise) => total + exercise.quantity, 0)
+                                const remaining = Math.max(0, portfolio.rightsQuantity - exercised)
+                                return (
+                                  <div key={portfolio.portfolioId} className="rounded-lg border border-slate-200 bg-white p-3">
+                                    <div className="mb-3 flex items-start justify-between gap-3">
+                                      <div><p className="text-sm font-semibold">{portfolio.portfolioName}</p><p className="text-xs text-slate-500">{t('Remaining rights')}: {formatQuantity(remaining)}</p></div>
+                                      <p className="text-xs font-semibold text-slate-600">{item.subscriptionPricePerUnit == null ? '—' : formatMoney(item.subscriptionPricePerUnit, item.currency)} / {t('right')}</p>
+                                    </div>
+                                    {remaining > 0 ? (
+                                      <form onSubmit={event => { event.preventDefault(); void exerciseRights(item, portfolio) }} className="grid gap-2 sm:grid-cols-2">
+                                        <label className="text-xs font-medium text-slate-600">{t('Exercise quantity')}
+                                          <input required type="number" min="0.00000001" max={remaining} step="0.00000001" className={inputClass}
+                                            value={values.quantity}
+                                            onChange={event => setExerciseValues(current => ({ ...current, [exerciseKey]: { ...values, quantity: event.target.value } }))} />
+                                        </label>
+                                        <label className="text-xs font-medium text-slate-600">{t('Fees')}
+                                          <input type="number" min="0" step="0.00000001" className={inputClass}
+                                            value={values.fees}
+                                            onChange={event => setExerciseValues(current => ({ ...current, [exerciseKey]: { ...values, fees: event.target.value } }))} />
+                                        </label>
+                                        <label className="text-xs font-medium text-slate-600">{t('Trade date')}
+                                          <input required type="date" min={item.exDate} className={inputClass}
+                                            value={values.tradeDate}
+                                            onChange={event => setExerciseValues(current => ({ ...current, [exerciseKey]: { ...values, tradeDate: event.target.value } }))} />
+                                        </label>
+                                        <label className="text-xs font-medium text-slate-600">{t('Settlement date')}
+                                          <input required type="date" className={inputClass}
+                                            value={values.settlementDate}
+                                            onChange={event => setExerciseValues(current => ({ ...current, [exerciseKey]: { ...values, settlementDate: event.target.value } }))} />
+                                        </label>
+                                        <button type="submit" disabled={exercisingKey === exerciseKey} className={`${buttonClass} sm:col-span-2`}>
+                                          {exercisingKey === exerciseKey ? t('Saving...') : t('Exercise rights')}
+                                        </button>
+                                      </form>
+                                    ) : <p className="text-xs text-slate-500">{t('No remaining rights to exercise.')}</p>}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
                         <div>
                           <h4 className="mb-2 text-sm font-bold text-slate-800">{t('Lot allocations')}</h4>
                           <div className="overflow-x-auto">
