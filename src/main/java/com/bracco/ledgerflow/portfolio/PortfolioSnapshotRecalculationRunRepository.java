@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PortfolioSnapshotRecalculationRunRepository
         extends JpaRepository<PortfolioSnapshotRecalculationRun, UUID> {
 
+    Optional<PortfolioSnapshotRecalculationRun> findByIdAndOwnerId(UUID id, UUID ownerId);
+
     Optional<PortfolioSnapshotRecalculationRun> findByOwnerIdAndIdempotencyKey(
             UUID ownerId, String idempotencyKey);
 
