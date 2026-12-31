@@ -838,7 +838,7 @@ class TransferServiceIntegrationTest {
                         1, InvestmentTransactionSide.SELL,
                         new BigDecimal("3.00000000"), new BigDecimal("25.00000000"),
                         BigDecimal.ZERO, LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 29),
-                        LotAllocationMethod.FIFO, "Corrected sale quantity and price", null));
+                        LotAllocationMethod.FIFO, "Corrected sale quantity and price", null, null, null, null));
 
         PortfolioPosition afterCorrection = positionProjectionService
                 .getPositions(testPortfolio.getId(), testUser.getId()).get(0);
