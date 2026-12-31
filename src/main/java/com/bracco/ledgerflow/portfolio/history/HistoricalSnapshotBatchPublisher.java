@@ -88,21 +88,41 @@ public class HistoricalSnapshotBatchPublisher {
         int created = 0;
         int unchanged = 0;
         Instant calculatedAt = Instant.now();
-        int offset = 0;
+        UUID lastInstrumentId = null;
+        java.time.LocalDate lastReferenceDate = null;
         while (true) {
-            List<String> page = jdbcTemplate.query("""
-                    SELECT snapshot_data::text
-                    FROM public.portfolio_position_snapshot_staging
-                    WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
-                    ORDER BY instrument_id, reference_date
-                    LIMIT ? OFFSET ?
-                    """, (rs, rowNum) -> rs.getString(1),
-                    ownerId, portfolioId, runId, DEFAULT_BATCH_SIZE, offset);
+            List<StagedRow> page;
+            if (lastInstrumentId == null) {
+                page = jdbcTemplate.query("""
+                        SELECT instrument_id, reference_date, snapshot_data::text
+                        FROM public.portfolio_position_snapshot_staging
+                        WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
+                        ORDER BY instrument_id, reference_date
+                        LIMIT ?
+                        """, (rs, rowNum) -> new StagedRow(
+                                rs.getObject("instrument_id", UUID.class),
+                                rs.getDate("reference_date").toLocalDate(),
+                                rs.getString("snapshot_data")),
+                        ownerId, portfolioId, runId, DEFAULT_BATCH_SIZE);
+            } else {
+                page = jdbcTemplate.query("""
+                        SELECT instrument_id, reference_date, snapshot_data::text
+                        FROM public.portfolio_position_snapshot_staging
+                        WHERE owner_id = ? AND portfolio_id = ? AND run_id = ?
+                          AND (instrument_id, reference_date) > (?, ?)
+                        ORDER BY instrument_id, reference_date
+                        LIMIT ?
+                        """, (rs, rowNum) -> new StagedRow(
+                                rs.getObject("instrument_id", UUID.class),
+                                rs.getDate("reference_date").toLocalDate(),
+                                rs.getString("snapshot_data")),
+                        ownerId, portfolioId, runId, lastInstrumentId, lastReferenceDate, DEFAULT_BATCH_SIZE);
+            }
             if (page.isEmpty()) break;
-            for (String json : page) {
+            for (StagedRow row : page) {
                 DailyPositionSnapshot snapshot;
                 try {
-                    snapshot = objectMapper.readValue(json, DailyPositionSnapshot.class);
+                    snapshot = objectMapper.readValue(row.snapshotData(), DailyPositionSnapshot.class);
                 } catch (JsonProcessingException exception) {
                     throw new IllegalStateException("Staged historical snapshot could not be read", exception);
                 }
@@ -111,7 +131,9 @@ public class HistoricalSnapshotBatchPublisher {
                 if (createdVersion) created++; else unchanged++;
                 processed++;
             }
-            offset += page.size();
+            StagedRow last = page.get(page.size() - 1);
+            lastInstrumentId = last.instrumentId();
+            lastReferenceDate = last.referenceDate();
         }
         runs.complete(ownerId, runId, processed, created);
         jdbcTemplate.update("""
@@ -216,7 +238,7 @@ public class HistoricalSnapshotBatchPublisher {
         return value == null ? "NULL" : value.toPlainString();
     }
 
-    public record PublicationResult(int processed, int createdVersions, int unchanged) {
+    private record StagedRow(UUID instrumentId, java.time.LocalDate referenceDate, String snapshotData) {\n    }\n\n    public record PublicationResult(int processed, int createdVersions, int unchanged) {
     }
 
     /** Mutable bounded buffer intended to be used by one reconstruction worker. */
