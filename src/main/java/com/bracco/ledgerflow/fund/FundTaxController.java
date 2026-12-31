@@ -67,7 +67,7 @@ public class FundTaxController {
                             WHERE next_rule.instrument_id = r.instrument_id
                               AND next_rule.version_number > r.version_number
                               AND next_rule.effective_from > r.effective_from)) AS "effectiveTo",
-                       come_cotas_enabled AS "comeCotasEnabled", come_cotas_rate AS "comeCotasRate",
+                       come_cotas_enabled AS "comeCotasEnabled", iof_enabled AS "iofEnabled", come_cotas_rate AS "comeCotasRate",
                        come_cotas_months AS "comeCotasMonths", income_tax_rate AS "incomeTaxRate",
                        tax_regime AS "taxRegime", source_type AS "sourceType",
                        source_reference AS "sourceReference", evidence_text AS "evidenceText",
@@ -106,12 +106,12 @@ public class FundTaxController {
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO fund_tax_rules
-                (id, instrument_id, version_number, effective_from, effective_to, come_cotas_enabled,
+                (id, instrument_id, version_number, effective_from, effective_to, come_cotas_enabled, iof_enabled,
                  come_cotas_rate, come_cotas_months, income_tax_rate, tax_regime, source_type,
                  source_reference, evidence_text, review_status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS integer[]), ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS integer[]), ?, ?, ?, ?, ?, ?, ?)
                 """, id, instrumentId, version, request.effectiveFrom(), request.effectiveTo(),
-                request.comeCotasEnabled(), request.comeCotasRate(),
+                request.comeCotasEnabled(), request.iofEnabled(), request.comeCotasRate(),
                 request.comeCotasMonths() == null ? "{5,11}" : "{" + request.comeCotasMonths().stream()
                         .map(String::valueOf).collect(java.util.stream.Collectors.joining(",")) + "}",
                 request.incomeTaxRate(), request.taxRegime() == null ? "REGRESSIVE" : request.taxRegime(),
@@ -295,11 +295,16 @@ public class FundTaxController {
             long holdingDays = java.time.temporal.ChronoUnit.DAYS.between(
                     (LocalDate) lot.get("acquisition_date"), request.previewDate());
             BigDecimal lotRate = resolveIncomeTaxRate(taxRegime, holdingDays, fallbackRate, request.previewDate());
-            BigDecimal tax = lotRate == null ? BigDecimal.ZERO : gain.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
+            boolean iofEnabled = rule != null && Boolean.TRUE.equals(rule.get("iof_enabled"));
+            BigDecimal iof = iofEnabled
+                    ? com.bracco.ledgerflow.investment.BrazilianInvestmentTaxRates.calculateIof(gain, holdingDays)
+                    : BigDecimal.ZERO.setScale(8);
+            BigDecimal irBase = gain.subtract(iof).max(BigDecimal.ZERO);
+            BigDecimal tax = lotRate == null ? BigDecimal.ZERO : irBase.multiply(lotRate).setScale(8, RoundingMode.HALF_UP);
             allocations.add(Map.of("lotId", lot.get("id"), "acquisitionDate", lot.get("acquisition_date"),
                     "holdingDays", holdingDays, "incomeTaxRate", lotRate == null ? BigDecimal.ZERO : lotRate,
                     "taxRateAvailable", lotRate != null, "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
-                    "taxableGain", gain, "estimatedTax", tax));
+                    "taxableGain", gain, "estimatedIof", iof, "estimatedTax", tax));
             remaining = remaining.subtract(selected);
             allocatedQuantity = allocatedQuantity.add(selected);
             costTotal = costTotal.add(cost);
@@ -316,6 +321,8 @@ public class FundTaxController {
                 .allMatch(a -> Boolean.TRUE.equals(a.get("taxRateAvailable")));
         BigDecimal tax = allocations.stream().map(a -> (BigDecimal) a.get("estimatedTax"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal estimatedIof = allocations.stream().map(a -> (BigDecimal) a.get("estimatedIof"))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         String displayedRate = allocations.stream().map(a -> a.get("incomeTaxRate").toString()).distinct().count() == 1
                 ? allocations.getFirst().get("incomeTaxRate").toString() : "BY_HOLDING_PERIOD";
         BigDecimal credit = jdbc.queryForObject("""
@@ -330,17 +337,17 @@ public class FundTaxController {
                 """, BigDecimal.class, owner.getId(), request.previewDate(),
                 allocationsJson(allocations));
         if (credit == null) credit = BigDecimal.ZERO;
-        BigDecimal due = tax.subtract(credit).max(BigDecimal.ZERO);
+        BigDecimal due = estimatedIof.add(tax.subtract(credit).max(BigDecimal.ZERO));
         UUID previewId = UUID.randomUUID();
         UUID ruleId = rule == null ? null : (UUID) rule.get("id");
         jdbc.update("""
                 INSERT INTO fund_redemption_tax_previews
                 (id, owner_id, portfolio_id, instrument_id, preview_date, requested_quantity, unit_price,
-                 allocation_strategy, gross_amount, allocated_cost_basis, taxable_gain, estimated_income_tax,
+                 allocation_strategy, gross_amount, allocated_cost_basis, taxable_gain, estimated_income_tax, estimated_iof,
                  come_cotas_credit, estimated_tax_due, tax_rule_id, allocation_details)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
                 """, previewId, owner.getId(), request.portfolioId(), request.instrumentId(), request.previewDate(),
-                request.quantity(), request.unitPrice(), request.strategy(), gross, costTotal, gain, tax,
+                request.quantity(), request.unitPrice(), request.strategy(), gross, costTotal, gain, tax, estimatedIof,
                 credit, due, ruleId, allocationsJson(allocations));
         for (Map<String, Object> allocation : allocations) {
             UUID lotId = (UUID) allocation.get("lotId");
@@ -353,17 +360,17 @@ public class FundTaxController {
                     """, UUID.randomUUID(), owner.getId(), request.portfolioId(), request.instrumentId(), lotId,
                     request.previewDate(), allocation.get("quantity"), request.unitPrice(),
                     allocation.get("grossAmount"), allocation.get("allocatedCostBasis"), allocation.get("taxableGain"),
-                    fallbackRate, rule == null ? null : rule.get("come_cotas_rate"), ruleId,
+                    allocation.get("incomeTaxRate"), rule == null ? null : rule.get("come_cotas_rate"), ruleId,
                     "{\"previewId\":\"" + previewId + "\"}");
         }
         for (Map<String, Object> allocation : allocations) {
             jdbc.update("""
                     INSERT INTO fund_redemption_tax_preview_allocations
-                    (preview_id, investment_lot_id, quantity, allocated_cost_basis, gross_amount, taxable_gain, estimated_tax)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (preview_id, investment_lot_id, quantity, allocated_cost_basis, gross_amount, taxable_gain, estimated_tax, estimated_iof)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """, previewId, allocation.get("lotId"), allocation.get("quantity"),
                     allocation.get("allocatedCostBasis"), allocation.get("grossAmount"),
-                    allocation.get("taxableGain"), allocation.get("estimatedTax"));
+                    allocation.get("taxableGain"), allocation.get("estimatedTax"), allocation.get("estimatedIof"));
         }
         audit(owner.getId(), "REDEMPTION_PREVIEW", previewId, "CALCULATED",
                 "strategy=" + request.strategy() + "; quantity=" + request.quantity());
@@ -376,6 +383,7 @@ public class FundTaxController {
                 Map.entry("taxableGain", gain),
                 Map.entry("incomeTaxRate", displayedRate),
                 Map.entry("estimatedIncomeTax", tax),
+                Map.entry("estimatedIof", estimatedIof),
                 Map.entry("comeCotasCredit", credit),
                 Map.entry("estimatedTaxDue", due),
                 Map.entry("allocations", allocations),
@@ -701,7 +709,7 @@ public class FundTaxController {
 
     private Map<String, Object> activeRule(UUID instrumentId, LocalDate date) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, income_tax_rate, come_cotas_rate, come_cotas_enabled, tax_regime
+                SELECT id, income_tax_rate, come_cotas_rate, come_cotas_enabled, iof_enabled, tax_regime
                   FROM fund_tax_rules WHERE instrument_id = ? AND review_status = 'CONFIRMED'
                    AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
                  ORDER BY version_number DESC LIMIT 1
@@ -762,7 +770,7 @@ public class FundTaxController {
 
     public record TaxRuleRequest(
             @NotNull LocalDate effectiveFrom, LocalDate effectiveTo,
-            boolean comeCotasEnabled, BigDecimal comeCotasRate, List<Integer> comeCotasMonths,
+            boolean comeCotasEnabled, boolean iofEnabled, BigDecimal comeCotasRate, List<Integer> comeCotasMonths,
             BigDecimal incomeTaxRate, String taxRegime, String sourceType,
             @Size(max = 1500) String sourceReference, @Size(max = 4000) String evidenceText,
             String reviewStatus) {}
