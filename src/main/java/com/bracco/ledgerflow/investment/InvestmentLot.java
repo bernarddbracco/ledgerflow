@@ -241,6 +241,23 @@ public class InvestmentLot {
         return allocatedCost;
     }
 
+    /**
+     * Reduces this lot's remaining acquisition cost basis by a returned-principal amount.
+     * Quantity is deliberately unchanged: fund amortization returns capital, it does not
+     * redeem fund units. The event allocation must be persisted separately for audit.
+     */
+    public BigDecimal applyCapitalAmortization(BigDecimal requestedAmount) {
+        if (requestedAmount == null || requestedAmount.signum() < 0) {
+            throw new IllegalArgumentException("Capital amortization amount cannot be negative");
+        }
+        BigDecimal amount = requestedAmount.setScale(SCALE, RoundingMode.UNNECESSARY);
+        if (amount.compareTo(remainingCostBasis) > 0) {
+            throw new IllegalArgumentException("Capital amortization cannot exceed the lot's remaining cost basis");
+        }
+        remainingCostBasis = remainingCostBasis.subtract(amount).setScale(SCALE, RoundingMode.UNNECESSARY);
+        return amount;
+    }
+
     public void updateContractTerms(
             String indexer,
             BigDecimal contractedRate,
