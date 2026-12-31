@@ -139,7 +139,7 @@ CREATE TABLE public.listed_asset_subscription_exercises (
     CONSTRAINT uk_listed_asset_subscription_exercise_fingerprint
         UNIQUE (owner_id, request_fingerprint),
     CONSTRAINT ck_listed_asset_subscription_exercise_amounts
-        CHECK (quantity > 0 AND unit_price > 0 AND gross_amount > 0)
+        CHECK (quantity > 0 AND unit_price > 0 AND gross_amount > 0 AND fees >= 0)
 );
 
 CREATE INDEX ix_listed_asset_subscription_exercises_event
