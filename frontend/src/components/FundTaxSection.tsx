@@ -3,6 +3,8 @@ import { apiFetch } from '../api'
 
 type Portfolio = { id: string; name: string; baseCurrency: string }
 type Instrument = { id: string; code: string; name: string; assetClass: string }
+type SettlementAccount = { id: string; accountNumber: string; accountHolder: string; currency: string }
+type OpenLot = { id: string; acquisitionDate: string; quantityRemaining: number; remainingCostBasis: number }
 type TaxRule = {
   id: string; version: number; effectiveFrom: string; effectiveTo: string | null
   comeCotasEnabled: boolean; comeCotasRate: number | null; comeCotasMonths: number[]
@@ -17,7 +19,6 @@ type Preview = {
 }
 const field = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50'
-const secondary = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'
 const today = new Date().toISOString().slice(0, 10)
 const percent = (value: number | string | null) => value == null || value === '' ? '—' : `${(Number(value) * 100).toFixed(2)}%`
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
@@ -25,6 +26,8 @@ const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'curren
 export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [funds, setFunds] = useState<Instrument[]>([])
+  const [accounts, setAccounts] = useState<SettlementAccount[]>([])
+  const [lots, setLots] = useState<OpenLot[]>([])
   const [portfolioId, setPortfolioId] = useState('')
   const [instrumentId, setInstrumentId] = useState('')
   const [rules, setRules] = useState<TaxRule[]>([])
@@ -40,6 +43,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [comeCotasMonths, setComeCotasMonths] = useState('5,11')
   const [incomeTaxRate, setIncomeTaxRate] = useState('0.15')
   const [taxRegime, setTaxRegime] = useState('REGRESSIVE')
+  const [confirmRule, setConfirmRule] = useState(false)
   const [eventDate, setEventDate] = useState(today)
   const [eventDescription, setEventDescription] = useState('')
   const [eventJustification, setEventJustification] = useState('')
@@ -51,15 +55,22 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
   const [strategy, setStrategy] = useState('FIFO')
   const [manualAllocations, setManualAllocations] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
+  const [settlementAccountId, setSettlementAccountId] = useState('')
+  const [tradeDate, setTradeDate] = useState(today)
+  const [settlementDate, setSettlementDate] = useState(today)
 
   const loadData = useCallback(async () => {
-    const [portfolioResponse, fundResponses] = await Promise.all([
+    const [portfolioResponse, accountResponse, fundResponses] = await Promise.all([
       apiFetch(`${apiBaseUrl}/api/portfolios`),
+      apiFetch(`${apiBaseUrl}/api/accounts`),
       Promise.all(['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].map(assetClass =>
         apiFetch(`${apiBaseUrl}/api/instruments?assetClass=${assetClass}`))),
     ])
-    if (!portfolioResponse.ok) throw new Error('Unable to load portfolios.')
+    if (!portfolioResponse.ok || !accountResponse.ok) throw new Error('Unable to load portfolios or settlement accounts.')
     const portfolioData = await portfolioResponse.json() as Portfolio[]
+    const accountData = await accountResponse.json() as SettlementAccount[]
+    setAccounts(accountData)
+    setSettlementAccountId(current => accountData.some(item => item.id === current) ? current : accountData[0]?.id ?? '')
     const fundData: Instrument[] = []
     for (const response of fundResponses) {
       if (!response.ok) throw new Error('Unable to load fund instruments.')
@@ -70,6 +81,13 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
     setPortfolioId(current => portfolioData.some(item => item.id === current) ? current : portfolioData[0]?.id ?? '')
     setInstrumentId(current => fundData.some(item => item.id === current) ? current : fundData[0]?.id ?? '')
   }, [apiBaseUrl])
+
+  const loadLots = useCallback(async () => {
+    if (!portfolioId || !instrumentId) { setLots([]); return }
+    const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/lots?portfolioId=${portfolioId}&instrumentId=${instrumentId}`)
+    if (!response.ok) throw new Error('Unable to load open lots.')
+    setLots(await response.json() as OpenLot[])
+  }, [apiBaseUrl, portfolioId, instrumentId])
 
   const loadDetails = useCallback(async () => {
     if (!instrumentId) return
@@ -86,6 +104,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
 
   useEffect(() => { void loadData().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load tax section.')) }, [loadData])
   useEffect(() => { void loadDetails().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load tax history.')) }, [loadDetails])
+  useEffect(() => { void loadLots().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load open lots.')) }, [loadLots])
 
   async function submit(event: FormEvent<HTMLFormElement>, url: string, body: unknown, success: string) {
     event.preventDefault()
@@ -111,8 +130,8 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
       comeCotasRate: comeCotasEnabled ? Number(comeCotasRate) : null,
       comeCotasMonths: comeCotasEnabled ? comeCotasMonths.split(',').map(value => Number(value.trim())).filter(Number.isInteger) : [],
       incomeTaxRate: incomeTaxRate === '' ? null : Number(incomeTaxRate),
-      taxRegime, reviewStatus: 'PENDING_REVIEW', sourceType: 'MANUAL',
-    }, 'Tax rule version registered as pending review.')
+      taxRegime, reviewStatus: confirmRule ? 'CONFIRMED' : 'PENDING_REVIEW', sourceType: 'MANUAL',
+    }, confirmRule ? 'Confirmed tax rule version registered.' : 'Tax rule version registered as pending review.')
   }
 
   function createEvent(event: FormEvent<HTMLFormElement>) {
@@ -143,6 +162,28 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
       await loadDetails()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to calculate preview.')
+    } finally { setBusy(false) }
+  }
+
+  async function executeRedemption() {
+    if (!preview || !settlementAccountId) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/redemptions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ previewId: preview.id, accountId: settlementAccountId, tradeDate, settlementDate }),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+        throw new Error(result.detail || result.message || 'Unable to execute redemption.')
+      }
+      const result = await response.json() as { transactionId: string; replayed: boolean }
+      setNotice(`Resgate registrado. Transação: ${result.transactionId}${result.replayed ? ' (reprocessamento idempotente)' : ''}.`)
+      await loadDetails()
+      await loadLots()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to execute redemption.')
     } finally { setBusy(false) }
   }
 
@@ -181,6 +222,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             <label className="text-sm text-slate-600">Alíquota come-cotas<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={comeCotasRate} onChange={e => setComeCotasRate(e.target.value)} /></label>
             <label className="text-sm text-slate-600">Meses (separados por vírgula)<input className={field + ' mt-1'} value={comeCotasMonths} onChange={e => setComeCotasMonths(e.target.value)} /></label>
           </>}
+          <label className="flex items-end gap-2 pb-3 text-sm text-slate-700"><input type="checkbox" checked={confirmRule} onChange={e => setConfirmRule(e.target.checked)} /> Revisei e confirmo a regra e sua evidência</label>
           <div className="flex items-end"><button disabled={busy || !instrumentId} className={button}>Registrar nova versão</button></div>
         </form>
         <div className="mt-5 overflow-x-auto">
@@ -220,7 +262,7 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
               <label className="text-sm text-slate-600">Valor da cota (R$)<input required type="number" min="0.00000001" step="0.00000001" className={field + ' mt-1'} value={unitPrice} onChange={e => setUnitPrice(e.target.value)} /></label>
             </div>
             <label className="block text-sm text-slate-600">Estratégia de alocação<select className={field + ' mt-1'} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="LOWEST_TAX">Menor imposto estimado</option><option value="MANUAL">Alocação manual</option></select></label>
-            {strategy === 'MANUAL' && <label className="block text-sm text-slate-600">Alocações JSON: [{'"'}lotId{'"'}: UUID, {'"'}quantity{'"'}: número]<textarea required rows={3} className={field + ' mt-1 font-mono'} placeholder='[{"lotId":"...","quantity":10}]' value={manualAllocations} onChange={e => setManualAllocations(e.target.value)} /></label>}
+            {strategy === 'MANUAL' && <div className="space-y-2"><p className="text-xs text-slate-500">Lotes disponíveis: use os IDs abaixo para montar as alocações manuais.</p><div className="max-h-32 overflow-auto rounded-lg border border-slate-200 p-2 text-xs">{lots.map(lot => <div key={lot.id} className="flex justify-between gap-3 py-1"><code>{lot.id}</code><span>{lot.quantityRemaining} cotas · custo {money(lot.remainingCostBasis)}</span></div>)}</div><label className="block text-sm text-slate-600">Alocações JSON<textarea required rows={3} className={field + ' mt-1 font-mono'} placeholder='[{"lotId":"...","quantity":10}]' value={manualAllocations} onChange={e => setManualAllocations(e.target.value)} /></label></div>}
             <button className={button} disabled={busy || !portfolioId || !instrumentId}>Calcular preview</button>
           </form>
           {preview && <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
@@ -234,6 +276,8 @@ export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: strin
             </div>
             {!preview.taxEstimateAvailable && <p className="mt-3 text-sm font-medium text-amber-800">Regra fiscal confirmada não encontrada para a data. Estimativa incompleta.</p>}
             <div className="mt-3 space-y-1 text-xs text-slate-600">{preview.warnings.map(warning => <p key={warning}>• {warning}</p>)}</div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className="text-sm text-slate-600">Conta de liquidação<select className={field + ' mt-1'} value={settlementAccountId} onChange={e => setSettlementAccountId(e.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.accountNumber} · {account.accountHolder} ({account.currency})</option>)}</select></label><label className="text-sm text-slate-600">Data da operação<input type="date" className={field + ' mt-1'} value={tradeDate} onChange={e => setTradeDate(e.target.value)} /></label><label className="text-sm text-slate-600">Liquidação<input type="date" className={field + ' mt-1'} value={settlementDate} onChange={e => setSettlementDate(e.target.value)} /></label></div>
+            <button type="button" className={button + ' mt-4'} disabled={busy || !settlementAccountId || strategy === 'MANUAL' && !manualAllocations} onClick={() => void executeRedemption()}>Confirmar resgate parcial</button>
             <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr><th className="py-2">Lote</th><th>Quantidade</th><th>Custo</th><th>Ganho</th><th>IR</th></tr></thead><tbody>{preview.allocations.map(item => <tr key={item.lotId} className="border-t border-blue-100"><td className="py-2 font-mono">{item.lotId.slice(0, 8)}</td><td>{item.quantity}</td><td>{money(item.allocatedCostBasis)}</td><td>{money(item.taxableGain)}</td><td>{money(item.estimatedTax)}</td></tr>)}</tbody></table></div>
           </div>}
         </div>

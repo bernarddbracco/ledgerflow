@@ -4,5 +4,6 @@ package com.bracco.ledgerflow.investment;
 public enum LotAllocationMethod {
     FIFO,
     LIFO,
-    LOWEST_TAX
+    LOWEST_TAX,
+    MANUAL
 }

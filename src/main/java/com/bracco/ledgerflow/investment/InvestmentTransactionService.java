@@ -240,7 +240,8 @@ public class InvestmentTransactionService {
         if (side != InvestmentTransactionSide.SELL && allocationMethodOverride != null) {
             throw new IllegalArgumentException("Lot allocation method override only applies to sell transactions");
         }
-        if (allocationMethodOverride != null && allocationMethodOverride != LotAllocationMethod.FIFO) {
+        if (allocationMethodOverride != null && !List.of(LotAllocationMethod.FIFO, LotAllocationMethod.LIFO,
+                LotAllocationMethod.LOWEST_TAX, LotAllocationMethod.MANUAL).contains(allocationMethodOverride)) {
             throw new IllegalArgumentException("Unsupported lot allocation method: " + allocationMethodOverride);
         }
 

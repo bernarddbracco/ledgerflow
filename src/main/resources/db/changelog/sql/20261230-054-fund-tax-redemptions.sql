@@ -129,3 +129,24 @@ CREATE TABLE fund_tax_audit_history (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX ix_fund_tax_audit_owner_created ON fund_tax_audit_history (owner_id, created_at DESC);
+
+CREATE TABLE fund_redemption_tax_preview_allocations (
+    preview_id UUID NOT NULL REFERENCES fund_redemption_tax_previews(id),
+    investment_lot_id UUID NOT NULL REFERENCES investment_lots(id),
+    quantity NUMERIC(24, 8) NOT NULL,
+    allocated_cost_basis NUMERIC(24, 8) NOT NULL,
+    gross_amount NUMERIC(24, 8) NOT NULL,
+    taxable_gain NUMERIC(24, 8) NOT NULL,
+    estimated_tax NUMERIC(24, 8) NOT NULL,
+    PRIMARY KEY (preview_id, investment_lot_id),
+    CONSTRAINT ck_fund_redemption_preview_allocation_quantity CHECK (quantity > 0)
+);
+
+CREATE TABLE fund_redemption_tax_executions (
+    id UUID PRIMARY KEY,
+    preview_id UUID NOT NULL UNIQUE REFERENCES fund_redemption_tax_previews(id),
+    owner_id UUID NOT NULL REFERENCES app_users(id),
+    investment_transaction_id UUID NOT NULL UNIQUE REFERENCES investment_transactions(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_fund_redemption_tax_executions_owner ON fund_redemption_tax_executions (owner_id, created_at DESC);

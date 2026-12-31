@@ -1,5 +1,9 @@
 package com.bracco.ledgerflow.fund;
 
+import com.bracco.ledgerflow.investment.InvestmentTransactionService;
+import com.bracco.ledgerflow.investment.InvestmentTransactionSide;
+import com.bracco.ledgerflow.investment.LotAccountingService;
+import com.bracco.ledgerflow.investment.LotAllocationMethod;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
 import jakarta.validation.Valid;
@@ -19,6 +23,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,10 +35,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class FundTaxController {
     private final JdbcTemplate jdbc;
     private final CurrentUserService users;
+    private final InvestmentTransactionService transactions;
 
-    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users) {
+    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users, InvestmentTransactionService transactions) {
         this.jdbc = jdbc;
         this.users = users;
+        this.transactions = transactions;
     }
 
     @GetMapping("/instruments/{instrumentId}/rules")
@@ -176,6 +184,24 @@ public class FundTaxController {
                 "taxableGain", gain, "provenance", "MANUAL_BASELINE");
     }
 
+
+    @GetMapping("/lots")
+    public List<Map<String, Object>> openLots(@RequestParam UUID portfolioId,
+            @RequestParam UUID instrumentId, @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(portfolioId, owner.getId());
+        requireFund(instrumentId);
+        return jdbc.queryForList("""
+                SELECT id, acquisition_date AS "acquisitionDate",
+                       quantity_remaining AS "quantityRemaining",
+                       remaining_cost_basis AS "remainingCostBasis"
+                  FROM investment_lots
+                 WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
+                   AND superseded_at IS NULL AND quantity_remaining > 0 AND origin <> 'SHORT_OPENING'
+                 ORDER BY acquisition_date, created_at, id
+                """, owner.getId(), portfolioId, instrumentId);
+    }
+
     @PostMapping("/redemption-preview")
     @Transactional
     public Map<String, Object> preview(@Valid @RequestBody RedemptionPreviewRequest request,
@@ -208,6 +234,10 @@ public class FundTaxController {
         if ("MANUAL".equals(request.strategy())) {
             if (request.manualAllocations() == null || request.manualAllocations().isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Manual strategy requires lot allocations");
+            }
+            if (request.manualAllocations().stream().map(ManualAllocation::lotId).distinct().count()
+                    != request.manualAllocations().size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each lot may appear only once in manual allocations");
             }
             lots.sort(Comparator.comparing(lot -> lot.get("id").toString()));
         } else {
@@ -294,6 +324,15 @@ public class FundTaxController {
                     rate, rule == null ? null : rule.get("come_cotas_rate"), ruleId,
                     "{\"previewId\":\"" + previewId + "\"}");
         }
+        for (Map<String, Object> allocation : allocations) {
+            jdbc.update("""
+                    INSERT INTO fund_redemption_tax_preview_allocations
+                    (preview_id, investment_lot_id, quantity, allocated_cost_basis, gross_amount, taxable_gain, estimated_tax)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, previewId, allocation.get("lotId"), allocation.get("quantity"),
+                    allocation.get("allocatedCostBasis"), allocation.get("grossAmount"),
+                    allocation.get("taxableGain"), allocation.get("estimatedTax"));
+        }
         audit(owner.getId(), "REDEMPTION_PREVIEW", previewId, "CALCULATED",
                 "strategy=" + request.strategy() + "; quantity=" + request.quantity());
         return Map.of("id", previewId, "strategy", request.strategy(), "quantity", allocatedQuantity,
@@ -374,6 +413,79 @@ public class FundTaxController {
         }
         audit(owner.getId(), "SPECIAL_EVENT", eventId, "SNAPSHOTS_ATTACHED", "snapshots=" + attached);
         return Map.of("eventId", eventId, "snapshotsAttached", attached);
+    }
+
+
+    @PostMapping("/redemptions")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> executeRedemption(@Valid @RequestBody RedemptionExecutionRequest request,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        List<Map<String, Object>> existing = jdbc.queryForList("""
+                SELECT investment_transaction_id AS "transactionId"
+                  FROM fund_redemption_tax_executions
+                 WHERE preview_id = ? AND owner_id = ?
+                """, request.previewId(), owner.getId());
+        if (!existing.isEmpty()) {
+            return Map.of("previewId", request.previewId(), "transactionId", existing.getFirst().get("transactionId"),
+                    "replayed", true);
+        }
+        List<Map<String, Object>> previews = jdbc.queryForList("""
+                SELECT portfolio_id, instrument_id, preview_date, requested_quantity, unit_price, allocation_strategy
+                  FROM fund_redemption_tax_previews WHERE id = ? AND owner_id = ?
+                """, request.previewId(), owner.getId());
+        if (previews.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Redemption preview not found");
+        Map<String, Object> preview = previews.getFirst();
+        LocalDate previewDate = (LocalDate) preview.get("preview_date");
+        if (!previewDate.equals(request.tradeDate()) || request.settlementDate().isBefore(request.tradeDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Trade date must match the preview date and settlement cannot precede trade date");
+        }
+        String strategy = (String) preview.get("allocation_strategy");
+        LotAllocationMethod method = LotAllocationMethod.valueOf(strategy);
+        if (method == LotAllocationMethod.MANUAL) {
+            Map<UUID, BigDecimal> plan = new java.util.LinkedHashMap<>();
+            jdbc.query("""
+                    SELECT investment_lot_id, quantity
+                      FROM fund_redemption_tax_preview_allocations WHERE preview_id = ?
+                    """, rs -> plan.put(rs.getObject("investment_lot_id", UUID.class), rs.getBigDecimal("quantity")),
+                    request.previewId());
+            if (plan.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Manual allocation plan is missing");
+            LotAccountingService.setManualAllocationPlan(plan);
+        }
+        try {
+            var result = transactions.createWithAccount(
+                    (UUID) preview.get("portfolio_id"),
+                    (UUID) preview.get("instrument_id"),
+                    InvestmentTransactionSide.SELL,
+                    (BigDecimal) preview.get("requested_quantity"),
+                    (BigDecimal) preview.get("unit_price"),
+                    BigDecimal.ZERO,
+                    request.tradeDate(),
+                    request.settlementDate(),
+                    owner,
+                    idempotencyKey,
+                    method,
+                    null,
+                    null,
+                    request.accountId(),
+                    false,
+                    null);
+            UUID transactionId = result.transaction().getId();
+            jdbc.update("""
+                    INSERT INTO fund_redemption_tax_executions
+                    (id, preview_id, owner_id, investment_transaction_id)
+                    VALUES (?, ?, ?, ?)
+                    """, UUID.randomUUID(), request.previewId(), owner.getId(), transactionId);
+            audit(owner.getId(), "FUND_REDEMPTION", transactionId, "EXECUTED",
+                    "previewId=" + request.previewId() + "; strategy=" + strategy);
+            return Map.of("previewId", request.previewId(), "transactionId", transactionId,
+                    "replayed", result.replayed(), "strategy", strategy);
+        } finally {
+            if (method == LotAllocationMethod.MANUAL) LotAccountingService.clearManualAllocationPlan();
+        }
     }
 
     @GetMapping("/audit")
@@ -465,6 +577,9 @@ public class FundTaxController {
             @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice,
             @DecimalMin("0.00") BigDecimal comeCotasAdvance,
             @NotBlank @Size(max = 1000) String reason) {}
+
+    public record RedemptionExecutionRequest(@NotNull UUID previewId, @NotNull UUID accountId,
+            @NotNull LocalDate tradeDate, @NotNull LocalDate settlementDate) {}
 
     public record TaxAdjustmentRequest(@NotNull UUID lotId, @NotNull LocalDate adjustmentDate,
             @NotBlank String adjustmentType, @NotNull BigDecimal amount,

@@ -4,12 +4,22 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Comparator;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LotAccountingService {
     private static final int SCALE = 8;
+    private static final ThreadLocal<Map<UUID, BigDecimal>> MANUAL_ALLOCATION_PLAN = new ThreadLocal<>();
+
+    public static void setManualAllocationPlan(Map<UUID, BigDecimal> allocations) {
+        if (allocations == null || allocations.isEmpty()) throw new IllegalArgumentException("Manual allocation plan is required");
+        MANUAL_ALLOCATION_PLAN.set(Map.copyOf(allocations));
+    }
+
+    public static void clearManualAllocationPlan() { MANUAL_ALLOCATION_PLAN.remove(); }
 
     private final InvestmentLotRepository lotRepository;
     private final InvestmentLotAllocationRepository allocationRepository;
@@ -124,7 +134,13 @@ public class LotAccountingService {
         BigDecimal totalCostRemoved = BigDecimal.ZERO.setScale(SCALE);
         List<InvestmentLot> lots = lotRepository.findOpenLotsForUpdate(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
-        if (method == LotAllocationMethod.LIFO) {
+        Map<UUID, BigDecimal> manualPlan = method == LotAllocationMethod.MANUAL ? MANUAL_ALLOCATION_PLAN.get() : Map.of();
+        if (method == LotAllocationMethod.MANUAL) {
+            if (manualPlan == null || manualPlan.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .compareTo(transaction.getQuantity()) != 0) {
+                throw new IllegalArgumentException("Manual allocations must match the transaction quantity exactly");
+            }
+        } else if (method == LotAllocationMethod.LIFO) {
             lots.sort(Comparator.comparing(InvestmentLot::getAcquisitionDate).reversed()
                     .thenComparing(InvestmentLot::getId, Comparator.reverseOrder()));
         } else if (method == LotAllocationMethod.LOWEST_TAX) {
@@ -144,7 +160,13 @@ public class LotAccountingService {
             if (remaining.signum() == 0) {
                 break;
             }
-            BigDecimal allocatedQuantity = remaining.min(lot.getQuantityRemaining());
+            BigDecimal allocatedQuantity = method == LotAllocationMethod.MANUAL
+                    ? manualPlan.getOrDefault(lot.getId(), BigDecimal.ZERO)
+                    : remaining.min(lot.getQuantityRemaining());
+            if (allocatedQuantity.signum() == 0) continue;
+            if (allocatedQuantity.signum() < 0 || allocatedQuantity.compareTo(lot.getQuantityRemaining()) > 0) {
+                throw new IllegalArgumentException("Manual allocation exceeds the available lot quantity");
+            }
             BigDecimal allocatedCost = lot.allocate(allocatedQuantity);
             allocationRepository.save(new InvestmentLotAllocation(
                     transaction, lot, method, allocatedQuantity, allocatedCost, calculationRevision));
@@ -153,6 +175,9 @@ public class LotAccountingService {
         }
 
         BigDecimal shortProceeds = BigDecimal.ZERO.setScale(SCALE);
+        if (method == LotAllocationMethod.MANUAL && remaining.signum() > 0) {
+            throw new IllegalArgumentException("Manual allocations refer to unavailable lots or insufficient quantity");
+        }
         if (remaining.signum() > 0) {
             shortProceeds = proportionalAmount(transaction.getNetAmount(), remaining, transaction.getQuantity());
             if (!lotRepository.existsActiveShortOpeningLot(transaction.getId())) {
