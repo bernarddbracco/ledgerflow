@@ -18,7 +18,8 @@ type Preflight = {
   unverifiedWeekdayCount: number; carriedForwardCandidateDays: number; noPriorPriceCandidateDays: number
   exchangeHolidayCalendarVerified: boolean; instruments: Coverage[]
 }
-type Invalidation = { instrumentId: string; instrumentCode: string | null; instrumentName: string | null; earliestReferenceDate: string; latestPriceReferenceDate: string; priceSource: string; reason: string }\ntype Snapshot = {
+type Invalidation = { instrumentId: string; instrumentCode: string | null; instrumentName: string | null; earliestReferenceDate: string; latestPriceReferenceDate: string; priceSource: string; reason: string }
+type Snapshot = {
   id: string; instrumentId: string; instrumentCode: string | null; instrumentName: string | null; assetClass: string | null; referenceDate: string; quantity: number; averageCost: number
   costBasis: number; closingPrice: number | null; marketValue: number | null; realizedPnl: number
   unrealizedPnl: number | null; purchaseAmount: number; saleAmount: number
@@ -62,7 +63,8 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
   const [fromDate, setFromDate] = useState(shiftDate(today, -1))
   const [preflight, setPreflight] = useState<Preflight | null>(null)
   const [acceptedCalendarWarning, setAcceptedCalendarWarning] = useState(false)
-  const [runs, setRuns] = useState<Run[]>([])\n  const [invalidations, setInvalidations] = useState<Invalidation[]>([])
+  const [runs, setRuns] = useState<Run[]>([])
+  const [invalidations, setInvalidations] = useState<Invalidation[]>([])
   const [snapshots, setSnapshots] = useState<Snapshot[]>([])
   const [versions, setVersions] = useState<Version[]>([])
   const [selectedSnapshot, setSelectedSnapshot] = useState<Snapshot | null>(null)
