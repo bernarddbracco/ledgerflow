@@ -270,6 +270,7 @@ export default function HistoricalSnapshots({ apiBaseUrl = '' }: { apiBaseUrl?: 
                 <div key={item.instrumentId} className="rounded-lg border border-amber-200/70 bg-white/70 p-3 text-xs text-slate-700">
                   <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{item.instrumentCode ?? item.instrumentId}</span><span className="ml-2 text-slate-500">{item.instrumentName ?? item.instrumentId}</span><span>{t('First position')}: {dateLabel(item.firstPositionDate, moneyLocale)}</span></div>
                   <p className="mt-1">{t('Price observations')}: {item.priceObservationCount} · {t('Carried-forward candidates')}: {item.carriedForwardCandidateDays} · {t('No prior price')}: {item.noPriorPriceCandidateDays}</p>
+                  {item.unverifiedWeekdays.length > 0 && <p className="mt-1 text-xs text-amber-800">{item.unverifiedWeekdays.slice(0, 10).map(value => dateLabel(value, moneyLocale)).join(' · ')}{item.unverifiedWeekdays.length > 10 ? ` · +${item.unverifiedWeekdays.length - 10}` : ''}</p>}
                   {item.unverifiedWeekdays.length > 0 && <p className="mt-1 break-words text-amber-800">{item.unverifiedWeekdays.slice(0, 12).map(value => dateLabel(value, moneyLocale)).join(', ')}{item.unverifiedWeekdays.length > 12 ? '…' : ''}</p>}
                 </div>
               ))}
