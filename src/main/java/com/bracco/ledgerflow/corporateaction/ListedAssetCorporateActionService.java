@@ -460,7 +460,7 @@ public class ListedAssetCorporateActionService {
         InvestmentTransactionResult transaction = investmentTransactions.create(
                 request.portfolioId(), instrumentId, InvestmentTransactionSide.BUY,
                 quantity, unitPrice, fees, request.tradeDate(), request.settlementDate(),
-                owner, transactionIdempotencyKey, LotAllocationMethod.FIFO);
+                owner, transactionIdempotencyKey);
         PortfolioCashLedgerEntryResponse cashEntry = cashLedger.createEntry(
                 request.portfolioId(), owner.getId(),
                 new CreatePortfolioCashEntryRequest(
