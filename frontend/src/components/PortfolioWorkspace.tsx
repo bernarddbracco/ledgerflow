@@ -108,6 +108,7 @@ type InvestmentTransaction = {
   settlementDate: string
   status: string
   revision: number
+  allocationMethod: 'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL' | null
   createdAt: string
   calculatedIncomeTaxAmount: number | null
   calculatedIofAmount: number | null
@@ -355,6 +356,7 @@ export default function PortfolioWorkspace({
     reason: string
   } | null>(null)
   const [correctionSide, setCorrectionSide] = useState<TransactionSide>('BUY')
+  const [correctionAllocationMethod, setCorrectionAllocationMethod] = useState<'FIFO' | 'LIFO' | 'LOWEST_TAX' | 'MANUAL'>('FIFO')
   const [correctionQuantity, setCorrectionQuantity] = useState('')
   const [correctionUnitPrice, setCorrectionUnitPrice] = useState('')
   const [correctionFees, setCorrectionFees] = useState('0')
@@ -1020,6 +1022,7 @@ export default function PortfolioWorkspace({
     setCancellationReason('')
     setEditingTransaction(item)
     setCorrectionSide(item.side)
+    setCorrectionAllocationMethod(item.allocationMethod ?? 'FIFO')
     setCorrectionQuantity(String(item.quantity))
     setCorrectionUnitPrice(String(item.unitPrice))
     setCorrectionFees(String(item.fees))
@@ -1054,7 +1057,7 @@ export default function PortfolioWorkspace({
           fees: correctionFees,
           tradeDate: correctionTradeDate,
           settlementDate: correctionSettlementDate,
-          allocationMethod: correctionSide === 'SELL' ? 'FIFO' : null,
+          allocationMethod: correctionSide === 'SELL' ? correctionAllocationMethod : null,
           reason: correctionReason,
           confirmedShortQuantity,
           manualIncomeTaxAmount: correctionSide === 'SELL' && correctionManualIncomeTaxAmount !== '' ? Number(correctionManualIncomeTaxAmount) : null,
