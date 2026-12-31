@@ -145,7 +145,7 @@ public class InvestmentTransactionCorrectionService {
                 transaction.getAllocationMethod());
         boolean sameFinancialValues = sameValues(transaction, request, quantity, unitPrice, fees, grossAmount, netAmount);
         boolean taxOnlyCorrection = sameFinancialValues
-                && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null);
+                && (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null || request.clearManualTaxOverride());
         if (sameFinancialValues && !taxOnlyCorrection) {
             throw new IllegalArgumentException("Correction must change transaction values or provide corrected tax amounts");
         }
