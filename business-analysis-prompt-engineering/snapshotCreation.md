@@ -1055,7 +1055,7 @@ Os adaptadores de eventos convertem fatos persistidos em movimentos normalizados
 - Preços oficiais/licenciados vêm de `instrument_prices` ativos e preços pessoais de `user_instrument_prices` não supersedidos do proprietário. A política é aplicada em cada data histórica segundo o contrato existente: `PREFER_PERSONAL` escolhe preço pessoal elegível antes do oficial, mesmo quando o oficial é mais recente; `OFFICIAL_ONLY` e `PERSONAL_ONLY` respeitam seus escopos.
 - Cada observação mantém ID, moeda, origem/tipo, timestamp efetivo e timestamp de gravação. Preço carregado de dia anterior pode ser exibido, mas deixa a qualidade como PARTIAL até uma política de frescor ser aprovada. Sem observação válida, preço e valor de mercado ficam nulos.
 - Conversão cambial não é inventada: até existir uma fonte histórica de FX e política de conversão, cada posição permanece em sua moeda nativa e não se publica agregado multi-moeda como se fosse BRL.
-- A reconstrução lê as fontes em `REPEATABLE_READ`; cada saída é publicada em lotes de até 100 snapshots, em transações independentes, com progresso atualizado por lote. A versão imutável preserva fingerprint encadeado dos eventos de origem, último evento, contagem de eventos e proveniência do preço. O buffer de saída é limitado ao lote atual.
+- A reconstrução lê as fontes em `REPEATABLE_READ`; a saída é armazenada em lotes de até 100 snapshots em uma tabela de staging, cada lote em transação independente, com progresso atualizado por lote. Depois de reconstruir com sucesso, a promoção de todos os snapshots, versões imutáveis, projeções atuais e conclusão do run ocorre em uma única transação, paginada para limitar memória. Se a reconstrução ou promoção falhar, nenhum snapshot parcial fica visível. A versão imutável preserva fingerprint encadeado dos eventos de origem, último evento, contagem de eventos e proveniência do preço.
 
 
 
@@ -1066,7 +1066,7 @@ Os adaptadores de eventos convertem fatos persistidos em movimentos normalizados
 - Sábados e domingos são excluídos da lista de candidatos de negociação. Ainda não existe calendário oficial por bolsa/país no domínio; por isso, dias úteis sem cotação são apresentados como **não verificados**, nunca afirmados como pregões ausentes. O usuário precisa reconhecer explicitamente esse aviso antes do processamento. A integração de calendários oficiais é uma pendência, especialmente para feriados locais e mercados estrangeiros.
 - Snapshot com preço carregado em dia útil é `STALE`; snapshot sem preço válido é `PARTIAL`; cotação exata ou preço carregado em fim de semana mantém qualidade `COMPLETE`. Feriados ainda não podem ser classificados automaticamente até existir calendário da bolsa.
 - A tela consulta snapshots por intervalo, apresenta quantidade, custo, preço, valor de mercado e qualidade, e permite abrir a linhagem imutável de versões com origem e timestamps do preço.
-- A API é owner-scoped e permite consultar snapshots, runs, versões e preflight; o processamento é assíncrono e atualiza os contadores após cada lote.
+- A API é owner-scoped e permite consultar snapshots, runs, versões e preflight; o processamento é assíncrono, atualiza o progresso após cada lote staged e só publica as projeções ao concluir a promoção atômica.
 
 # 22. Invalidação por alteração de preço e reprocessamento direcionado
 
