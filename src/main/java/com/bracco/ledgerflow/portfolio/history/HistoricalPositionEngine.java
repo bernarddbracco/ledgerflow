@@ -157,7 +157,9 @@ public class HistoricalPositionEngine {
                 ? null
                 : quantity.multiply(price.price()).setScale(SCALE, RoundingMode.HALF_UP);
         BigDecimal unrealizedPnl = marketValue == null
-                ? null : marketValue.subtract(costBasis).setScale(SCALE, RoundingMode.HALF_UP);
+                ? null
+                : (quantity.signum() < 0 ? costBasis.add(marketValue) : marketValue.subtract(costBasis))
+                        .setScale(SCALE, RoundingMode.HALF_UP);
         BigDecimal distributions = flows.interestIncome.add(flows.principalReturned)
                 .add(flows.otherCashDistributions).setScale(SCALE, RoundingMode.HALF_UP);
         // A carried-forward quote is useful for display but is not marked COMPLETE:
@@ -191,8 +193,16 @@ public class HistoricalPositionEngine {
         }
 
         private void apply(HistoricalPositionMovement movement) {
-            quantity = quantity.add(movement.quantityDelta());
-            costBasis = costBasis.add(movement.costBasisDelta());
+            BigDecimal nextQuantity = quantity.add(movement.quantityDelta());
+            BigDecimal nextCostBasis = costBasis.add(movement.costBasisDelta());
+            if (nextCostBasis.signum() < 0
+                    || (nextQuantity.signum() == 0 && nextCostBasis.signum() > 0)) {
+                throw new IllegalStateException(
+                        "Historical movement creates a negative or unbalanced position for instrument "
+                                + movement.instrumentId());
+            }
+            quantity = nextQuantity;
+            costBasis = nextCostBasis;
             realizedPnl = realizedPnl.add(movement.realizedPnlDelta());
         }
     }
