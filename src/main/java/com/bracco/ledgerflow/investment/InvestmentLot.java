@@ -293,7 +293,7 @@ public class InvestmentLot {
         copy.acquisitionDate = acquisitionDate;
         copy.quantityOriginal = quantityRemaining.setScale(SCALE, RoundingMode.UNNECESSARY);
         copy.quantityRemaining = newQuantityRemaining.setScale(SCALE, RoundingMode.UNNECESSARY);
-        copy.originalCostBasis = remainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
+        copy.originalCostBasis = newRemainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
         copy.remainingCostBasis = newRemainingCostBasis.setScale(SCALE, RoundingMode.UNNECESSARY);
         copy.acquisitionUnitPrice = copy.quantityOriginal.signum() == 0
                 ? BigDecimal.ZERO.setScale(SCALE)
