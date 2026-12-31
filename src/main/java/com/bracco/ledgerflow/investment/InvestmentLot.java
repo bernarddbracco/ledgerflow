@@ -239,7 +239,8 @@ public class InvestmentLot {
         copy.owner = owner;
         copy.portfolio = portfolio;
         copy.instrument = instrument;
-        copy.purchaseTransaction = purchaseTransaction;
+        copy.purchaseTransaction = null;
+        copy.shortOpeningTransaction = null;
         copy.origin = InvestmentLotOrigin.CORPORATE_ACTION;
         copy.calculationRevision = calculationRevision;
         copy.parentLot = this;
