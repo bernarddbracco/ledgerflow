@@ -240,6 +240,11 @@ public class PortfolioPosition {
                 .setScale(SCALE, RoundingMode.HALF_UP);
     }
 
+    public void applyBondPayment(
+            BigDecimal quantityDelta, BigDecimal costBasisDelta, UUID eventId, Instant eventAt) {
+        applyCorporateAction(quantityDelta, costBasisDelta, eventId, eventAt);
+    }
+
     public void applyCorporateAction(
             BigDecimal quantityDelta,
             BigDecimal costBasisDelta,
