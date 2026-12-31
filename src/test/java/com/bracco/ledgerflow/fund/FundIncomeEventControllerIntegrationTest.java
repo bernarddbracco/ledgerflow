@@ -80,7 +80,7 @@ class FundIncomeEventControllerIntegrationTest {
                 new BigDecimal("100.00000000"), new BigDecimal("10.00000000"),
                 BigDecimal.ZERO.setScale(8), new BigDecimal("1000.00000000"),
                 new BigDecimal("1000.00000000"), "BRL",
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2),
                 "fund-income-purchase-" + UUID.randomUUID(), "fund-income-purchase-fingerprint"));
         InvestmentLot lot = lots.saveAndFlush(new InvestmentLot(purchase));
 
@@ -88,8 +88,15 @@ class FundIncomeEventControllerIntegrationTest {
                 INSERT INTO public.fund_tax_rules (
                     id, instrument_id, version_number, effective_from, come_cotas_enabled,
                     iof_enabled, income_tax_rate, tax_regime, source_type, review_status, created_by
-                ) VALUES (?, ?, 1, ?, false, false, 0, 'EXEMPT', 'MANUAL', 'CONFIRMED', ?)
+                ) VALUES (?, ?, 1, ?, true, true, 0.225, 'REGRESSIVE', 'MANUAL', 'CONFIRMED', ?)
                 """, UUID.randomUUID(), instrument.getId(), LocalDate.of(2026, 1, 1), owner.getId());
+        jdbc.update("""
+                INSERT INTO public.investment_lot_tax_adjustments (
+                    id, owner_id, investment_lot_id, adjustment_date, adjustment_type,
+                    amount, reason, created_by
+                ) VALUES (?, ?, ?, ?, 'COME_COTAS_CREDIT', ?, ?, ?)
+                """, UUID.randomUUID(), owner.getId(), lot.getId(), LocalDate.of(2026, 12, 15),
+                new BigDecimal("1.00"), "Previously paid come-cotas", owner.getId());
 
         var request = new FundIncomeEventController.CreateFundIncomeEventRequest(
                 instrument.getId(), FundIncomeEventController.FundIncomeEventType.DISTRIBUTION,
@@ -126,7 +133,15 @@ class FundIncomeEventControllerIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT calculated_income_tax FROM public.fund_income_event_portfolios
                  WHERE event_id = ? AND portfolio_id = ?
-                """, BigDecimal.class, eventId, portfolio.getId())).isEqualByComparingTo("0.00000000");
+                """, BigDecimal.class, eventId, portfolio.getId())).isEqualByComparingTo("1.88000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT calculated_iof FROM public.fund_income_event_portfolios
+                 WHERE event_id = ? AND portfolio_id = ?
+                """, BigDecimal.class, eventId, portfolio.getId())).isEqualByComparingTo("7.20000000");
+        assertThat(jdbc.queryForObject("""
+                SELECT come_cotas_credit FROM public.fund_income_event_portfolios
+                 WHERE event_id = ? AND portfolio_id = ?
+                """, BigDecimal.class, eventId, portfolio.getId())).isEqualByComparingTo("1.00000000");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM public.portfolio_cash_ledger_entries
                  WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
