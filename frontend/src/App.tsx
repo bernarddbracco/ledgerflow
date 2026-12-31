@@ -1,5 +1,6 @@
 
 import {
+import { limitDecimalPlaces } from './numberInput'
   useCallback,
   useEffect,
   useMemo,
@@ -1887,7 +1888,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
                   min="0"
                   step="0.01"
                   value={initialBalance}
-                  onChange={event => setInitialBalance(event.target.value)}
+                  onChange={event => setInitialBalance(limitDecimalPlaces(event.target.value))}
                   className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
                 <p className="mt-2 text-xs text-slate-400">{t("Use a non-negative amount with up to two decimal places.")}</p>
