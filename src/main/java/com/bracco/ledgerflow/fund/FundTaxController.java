@@ -521,8 +521,27 @@ public class FundTaxController {
                     (id, preview_id, owner_id, investment_transaction_id)
                     VALUES (?, ?, ?, ?)
                     """, UUID.randomUUID(), request.previewId(), owner.getId(), transactionId);
+            if (request.manualIncomeTaxAmount() != null || request.manualIofAmount() != null) {
+                if (request.manualTaxReason() == null || request.manualTaxReason().isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "A reason is required when manually reporting tax amounts");
+                }
+                Integer version = jdbc.queryForObject(
+                        "SELECT COALESCE(MAX(version_number), 0) + 1 FROM investment_transaction_tax_entries WHERE investment_transaction_id = ?",
+                        Integer.class, transactionId);
+                jdbc.update("""
+                        INSERT INTO investment_transaction_tax_entries
+                        (id, investment_transaction_id, owner_id, version_number,
+                         manual_income_tax_amount, manual_iof_amount, reason, evidence_reference)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """, UUID.randomUUID(), transactionId, owner.getId(), version,
+                        request.manualIncomeTaxAmount(), request.manualIofAmount(),
+                        request.manualTaxReason(), request.taxEvidenceReference());
+            }
             audit(owner.getId(), "FUND_REDEMPTION", transactionId, "EXECUTED",
-                    "previewId=" + request.previewId() + "; strategy=" + strategy);
+                    "previewId=" + request.previewId() + "; strategy=" + strategy
+                    + "; manualIR=" + request.manualIncomeTaxAmount()
+                    + "; manualIOF=" + request.manualIofAmount());
             return Map.of("previewId", request.previewId(), "transactionId", transactionId,
                     "replayed", result.replayed(), "strategy", strategy);
         } finally {
@@ -765,7 +784,11 @@ public class FundTaxController {
             @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice) {}
 
     public record RedemptionExecutionRequest(@NotNull UUID previewId, @NotNull UUID accountId,
-            @NotNull LocalDate tradeDate, @NotNull LocalDate settlementDate) {}
+            @NotNull LocalDate tradeDate, @NotNull LocalDate settlementDate,
+            @DecimalMin("0.00") BigDecimal manualIncomeTaxAmount,
+            @DecimalMin("0.00") BigDecimal manualIofAmount,
+            @Size(max = 1000) String manualTaxReason,
+            @Size(max = 1500) String taxEvidenceReference) {}
 
     public record TaxAdjustmentRequest(@NotNull UUID lotId, @NotNull LocalDate adjustmentDate,
             @NotBlank String adjustmentType, @NotNull BigDecimal amount,
