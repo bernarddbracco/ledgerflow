@@ -399,6 +399,7 @@ export default function PortfolioWorkspace({
   const [transactionQuantity, setTransactionQuantity] = useState('')
   const [transactionPrice, setTransactionPrice] = useState('')
   const [transactionFees, setTransactionFees] = useState('0')
+  const [taxRegime, setTaxRegime] = useState('STANDARD_REGRESSIVE')
   const [manualIncomeTaxAmount, setManualIncomeTaxAmount] = useState('')
   const [manualIofAmount, setManualIofAmount] = useState('')
   const [manualTaxReason, setManualTaxReason] = useState('')
@@ -965,6 +966,7 @@ export default function PortfolioWorkspace({
           manualIofAmount: transactionSide === 'SELL' && manualIofAmount !== '' ? Number(manualIofAmount) : null,
           manualTaxReason: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? manualTaxReason : null,
           taxEvidenceReference: transactionSide === 'SELL' && (manualIncomeTaxAmount !== '' || manualIofAmount !== '') ? taxEvidenceReference : null,
+          taxRegime: transactionSide === 'SELL' ? taxRegime : null,
         }),
       })
       const payload = await response.json() as (InvestmentTransaction | ShortSaleConfirmation) & {
@@ -982,7 +984,7 @@ export default function PortfolioWorkspace({
       setShortSaleConfirmation(null)
       setCascadeAuthorization(null)
       setTransactionQuantity(''); setTransactionPrice(''); setTransactionFees('0')
-      setManualIncomeTaxAmount(''); setManualIofAmount(''); setManualTaxReason(''); setTaxEvidenceReference('')
+      setManualIncomeTaxAmount(''); setManualIofAmount(''); setManualTaxReason(''); setTaxEvidenceReference(''); setTaxRegime('STANDARD_REGRESSIVE')
       await Promise.all([loadTransactions(), loadPositions(), loadLots()])
       setLocalSuccess(t("Investment transaction recorded successfully."))
       onSuccess(t("Investment transaction recorded successfully."))
@@ -1733,6 +1735,10 @@ export default function PortfolioWorkspace({
                   <Field label={t("Quantity")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionQuantity} onChange={event => { setTransactionQuantity(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Unit price")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={transactionPrice} onChange={event => { setTransactionPrice(event.target.value); setShortSaleConfirmation(null) }} /></Field>
                   <Field label={t("Fees")}><input required type="number" min="0" step="0.00000001" className={inputClass} value={transactionFees} onChange={event => { setTransactionFees(event.target.value); setShortSaleConfirmation(null) }} /></Field>
+                  {transactionSide === 'SELL' && transactionAssetGroup === 'FIXED_INCOME' && <>
+                    <Field label="Regime tributário"><select className={inputClass} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}><option value="STANDARD_REGRESSIVE">IR regressivo + IOF (padrão)</option><option value="EXEMPT">Isento de IR e IOF</option></select></Field>
+                    <p className="text-xs text-slate-500 sm:col-span-2">O cálculo automático usa os lotes de aquisição, o prazo de cada lote e considera o IOF antes do IR. Selecione isenção apenas quando confirmada para o título.</p>
+                  </>}
                   {transactionSide === 'SELL' && <>
                     <Field label="IR efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIncomeTaxAmount} onChange={event => setManualIncomeTaxAmount(event.target.value)} placeholder="Em branco = manter cálculo automático" /></Field>
                     <Field label="IOF efetivo informado pela instituição (opcional)"><input type="number" min="0" step="0.01" className={inputClass} value={manualIofAmount} onChange={event => setManualIofAmount(event.target.value)} placeholder="Em branco = manter cálculo automático" /></Field>
