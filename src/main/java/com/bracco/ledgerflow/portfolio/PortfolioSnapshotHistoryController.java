@@ -7,6 +7,8 @@ import com.bracco.ledgerflow.portfolio.history.DailyPositionSnapshot;
 import com.bracco.ledgerflow.portfolio.history.HistoricalSnapshotBatchPublisher;
 import com.bracco.ledgerflow.user.CurrentUserService;
 import com.bracco.ledgerflow.user.User;
+import com.bracco.ledgerflow.instrument.InvestmentInstrument;
+import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
@@ -30,6 +32,7 @@ public class PortfolioSnapshotHistoryController {
     private final CurrentUserService currentUserService;
     private final PortfolioRepository portfolioRepository;
     private final PortfolioPositionSnapshotRepository snapshots;
+    private final InvestmentInstrumentRepository instruments;
     private final PortfolioPositionSnapshotVersionRepository versions;
     private final PortfolioSnapshotRecalculationRunRepository runs;
     private final PortfolioSnapshotRecalculationRunService runService;
@@ -40,6 +43,7 @@ public class PortfolioSnapshotHistoryController {
             CurrentUserService currentUserService,
             PortfolioRepository portfolioRepository,
             PortfolioPositionSnapshotRepository snapshots,
+            InvestmentInstrumentRepository instruments,
             PortfolioPositionSnapshotVersionRepository versions,
             PortfolioSnapshotRecalculationRunRepository runs,
             PortfolioSnapshotRecalculationRunService runService,
@@ -48,6 +52,7 @@ public class PortfolioSnapshotHistoryController {
         this.currentUserService = currentUserService;
         this.portfolioRepository = portfolioRepository;
         this.snapshots = snapshots;
+        this.instruments = instruments;
         this.versions = versions;
         this.runs = runs;
         this.runService = runService;
@@ -117,9 +122,14 @@ public class PortfolioSnapshotHistoryController {
         User owner = currentUserService.getAuthenticatedUser(principal);
         requireOwnedPortfolio(owner.getId(), portfolioId);
         if (fromDate.isAfter(toDate)) throw new IllegalArgumentException("From date cannot be after end date");
-        return snapshots.findAllByPortfolioIdAndReferenceDateBetweenOrderByReferenceDateAscInstrumentIdAsc(
-                        portfolioId, fromDate, toDate)
-                .stream().map(SnapshotResponse::from).toList();
+        List<PortfolioPositionSnapshot> result =
+                snapshots.findAllByPortfolioIdAndReferenceDateBetweenOrderByReferenceDateAscInstrumentIdAsc(
+                        portfolioId, fromDate, toDate);
+        var instrumentIds = result.stream().map(PortfolioPositionSnapshot::getInstrumentId).distinct().toList();
+        java.util.Map<UUID, InvestmentInstrument> instrumentById = new java.util.HashMap<>();
+        instruments.findAllById(instrumentIds).forEach(instrument -> instrumentById.put(instrument.getId(), instrument));
+        return result.stream().map(snapshot -> SnapshotResponse.from(snapshot, instrumentById.get(snapshot.getInstrumentId())))
+                .toList();
     }
 
     @GetMapping("/snapshots/{instrumentId}/{referenceDate}/versions")
@@ -159,15 +169,19 @@ public class PortfolioSnapshotHistoryController {
     }
 
     public record SnapshotResponse(
-            UUID id, UUID portfolioId, UUID instrumentId, LocalDate referenceDate,
+            UUID id, UUID portfolioId, UUID instrumentId, String instrumentCode, String instrumentName,
+            String assetClass, LocalDate referenceDate,
             java.math.BigDecimal quantity, java.math.BigDecimal averageCost,
             java.math.BigDecimal costBasis, java.math.BigDecimal closingPrice,
             java.math.BigDecimal marketValue, java.math.BigDecimal realizedPnl,
             java.math.BigDecimal unrealizedPnl, java.math.BigDecimal purchaseAmount,
             java.math.BigDecimal saleAmount, java.math.BigDecimal cashDistributionsReceivedAmount,
             String currency, String qualityStatus, UUID currentVersionId, java.time.Instant calculatedAt) {
-        static SnapshotResponse from(PortfolioPositionSnapshot snapshot) {
+        static SnapshotResponse from(PortfolioPositionSnapshot snapshot, InvestmentInstrument instrument) {
             return new SnapshotResponse(snapshot.getId(), snapshot.getPortfolioId(), snapshot.getInstrumentId(),
+                    instrument == null ? null : instrument.getCode(),
+                    instrument == null ? null : instrument.getName(),
+                    instrument == null ? null : instrument.getAssetClass().name(),
                     snapshot.getReferenceDate(), snapshot.getQuantity(), snapshot.getAverageCost(),
                     snapshot.getCostBasis(), snapshot.getClosingPrice(), snapshot.getMarketValue(),
                     snapshot.getRealizedPnl(), snapshot.getUnrealizedPnl(), snapshot.getPurchaseAmount(),
