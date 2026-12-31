@@ -723,14 +723,3 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
-
-  - changeSet:
-      id: 20261231-063-portfolio-transfer-operations
-      author: ledgerflow
-      comment: Persist idempotent portfolio-to-portfolio transfers and their paired cash ledger entries.
-      changes:
-        - sqlFile:
-            path: sql/20261231-063-portfolio-transfer-operations.sql
-            relativeToChangelogFile: true
-            splitStatements: true
-            stripComments: false
