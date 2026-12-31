@@ -34,8 +34,6 @@ export default function Transfers({
 }: TransfersProps) {
   const { t } = useI18n()
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
-  const [sourcePortfolioId, setSourcePortfolioId] = useState('')
-  const [destinationPortfolioId, setDestinationPortfolioId] = useState('')
   const pendingTransferStorageKey = 'ledgerflow.pending-transfer.v1'
   const [pendingRequest, setPendingRequest] = useState<{ key: string; payload: string } | null>(() => {
     try {
@@ -71,6 +69,10 @@ export default function Transfers({
     }
   })
   const [isRecoveredRequest, setIsRecoveredRequest] = useState(Boolean(pendingRequest))
+  const [sourcePortfolioId, setSourcePortfolioId] = useState(() => pendingRequest
+    ? (JSON.parse(pendingRequest.payload) as { sourcePortfolioId: string }).sourcePortfolioId : '')
+  const [destinationPortfolioId, setDestinationPortfolioId] = useState(() => pendingRequest
+    ? (JSON.parse(pendingRequest.payload) as { destinationPortfolioId: string }).destinationPortfolioId : '')
   useEffect(() => {
     let active = true
     apiFetch(`${apiBaseUrl}/api/portfolios`).then(async response => {
@@ -269,7 +271,7 @@ export default function Transfers({
           <form onSubmit={handleTransfer} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label htmlFor="sourcePortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("From portfolio")}</label><select id="sourcePortfolio" value={sourcePortfolioId} onChange={event => setSourcePortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select source portfolio")}</option>{portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
-              <div><label htmlFor="destinationPortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("To portfolio")}</label><select id="destinationPortfolio" value={destinationPortfolioId} onChange={event => setDestinationPortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.filter(portfolio => !sourcePortfolio || portfolio.baseCurrency === sourcePortfolio.baseCurrency).map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
+              <div><label htmlFor="destinationPortfolio" className="mb-2 block text-sm font-semibold text-slate-700">{t("To portfolio")}</label><select id="destinationPortfolio" value={destinationPortfolioId} onChange={event => setDestinationPortfolioId(event.target.value)} disabled={Boolean(pendingRequest) || loading} required className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="">{t("Select destination portfolio")}</option>{portfolios.map(portfolio => <option key={portfolio.id} value={portfolio.id}>{portfolio.name} · {portfolio.baseCurrency}</option>)}</select></div>
             </div>
             <p className="text-xs text-slate-500">{t("Both portfolio cash ledgers will receive linked debit and credit movements. Transfers are not income or expenses.")}</p>
             <div>
