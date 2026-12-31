@@ -10,6 +10,11 @@ on:
     paths-ignore:
       - "market-data-service/**"
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Optional explicit release version (for example, 2.00); leave blank to increment automatically."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -125,14 +130,35 @@ jobs:
           set -euo pipefail
           git fetch --force --tags origin
           latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
-          if [[ -z "$latest_tag" ]]; then
-            next_version="1.00"
-          else
-            latest_version="${latest_tag#v}"
-            if [[ ! "$latest_version" =~ ^([0-9]+)\.([0-9]{2})$ ]]; then
-              echo "::error::Latest release tag '$latest_tag' does not match vMAJOR.MINOR format."
+          latest_version="${latest_tag#v}"
+          if [[ -n "$latest_tag" && ! "$latest_version" =~ ^([0-9]+)\.([0-9]{2})$ ]]; then
+            echo "::error::Latest release tag '$latest_tag' does not match vMAJOR.MINOR format."
+            exit 1
+          fi
+
+          requested_version="${{ inputs.release_version }}"
+          if [[ -n "$requested_version" ]]; then
+            if [[ ! "$requested_version" =~ ^([0-9]+)\.([0-9]{2})$ ]]; then
+              echo "::error::Requested release version must use MAJOR.MINOR with two minor digits (for example, 2.00)."
               exit 1
             fi
+            requested_major="${BASH_REMATCH[1]}"
+            requested_minor="${BASH_REMATCH[2]}"
+            latest_major=0
+            latest_minor=0
+            if [[ -n "$latest_tag" ]]; then
+              latest_major="${latest_version%%.*}"
+              latest_minor="${latest_version##*.}"
+            fi
+            if (( 10#$requested_major < 10#$latest_major )) ||
+               (( 10#$requested_major == 10#$latest_major && 10#$requested_minor <= 10#$latest_minor )); then
+              echo "::error::Requested version $requested_version must be greater than the latest published version ${latest_version:-none}."
+              exit 1
+            fi
+            next_version="$requested_version"
+          elif [[ -z "$latest_tag" ]]; then
+            next_version="1.00"
+          else
             major="${BASH_REMATCH[1]}"
             minor="${BASH_REMATCH[2]}"
             if (( 10#$minor < 99 )); then
@@ -144,7 +170,7 @@ jobs:
             fi
           fi
           echo "version=$next_version" >> "$GITHUB_OUTPUT"
-          echo "Next LedgerFlow release: $next_version"
+          echo "LedgerFlow release version: $next_version"
 
   deploy-backend:
     name: Deploy backend to Render
