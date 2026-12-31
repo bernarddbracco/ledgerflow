@@ -93,6 +93,7 @@ public record HistoricalPositionMovement(
         BOND_PAYMENT,
         CASH_DISTRIBUTION,
         CORPORATE_ACTION,
+        CAPITAL_REDUCTION,
         OTHER
     }
 }
