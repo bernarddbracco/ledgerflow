@@ -262,18 +262,23 @@ class PortfolioCashLedgerAccountIntegrationTest {
     }
 
     @Test
-    void shouldRejectCashMovementWithoutAnyAccount() {
-        User owner = users.saveAndFlush(new User("Missing account owner", null));
+    void shouldAllowManualCashMovementWithoutAnyBankAccount() {
+        User owner = users.saveAndFlush(new User("Manual cash owner", null));
         Portfolio portfolio = portfolios.saveAndFlush(
-                new Portfolio("Missing account portfolio", "account required", null, "BRL", owner));
+                new Portfolio("Manual cash portfolio", "manual entry without bank account", null, "BRL", owner));
 
-        assertThatThrownBy(() -> cashLedger.createEntry(portfolio.getId(), owner.getId(),
+        var entry = cashLedger.createEntry(portfolio.getId(), owner.getId(),
                 new CreatePortfolioCashEntryRequest(
                         PortfolioCashEntryType.CONTRIBUTION, LocalDate.of(2026, 12, 27),
-                        "BRL", new BigDecimal("100.00"), "Portfolio funding", "Bank transfer",
-                        null, null, null)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("At least one source or destination account is required");
+                        "BRL", new BigDecimal("100.00"), "Manual portfolio funding", "User-entered provision",
+                        null, null, null));
+
+        assertThat(entry.signedAmount()).isEqualByComparingTo("100.00000000");
+        assertThat(entry.sourceAccountId()).isNull();
+        assertThat(entry.destinationAccountId()).isNull();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM portfolio_cash_ledger_entries WHERE id = ?",
+                Integer.class, entry.id())).isEqualTo(1);
     }
 
     @Test
