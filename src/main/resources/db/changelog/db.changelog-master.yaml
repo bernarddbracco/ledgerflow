@@ -713,6 +713,29 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+
+  - changeSet:
+      id: 20261231-061a-capital-flow-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard function for owner-level capital flow events.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061a-capital-flow-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-061b-capital-flow-immutability-triggers
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of owner-level capital flow events.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061b-capital-flow-immutability-triggers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
   - changeSet:
       id: 20261231-062-portfolio-transfer-operations
       author: ledgerflow
