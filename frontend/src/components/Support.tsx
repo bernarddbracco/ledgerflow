@@ -57,7 +57,7 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
       const response = await apiFetch(`${apiBaseUrl}/api/support/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: trimmed, history, locale }),
+        body: JSON.stringify({ message: trimmed, history, locale, dataProcessingConsent: aiConsent }),
       })
       if (!response.ok) throw new Error(await responseError(response, 'Unable to contact the support assistant.'))
       const result = await response.json() as { answer: string }
@@ -94,7 +94,7 @@ export default function Support({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
       const response = await apiFetch(`${apiBaseUrl}/api/support/draft-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, conversation, locale }),
+        body: JSON.stringify({ category, conversation, locale, dataProcessingConsent: aiConsent }),
       })
       if (!response.ok) throw new Error(await responseError(response, 'Unable to generate an email draft.'))
       const draft = await response.json() as { subject: string; body: string }
