@@ -16,6 +16,18 @@ class BrazilianInvestmentTaxRatesTest {
     }
 
     @Test
+    void allThirtyDailyIofRatesMatchTheRegressiveTable() {
+        int[] expected = {96, 93, 90, 86, 83, 80, 76, 73, 70, 66,
+                63, 60, 56, 53, 50, 46, 43, 40, 36, 33,
+                30, 26, 23, 20, 16, 13, 10, 6, 3, 0};
+        for (int day = 1; day <= 30; day++) {
+            BigDecimal expectedRate = BigDecimal.valueOf(expected[day - 1])
+                    .divide(BigDecimal.valueOf(100), 6, java.math.RoundingMode.HALF_UP);
+            assertEquals(expectedRate, BrazilianInvestmentTaxRates.iofRate(day), "day " + day);
+        }
+    }
+
+    @Test
     void sameDayRedemptionUsesFirstDayIofRate() {
         assertEquals(new BigDecimal("0.960000"), BrazilianInvestmentTaxRates.iofRate(0));
     }
