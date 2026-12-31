@@ -135,7 +135,7 @@ GitHub Actions is the release orchestrator for the Core API and frontend. The pi
 
 **One-time activation steps for coordinated deployments**
 1. In Render, open the `ledgerflow` Core API web service and disable **Auto-Deploy** only after the GitHub configuration below is complete. Keep the service running.
-2. Create a Render API key with the minimum permissions needed to trigger and inspect deploys (Deploys: Run and Deploys: Read, or the equivalent scopes shown by Render).
+2. Create a scoped Render API key with **Deploys: Run** permission. Render documents that this permission also covers viewing deploys and their status/history, which the workflow needs for polling.
 3. In GitHub repository **Settings → Secrets and variables → Actions**, add:
    - Repository secret `RENDER_API_KEY`: the Render API key.
    - Repository variable `RENDER_SERVICE_ID`: the Core API service ID.
