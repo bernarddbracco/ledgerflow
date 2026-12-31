@@ -625,3 +625,15 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: true
+
+  - changeSet:
+      id: 20261230-054-fund-tax-redemptions
+      author: ledgerflow
+      comment: Add versioned fund tax rules, owner-scoped special come-cotas events, immutable lot tax snapshots, adjustments, previews and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261230-054-fund-tax-redemptions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+

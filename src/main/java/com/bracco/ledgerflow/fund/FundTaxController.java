@@ -1,0 +1,482 @@
+package com.bracco.ledgerflow.fund;
+
+import com.bracco.ledgerflow.user.CurrentUserService;
+import com.bracco.ledgerflow.user.User;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Owner-scoped fund tax rules, come-cotas events, lot snapshots and redemption tax previews. */
+@RestController
+@RequestMapping("/api/fund-tax")
+public class FundTaxController {
+    private final JdbcTemplate jdbc;
+    private final CurrentUserService users;
+
+    public FundTaxController(JdbcTemplate jdbc, CurrentUserService users) {
+        this.jdbc = jdbc;
+        this.users = users;
+    }
+
+    @GetMapping("/instruments/{instrumentId}/rules")
+    public List<Map<String, Object>> rules(@PathVariable UUID instrumentId) {
+        requireFund(instrumentId);
+        return jdbc.queryForList("""
+                SELECT id, instrument_id AS "instrumentId", version_number AS version,
+                       effective_from AS "effectiveFrom", effective_to AS "effectiveTo",
+                       come_cotas_enabled AS "comeCotasEnabled", come_cotas_rate AS "comeCotasRate",
+                       come_cotas_months AS "comeCotasMonths", income_tax_rate AS "incomeTaxRate",
+                       tax_regime AS "taxRegime", source_type AS "sourceType",
+                       source_reference AS "sourceReference", evidence_text AS "evidenceText",
+                       review_status AS "reviewStatus", created_at AS "createdAt"
+                  FROM fund_tax_rules WHERE instrument_id = ?
+                 ORDER BY version_number DESC
+                """, instrumentId);
+    }
+
+    @PostMapping("/instruments/{instrumentId}/rules")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> createRule(@PathVariable UUID instrumentId,
+            @Valid @RequestBody TaxRuleRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User actor = users.getAuthenticatedUser(principal);
+        requireFund(instrumentId);
+        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tax rule end date precedes start date");
+        }
+        validateRate(request.incomeTaxRate(), "Income tax rate");
+        validateRate(request.comeCotasRate(), "Come-cotas rate");
+        if (request.comeCotasEnabled() && (request.comeCotasRate() == null
+                || request.comeCotasMonths() == null || request.comeCotasMonths().isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Enabled come-cotas requires a rate and at least one calendar month");
+        }
+        Boolean overlap = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM fund_tax_rules
+                 WHERE instrument_id = ? AND effective_from <= COALESCE(?, DATE '9999-12-31')
+                   AND COALESCE(effective_to, DATE '9999-12-31') >= ?)
+                """, Boolean.class, instrumentId, request.effectiveTo(), request.effectiveFrom());
+        if (Boolean.TRUE.equals(overlap)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A tax rule already covers part of this validity interval; create a non-overlapping version");
+        }
+        int version = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(version_number), 0) + 1 FROM fund_tax_rules WHERE instrument_id = ?",
+                Integer.class, instrumentId);
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO fund_tax_rules
+                (id, instrument_id, version_number, effective_from, effective_to, come_cotas_enabled,
+                 come_cotas_rate, come_cotas_months, income_tax_rate, tax_regime, source_type,
+                 source_reference, evidence_text, review_status, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, instrumentId, version, request.effectiveFrom(), request.effectiveTo(),
+                request.comeCotasEnabled(), request.comeCotasRate(),
+                request.comeCotasMonths() == null ? new Integer[] {5, 11} : request.comeCotasMonths().toArray(Integer[]::new),
+                request.incomeTaxRate(), request.taxRegime() == null ? "REGRESSIVE" : request.taxRegime(),
+                request.sourceType() == null ? "MANUAL" : request.sourceType(),
+                request.sourceReference(), request.evidenceText(),
+                request.reviewStatus() == null ? "PENDING_REVIEW" : request.reviewStatus(), actor.getId());
+        audit(actor.getId(), "TAX_RULE", id, "VERSION_CREATED", request.evidenceText());
+        return jdbc.queryForMap("SELECT * FROM fund_tax_rules WHERE id = ?", id);
+    }
+
+    @GetMapping("/events")
+    public List<Map<String, Object>> events(@AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        return jdbc.queryForList("""
+                SELECT e.id, e.event_date AS "eventDate", e.event_type AS "eventType",
+                       e.description, e.justification, e.evidence_reference AS "evidenceReference",
+                       e.created_at AS "createdAt",
+                       COALESCE(array_agg(i.instrument_id) FILTER (WHERE i.instrument_id IS NOT NULL),
+                                ARRAY[]::uuid[]) AS "instrumentIds"
+                  FROM fund_tax_events e
+                  LEFT JOIN fund_tax_event_instruments i ON i.event_id = e.id
+                 WHERE e.owner_id = ? GROUP BY e.id ORDER BY e.event_date DESC, e.created_at DESC
+                """, owner.getId());
+    }
+
+    @PostMapping("/events")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> createEvent(@Valid @RequestBody SpecialEventRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        if (request.instrumentIds().stream().distinct().count() != request.instrumentIds().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate fund selection");
+        }
+        for (UUID id : request.instrumentIds()) requireFund(id);
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO fund_tax_events
+                (id, owner_id, event_date, event_type, description, justification, evidence_reference)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, id, owner.getId(), request.eventDate(),
+                request.eventType() == null ? "SPECIAL_COME_COTAS" : request.eventType(),
+                request.description(), request.justification(), request.evidenceReference());
+        for (UUID instrumentId : request.instrumentIds()) {
+            jdbc.update("INSERT INTO fund_tax_event_instruments (event_id, instrument_id) VALUES (?, ?)",
+                    id, instrumentId);
+        }
+        audit(owner.getId(), "SPECIAL_EVENT", id, "CREATED",
+                "Selected funds: " + request.instrumentIds().size());
+        return Map.of("id", id, "eventDate", request.eventDate(),
+                "eventType", request.eventType() == null ? "SPECIAL_COME_COTAS" : request.eventType(),
+                "description", request.description(), "instrumentIds", request.instrumentIds());
+    }
+
+    @PostMapping("/snapshots")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> createSnapshot(@Valid @RequestBody SnapshotRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        Map<String, Object> lot = ownedLot(request.lotId(), owner.getId());
+        BigDecimal quantity = (BigDecimal) lot.get("quantity_remaining");
+        if (quantity.signum() <= 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Lot has no remaining quantity");
+        UUID ruleId = activeRuleId((UUID) lot.get("instrument_id"), request.snapshotDate());
+        BigDecimal marketValue = quantity.multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
+        BigDecimal cost = (BigDecimal) lot.get("remaining_cost_basis");
+        BigDecimal gain = marketValue.subtract(cost).max(BigDecimal.ZERO);
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO investment_lot_tax_snapshots
+                (id, owner_id, portfolio_id, instrument_id, investment_lot_id, snapshot_date,
+                 lot_quantity, unit_price, gross_market_value, acquisition_cost_basis, taxable_gain_basis,
+                 income_tax_rate, come_cotas_rate, come_cotas_advance, tax_rule_id, provenance, calculation_memory)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, r.income_tax_rate, r.come_cotas_rate,
+                       ?, r.id, 'MANUAL_BASELINE', CAST(? AS jsonb)
+                  FROM (SELECT 1) seed LEFT JOIN fund_tax_rules r ON r.id = ?
+                """, id, owner.getId(), lot.get("portfolio_id"), lot.get("instrument_id"), request.lotId(),
+                request.snapshotDate(), quantity, request.unitPrice(), marketValue, cost, gain,
+                request.comeCotasAdvance() == null ? BigDecimal.ZERO : request.comeCotasAdvance(),
+                "{\"source\":\"user-entered baseline\",\"reason\":\"" + escapeJson(request.reason()) + "\"}",
+                ruleId);
+        audit(owner.getId(), "LOT_TAX_SNAPSHOT", id, "BASELINE_RECORDED", request.reason());
+        return Map.of("id", id, "lotId", request.lotId(), "snapshotDate", request.snapshotDate(),
+                "quantity", quantity, "marketValue", marketValue, "costBasis", cost,
+                "taxableGain", gain, "provenance", "MANUAL_BASELINE");
+    }
+
+    @PostMapping("/redemption-preview")
+    @Transactional
+    public Map<String, Object> preview(@Valid @RequestBody RedemptionPreviewRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(request.portfolioId(), owner.getId());
+        requireFund(request.instrumentId());
+        Map<String, Object> rule = activeRule(request.instrumentId(), request.previewDate());
+        BigDecimal rate = rule == null ? null : (BigDecimal) rule.get("income_tax_rate");
+        List<Map<String, Object>> lots = jdbc.queryForList("""
+                SELECT id, acquisition_date, quantity_remaining, remaining_cost_basis
+                  FROM investment_lots
+                 WHERE owner_id = ? AND portfolio_id = ? AND instrument_id = ?
+                   AND superseded_at IS NULL AND quantity_remaining > 0
+                   AND origin <> 'SHORT_OPENING'
+                """, owner.getId(), request.portfolioId(), request.instrumentId());
+        if (lots.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "No open investment lots");
+        Comparator<Map<String, Object>> byDate = Comparator
+                .comparing((Map<String, Object> lot) -> (LocalDate) lot.get("acquisition_date"))
+                .thenComparing(lot -> lot.get("id").toString());
+        if ("LIFO".equals(request.strategy())) byDate = byDate.reversed();
+        if ("LOWEST_TAX".equals(request.strategy())) {
+            if (rate == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Lowest-tax strategy requires a confirmed tax rate valid on the preview date");
+            byDate = Comparator.comparing((Map<String, Object> lot) ->
+                    ((BigDecimal) lot.get("remaining_cost_basis"))
+                            .divide((BigDecimal) lot.get("quantity_remaining"), 8, RoundingMode.HALF_UP))
+                    .reversed().thenComparing(lot -> (LocalDate) lot.get("acquisition_date"));
+        }
+        if ("MANUAL".equals(request.strategy())) {
+            if (request.manualAllocations() == null || request.manualAllocations().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Manual strategy requires lot allocations");
+            }
+            lots.sort(Comparator.comparing(lot -> lot.get("id").toString()));
+        } else {
+            lots.sort(byDate);
+        }
+
+        BigDecimal remaining = request.quantity();
+        BigDecimal costTotal = BigDecimal.ZERO;
+        BigDecimal allocatedQuantity = BigDecimal.ZERO;
+        List<Map<String, Object>> allocations = new ArrayList<>();
+        for (Map<String, Object> lot : lots) {
+            if (remaining.signum() <= 0) break;
+            BigDecimal available = (BigDecimal) lot.get("quantity_remaining");
+            BigDecimal selected;
+            if ("MANUAL".equals(request.strategy())) {
+                selected = request.manualAllocations().stream()
+                        .filter(a -> a.lotId().equals(lot.get("id")))
+                        .map(ManualAllocation::quantity).findFirst().orElse(BigDecimal.ZERO);
+            } else {
+                selected = remaining.min(available);
+            }
+            if (selected.signum() <= 0) continue;
+            if (selected.compareTo(available) > 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Manual allocation exceeds the available lot quantity");
+            BigDecimal cost = selected.compareTo(available) == 0
+                    ? (BigDecimal) lot.get("remaining_cost_basis")
+                    : ((BigDecimal) lot.get("remaining_cost_basis")).multiply(selected)
+                        .divide(available, 8, RoundingMode.HALF_UP);
+            BigDecimal gross = selected.multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
+            BigDecimal gain = gross.subtract(cost).max(BigDecimal.ZERO);
+            BigDecimal tax = rate == null ? BigDecimal.ZERO : gain.multiply(rate).setScale(8, RoundingMode.HALF_UP);
+            allocations.add(Map.of("lotId", lot.get("id"), "acquisitionDate", lot.get("acquisition_date"),
+                    "quantity", selected, "allocatedCostBasis", cost, "grossAmount", gross,
+                    "taxableGain", gain, "estimatedTax", tax));
+            remaining = remaining.subtract(selected);
+            allocatedQuantity = allocatedQuantity.add(selected);
+            costTotal = costTotal.add(cost);
+        }
+        if (remaining.signum() > 0) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Insufficient open quantity for this redemption preview");
+        if ("MANUAL".equals(request.strategy()) && request.manualAllocations().stream()
+                .map(ManualAllocation::quantity).reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(request.quantity()) != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Manual allocations must sum exactly to requested quantity");
+        }
+        BigDecimal gross = request.quantity().multiply(request.unitPrice()).setScale(8, RoundingMode.HALF_UP);
+        BigDecimal gain = gross.subtract(costTotal).max(BigDecimal.ZERO);
+        BigDecimal tax = allocations.stream().map(a -> (BigDecimal) a.get("estimatedTax"))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal credit = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(latest.come_cotas_advance), 0)
+                  FROM investment_lot_tax_snapshots latest
+                 WHERE latest.owner_id = ? AND latest.snapshot_date = (
+                     SELECT MAX(s.snapshot_date) FROM investment_lot_tax_snapshots s
+                      WHERE s.owner_id = latest.owner_id AND s.investment_lot_id = latest.investment_lot_id
+                        AND s.snapshot_date <= ?)
+                   AND latest.investment_lot_id IN (SELECT (value->>'lotId')::uuid
+                       FROM jsonb_array_elements(CAST(? AS jsonb)) value)
+                """, BigDecimal.class, owner.getId(), request.previewDate(),
+                allocationsJson(allocations));
+        if (credit == null) credit = BigDecimal.ZERO;
+        BigDecimal due = tax.subtract(credit).max(BigDecimal.ZERO);
+        UUID previewId = UUID.randomUUID();
+        UUID ruleId = rule == null ? null : (UUID) rule.get("id");
+        jdbc.update("""
+                INSERT INTO fund_redemption_tax_previews
+                (id, owner_id, portfolio_id, instrument_id, preview_date, requested_quantity, unit_price,
+                 allocation_strategy, gross_amount, allocated_cost_basis, taxable_gain, estimated_income_tax,
+                 come_cotas_credit, estimated_tax_due, tax_rule_id, allocation_details)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
+                """, previewId, owner.getId(), request.portfolioId(), request.instrumentId(), request.previewDate(),
+                request.quantity(), request.unitPrice(), request.strategy(), gross, costTotal, gain, tax,
+                credit, due, ruleId, allocationsJson(allocations));
+        for (Map<String, Object> allocation : allocations) {
+            UUID lotId = (UUID) allocation.get("lotId");
+            jdbc.update("""
+                    INSERT INTO investment_lot_tax_snapshots
+                    (id, owner_id, portfolio_id, instrument_id, investment_lot_id, snapshot_date,
+                     lot_quantity, unit_price, gross_market_value, acquisition_cost_basis, taxable_gain_basis,
+                     income_tax_rate, come_cotas_rate, come_cotas_advance, tax_rule_id, provenance, calculation_memory)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'CALCULATED', CAST(? AS jsonb))
+                    """, UUID.randomUUID(), owner.getId(), request.portfolioId(), request.instrumentId(), lotId,
+                    request.previewDate(), allocation.get("quantity"), request.unitPrice(),
+                    allocation.get("grossAmount"), allocation.get("allocatedCostBasis"), allocation.get("taxableGain"),
+                    rate, rule == null ? null : rule.get("come_cotas_rate"), ruleId,
+                    "{\"previewId\":\"" + previewId + "\"}");
+        }
+        audit(owner.getId(), "REDEMPTION_PREVIEW", previewId, "CALCULATED",
+                "strategy=" + request.strategy() + "; quantity=" + request.quantity());
+        return Map.of("id", previewId, "strategy", request.strategy(), "quantity", allocatedQuantity,
+                "grossAmount", gross, "allocatedCostBasis", costTotal, "taxableGain", gain,
+                "incomeTaxRate", rate == null ? "" : rate, "estimatedIncomeTax", tax,
+                "comeCotasCredit", credit, "estimatedTaxDue", due, "allocations", allocations,
+                "taxEstimateAvailable", rate != null,
+                "warnings", rate == null ? List.of("No confirmed tax rule covers the preview date; tax estimate is incomplete.")
+                        : List.of("Preview only. Confirm current fund rules and tax evidence before recording a redemption."));
+    }
+
+
+    @GetMapping("/lots/{lotId}/snapshots")
+    public List<Map<String, Object>> snapshots(@PathVariable UUID lotId,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        ownedLot(lotId, owner.getId());
+        return jdbc.queryForList("""
+                SELECT id, snapshot_date AS "snapshotDate", lot_quantity AS quantity,
+                       unit_price AS "unitPrice", gross_market_value AS "marketValue",
+                       acquisition_cost_basis AS "costBasis", taxable_gain_basis AS "taxableGain",
+                       income_tax_rate AS "incomeTaxRate", come_cotas_rate AS "comeCotasRate",
+                       come_cotas_advance AS "comeCotasAdvance", provenance, tax_rule_id AS "taxRuleId",
+                       calculation_memory AS "calculationMemory", created_at AS "createdAt"
+                  FROM investment_lot_tax_snapshots
+                 WHERE investment_lot_id = ? AND owner_id = ?
+                 ORDER BY snapshot_date DESC, created_at DESC
+                """, lotId, owner.getId());
+    }
+
+    @PostMapping("/adjustments")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> createAdjustment(@Valid @RequestBody TaxAdjustmentRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        ownedLot(request.lotId(), owner.getId());
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO investment_lot_tax_adjustments
+                (id, owner_id, investment_lot_id, adjustment_date, adjustment_type, amount,
+                 reason, evidence_reference, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, owner.getId(), request.lotId(), request.adjustmentDate(),
+                request.adjustmentType(), request.amount(), request.reason(),
+                request.evidenceReference(), owner.getId());
+        audit(owner.getId(), "LOT_TAX_ADJUSTMENT", id, "RECORDED", request.reason());
+        return Map.of("id", id, "lotId", request.lotId(), "adjustmentDate", request.adjustmentDate(),
+                "adjustmentType", request.adjustmentType(), "amount", request.amount(), "reason", request.reason());
+    }
+
+    @PostMapping("/events/{eventId}/snapshots")
+    @Transactional
+    public Map<String, Object> attachEventSnapshots(@PathVariable UUID eventId,
+            @Valid @RequestBody EventSnapshotsRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        Boolean eventExists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM fund_tax_events WHERE id = ? AND owner_id = ?)",
+                Boolean.class, eventId, owner.getId());
+        if (!Boolean.TRUE.equals(eventExists)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tax event not found");
+        int attached = 0;
+        for (UUID snapshotId : request.snapshotIds()) {
+            Boolean selectedFund = jdbc.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM investment_lot_tax_snapshots s
+                        JOIN fund_tax_event_instruments i ON i.instrument_id = s.instrument_id
+                        WHERE s.id = ? AND s.owner_id = ? AND i.event_id = ?)
+                    """, Boolean.class, snapshotId, owner.getId(), eventId);
+            if (!Boolean.TRUE.equals(selectedFund)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Snapshot is not owned by this user or its fund was not selected for this event");
+            }
+            attached += jdbc.update("""
+                    INSERT INTO fund_tax_event_lots (event_id, snapshot_id)
+                    VALUES (?, ?) ON CONFLICT DO NOTHING
+                    """, eventId, snapshotId);
+        }
+        audit(owner.getId(), "SPECIAL_EVENT", eventId, "SNAPSHOTS_ATTACHED", "snapshots=" + attached);
+        return Map.of("eventId", eventId, "snapshotsAttached", attached);
+    }
+
+    @GetMapping("/audit")
+    public List<Map<String, Object>> auditHistory(@AuthenticationPrincipal Object principal) {
+        User owner = users.getAuthenticatedUser(principal);
+        return jdbc.queryForList("""
+                SELECT id, aggregate_type AS "aggregateType", aggregate_id AS "aggregateId",
+                       action, actor_id AS "actorId", reason, before_state AS "beforeState",
+                       after_state AS "afterState", created_at AS "createdAt"
+                  FROM fund_tax_audit_history WHERE owner_id = ?
+                 ORDER BY created_at DESC LIMIT 200
+                """, owner.getId());
+    }
+
+    private Map<String, Object> activeRule(UUID instrumentId, LocalDate date) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT id, income_tax_rate, come_cotas_rate, come_cotas_enabled
+                  FROM fund_tax_rules WHERE instrument_id = ? AND review_status = 'CONFIRMED'
+                   AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+                 ORDER BY version_number DESC LIMIT 1
+                """, instrumentId, date, date);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    private UUID activeRuleId(UUID instrumentId, LocalDate date) {
+        Map<String, Object> rule = activeRule(instrumentId, date);
+        return rule == null ? null : (UUID) rule.get("id");
+    }
+
+    private Map<String, Object> ownedLot(UUID lotId, UUID ownerId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT id, owner_id, portfolio_id, instrument_id, quantity_remaining, remaining_cost_basis
+                  FROM investment_lots WHERE id = ? AND owner_id = ? AND superseded_at IS NULL
+                """, lotId, ownerId);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Investment lot not found");
+        return rows.getFirst();
+    }
+
+    private void requireOwnedPortfolio(UUID portfolioId, UUID ownerId) {
+        Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM portfolios WHERE id = ? AND owner_id = ?)",
+                Boolean.class, portfolioId, ownerId);
+        if (!Boolean.TRUE.equals(exists)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Portfolio not found");
+    }
+
+    private void requireFund(UUID instrumentId) {
+        Boolean exists = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM investment_instruments
+                 WHERE id = ? AND asset_class IN ('INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'))
+                """, Boolean.class, instrumentId);
+        if (!Boolean.TRUE.equals(exists)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fund instrument not found");
+    }
+
+    private void validateRate(BigDecimal rate, String label) {
+        if (rate != null && (rate.signum() < 0 || rate.compareTo(BigDecimal.ONE) > 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " must be between 0 and 1");
+    }
+
+    private void audit(UUID ownerId, String type, UUID id, String action, String reason) {
+        jdbc.update("""
+                INSERT INTO fund_tax_audit_history
+                (id, owner_id, aggregate_type, aggregate_id, action, actor_id, reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, UUID.randomUUID(), ownerId, type, id, action, ownerId, reason);
+    }
+
+    private String allocationsJson(List<Map<String, Object>> allocations) {
+        return allocations.stream().map(a -> "{\"lotId\":\"" + a.get("lotId")
+                + "\",\"quantity\":\"" + a.get("quantity") + "\"}")
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+    }
+
+    private String escapeJson(String value) {
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
+    }
+
+    public record TaxRuleRequest(
+            @NotNull LocalDate effectiveFrom, LocalDate effectiveTo,
+            boolean comeCotasEnabled, BigDecimal comeCotasRate, List<Integer> comeCotasMonths,
+            BigDecimal incomeTaxRate, String taxRegime, String sourceType,
+            @Size(max = 1500) String sourceReference, @Size(max = 4000) String evidenceText,
+            String reviewStatus) {}
+
+    public record SpecialEventRequest(
+            @NotNull LocalDate eventDate, String eventType, @NotBlank @Size(max = 500) String description,
+            @NotBlank @Size(max = 2000) String justification, @Size(max = 1500) String evidenceReference,
+            @NotEmpty List<UUID> instrumentIds) {}
+
+    public record SnapshotRequest(@NotNull UUID lotId, @NotNull LocalDate snapshotDate,
+            @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice,
+            @DecimalMin("0.00") BigDecimal comeCotasAdvance,
+            @NotBlank @Size(max = 1000) String reason) {}
+
+    public record TaxAdjustmentRequest(@NotNull UUID lotId, @NotNull LocalDate adjustmentDate,
+            @NotBlank String adjustmentType, @NotNull BigDecimal amount,
+            @NotBlank @Size(max = 1000) String reason, @Size(max = 1500) String evidenceReference) {}
+
+    public record EventSnapshotsRequest(@NotEmpty List<UUID> snapshotIds) {}
+
+    public record RedemptionPreviewRequest(@NotNull UUID portfolioId, @NotNull UUID instrumentId,
+            @NotNull LocalDate previewDate, @NotNull @DecimalMin("0.00000001") BigDecimal quantity,
+            @NotNull @DecimalMin("0.00000001") BigDecimal unitPrice,
+            @NotBlank String strategy, List<ManualAllocation> manualAllocations) {}
+
+    public record ManualAllocation(@NotNull UUID lotId,
+            @NotNull @DecimalMin("0.00000001") BigDecimal quantity) {}
+}

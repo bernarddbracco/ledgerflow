@@ -3,6 +3,7 @@ package com.bracco.ledgerflow.investment;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Comparator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -119,14 +120,25 @@ public class LotAccountingService {
         if (method == null) {
             method = transaction.getPortfolio().getDefaultLotAllocationMethod();
         }
-        if (method != LotAllocationMethod.FIFO) {
-            throw new IllegalArgumentException("Unsupported lot allocation method: " + method);
-        }
-
         BigDecimal remaining = transaction.getQuantity().setScale(SCALE, RoundingMode.UNNECESSARY);
         BigDecimal totalCostRemoved = BigDecimal.ZERO.setScale(SCALE);
         List<InvestmentLot> lots = lotRepository.findOpenLotsForUpdate(
                 transaction.getPortfolio().getId(), transaction.getInstrument().getId());
+        if (method == LotAllocationMethod.LIFO) {
+            lots.sort(Comparator.comparing(InvestmentLot::getAcquisitionDate).reversed()
+                    .thenComparing(InvestmentLot::getId, Comparator.reverseOrder()));
+        } else if (method == LotAllocationMethod.LOWEST_TAX) {
+            // Use the highest remaining unit cost first: for the same sale price this minimizes
+            // realized positive gain. The preview remains authoritative and includes the applicable tax rule.
+            lots.sort(Comparator
+                    .comparing((InvestmentLot lot) -> lot.getRemainingCostBasis()
+                            .divide(lot.getQuantityRemaining(), SCALE, RoundingMode.HALF_UP))
+                    .reversed()
+                    .thenComparing(InvestmentLot::getAcquisitionDate)
+                    .thenComparing(InvestmentLot::getId));
+        } else if (method != LotAllocationMethod.FIFO) {
+            throw new IllegalArgumentException("Unsupported lot allocation method: " + method);
+        }
 
         for (InvestmentLot lot : lots) {
             if (remaining.signum() == 0) {

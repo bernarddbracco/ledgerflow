@@ -1,6 +1,8 @@
 package com.bracco.ledgerflow.investment;
 
-/** Lot-selection policies. FIFO is the first supported policy; the enum leaves room for future methods. */
+/** Lot-selection policies supported by investment transaction accounting. */
 public enum LotAllocationMethod {
-    FIFO
+    FIFO,
+    LIFO,
+    LOWEST_TAX
 }

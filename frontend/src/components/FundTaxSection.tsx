@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { apiFetch } from '../api'
+
+type Portfolio = { id: string; name: string; baseCurrency: string }
+type Instrument = { id: string; code: string; name: string; assetClass: string }
+type TaxRule = {
+  id: string; version: number; effectiveFrom: string; effectiveTo: string | null
+  comeCotasEnabled: boolean; comeCotasRate: number | null; comeCotasMonths: number[]
+  incomeTaxRate: number | null; taxRegime: string; reviewStatus: string
+}
+type TaxEvent = { id: string; eventDate: string; description: string; eventType: string; instrumentIds: string[] }
+type Preview = {
+  id: string; strategy: string; quantity: number; grossAmount: number; allocatedCostBasis: number
+  taxableGain: number; incomeTaxRate: number | string; estimatedIncomeTax: number
+  comeCotasCredit: number; estimatedTaxDue: number; taxEstimateAvailable: boolean
+  warnings: string[]; allocations: Array<{ lotId: string; acquisitionDate: string; quantity: number; allocatedCostBasis: number; taxableGain: number; estimatedTax: number }>
+}
+const field = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+const button = 'inline-flex min-h-10 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50'
+const secondary = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'
+const today = new Date().toISOString().slice(0, 10)
+const percent = (value: number | string | null) => value == null || value === '' ? '—' : `${(Number(value) * 100).toFixed(2)}%`
+const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+
+export default function FundTaxSection({ apiBaseUrl = '' }: { apiBaseUrl?: string }) {
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([])
+  const [funds, setFunds] = useState<Instrument[]>([])
+  const [portfolioId, setPortfolioId] = useState('')
+  const [instrumentId, setInstrumentId] = useState('')
+  const [rules, setRules] = useState<TaxRule[]>([])
+  const [events, setEvents] = useState<TaxEvent[]>([])
+  const [audit, setAudit] = useState<Array<Record<string, unknown>>>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [effectiveFrom, setEffectiveFrom] = useState(today)
+  const [effectiveTo, setEffectiveTo] = useState('')
+  const [comeCotasEnabled, setComeCotasEnabled] = useState(true)
+  const [comeCotasRate, setComeCotasRate] = useState('0.15')
+  const [comeCotasMonths, setComeCotasMonths] = useState('5,11')
+  const [incomeTaxRate, setIncomeTaxRate] = useState('0.15')
+  const [taxRegime, setTaxRegime] = useState('REGRESSIVE')
+  const [eventDate, setEventDate] = useState(today)
+  const [eventDescription, setEventDescription] = useState('')
+  const [eventJustification, setEventJustification] = useState('')
+  const [eventEvidence, setEventEvidence] = useState('')
+  const [eventFunds, setEventFunds] = useState<string[]>([])
+  const [previewDate, setPreviewDate] = useState(today)
+  const [quantity, setQuantity] = useState('')
+  const [unitPrice, setUnitPrice] = useState('')
+  const [strategy, setStrategy] = useState('FIFO')
+  const [manualAllocations, setManualAllocations] = useState('')
+  const [preview, setPreview] = useState<Preview | null>(null)
+
+  const loadData = useCallback(async () => {
+    const [portfolioResponse, fundResponses] = await Promise.all([
+      apiFetch(`${apiBaseUrl}/api/portfolios`),
+      Promise.all(['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].map(assetClass =>
+        apiFetch(`${apiBaseUrl}/api/instruments?assetClass=${assetClass}`))),
+    ])
+    if (!portfolioResponse.ok) throw new Error('Unable to load portfolios.')
+    const portfolioData = await portfolioResponse.json() as Portfolio[]
+    const fundData: Instrument[] = []
+    for (const response of fundResponses) {
+      if (!response.ok) throw new Error('Unable to load fund instruments.')
+      fundData.push(...await response.json() as Instrument[])
+    }
+    setPortfolios(portfolioData)
+    setFunds(fundData)
+    setPortfolioId(current => portfolioData.some(item => item.id === current) ? current : portfolioData[0]?.id ?? '')
+    setInstrumentId(current => fundData.some(item => item.id === current) ? current : fundData[0]?.id ?? '')
+  }, [apiBaseUrl])
+
+  const loadDetails = useCallback(async () => {
+    if (!instrumentId) return
+    const [rulesResponse, eventsResponse, auditResponse] = await Promise.all([
+      apiFetch(`${apiBaseUrl}/api/fund-tax/instruments/${instrumentId}/rules`),
+      apiFetch(`${apiBaseUrl}/api/fund-tax/events`),
+      apiFetch(`${apiBaseUrl}/api/fund-tax/audit`),
+    ])
+    if (!rulesResponse.ok || !eventsResponse.ok || !auditResponse.ok) throw new Error('Unable to load tax history.')
+    setRules(await rulesResponse.json() as TaxRule[])
+    setEvents(await eventsResponse.json() as TaxEvent[])
+    setAudit(await auditResponse.json() as Array<Record<string, unknown>>)
+  }, [apiBaseUrl, instrumentId])
+
+  useEffect(() => { void loadData().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load tax section.')) }, [loadData])
+  useEffect(() => { void loadDetails().catch(reason => setError(reason instanceof Error ? reason.message : 'Unable to load tax history.')) }, [loadDetails])
+
+  async function submit(event: FormEvent<HTMLFormElement>, url: string, body: unknown, success: string) {
+    event.preventDefault()
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await apiFetch(`${apiBaseUrl}${url}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+        throw new Error(result.detail || result.message || 'Request failed.')
+      }
+      setNotice(success)
+      await loadDetails()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Request failed.')
+    } finally { setBusy(false) }
+  }
+
+  function createRule(event: FormEvent<HTMLFormElement>) {
+    return submit(event, `/api/fund-tax/instruments/${instrumentId}/rules`, {
+      effectiveFrom, effectiveTo: effectiveTo || null, comeCotasEnabled,
+      comeCotasRate: comeCotasEnabled ? Number(comeCotasRate) : null,
+      comeCotasMonths: comeCotasEnabled ? comeCotasMonths.split(',').map(value => Number(value.trim())).filter(Number.isInteger) : [],
+      incomeTaxRate: incomeTaxRate === '' ? null : Number(incomeTaxRate),
+      taxRegime, reviewStatus: 'PENDING_REVIEW', sourceType: 'MANUAL',
+    }, 'Tax rule version registered as pending review.')
+  }
+
+  function createEvent(event: FormEvent<HTMLFormElement>) {
+    return submit(event, '/api/fund-tax/events', {
+      eventDate, eventType: 'SPECIAL_COME_COTAS', description: eventDescription,
+      justification: eventJustification, evidenceReference: eventEvidence || null,
+      instrumentIds: eventFunds,
+    }, 'Special come-cotas event registered.')
+  }
+
+  async function runPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true); setError(''); setNotice(''); setPreview(null)
+    try {
+      const body: Record<string, unknown> = {
+        portfolioId, instrumentId, previewDate, quantity: Number(quantity),
+        unitPrice: Number(unitPrice), strategy,
+      }
+      if (strategy === 'MANUAL') body.manualAllocations = JSON.parse(manualAllocations)
+      const response = await apiFetch(`${apiBaseUrl}/api/fund-tax/redemption-preview`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+        throw new Error(result.detail || result.message || 'Unable to calculate preview.')
+      }
+      setPreview(await response.json() as Preview)
+      await loadDetails()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to calculate preview.')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <strong>Ambiente experimental:</strong> LedgerFlow é uma aplicação de teste. Regras, cálculos e operações de fundos são experimentais e não constituem orientação para decisões reais de investimento ou tributação.
+      </div>
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-slate-900">Regras fiscais versionadas</h2>
+          <p className="mt-1 text-sm text-slate-500">Cada alteração cria uma nova versão com vigência própria; versões anteriores não são sobrescritas.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-sm font-medium text-slate-700">Fundo
+            <select className={field + ' mt-1'} value={instrumentId} onChange={event => setInstrumentId(event.target.value)}>
+              {funds.map(fund => <option key={fund.id} value={fund.id}>{fund.name} · {fund.code}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">Regime tributário
+            <select className={field + ' mt-1'} value={taxRegime} onChange={event => setTaxRegime(event.target.value)}>
+              <option value="REGRESSIVE">Regressivo</option><option value="FIXED">Alíquota fixa</option>
+              <option value="EXEMPT">Isento</option><option value="CUSTOM">Personalizado</option>
+            </select>
+          </label>
+        </div>
+        <form onSubmit={createRule} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <label className="text-sm text-slate-600">Início da vigência<input required type="date" className={field + ' mt-1'} value={effectiveFrom} onChange={e => setEffectiveFrom(e.target.value)} /></label>
+          <label className="text-sm text-slate-600">Fim da vigência<input type="date" className={field + ' mt-1'} value={effectiveTo} onChange={e => setEffectiveTo(e.target.value)} /></label>
+          <label className="text-sm text-slate-600">Alíquota IR (fração, ex. 0,15)<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={incomeTaxRate} onChange={e => setIncomeTaxRate(e.target.value)} /></label>
+          <label className="flex items-center gap-2 self-end pb-3 text-sm text-slate-700"><input type="checkbox" checked={comeCotasEnabled} onChange={e => setComeCotasEnabled(e.target.checked)} /> Sujeito a come-cotas</label>
+          {comeCotasEnabled && <>
+            <label className="text-sm text-slate-600">Alíquota come-cotas<input type="number" min="0" max="1" step="0.000001" className={field + ' mt-1'} value={comeCotasRate} onChange={e => setComeCotasRate(e.target.value)} /></label>
+            <label className="text-sm text-slate-600">Meses (separados por vírgula)<input className={field + ' mt-1'} value={comeCotasMonths} onChange={e => setComeCotasMonths(e.target.value)} /></label>
+          </>}
+          <div className="flex items-end"><button disabled={busy || !instrumentId} className={button}>Registrar nova versão</button></div>
+        </form>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-2">Versão</th><th>Vigência</th><th>Come-cotas</th><th>IR</th><th>Revisão</th></tr></thead>
+            <tbody>{rules.map(rule => <tr key={rule.id} className="border-t border-slate-100"><td className="py-3">v{rule.version}</td><td>{rule.effectiveFrom} – {rule.effectiveTo || 'atual'}</td><td>{rule.comeCotasEnabled ? percent(rule.comeCotasRate) + ' · ' + rule.comeCotasMonths.join(', ') : 'Não'}</td><td>{percent(rule.incomeTaxRate)}</td><td>{rule.reviewStatus}</td></tr>)}
+              {rules.length === 0 && <tr><td colSpan={5} className="py-4 text-slate-500">Nenhuma regra cadastrada para este fundo.</td></tr>}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-slate-900">Come-cotas especial</h2>
+          <p className="mt-1 text-sm text-slate-500">Evento isolado, associado somente aos fundos selecionados por quem o cadastrou.</p>
+          <form onSubmit={createEvent} className="mt-4 space-y-3">
+            <label className="block text-sm text-slate-600">Data do evento<input required type="date" className={field + ' mt-1'} value={eventDate} onChange={e => setEventDate(e.target.value)} /></label>
+            <label className="block text-sm text-slate-600">Descrição<input required className={field + ' mt-1'} value={eventDescription} onChange={e => setEventDescription(e.target.value)} /></label>
+            <label className="block text-sm text-slate-600">Justificativa<textarea required rows={2} className={field + ' mt-1'} value={eventJustification} onChange={e => setEventJustification(e.target.value)} /></label>
+            <label className="block text-sm text-slate-600">Referência/evidência<input className={field + ' mt-1'} value={eventEvidence} onChange={e => setEventEvidence(e.target.value)} /></label>
+            <div className="max-h-36 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
+              {funds.map(fund => <label key={fund.id} className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={eventFunds.includes(fund.id)} onChange={e => setEventFunds(current => e.target.checked ? [...current, fund.id] : current.filter(id => id !== fund.id))} />{fund.name}</label>)}
+            </div>
+            <button className={button} disabled={busy || eventFunds.length === 0}>Registrar evento especial</button>
+          </form>
+          <div className="mt-4 space-y-2">{events.map(item => <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm"><strong>{item.description}</strong><div className="text-slate-500">{item.eventDate} · {item.instrumentIds.length} fundo(s) selecionado(s)</div></div>)}</div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-slate-900">Preview tributário de resgate</h2>
+          <p className="mt-1 text-sm text-slate-500">Simula resgates parciais sem movimentar posição ou caixa.</p>
+          <form onSubmit={runPreview} className="mt-4 space-y-3">
+            <label className="block text-sm text-slate-600">Carteira<select className={field + ' mt-1'} value={portfolioId} onChange={e => setPortfolioId(e.target.value)}>{portfolios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            <label className="block text-sm text-slate-600">Data de referência<input type="date" className={field + ' mt-1'} value={previewDate} onChange={e => setPreviewDate(e.target.value)} /></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm text-slate-600">Quantidade<input required type="number" min="0.00000001" step="0.00000001" className={field + ' mt-1'} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+              <label className="text-sm text-slate-600">Valor da cota (R$)<input required type="number" min="0.00000001" step="0.00000001" className={field + ' mt-1'} value={unitPrice} onChange={e => setUnitPrice(e.target.value)} /></label>
+            </div>
+            <label className="block text-sm text-slate-600">Estratégia de alocação<select className={field + ' mt-1'} value={strategy} onChange={e => setStrategy(e.target.value)}><option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="LOWEST_TAX">Menor imposto estimado</option><option value="MANUAL">Alocação manual</option></select></label>
+            {strategy === 'MANUAL' && <label className="block text-sm text-slate-600">Alocações JSON: [{'"'}lotId{'"'}: UUID, {'"'}quantity{'"'}: número]<textarea required rows={3} className={field + ' mt-1 font-mono'} placeholder='[{"lotId":"...","quantity":10}]' value={manualAllocations} onChange={e => setManualAllocations(e.target.value)} /></label>}
+            <button className={button} disabled={busy || !portfolioId || !instrumentId}>Calcular preview</button>
+          </form>
+          {preview && <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+            <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <div><span className="text-slate-500">Valor bruto</span><strong className="mt-1 block">{money(preview.grossAmount)}</strong></div>
+              <div><span className="text-slate-500">Custo alocado</span><strong className="mt-1 block">{money(preview.allocatedCostBasis)}</strong></div>
+              <div><span className="text-slate-500">Ganho tributável</span><strong className="mt-1 block">{money(preview.taxableGain)}</strong></div>
+              <div><span className="text-slate-500">IR estimado</span><strong className="mt-1 block">{money(preview.estimatedIncomeTax)}</strong></div>
+              <div><span className="text-slate-500">Crédito come-cotas</span><strong className="mt-1 block">{money(preview.comeCotasCredit)}</strong></div>
+              <div><span className="text-slate-500">Imposto estimado</span><strong className="mt-1 block">{money(preview.estimatedTaxDue)}</strong></div>
+            </div>
+            {!preview.taxEstimateAvailable && <p className="mt-3 text-sm font-medium text-amber-800">Regra fiscal confirmada não encontrada para a data. Estimativa incompleta.</p>}
+            <div className="mt-3 space-y-1 text-xs text-slate-600">{preview.warnings.map(warning => <p key={warning}>• {warning}</p>)}</div>
+            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr><th className="py-2">Lote</th><th>Quantidade</th><th>Custo</th><th>Ganho</th><th>IR</th></tr></thead><tbody>{preview.allocations.map(item => <tr key={item.lotId} className="border-t border-blue-100"><td className="py-2 font-mono">{item.lotId.slice(0, 8)}</td><td>{item.quantity}</td><td>{money(item.allocatedCostBasis)}</td><td>{money(item.taxableGain)}</td><td>{money(item.estimatedTax)}</td></tr>)}</tbody></table></div>
+          </div>}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-lg font-bold text-slate-900">Histórico auditável</h2>
+        <p className="mt-1 text-sm text-slate-500">Eventos, versões fiscais, snapshots e previews são registrados sem sobrescrever o histórico.</p>
+        <div className="mt-4 space-y-2">{audit.map((entry, index) => <div key={String(entry.id ?? index)} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-3 text-sm"><div><strong>{String(entry.aggregateType)} · {String(entry.action)}</strong><div className="text-xs text-slate-500">{String(entry.reason ?? '')}</div></div><span className="text-xs text-slate-500">{String(entry.createdAt ?? '')}</span></div>)}
+          {audit.length === 0 && <p className="py-3 text-sm text-slate-500">Nenhuma atividade registrada ainda.</p>}</div>
+      </section>
+    </div>
+  )
+}
