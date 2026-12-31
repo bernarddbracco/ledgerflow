@@ -103,6 +103,7 @@ export default function FundIncomeEvents({
   const [paymentDate, setPaymentDate] = useState(todayInBrazil)
   const [totalPu, setTotalPu] = useState('')
   const [splitMode, setSplitMode] = useState<'PU' | 'PERCENT'>('PU')
+  const [splitComponent, setSplitComponent] = useState<'INTEREST' | 'AMORTIZATION'>('INTEREST')
   const [interestPu, setInterestPu] = useState('')
   const [amortizationPu, setAmortizationPu] = useState('')
   const [interestPercent, setInterestPercent] = useState('100')
@@ -138,7 +139,7 @@ export default function FundIncomeEvents({
     void loadEvents()
   }, [loadEvents])
 
-  function applyTotalPu(value: string, nextType = eventType, nextMode = splitMode) {
+  function applyTotalPu(value: string, nextType = eventType, nextMode = splitMode, nextComponent = splitComponent) {
     setTotalPu(value)
     const total = decimalValue(value)
     if (total === null) return
@@ -157,13 +158,21 @@ export default function FundIncomeEvents({
       return
     }
     if (nextMode === 'PERCENT') {
-      const percent = decimalValue(interestPercent) ?? 50
-      const interest = total * percent / 100
+      const selectedPercent = decimalValue(
+        nextComponent === 'INTEREST' ? interestPercent : amortizationPercent,
+      ) ?? 50
+      const interestRate = nextComponent === 'INTEREST' ? selectedPercent : 100 - selectedPercent
+      const interest = total * interestRate / 100
+      setInterestPercent(decimalText(interestRate))
+      setAmortizationPercent(decimalText(100 - interestRate))
       setInterestPu(decimalText(interest))
       setAmortizationPu(decimalText(total - interest))
-      setAmortizationPercent(decimalText(100 - percent))
     } else {
-      const interest = decimalValue(interestPu) ?? 0
+      const selectedPu = decimalValue(
+        nextComponent === 'INTEREST' ? interestPu : amortizationPu,
+      ) ?? 0
+      const interest = nextComponent === 'INTEREST' ? selectedPu : total - selectedPu
+      setInterestPu(decimalText(interest))
       setAmortizationPu(decimalText(total - interest))
       if (total > 0) {
         const percent = interest * 100 / total
@@ -177,6 +186,7 @@ export default function FundIncomeEvents({
     setEventType(value)
     if (value === 'DISTRIBUTION') {
       setSplitMode('PERCENT')
+      setSplitComponent('INTEREST')
       setInterestPercent('50')
       setAmortizationPercent('50')
       const total = decimalValue(totalPu) ?? 0
@@ -192,11 +202,17 @@ export default function FundIncomeEvents({
     applyTotalPu(totalPu, eventType, value)
   }
 
-  function changeInterestPu(value: string) {
-    setInterestPu(value)
+  function changeSplitComponent(value: 'INTEREST' | 'AMORTIZATION') {
+    setSplitComponent(value)
+    applyTotalPu(totalPu, eventType, splitMode, value)
+  }
+
+  function changePuComponent(value: string) {
     const total = decimalValue(totalPu)
-    const interest = decimalValue(value)
-    if (total === null || interest === null || eventType !== 'DISTRIBUTION') return
+    const selected = decimalValue(value)
+    if (total === null || selected === null || eventType !== 'DISTRIBUTION') return
+    const interest = splitComponent === 'INTEREST' ? selected : total - selected
+    setInterestPu(decimalText(interest))
     setAmortizationPu(decimalText(total - interest))
     if (total > 0) {
       const percent = interest * 100 / total
@@ -205,13 +221,14 @@ export default function FundIncomeEvents({
     }
   }
 
-  function changeInterestPercent(value: string) {
-    setInterestPercent(value)
+  function changePercentageComponent(value: string) {
     const total = decimalValue(totalPu)
-    const percent = decimalValue(value)
-    if (total === null || percent === null || eventType !== 'DISTRIBUTION') return
-    const interest = total * percent / 100
-    setAmortizationPercent(decimalText(100 - percent))
+    const selected = decimalValue(value)
+    if (total === null || selected === null || eventType !== 'DISTRIBUTION') return
+    const interestRate = splitComponent === 'INTEREST' ? selected : 100 - selected
+    const interest = total * interestRate / 100
+    setInterestPercent(decimalText(interestRate))
+    setAmortizationPercent(decimalText(100 - interestRate))
     setInterestPu(decimalText(interest))
     setAmortizationPu(decimalText(total - interest))
   }
