@@ -18,6 +18,7 @@ import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
+import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -2096,6 +2097,7 @@ export default function PortfolioWorkspace({
           )}
           {tab === 'cash' && (
             <div className="space-y-5">
+              <CapitalFlows apiBaseUrl={apiBaseUrl} />
               {!selectedPortfolioId ? (
                 <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
               ) : (
