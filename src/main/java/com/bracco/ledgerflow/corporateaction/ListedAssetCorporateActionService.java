@@ -92,14 +92,17 @@ public class ListedAssetCorporateActionService {
         }
 
         BigDecimal amountPerUnit = normalizeOptionalAmount(request.amountPerUnit(), "Amount per unit");
+        BigDecimal interestPercent = normalizeOptionalPercent(request.interestPercent(), "Interest percentage");
+        BigDecimal interestAmountPerUnit = amountPerUnit == null || interestPercent == null ? null
+                : amountPerUnit.multiply(interestPercent).divide(new BigDecimal("100"), SCALE, RoundingMode.HALF_UP);
         BigDecimal taxPerUnit = request.taxPerUnit() == null ? ZERO : normalizeNonNegative(request.taxPerUnit(), "Tax per unit");
         BigDecimal quantityFactor = request.quantityFactor() == null
                 ? null : request.quantityFactor().setScale(12, RoundingMode.HALF_UP);
         BigDecimal subscriptionPrice = normalizeOptionalAmount(
                 request.subscriptionPricePerUnit(), "Subscription price per unit");
 
-        validateEventValues(request, amountPerUnit, taxPerUnit, quantityFactor, subscriptionPrice);
-        String fingerprint = fingerprint(request, currency, amountPerUnit, taxPerUnit, quantityFactor, subscriptionPrice);
+        validateEventValues(request, amountPerUnit, taxPerUnit, interestPercent, quantityFactor, subscriptionPrice);
+        String fingerprint = fingerprint(request, currency, amountPerUnit, taxPerUnit, interestPercent, interestAmountPerUnit, quantityFactor, subscriptionPrice);
         List<Map<String, Object>> existing = jdbc.queryForList("""
                 SELECT id, request_fingerprint
                   FROM public.listed_asset_corporate_actions
@@ -127,14 +130,14 @@ public class ListedAssetCorporateActionService {
                 INSERT INTO public.listed_asset_corporate_actions (
                     id, owner_id, instrument_id, event_type, nickname, announced_date,
                     date_com, ex_date, payment_date, currency, amount_per_unit, tax_per_unit,
-                    quantity_factor, subscription_price_per_unit, idempotency_key,
+                    interest_percent, interest_amount_per_unit, quantity_factor, subscription_price_per_unit, idempotency_key,
                     request_fingerprint, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 eventId, owner.getId(), instrument.getId(), request.eventType().name(),
                 request.nickname().trim(), request.announcedDate(), request.dateCom(),
                 request.exDate(), request.paymentDate(), currency, amountPerUnit, taxPerUnit,
-                quantityFactor, subscriptionPrice, idempotencyKey, fingerprint,
+                interestPercent, interestAmountPerUnit, quantityFactor, subscriptionPrice, idempotencyKey, fingerprint,
                 java.sql.Timestamp.from(createdAt));
 
         List<UUID> portfolioIds = jdbc.queryForList("""
@@ -359,7 +362,7 @@ public class ListedAssetCorporateActionService {
         }
 
         recordAudit(owner.getId(), eventId, "CREATED", "Corporate action registered",
-                null, eventState(request, currency, amountPerUnit, taxPerUnit, quantityFactor, subscriptionPrice));
+                null, eventState(request, currency, amountPerUnit, taxPerUnit, interestPercent, interestAmountPerUnit, quantityFactor, subscriptionPrice));
         return detail(owner, eventId);
     }
 
@@ -514,6 +517,7 @@ public class ListedAssetCorporateActionService {
                        e.nickname, e.announced_date AS "announcedDate", e.date_com AS "dateCom",
                        e.ex_date AS "exDate", e.payment_date AS "paymentDate", e.currency,
                        e.amount_per_unit AS "amountPerUnit", e.tax_per_unit AS "taxPerUnit",
+                       e.interest_percent AS "interestPercent", e.interest_amount_per_unit AS "interestAmountPerUnit",
                        e.quantity_factor AS "quantityFactor",
                        e.subscription_price_per_unit AS "subscriptionPricePerUnit",
                        COUNT(p.id) AS "portfoliosAffected",
@@ -686,6 +690,7 @@ public class ListedAssetCorporateActionService {
             CreateListedAssetCorporateActionRequest request,
             BigDecimal amountPerUnit,
             BigDecimal taxPerUnit,
+            BigDecimal interestPercent,
             BigDecimal quantityFactor,
             BigDecimal subscriptionPrice) {
         boolean cashEvent = isCashEvent(request.eventType());
@@ -699,7 +704,14 @@ public class ListedAssetCorporateActionService {
             if (quantityFactor != null || subscriptionPrice != null) {
                 throw new IllegalArgumentException("Cash corporate actions do not accept quantity factors or subscription prices");
             }
+            if (interestPercent != null && (interestPercent.signum() < 0
+                    || interestPercent.compareTo(new BigDecimal("100")) > 0)) {
+                throw new IllegalArgumentException("Interest percentage must be between 0 and 100");
+            }
         } else {
+            if (interestPercent != null) {
+                throw new IllegalArgumentException("Interest percentage is only valid for cash corporate actions");
+            }
             if (taxPerUnit.signum() > 0 || amountPerUnit != null) {
                 throw new IllegalArgumentException("Non-cash corporate actions cannot contain cash amount or tax per unit");
             }
@@ -752,6 +764,14 @@ public class ListedAssetCorporateActionService {
         }
     }
 
+    private BigDecimal normalizeOptionalPercent(BigDecimal value, String label) {
+        if (value == null) return null;
+        if (value.signum() < 0 || value.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException(label + " must be between 0 and 100");
+        }
+        return value.setScale(6, RoundingMode.HALF_UP);
+    }
+
     private BigDecimal normalizeOptionalAmount(BigDecimal value, String label) {
         if (value == null) return null;
         if (value.signum() <= 0) throw new IllegalArgumentException(label + " must be positive");
@@ -774,6 +794,8 @@ public class ListedAssetCorporateActionService {
             String currency,
             BigDecimal amountPerUnit,
             BigDecimal taxPerUnit,
+            BigDecimal interestPercent,
+            BigDecimal interestAmountPerUnit,
             BigDecimal quantityFactor,
             BigDecimal subscriptionPrice) {
         String value = String.join("|",
@@ -781,6 +803,7 @@ public class ListedAssetCorporateActionService {
                 String.valueOf(request.announcedDate()), request.dateCom().toString(),
                 request.exDate().toString(), String.valueOf(request.paymentDate()), currency,
                 String.valueOf(amountPerUnit), taxPerUnit.toPlainString(),
+                String.valueOf(interestPercent), String.valueOf(interestAmountPerUnit),
                 String.valueOf(quantityFactor), String.valueOf(subscriptionPrice));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -795,6 +818,8 @@ public class ListedAssetCorporateActionService {
             String currency,
             BigDecimal amountPerUnit,
             BigDecimal taxPerUnit,
+            BigDecimal interestPercent,
+            BigDecimal interestAmountPerUnit,
             BigDecimal quantityFactor,
             BigDecimal subscriptionPrice) {
         return "{\"instrumentId\":\"" + request.instrumentId()
