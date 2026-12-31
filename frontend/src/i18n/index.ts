@@ -1320,6 +1320,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Exercise quantity": "Quantidade a exercer",
     "Exercise rights": "Exercer direitos",
     "No remaining rights to exercise.": "Não há direitos restantes para exercer.",
+    "rights": "direitos",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -2631,6 +2632,7 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Exercise quantity": "Quantité à exercer",
     "Exercise rights": "Exercer les droits",
     "No remaining rights to exercise.": "Aucun droit restant à exercer.",
+    "rights": "droits",
   }
 }
 function detectLocale(): Locale {
