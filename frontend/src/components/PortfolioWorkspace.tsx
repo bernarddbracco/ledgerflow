@@ -418,6 +418,7 @@ export default function PortfolioWorkspace({
   const [portfolioDescription, setPortfolioDescription] = useState('')
   const [portfolioCurrency, setPortfolioCurrency] = useState('BRL')
   const [portfolioCountry, setPortfolioCountry] = useState('BR')
+  const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null)
   const [investorType, setInvestorType] = useState<InvestorType>('INDIVIDUAL')
   const [investorName, setInvestorName] = useState('')
   const [investorDocumentNumber, setInvestorDocumentNumber] = useState('')
@@ -790,30 +791,53 @@ export default function PortfolioWorkspace({
     [baseCurrencyPositions],
   )
 
+  function beginEditPortfolio(portfolio: Portfolio) {
+    setFormError(null)
+    setEditingPortfolioId(portfolio.id)
+    setSelectedPortfolioId(portfolio.id)
+    setPortfolioName(portfolio.name)
+    setPortfolioDescription(portfolio.description || '')
+    setPortfolioCurrency(portfolio.baseCurrency)
+    setPortfolioCountry(portfolio.countryCode || '')
+    setSelectedInvestorId(portfolio.investorId || '')
+  }
+
+  function resetPortfolioForm() {
+    setEditingPortfolioId(null)
+    setPortfolioName('')
+    setPortfolioDescription('')
+    setPortfolioCurrency('BRL')
+    setPortfolioCountry('BR')
+    setSelectedInvestorId('')
+  }
+
   async function submitPortfolio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setFormError(null)
+    const editing = Boolean(editingPortfolioId)
     try {
-      const created = await request<Portfolio>('/api/portfolios', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: portfolioName,
-          description: portfolioDescription || null,
-          baseCurrency: portfolioCurrency,
-          countryCode: portfolioCountry,
-          investorId: selectedInvestorId || null,
-        }),
-      })
-      setPortfolioName('')
-      setPortfolioDescription('')
+      const saved = await request<Portfolio>(
+        editing ? `/api/portfolios/${editingPortfolioId}` : '/api/portfolios',
+        {
+          method: editing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: portfolioName,
+            description: portfolioDescription || null,
+            baseCurrency: portfolioCurrency,
+            countryCode: portfolioCountry,
+            investorId: selectedInvestorId,
+          }),
+        },
+      )
+      resetPortfolioForm()
       await loadPortfolios()
-      setSelectedPortfolioId(created.id)
-      setLocalSuccess(t("Portfolio created."))
-      onSuccess(t("Portfolio created successfully."))
+      setSelectedPortfolioId(saved.id)
+      setLocalSuccess(t(editing ? "Portfolio updated." : "Portfolio created."))
+      onSuccess(t(editing ? "Portfolio updated successfully." : "Portfolio created successfully."))
     } catch (submitError) {
-      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to create portfolio.')
+      setFormError(submitError instanceof Error ? t(submitError.message) : 'Unable to save portfolio.')
     } finally {
       setSubmitting(false)
     }
@@ -1710,13 +1734,13 @@ export default function PortfolioWorkspace({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <SectionHeading title={t("Portfolios")} subtitle={t("Owner-scoped investment portfolios.")} />
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Name")}</th><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Base currency")}</th><th className="px-5 py-3">{t("Country / calendar")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Created")}</th></tr></thead>
+                  <table className="w-full min-w-[900px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">{t("Name")}</th><th className="px-5 py-3">{t("Investor")}</th><th className="px-5 py-3">{t("Base currency")}</th><th className="px-5 py-3">{t("Country / calendar")}</th><th className="px-5 py-3">{t("Status")}</th><th className="px-5 py-3">{t("Created")}</th><th className="px-5 py-3">{t("Actions")}</th></tr></thead>
                     <tbody className="divide-y divide-slate-100">
                       {portfolios.map(item => (
                         <tr key={item.id} onClick={() => setSelectedPortfolioId(item.id)} className={`cursor-pointer hover:bg-slate-50 ${selectedPortfolioId === item.id ? 'bg-blue-50/60' : ''}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.description || '—'}</p></td>
-                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4"><select defaultValue={item.countryCode ?? ""} className="rounded border border-slate-300 bg-white px-2 py-1 text-xs" onClick={event => event.stopPropagation()} onChange={async event => { try { await request(`/api/portfolios/${item.id}/country`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: event.target.value }) }); await loadPortfolios() } catch (e) { setFormError(e instanceof Error ? t(e.message) : "Unable to update portfolio country.") } }}><option value="" disabled>{t("Set country")}</option><option value="BR">{t("BR · Brazil")}</option><option value="US">{t("US · United States")}</option><option value="GB">{t("GB · United Kingdom")}</option><option value="DE">{t("DE · Germany")}</option><option value="FR">{t("FR · France")}</option><option value="CH">{t("CH · Switzerland")}</option><option value="JP">{t("JP · Japan")}</option><option value="CA">{t("CA · Canada")}</option><option value="MX">{t("MX · Mexico")}</option><option value="AU">{t("AU · Australia")}</option><option value="NZ">{t("NZ · New Zealand")}</option></select></td><td className="px-5 py-4">{t(item.status)}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td>
+                          <td className="px-5 py-4">{item.investorName || "—"}</td><td className="px-5 py-4">{item.baseCurrency}</td><td className="px-5 py-4 text-slate-600">{item.countryCode || "—"}</td><td className="px-5 py-4">{t(item.status)}</td><td className="px-5 py-4 text-slate-500">{dateTime(item.createdAt)}</td><td className="px-5 py-4"><button type="button" className={secondaryButtonClass} onClick={event => { event.stopPropagation(); beginEditPortfolio(item) }}>{t("Edit portfolio")}</button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1725,14 +1749,17 @@ export default function PortfolioWorkspace({
                 </div>
               </section>
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold">{t("Create portfolio")}</h3>
+                <h3 className="font-bold">{t(editingPortfolioId ? "Edit portfolio" : "Create portfolio")}</h3>
                 <form onSubmit={submitPortfolio} className="mt-4 space-y-4">
                   <Field label={t("Portfolio name")}><input required maxLength={120} className={inputClass} value={portfolioName} onChange={event => setPortfolioName(event.target.value)} placeholder={t("Long-term investments")} /></Field>
                   <Field label={t("Description")}><textarea maxLength={500} className={`${inputClass} min-h-20`} value={portfolioDescription} onChange={event => setPortfolioDescription(event.target.value)} placeholder={t("Investment objective")} /></Field>
                   <Field label={t("Base currency")}><select className={inputClass} value={portfolioCurrency} onChange={event => setPortfolioCurrency(event.target.value)}><option>BRL</option><option>USD</option><option>EUR</option></select></Field>
                   <Field label={t("Portfolio country (holiday calendar)")}><select required className={inputClass} value={portfolioCountry} onChange={event => setPortfolioCountry(event.target.value)}><option value="BR">{t("Brazil")}</option><option value="US">{t("United States")}</option><option value="GB">{t("United Kingdom")}</option><option value="DE">{t("Germany")}</option><option value="FR">{t("France")}</option><option value="CH">{t("Switzerland")}</option><option value="JP">{t("Japan")}</option><option value="CA">{t("Canada")}</option><option value="MX">{t("Mexico")}</option><option value="AU">{t("Australia")}</option><option value="NZ">{t("New Zealand")}</option></select></Field>
-                  <Field label={t("Investor (optional)")}><select className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">{t("No investor linked")}</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</option>)}</select></Field>
-                  <button disabled={submitting} className={buttonClass}>{t("Create portfolio")}</button>
+                  <Field label={t("Investor")}><select required className={inputClass} value={selectedInvestorId} onChange={event => setSelectedInvestorId(event.target.value)}><option value="">{t("Select investor")}</option>{investors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.type === 'INDIVIDUAL' ? t("Individual") : t("Institutional")}</option>)}</select></Field>
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={submitting} className={buttonClass}>{t(editingPortfolioId ? "Save portfolio changes" : "Create portfolio")}</button>
+                    {editingPortfolioId && <button type="button" disabled={submitting} className={secondaryButtonClass} onClick={resetPortfolioForm}>{t("Cancel")}</button>}
+                  </div>
                 </form>
               </section>
             </div>
