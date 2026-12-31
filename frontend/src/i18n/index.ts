@@ -1305,6 +1305,10 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Position-changing events require chronological registration and cannot be applied when later sales already exist.": "Eventos que alteram posição devem ser registrados em ordem cronológica e não podem ser aplicados quando já existem vendas posteriores.",
     "Register event": "Registrar evento",
     "Loading corporate action details...": "Carregando detalhes do evento corporativo...",
+    "Corporate action history": "Histórico de eventos corporativos",
+    "Events are recorded once and allocated to eligible owner portfolios.": "Os eventos são registrados uma vez e alocados às carteiras elegíveis do titular.",
+    "Eligible quantity": "Quantidade elegível",
+    "Date-com": "Data-com",
   },
   "fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
@@ -2601,6 +2605,10 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Position-changing events require chronological registration and cannot be applied when later sales already exist.": "Les opérations modifiant la position doivent être enregistrées chronologiquement et ne peuvent pas être appliquées si des ventes ultérieures existent.",
     "Register event": "Enregistrer l’opération",
     "Loading corporate action details...": "Chargement des détails de l’opération sur titre...",
+    "Corporate action history": "Historique des opérations sur titres",
+    "Events are recorded once and allocated to eligible owner portfolios.": "Les opérations sont enregistrées une seule fois et réparties entre les portefeuilles éligibles du titulaire.",
+    "Eligible quantity": "Quantité éligible",
+    "Date-com": "Date-com",
   }
 }
 function detectLocale(): Locale {
