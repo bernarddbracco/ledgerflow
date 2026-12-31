@@ -21,6 +21,7 @@ import com.bracco.ledgerflow.portfolio.dto.ReversePortfolioCashEntryRequest;
 import com.bracco.ledgerflow.user.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
