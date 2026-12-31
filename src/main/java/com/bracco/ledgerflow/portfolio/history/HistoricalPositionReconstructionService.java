@@ -52,7 +52,6 @@ public class HistoricalPositionReconstructionService {
             Consumer<DailyPositionSnapshot> snapshotConsumer) {
         Objects.requireNonNull(ownerId, "Owner id is required");
         Objects.requireNonNull(portfolioId, "Portfolio id is required");
-        Objects.requireNonNull(fromDate, "From date is required");
         Objects.requireNonNull(toDate, "To date is required");
         Objects.requireNonNull(pricePolicy, "Price policy is required");
         Objects.requireNonNull(snapshotConsumer, "Snapshot consumer is required");
@@ -71,9 +70,16 @@ public class HistoricalPositionReconstructionService {
         events.addAll(eventSources.loadListedAssetCorporateActionMovements(ownerId, portfolioId, toDate));
         List<HistoricalPriceObservation> prices =
                 priceSources.loadPriceObservations(ownerId, portfolioId, toDate, pricePolicy);
+        LocalDate effectiveFromDate = fromDate == null
+                ? events.stream().map(HistoricalPositionEvent::effectiveDate).min(LocalDate::compareTo)
+                        .orElse(toDate)
+                : fromDate;
+        if (effectiveFromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From date cannot be after the end date");
+        }
 
         long[] snapshotsEmitted = {0};
-        engine.reconstruct(events, prices, fromDate, toDate, pricePolicy, snapshot -> {
+        engine.reconstruct(events, prices, effectiveFromDate, toDate, pricePolicy, snapshot -> {
             snapshotConsumer.accept(snapshot);
             snapshotsEmitted[0]++;
         });
