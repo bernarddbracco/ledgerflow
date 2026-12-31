@@ -18,6 +18,15 @@ public class PortfolioSnapshotRecalculationRunService {
         this.runRepository = runRepository;
     }
 
+    @Transactional(readOnly = true)
+    public void ensureNoActiveRun(UUID ownerId, UUID portfolioId) {
+        if (runRepository.existsByOwnerIdAndPortfolioIdAndStatusIn(ownerId, portfolioId,
+                java.util.List.of(PortfolioSnapshotRecalculationStatus.PENDING,
+                        PortfolioSnapshotRecalculationStatus.RUNNING))) {
+            throw new IllegalStateException("A snapshot recalculation is already running for this portfolio");
+        }
+    }
+
     @Transactional
     public PortfolioSnapshotRecalculationRun create(
             UUID ownerId,
