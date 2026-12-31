@@ -1,0 +1,202 @@
+package com.bracco.ledgerflow.portfolio;
+
+import com.bracco.ledgerflow.portfolio.history.HistoricalSnapshotPreflightService;
+import com.bracco.ledgerflow.portfolio.history.HistoricalSnapshotProcessingService;
+import com.bracco.ledgerflow.portfolio.history.HistoricalPositionReconstructionService;
+import com.bracco.ledgerflow.portfolio.history.DailyPositionSnapshot;
+import com.bracco.ledgerflow.portfolio.history.HistoricalSnapshotBatchPublisher;
+import com.bracco.ledgerflow.user.CurrentUserService;
+import com.bracco.ledgerflow.user.User;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Owner-scoped API for manual historical position snapshot processing and review. */
+@RestController
+@RequestMapping("/api/portfolios/{portfolioId}/snapshot-history")
+public class PortfolioSnapshotHistoryController {
+    private final CurrentUserService currentUserService;
+    private final PortfolioRepository portfolioRepository;
+    private final PortfolioPositionSnapshotRepository snapshots;
+    private final PortfolioPositionSnapshotVersionRepository versions;
+    private final PortfolioSnapshotRecalculationRunRepository runs;
+    private final PortfolioSnapshotRecalculationRunService runService;
+    private final HistoricalSnapshotPreflightService preflight;
+    private final HistoricalSnapshotProcessingService processing;
+
+    public PortfolioSnapshotHistoryController(
+            CurrentUserService currentUserService,
+            PortfolioRepository portfolioRepository,
+            PortfolioPositionSnapshotRepository snapshots,
+            PortfolioPositionSnapshotVersionRepository versions,
+            PortfolioSnapshotRecalculationRunRepository runs,
+            PortfolioSnapshotRecalculationRunService runService,
+            HistoricalSnapshotPreflightService preflight,
+            HistoricalSnapshotProcessingService processing) {
+        this.currentUserService = currentUserService;
+        this.portfolioRepository = portfolioRepository;
+        this.snapshots = snapshots;
+        this.versions = versions;
+        this.runs = runs;
+        this.runService = runService;
+        this.preflight = preflight;
+        this.processing = processing;
+    }
+
+    @PostMapping("/preflight")
+    public HistoricalSnapshotPreflightService.PreflightResult preflight(
+            @PathVariable UUID portfolioId,
+            @Valid @RequestBody EndDateRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        return preflight.inspect(owner.getId(), portfolioId, request.endDate());
+    }
+
+    @PostMapping("/runs")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public RunResponse start(
+            @PathVariable UUID portfolioId,
+            @Valid @RequestBody ManualRunRequest request,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        HistoricalSnapshotPreflightService.PreflightResult preview =
+                preflight.inspect(owner.getId(), portfolioId, request.endDate());
+        if (!preview.exchangeHolidayCalendarVerified() && !request.acceptUnverifiedCalendar()) {
+            throw new IllegalArgumentException(
+                    "The exchange holiday calendar is not configured. Review the unverified weekdays and explicitly confirm before processing.");
+        }
+        PortfolioSnapshotRecalculationRun run =
+                processing.requestManualRun(owner.getId(), portfolioId, request.endDate());
+        processing.execute(owner.getId(), portfolioId, run.getId(),
+                run.getReferenceDateFrom(), run.getReferenceDateTo());
+        return RunResponse.from(run);
+    }
+
+    @GetMapping("/runs")
+    public List<RunResponse> listRuns(
+            @PathVariable UUID portfolioId,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        return runs.findAllByOwnerIdAndPortfolioIdOrderByCreatedAtDesc(owner.getId(), portfolioId)
+                .stream().map(RunResponse::from).toList();
+    }
+
+    @GetMapping("/runs/{runId}")
+    public RunResponse getRun(
+            @PathVariable UUID portfolioId,
+            @PathVariable UUID runId,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        PortfolioSnapshotRecalculationRun run = runService.get(owner.getId(), runId);
+        if (!portfolioId.equals(run.getPortfolioId())) {
+            throw new IllegalArgumentException("Snapshot run does not belong to this portfolio");
+        }
+        return RunResponse.from(run);
+    }
+
+    @GetMapping("/snapshots")
+    public List<SnapshotResponse> listSnapshots(
+            @PathVariable UUID portfolioId,
+            @RequestParam LocalDate fromDate,
+            @RequestParam LocalDate toDate,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        if (fromDate.isAfter(toDate)) throw new IllegalArgumentException("From date cannot be after end date");
+        return snapshots.findAllByPortfolioIdAndReferenceDateBetweenOrderByReferenceDateAscInstrumentIdAsc(
+                        portfolioId, fromDate, toDate)
+                .stream().map(SnapshotResponse::from).toList();
+    }
+
+    @GetMapping("/snapshots/{instrumentId}/{referenceDate}/versions")
+    public List<VersionResponse> listVersions(
+            @PathVariable UUID portfolioId,
+            @PathVariable UUID instrumentId,
+            @PathVariable LocalDate referenceDate,
+            @AuthenticationPrincipal Object principal) {
+        User owner = currentUserService.getAuthenticatedUser(principal);
+        requireOwnedPortfolio(owner.getId(), portfolioId);
+        return versions.findAllByPortfolioIdAndInstrumentIdAndReferenceDateOrderByVersionNumberAsc(
+                        portfolioId, instrumentId, referenceDate)
+                .stream().map(VersionResponse::from).toList();
+    }
+
+    private void requireOwnedPortfolio(UUID ownerId, UUID portfolioId) {
+        portfolioRepository.findByIdAndOwnerId(portfolioId, ownerId)
+                .orElseThrow(() -> new PortfolioNotFoundException(portfolioId));
+    }
+
+    public record EndDateRequest(@NotNull LocalDate endDate) {
+    }
+
+    public record ManualRunRequest(@NotNull LocalDate endDate, boolean acceptUnverifiedCalendar) {
+    }
+
+    public record RunResponse(
+            UUID id, UUID portfolioId, LocalDate fromDate, LocalDate toDate, String reason,
+            String triggerType, String status, int affectedPositionsCount, int createdVersionsCount,
+            String errorDetails, java.time.Instant startedAt, java.time.Instant completedAt) {
+        static RunResponse from(PortfolioSnapshotRecalculationRun run) {
+            return new RunResponse(run.getId(), run.getPortfolioId(), run.getReferenceDateFrom(),
+                    run.getReferenceDateTo(), run.getReason(), run.getTriggerType().name(),
+                    run.getStatus().name(), run.getAffectedPositionsCount(), run.getCreatedVersionsCount(),
+                    run.getErrorDetails(), run.getStartedAt(), run.getCompletedAt());
+        }
+    }
+
+    public record SnapshotResponse(
+            UUID id, UUID portfolioId, UUID instrumentId, LocalDate referenceDate,
+            java.math.BigDecimal quantity, java.math.BigDecimal averageCost,
+            java.math.BigDecimal costBasis, java.math.BigDecimal closingPrice,
+            java.math.BigDecimal marketValue, java.math.BigDecimal realizedPnl,
+            java.math.BigDecimal unrealizedPnl, java.math.BigDecimal purchaseAmount,
+            java.math.BigDecimal saleAmount, java.math.BigDecimal cashDistributionsReceivedAmount,
+            String currency, String qualityStatus, UUID currentVersionId, java.time.Instant calculatedAt) {
+        static SnapshotResponse from(PortfolioPositionSnapshot snapshot) {
+            return new SnapshotResponse(snapshot.getId(), snapshot.getPortfolioId(), snapshot.getInstrumentId(),
+                    snapshot.getReferenceDate(), snapshot.getQuantity(), snapshot.getAverageCost(),
+                    snapshot.getCostBasis(), snapshot.getClosingPrice(), snapshot.getMarketValue(),
+                    snapshot.getRealizedPnl(), snapshot.getUnrealizedPnl(), snapshot.getPurchaseAmount(),
+                    snapshot.getSaleAmount(), snapshot.getCashDistributionsReceivedAmount(),
+                    snapshot.getCurrency(), snapshot.getQualityStatus().name(),
+                    snapshot.getCurrentVersionId(), snapshot.getCalculatedAt());
+        }
+    }
+
+    public record VersionResponse(
+            UUID id, int versionNumber, String snapshotType, java.math.BigDecimal quantity,
+            java.math.BigDecimal averageCost, java.math.BigDecimal costBasis,
+            java.math.BigDecimal closingPrice, java.math.BigDecimal marketValue,
+            java.math.BigDecimal realizedPnl, java.math.BigDecimal unrealizedPnl,
+            String currency, String qualityStatus, String sourceFingerprint,
+            UUID priceReferenceId, String priceSource, java.math.BigDecimal priceValue,
+            String priceCurrency, java.time.Instant priceEffectiveAt, java.time.Instant priceRecordedAt,
+            UUID recalculationRunId, UUID supersedesVersionId,
+            java.time.Instant calculatedAt, java.time.Instant recordedAt) {
+        static VersionResponse from(PortfolioPositionSnapshotVersion version) {
+            return new VersionResponse(version.getId(), version.getVersionNumber(),
+                    version.getSnapshotType().name(), version.getQuantity(), version.getAverageCost(),
+                    version.getCostBasis(), version.getClosingPrice(), version.getMarketValue(),
+                    version.getRealizedPnl(), version.getUnrealizedPnl(), version.getCurrency(),
+                    version.getQualityStatus().name(), version.getSourceFingerprint(),
+                    version.getPriceReferenceId(), version.getPriceSource(), version.getPriceValue(),
+                    version.getPriceCurrency(), version.getPriceEffectiveAt(), version.getPriceRecordedAt(),
+                    version.getRecalculationRunId(), version.getSupersedesVersionId(),
+                    version.getCalculatedAt(), version.getRecordedAt());
+        }
+    }
+}
