@@ -1847,7 +1847,7 @@ export default function PortfolioWorkspace({
                       <Field label={t("Reason for tax settings or exemption")}>
                         <input required={!investorIncomeTaxEnabled || !investorIofEnabled} maxLength={500} className={inputClass} value={investorTaxSettingsReason} onChange={event => setInvestorTaxSettingsReason(event.target.value)} placeholder={t("Reason for this IR / IOF configuration or legal basis for non-collection")} />
                       </Field>
-                      <Field label={t("Tax settings evidence reference (optional)")}>
+                      <Field label={t("Tax exemption evidence reference (optional)")}>
                         <input maxLength={1000} className={inputClass} value={investorTaxSettingsEvidence} onChange={event => setInvestorTaxSettingsEvidence(event.target.value)} placeholder={t("Secure document reference")} />
                       </Field>
                       {investorTaxSettingsHistory.length > 0 && <div className="border-t border-slate-100 pt-2">
