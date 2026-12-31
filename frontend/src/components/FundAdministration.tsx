@@ -165,7 +165,8 @@ export default function FundAdministration({
       confidence: rule.confidence === '' || rule.confidence == null ? '' : String(rule.confidence),
       reviewStatus: rule.reviewStatus || 'PENDING_REVIEW',
     })))
-    if (latest[0]?.effectiveFrom) setBulkEffectiveFrom(latest[0].effectiveFrom)
+    const newestStart = latest.map(rule => rule.effectiveFrom).filter(Boolean).sort().at(-1)
+    if (newestStart) setBulkEffectiveFrom(newestStart)
     setDateAppliedToAll(false)
   }
 
@@ -300,7 +301,7 @@ export default function FundAdministration({
       sourceDocumentSha256: '', sourcePage: '', evidenceText: '',
       extractionMethod: 'MANUAL', confidence: '', reviewStatus: 'CONFIRMED',
     }])
-    setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setError('')
+    setNewRuleNumeric(''); setNewRuleText(''); setNewRuleOpen(false); setDateAppliedToAll(false); setError('')
   }
 
   function editRule(rule: FundRule) {
@@ -457,7 +458,11 @@ export default function FundAdministration({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <button type="button" className={secondaryButtonClass} onClick={() => setNewRuleOpen(value => !value)}>
+                <button type="button" className={secondaryButtonClass} onClick={() => {
+                  const next = ruleOptions.find(option => !ruleDrafts.some(rule => rule.ruleCode === option.value))
+                  if (next) setNewRuleCode(next.value)
+                  setNewRuleOpen(value => !value)
+                }}>
                   {newRuleOpen ? t('Close') : '+ ' + t('Add another rule')}
                 </button>
                 <button type="button" className={buttonClass} disabled={busy || !bulkEffectiveFrom || ruleDrafts.length === 0 || !dateAppliedToAll}
