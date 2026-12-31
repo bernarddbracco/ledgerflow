@@ -303,6 +303,24 @@ class TransferServiceIntegrationTest {
                 CREATE INDEX IF NOT EXISTS idx_portfolio_transfer_destination_date
                 ON public.portfolio_transfer_operations(destination_portfolio_id, effective_date DESC)
                 """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS public.capital_flow_events (
+                    id uuid PRIMARY KEY,
+                    owner_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE RESTRICT,
+                    flow_type varchar(32) NOT NULL CHECK (flow_type IN ('NEW_MONEY', 'DEFINITIVE_EXIT')),
+                    effective_date date NOT NULL,
+                    currency varchar(3) NOT NULL,
+                    amount numeric(24, 2) NOT NULL CHECK (amount > 0),
+                    description varchar(500),
+                    reason varchar(500) NOT NULL,
+                    actor varchar(150) NOT NULL,
+                    created_at timestamptz(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX IF NOT EXISTS idx_capital_flow_owner_date
+                ON public.capital_flow_events(owner_id, currency, effective_date DESC, created_at DESC)
+                """);
         jdbcTemplate.update("DELETE FROM public.portfolio_transfer_operations");
         jdbcTemplate.update("DELETE FROM public.capital_flow_events");
         jdbcTemplate.execute("TRUNCATE TABLE portfolio_cash_ledger_entries, portfolio_cash_snapshots");
