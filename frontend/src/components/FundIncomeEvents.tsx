@@ -32,6 +32,9 @@ type FundIncomeEvent = {
   recordDate: string
   paymentDate: string
   totalPu: number
+  interestPercent?: number
+  amortizationPercent?: number
+  interestPercentMode?: 'MANUAL' | 'FUND_RULE'
   grossAmount: number
   portfoliosAffected: number
 }
@@ -601,6 +604,7 @@ export default function FundIncomeEvents({
                   <p className="truncate text-sm font-semibold text-slate-800">{item.nickname}</p>
                   <p className="mt-1 text-xs text-slate-500">{item.instrumentName} · {t(item.eventType)} · {t('Record date')}: {item.recordDate} · {t('Payment date')}: {item.paymentDate}</p>
                   <p className="mt-1 text-xs text-slate-500">{t('Affected portfolios')}: {item.portfoliosAffected} · {t('Total PU')}: {formatPu(Number(item.totalPu))}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t('Interest percentage')}: {item.interestPercent == null ? '—' : `${formatPu(Number(item.interestPercent))}%`} · {t(item.interestPercentMode ?? 'MANUAL')}</p>
                 </div>
                 <p className="text-sm font-bold tabular-nums text-slate-900">{formatMoney(Number(item.grossAmount), item.currency)}</p>
               </div>
