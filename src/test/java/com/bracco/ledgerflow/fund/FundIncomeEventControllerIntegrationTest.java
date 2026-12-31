@@ -10,6 +10,7 @@ import com.bracco.ledgerflow.institution.FinancialInstitutionRepository;
 import com.bracco.ledgerflow.instrument.AssetClass;
 import com.bracco.ledgerflow.instrument.InvestmentInstrument;
 import com.bracco.ledgerflow.instrument.InvestmentInstrumentRepository;
+import com.bracco.ledgerflow.instrument.FundType;
 import com.bracco.ledgerflow.investment.InvestmentLot;
 import com.bracco.ledgerflow.investment.InvestmentLotRepository;
 import com.bracco.ledgerflow.investment.InvestmentTransaction;
@@ -73,7 +74,7 @@ class FundIncomeEventControllerIntegrationTest {
                 "FND-" + UUID.randomUUID().toString().substring(0, 8),
                 "fnd-" + UUID.randomUUID().toString().substring(0, 8),
                 "Fund income test", AssetClass.INVESTMENT_FUND,
-                "BRL", null, "Administrator", null, null));
+                "BRL", null, "Administrator", null, null, null, FundType.OTHER));
         InvestmentTransaction purchase = transactions.saveAndFlush(new InvestmentTransaction(
                 owner, portfolio, instrument, account, InvestmentTransactionSide.BUY,
                 new BigDecimal("100.00000000"), new BigDecimal("10.00000000"),
