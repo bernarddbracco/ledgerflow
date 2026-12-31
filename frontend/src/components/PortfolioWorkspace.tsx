@@ -1823,7 +1823,7 @@ export default function PortfolioWorkspace({
                           <Field label="IR efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIncomeTaxAmount} onChange={event => setCorrectionManualIncomeTaxAmount(event.target.value)} placeholder="Opcional" /></Field>
                           <Field label="IOF efetivo corrigido (R$)"><input type="number" min="0" step="0.01" className={inputClass} value={correctionManualIofAmount} onChange={event => setCorrectionManualIofAmount(event.target.value)} placeholder="Opcional" /></Field>
                           <Field label="Referência/evidência (opcional)"><input className={inputClass} value={correctionTaxEvidenceReference} onChange={event => setCorrectionTaxEvidenceReference(event.target.value)} placeholder="Extrato, informe ou protocolo" /></Field>
-                          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={clearCorrectionManualTaxOverride} onChange={event => setClearCorrectionManualTaxOverride(event.target.checked)} /> Remover valores manuais e voltar à estimativa automática</label>
+                          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={clearCorrectionManualTaxOverride} onChange={event => { setClearCorrectionManualTaxOverride(event.target.checked); if (event.target.checked) { setCorrectionManualIncomeTaxAmount(""); setCorrectionManualIofAmount(""); setCorrectionTaxEvidenceReference(""); } }} /> Remover valores manuais e voltar à estimativa automática</label>
                         </div>
                       </div>
                     </>}
