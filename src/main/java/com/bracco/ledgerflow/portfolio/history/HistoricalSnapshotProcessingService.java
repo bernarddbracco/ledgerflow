@@ -109,10 +109,14 @@ public class HistoricalSnapshotProcessingService {
     private void failRun(UUID ownerId, UUID portfolioId, UUID runId, Exception failure) {
         try {
             publisher.discard(ownerId, portfolioId, runId);
+        } catch (Exception ignored) {
+            // Preserve the original failure; staged rows remain isolated from published snapshots.
+        }
+        try {
             runs.fail(ownerId, runId, failure.getMessage() == null
                     ? failure.getClass().getSimpleName() : failure.getMessage());
         } catch (Exception ignored) {
-            // Preserve the original processing failure; the run remains inspectable.
+            // A promotion may already have committed the completed run.
         }
     }
 }
