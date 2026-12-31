@@ -42,6 +42,9 @@ public class HistoricalSnapshotPreflightService {
         if (ownerId == null || portfolioId == null || endDate == null) {
             throw new IllegalArgumentException("Portfolio and end date are required for price preflight");
         }
+        if (endDate.isAfter(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")))) {
+            throw new IllegalArgumentException("Snapshot end date cannot be in the future");
+        }
         portfolios.findByIdAndOwnerId(portfolioId, ownerId)
                 .orElseThrow(() -> new com.bracco.ledgerflow.portfolio.PortfolioNotFoundException(portfolioId));
 
