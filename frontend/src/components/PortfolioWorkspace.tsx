@@ -388,6 +388,7 @@ export default function PortfolioWorkspace({
   const [instrumentMaturity, setInstrumentMaturity] = useState('')
   const [instrumentFuturesPointValue, setInstrumentFuturesPointValue] = useState('')
   const [instrumentFundType, setInstrumentFundType] = useState<FundType | ''>('')
+  const [instrumentCnpj, setInstrumentCnpj] = useState('')
 
   const [transactionAssetGroup, setTransactionAssetGroup] = useState<TransactionAssetGroup>('OTHER')
   const [transactionSide, setTransactionSide] = useState<TransactionSide>('BUY')
@@ -807,6 +808,7 @@ export default function PortfolioWorkspace({
       setInstrumentMaturity(instrument.maturityDate ?? '')
       setInstrumentFuturesPointValue(instrument.futuresPointValue == null ? '' : String(instrument.futuresPointValue))
       setInstrumentFundType(instrument.fundType ?? '')
+      setInstrumentCnpj(instrument.cvmCnpj ?? '')
     }
     setFormError(null)
     setLocalSuccess(null)
@@ -832,6 +834,7 @@ export default function PortfolioWorkspace({
     setInstrumentMaturity('')
     setInstrumentFuturesPointValue('')
     setInstrumentFundType('')
+    setInstrumentCnpj('')
     setFormError(null)
   }
 
@@ -857,6 +860,7 @@ export default function PortfolioWorkspace({
           maturityDate: instrumentMaturity || null,
           futuresPointValue: instrumentClass === 'FUTURES' ? instrumentFuturesPointValue : null,
           fundType: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentFundType || null : null,
+          cvmCnpj: ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) ? instrumentCnpj || null : null,
         }),
       })
       if (personalNameDraft.trim()) {
@@ -1341,7 +1345,7 @@ export default function PortfolioWorkspace({
     { id: 'portfolios', label: 'Portfolios', icon: <BriefcaseBusiness size={17} /> },
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
-    { id: 'funds', label: 'Funds', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'funds', label: 'Funds - CVM', icon: <BriefcaseBusiness size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1515,6 +1519,7 @@ export default function PortfolioWorkspace({
             <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
             <FundAdministration
               apiBaseUrl={apiBaseUrl}
+              preferredFundId={selectedInstrumentId}
               instruments={instruments.map(item => ({
                 id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
                 cvmCnpj: item.cvmCnpj,
@@ -1658,6 +1663,7 @@ export default function PortfolioWorkspace({
                                       <Field label={t("Exchange")}><input maxLength={30} className={inputClass} value={instrumentExchange} onChange={event => setInstrumentExchange(event.target.value)} placeholder={instrumentExamples[instrumentClass].exchange} /></Field>
                                     </div>
                                     {instrumentClass === 'FUTURES' && <Field label={t("Point value / contract multiplier")}><input required type="number" min="0.00000001" step="0.00000001" className={inputClass} value={instrumentFuturesPointValue} onChange={event => setInstrumentFuturesPointValue(event.target.value)} placeholder="0.20" /></Field>}
+                                    {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("CNPJ")}><input inputMode="numeric" autoComplete="off" maxLength={14} pattern="[0-9]{14}" className={inputClass} value={instrumentCnpj} onChange={event => setInstrumentCnpj(event.target.value.replace(/\D/g, '').slice(0, 14))} placeholder="14 digits, numbers only" /><span className="mt-1 block text-xs text-slate-500">{t("Enter the fund's 14-digit CNPJ without punctuation.")}</span></Field>}
                                     {['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(instrumentClass) && <Field label={t("Fund classification")}><select required className={inputClass} value={instrumentFundType} onChange={event => setInstrumentFundType(event.target.value as FundType | '')}><option value="">{t("Select classification")}</option><option value="EQUITY">{t("Equity")}</option><option value="FIXED_INCOME">{t("Fixed income")}</option><option value="MULTIMARKET">{t("Multimarket")}</option><option value="FOREIGN_EXCHANGE">{t("Foreign exchange")}</option><option value="INDEX">{t("Index")}</option><option value="REAL_ESTATE">{t("Real estate")}</option><option value="COMMODITIES">{t("Commodities")}</option><option value="OTHER">{t("Other")}</option></select><span className="mt-1 block text-xs text-slate-500">{t("Economic classification for future tax rules; not a tax treatment calculation.")}</span></Field>}
                                     {editingInstrumentId && <p className="text-xs text-slate-500">{t("Currency cannot be changed after the instrument has price or transaction history.")}</p>}
                                     <button disabled={submitting} className={buttonClass}>{submitting ? t("Saving...") : editingInstrumentId ? t("Save changes") : t("Add instrument")}</button>
