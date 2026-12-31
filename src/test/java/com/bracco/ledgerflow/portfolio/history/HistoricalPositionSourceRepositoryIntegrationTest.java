@@ -193,14 +193,14 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         jdbc.update("""
                 INSERT INTO investment_lots
                     (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
-                     owner_id, portfolio_id, instrument_id)
-                VALUES (?, 'SHORT_OPENING', NULL, ?, 20, ?, ?, ?)
+                     owner_id, portfolio_id, instrument_id, calculation_revision)
+                VALUES (?, 'SHORT_OPENING', NULL, ?, 20, ?, ?, ?, 2)
                 """, SHORT_LOT, SELL_ID, OWNER, PORTFOLIO, INSTRUMENT);
         jdbc.update("""
                 INSERT INTO investment_lots
                     (id, origin, superseded_at, short_opening_transaction_id, original_cost_basis,
-                     owner_id, portfolio_id, instrument_id)
-                VALUES (?, 'SHORT_OPENING', '2026-01-05T00:00:00Z', ?, 100, ?, ?, ?)
+                     owner_id, portfolio_id, instrument_id, calculation_revision)
+                VALUES (?, 'SHORT_OPENING', '2026-01-05T00:00:00Z', ?, 100, ?, ?, ?, 1)
                 """, SUPERSEDED_SHORT_LOT, SELL_ID, OWNER, PORTFOLIO, INSTRUMENT);
 
         insertAllocation(UUID.fromString("60000000-0000-0000-0000-000000000001"),
