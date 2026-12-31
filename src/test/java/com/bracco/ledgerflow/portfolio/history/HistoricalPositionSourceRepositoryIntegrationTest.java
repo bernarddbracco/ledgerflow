@@ -39,6 +39,13 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_action_portfolios");
+        jdbc.execute("DROP TABLE IF EXISTS listed_asset_corporate_actions");
+        jdbc.execute("DROP TABLE IF EXISTS bond_payment_event_portfolios");
+        jdbc.execute("DROP TABLE IF EXISTS bond_payment_events");
+        jdbc.execute("DROP TABLE IF EXISTS fund_income_event_lot_allocations");
+        jdbc.execute("DROP TABLE IF EXISTS fund_income_event_portfolios");
+        jdbc.execute("DROP TABLE IF EXISTS fund_income_events");
         jdbc.execute("DROP TABLE IF EXISTS investment_lot_allocations");
         jdbc.execute("DROP TABLE IF EXISTS investment_lots");
         jdbc.execute("DROP TABLE IF EXISTS investment_transactions");
@@ -76,6 +83,61 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
                     calculation_revision integer NOT NULL
                 )
                 """);
+        jdbc.execute("""
+                CREATE TABLE fund_income_events (
+                    id uuid PRIMARY KEY, owner_id uuid NOT NULL, instrument_id uuid NOT NULL,
+                    currency varchar(3) NOT NULL, event_type varchar(24) NOT NULL,
+                    payment_date date NOT NULL, created_at timestamptz NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE fund_income_event_portfolios (
+                    id uuid PRIMARY KEY, event_id uuid NOT NULL, owner_id uuid NOT NULL,
+                    portfolio_id uuid NOT NULL, interest_amount numeric(24,8) NOT NULL,
+                    amortization_amount numeric(24,8) NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE fund_income_event_lot_allocations (
+                    id uuid PRIMARY KEY, event_portfolio_id uuid NOT NULL,
+                    cost_basis_before numeric(24,8) NOT NULL, cost_basis_after numeric(24,8) NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE bond_payment_events (
+                    id uuid PRIMARY KEY, owner_id uuid NOT NULL, instrument_id uuid NOT NULL,
+                    currency varchar(3) NOT NULL, event_type varchar(20) NOT NULL,
+                    interest_reincorporated boolean NOT NULL, payment_date date NOT NULL,
+                    created_at timestamptz NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE bond_payment_event_portfolios (
+                    id uuid PRIMARY KEY, owner_id uuid NOT NULL, event_id uuid NOT NULL,
+                    portfolio_id uuid NOT NULL, interest_amount numeric(24,8) NOT NULL,
+                    principal_amortized_amount numeric(24,8) NOT NULL,
+                    principal_redeemed_amount numeric(24,8) NOT NULL, realized_loss numeric(24,8) NOT NULL,
+                    quantity_before numeric(24,8) NOT NULL, quantity_after numeric(24,8) NOT NULL,
+                    cost_basis_before numeric(24,8) NOT NULL, cost_basis_after numeric(24,8) NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE listed_asset_corporate_actions (
+                    id uuid PRIMARY KEY, owner_id uuid NOT NULL, instrument_id uuid NOT NULL,
+                    event_type varchar(40) NOT NULL, ex_date date NOT NULL, payment_date date,
+                    currency varchar(3) NOT NULL, interest_amount_per_unit numeric(24,8),
+                    created_at timestamptz NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE listed_asset_corporate_action_portfolios (
+                    id uuid PRIMARY KEY, event_id uuid NOT NULL, owner_id uuid NOT NULL,
+                    portfolio_id uuid NOT NULL, eligible_quantity numeric(24,8) NOT NULL,
+                    gross_amount numeric(24,8) NOT NULL, tax_amount numeric(24,8) NOT NULL,
+                    quantity_before numeric(24,8) NOT NULL, quantity_after numeric(24,8) NOT NULL,
+                    cost_basis_before numeric(24,8) NOT NULL, cost_basis_after numeric(24,8) NOT NULL
+                )
+                """);
         insertTransaction(BUY_ID, PORTFOLIO, LocalDate.of(2026, 1, 2), "BUY", "2", "180", 1,
                 "2026-01-02T12:00:00Z", "CONFIRMED");
         insertTransaction(SELL_ID, PORTFOLIO, LocalDate.of(2026, 1, 3), "SELL", "4", "400", 2,
@@ -102,6 +164,49 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         insertAllocation(UUID.fromString("60000000-0000-0000-0000-000000000003"),
                 SELL_ID, LONG_LOT_REVISION_2, "45", 2);
 
+        UUID fundEvent = UUID.fromString("70000000-0000-0000-0000-000000000001");
+        UUID fundPortfolioEvent = UUID.fromString("71000000-0000-0000-0000-000000000001");
+        jdbc.update("""
+                INSERT INTO fund_income_events VALUES (?, ?, ?, 'BRL', 'DISTRIBUTION', '2026-01-10', '2026-01-09T12:00:00Z')
+                """, fundEvent, OWNER, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO fund_income_event_portfolios VALUES (?, ?, ?, ?, 10, 5)
+                """, fundPortfolioEvent, fundEvent, OWNER, PORTFOLIO);
+        jdbc.update("""
+                INSERT INTO fund_income_event_lot_allocations VALUES (?, ?, 100, 95)
+                """, UUID.fromString("72000000-0000-0000-0000-000000000001"), fundPortfolioEvent);
+
+        UUID bondEvent = UUID.fromString("70000000-0000-0000-0000-000000000002");
+        jdbc.update("""
+                INSERT INTO bond_payment_events VALUES (?, ?, ?, 'BRL', 'COUPON', true, '2026-01-11', '2026-01-10T12:00:00Z')
+                """, bondEvent, OWNER, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO bond_payment_event_portfolios VALUES (?, ?, ?, ?, 8, 0, 0, 0, 2, 2, 100, 108)
+                """, UUID.fromString("71000000-0000-0000-0000-000000000002"),
+                OWNER, bondEvent, PORTFOLIO);
+
+        UUID splitEvent = UUID.fromString("70000000-0000-0000-0000-000000000003");
+        UUID splitPortfolioEvent = UUID.fromString("71000000-0000-0000-0000-000000000003");
+        jdbc.update("""
+                INSERT INTO listed_asset_corporate_actions
+                    VALUES (?, ?, ?, 'SPLIT', '2026-01-12', NULL, 'BRL', NULL, '2026-01-11T12:00:00Z')
+                """, splitEvent, OWNER, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO listed_asset_corporate_action_portfolios
+                    VALUES (?, ?, ?, ?, 2, 0, 0, 2, 4, 100, 100)
+                """, splitPortfolioEvent, splitEvent, OWNER, PORTFOLIO);
+
+        UUID dividendEvent = UUID.fromString("70000000-0000-0000-0000-000000000004");
+        jdbc.update("""
+                INSERT INTO listed_asset_corporate_actions
+                    VALUES (?, ?, ?, 'DIVIDEND', '2026-01-12', '2026-01-14', 'BRL', NULL, '2026-01-11T13:00:00Z')
+                """, dividendEvent, OWNER, INSTRUMENT);
+        jdbc.update("""
+                INSERT INTO listed_asset_corporate_action_portfolios
+                    VALUES (?, ?, ?, ?, 2, 20, 2, 2, 2, 100, 100)
+                """, UUID.fromString("71000000-0000-0000-0000-000000000004"),
+                dividendEvent, OWNER, PORTFOLIO);
+
         repository = new HistoricalPositionSourceRepository(jdbc);
     }
 
@@ -124,6 +229,52 @@ class HistoricalPositionSourceRepositoryIntegrationTest {
         assertThat(sell.longCostRemoved()).isEqualByComparingTo(new BigDecimal("45"));
         assertThat(sell.shortProceeds()).isEqualByComparingTo(new BigDecimal("20"));
         assertThat(sell.sourceRecordedAt()).isAfter(buy.sourceRecordedAt());
+    }
+
+
+    @Test
+    void loadsFundIncomeWithPaymentDateAndSeparatesInterestFromPrincipalAmortization() {
+        List<HistoricalPositionMovement> movements =
+                repository.loadFundIncomeMovements(OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31));
+
+        assertThat(movements).hasSize(1);
+        HistoricalPositionMovement movement = movements.getFirst();
+        assertThat(movement.effectiveDate()).isEqualTo(LocalDate.of(2026, 1, 10));
+        assertThat(movement.interestIncome()).isEqualByComparingTo("10");
+        assertThat(movement.principalReturned()).isEqualByComparingTo("5");
+        assertThat(movement.costBasisDelta()).isEqualByComparingTo("-5");
+    }
+
+    @Test
+    void loadsReinvestedBondCouponAsCostBasisWithoutInventingCashIncome() {
+        List<HistoricalPositionMovement> movements =
+                repository.loadBondPaymentMovements(OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31));
+
+        assertThat(movements).hasSize(1);
+        HistoricalPositionMovement movement = movements.getFirst();
+        assertThat(movement.effectiveDate()).isEqualTo(LocalDate.of(2026, 1, 11));
+        assertThat(movement.interestIncome()).isEqualByComparingTo("0");
+        assertThat(movement.costBasisDelta()).isEqualByComparingTo("8");
+        assertThat(movement.quantityDelta()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void splitsCorporateActionPositionEffectFromLaterDividendPayment() {
+        List<HistoricalPositionMovement> movements =
+                repository.loadListedAssetCorporateActionMovements(OWNER, PORTFOLIO, LocalDate.of(2026, 1, 31));
+
+        assertThat(movements).hasSize(2);
+        HistoricalPositionMovement split = movements.stream()
+                .filter(value -> value.kind() == HistoricalPositionMovement.MovementKind.CORPORATE_ACTION)
+                .findFirst().orElseThrow();
+        HistoricalPositionMovement dividend = movements.stream()
+                .filter(value -> value.kind() == HistoricalPositionMovement.MovementKind.CASH_DISTRIBUTION)
+                .findFirst().orElseThrow();
+
+        assertThat(split.effectiveDate()).isEqualTo(LocalDate.of(2026, 1, 12));
+        assertThat(split.quantityDelta()).isEqualByComparingTo("2");
+        assertThat(dividend.effectiveDate()).isEqualTo(LocalDate.of(2026, 1, 14));
+        assertThat(dividend.otherCashDistribution()).isEqualByComparingTo("20");
     }
 
     private void insertTransaction(UUID id, UUID portfolioId, LocalDate tradeDate, String side,
