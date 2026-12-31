@@ -65,7 +65,7 @@ public class PortfolioSnapshotRecalculationRunService {
 
     @Transactional
     public PortfolioSnapshotRecalculationRun start(UUID ownerId, UUID runId) {
-        PortfolioSnapshotRecalculationRun run = requireRun(ownerId, runId);
+        PortfolioSnapshotRecalculationRun run = requireRunForUpdate(ownerId, runId);
         run.start();
         return runRepository.saveAndFlush(run);
     }
@@ -73,7 +73,7 @@ public class PortfolioSnapshotRecalculationRunService {
     @Transactional
     public PortfolioSnapshotRecalculationRun updateProgress(
             UUID ownerId, UUID runId, int affectedPositions, int createdVersions) {
-        PortfolioSnapshotRecalculationRun run = requireRun(ownerId, runId);
+        PortfolioSnapshotRecalculationRun run = requireRunForUpdate(ownerId, runId);
         run.updateProgress(affectedPositions, createdVersions);
         return runRepository.saveAndFlush(run);
     }
@@ -81,14 +81,14 @@ public class PortfolioSnapshotRecalculationRunService {
     @Transactional
     public PortfolioSnapshotRecalculationRun complete(
             UUID ownerId, UUID runId, int affectedPositions, int createdVersions) {
-        PortfolioSnapshotRecalculationRun run = requireRun(ownerId, runId);
+        PortfolioSnapshotRecalculationRun run = requireRunForUpdate(ownerId, runId);
         run.complete(affectedPositions, createdVersions);
         return runRepository.saveAndFlush(run);
     }
 
     @Transactional
     public PortfolioSnapshotRecalculationRun fail(UUID ownerId, UUID runId, String details) {
-        PortfolioSnapshotRecalculationRun run = requireRun(ownerId, runId);
+        PortfolioSnapshotRecalculationRun run = requireRunForUpdate(ownerId, runId);
         run.fail(details);
         return runRepository.saveAndFlush(run);
     }
@@ -96,6 +96,16 @@ public class PortfolioSnapshotRecalculationRunService {
     @Transactional(readOnly = true)
     public PortfolioSnapshotRecalculationRun get(UUID ownerId, UUID runId) {
         return requireRun(ownerId, runId);
+    }
+
+
+    private PortfolioSnapshotRecalculationRun requireRunForUpdate(UUID ownerId, UUID runId) {
+        if (ownerId == null || runId == null) {
+            throw new IllegalArgumentException("Snapshot recalculation owner and run are required");
+        }
+        return runRepository.findByIdAndOwnerIdForUpdate(runId, ownerId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Snapshot recalculation run was not found for this owner"));
     }
 
     private PortfolioSnapshotRecalculationRun requireRun(UUID ownerId, UUID runId) {
