@@ -240,6 +240,37 @@ public class PortfolioPosition {
                 .setScale(SCALE, RoundingMode.HALF_UP);
     }
 
+    public void applyBondPayment(
+            BigDecimal quantityDelta, BigDecimal costBasisDelta, UUID eventId, Instant eventAt) {
+        applyCorporateAction(quantityDelta, costBasisDelta, eventId, eventAt);
+    }
+
+    public void applyCorporateAction(
+            BigDecimal quantityDelta,
+            BigDecimal costBasisDelta,
+            UUID eventId,
+            Instant eventAt) {
+        if (quantityDelta == null || costBasisDelta == null || eventId == null || eventAt == null) {
+            throw new IllegalArgumentException("Corporate action position values are required");
+        }
+        BigDecimal nextQuantity = quantity.add(quantityDelta).setScale(SCALE, RoundingMode.HALF_UP);
+        BigDecimal nextCostBasis = costBasis.add(costBasisDelta).setScale(SCALE, RoundingMode.HALF_UP);
+        if (nextQuantity.signum() < 0 || nextCostBasis.signum() < 0
+                || (nextQuantity.signum() == 0 && nextCostBasis.signum() > 0)) {
+            throw new IllegalStateException("Corporate action cannot create a negative or unbalanced position");
+        }
+        this.quantity = nextQuantity;
+        this.costBasis = nextCostBasis;
+        this.averageCost = nextQuantity.signum() == 0
+                ? BigDecimal.ZERO.setScale(SCALE)
+                : nextCostBasis.divide(nextQuantity, SCALE, RoundingMode.HALF_UP);
+        if (this.marketPrice != null) {
+            updateMarketValuation();
+        }
+        this.lastEventId = eventId;
+        this.lastEventAt = eventAt;
+    }
+
     private BigDecimal proportionalAmount(BigDecimal total, BigDecimal part, BigDecimal whole) {
         if (part.signum() == 0) {
             return BigDecimal.ZERO.setScale(SCALE);

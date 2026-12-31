@@ -31,7 +31,8 @@ public class TransferController {
             @AuthenticationPrincipal Object principal) {
         User owner = currentUserService.getAuthenticatedUser(principal);
         TransferResult result = transferService.transfer(request.sourceAccountId(),
-                request.destinationAccountId(), request.amount(), owner, idempotencyKey);
+                request.destinationAccountId(), request.sourcePortfolioId(),
+                request.destinationPortfolioId(), request.amount(), owner, idempotencyKey);
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .body(TransferResponse.from(result.transfer()));
     }

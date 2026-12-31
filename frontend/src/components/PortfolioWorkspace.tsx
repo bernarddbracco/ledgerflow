@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { limitDecimalPlaces } from '../numberInput'
 import {
   ArrowLeftRight,
+  CalendarDays,
   BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
@@ -18,6 +19,10 @@ import { portfolioRoute } from '../portfolioRoutes'
 import ReferenceIndices from './ReferenceIndices'
 import BondCatalogForm from './BondCatalogForm'
 import FundAdministration from './FundAdministration'
+import FundIncomeEvents from './FundIncomeEvents'
+import BondPaymentEvents from './BondPaymentEvents'
+import ListedAssetCorporateActions from './ListedAssetCorporateActions'
+import CapitalFlows from './CapitalFlows'
 import CvmFundOnboarding from './CvmFundOnboarding'
 import { getIntlLocale, useI18n } from '../i18n'
 
@@ -148,7 +153,7 @@ type InvestmentLot = {
   instrumentCode: string
   instrumentName: string
   currency: string
-  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING'
+  origin: 'PURCHASE' | 'LEGACY_OPENING' | 'SHORT_OPENING' | 'CORPORATE_ACTION'
   acquisitionDate: string
   quantityOriginal: number
   quantityRemaining: number
@@ -200,7 +205,7 @@ type Page<T> = {
   size: number
 }
 
-type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
+type Tab = 'overview' | 'portfolios' | 'investors' | 'instruments' | 'funds' | 'corporateActions' | 'transactions' | 'positions' | 'prices' | 'indices' | 'cash' | 'lending'
 
 const instrumentExamples: Record<AssetClass, { code: string; name: string; issuer: string; exchange: string }> = {
   FIXED_INCOME: { code: 'TD-SELIC-20290101', name: 'Tesouro Selic 2029', issuer: 'Tesouro Nacional', exchange: 'Tesouro Direto' },
@@ -1250,10 +1255,6 @@ export default function PortfolioWorkspace({
       setFormError(t("Select a portfolio first."))
       return
     }
-    if (!cashSourceAccountId && !cashDestinationAccountId) {
-      setFormError(t("Select at least one source or destination account for this cash movement."))
-      return
-    }
     if (cashSourceAccountId && cashSourceAccountId === cashDestinationAccountId) {
       setFormError(t("Source and destination accounts must be different."))
       return
@@ -1404,6 +1405,7 @@ export default function PortfolioWorkspace({
     { id: 'investors', label: 'Investors', icon: <Users size={17} /> },
     { id: 'instruments', label: 'Instruments', icon: <Building2 size={17} /> },
     { id: 'funds', label: 'Funds - CVM', icon: <BriefcaseBusiness size={17} /> },
+    { id: 'corporateActions', label: 'Corporate actions', icon: <CalendarDays size={17} /> },
     { id: 'transactions', label: 'Operations', icon: <Coins size={17} /> },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={17} /> },
     { id: 'prices', label: 'Market prices', icon: <CircleDollarSign size={17} /> },
@@ -1574,16 +1576,75 @@ export default function PortfolioWorkspace({
 
           {tab === 'funds' && (
             <>
-            <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
-            <FundAdministration
-              apiBaseUrl={apiBaseUrl}
-              preferredFundId={selectedInstrumentId}
-              instruments={instruments.map(item => ({
-                id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
-                cvmCnpj: item.cvmCnpj,
-              }))}
-            />
+              <CvmFundOnboarding apiBaseUrl={apiBaseUrl} onImported={loadInstruments} />
+              <FundAdministration
+                apiBaseUrl={apiBaseUrl}
+                preferredFundId={selectedInstrumentId}
+                instruments={instruments.map(item => ({
+                  id: item.id, code: item.code, name: item.name, assetClass: item.assetClass,
+                  cvmCnpj: item.cvmCnpj,
+                }))}
+              />
             </>
+          )}
+
+          {tab === 'corporateActions' && (
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Bond coupons, amortizations and maturities")}</h3>
+                <BondPaymentEvents
+                  apiBaseUrl={apiBaseUrl}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Fund income and amortization")}</h3>
+                <FundIncomeEvents
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['INVESTMENT_FUND', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'INVESTMENT_FUND' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+              <section className="space-y-3">
+                <h3 className="text-lg font-bold text-slate-900">{t("Listed asset corporate actions")}</h3>
+                <ListedAssetCorporateActions
+                  apiBaseUrl={apiBaseUrl}
+                  instruments={instruments
+                    .filter(item => ['EQUITY', 'ETF', 'REAL_ESTATE_FUND'].includes(item.assetClass))
+                    .map(item => ({
+                      id: item.id,
+                      code: item.code,
+                      name: item.name,
+                      assetClass: item.assetClass as 'EQUITY' | 'ETF' | 'REAL_ESTATE_FUND',
+                      currency: item.currency,
+                    }))}
+                  portfolios={portfolios.map(item => ({
+                    id: item.id, name: item.name, baseCurrency: item.baseCurrency,
+                  }))}
+                  onSuccess={message => {
+                    onSuccess(message)
+                    void Promise.all([loadPositions(), loadLots(), loadCashData()])
+                  }}
+                />
+              </section>
+            </div>
           )}
 
           {tab === 'instruments' && (
@@ -2100,6 +2161,7 @@ export default function PortfolioWorkspace({
           )}
           {tab === 'cash' && (
             <div className="space-y-5">
+              <CapitalFlows apiBaseUrl={apiBaseUrl} />
               {!selectedPortfolioId ? (
                 <section className="rounded-2xl border border-slate-200 bg-white"><EmptyState text="Select a portfolio to view and record cash movements." /></section>
               ) : (
@@ -2145,10 +2207,10 @@ export default function PortfolioWorkspace({
                     </div>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5">
                       <h3 className="font-bold">{editingCashEntry ? t("Correct cash movement") : t("Record cash movement")}</h3>
-                      <p className="mt-1 text-xs text-slate-500">{t("Link at least one owner account to each cash movement. Use Source for contributions and payments such as fees/taxes; use Destination for withdrawals and income credits such as dividends, interest and amortization. For adjustments, choose the side that matches the documented direction. Account currency must match the ledger currency.")}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t("Manual entry: select an asset when relevant and enter the amount yourself. No yield, price, tax or payment is calculated automatically. Bank accounts are optional; leave both blank for an unallocated cash movement. Use Source for cash leaving an account and Destination for cash entering an account. Account currency must match the ledger currency.")}</p>
                       <form onSubmit={submitCashEntry} className="mt-4 space-y-4">
                         <Field label={t("Movement type")}><select className={inputClass} value={cashEntryType} onChange={event => setCashEntryType(event.target.value as CashEntryType)}>
-                          <option value="CONTRIBUTION">{t("Contribution / deposit")}</option><option value="WITHDRAWAL">{t("Withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
+                          <option value="CONTRIBUTION">{t("Portfolio contribution / deposit")}</option><option value="WITHDRAWAL">{t("Portfolio withdrawal")}</option><option value="DIVIDEND">{t("Dividend")}</option><option value="INTEREST">{t("Interest")}</option><option value="AMORTIZATION">{t("Amortization")}</option><option value="FEE">{t("Fee")}</option><option value="TAX">{t("Tax")}</option><option value="ADJUSTMENT">{t("Adjustment (+/-)")}</option>
                         </select></Field>
                         <Field label={t("Effective date")}><input required type="date" className={inputClass} value={cashEffectiveDate} onChange={event => setCashEffectiveDate(event.target.value)} /></Field>
                         <Field label={t("Currency")}><input required maxLength={3} minLength={3} className={inputClass} value={cashCurrency} onChange={event => setCashCurrency(event.target.value.toUpperCase())} /></Field>
@@ -2166,7 +2228,7 @@ export default function PortfolioWorkspace({
                         <Field label={t("Reason / source")}><textarea required maxLength={500} rows={3} className={inputClass} value={cashReason} onChange={event => setCashReason(event.target.value)} placeholder={t("Document the source of this movement.")} /></Field>
                         <div className="flex flex-wrap gap-2"><button disabled={submitting || !cashAmount || !cashReason.trim()} className={buttonClass}>{editingCashEntry ? t("Save correction") : t("Record movement")}</button>{editingCashEntry && <button type="button" className={secondaryButtonClass} onClick={() => { setEditingCashEntry(null); setCashAmount(""); setCashDescription(""); setCashReason(""); setCashSourceAccountId(""); setCashDestinationAccountId(""); setCashInstrumentId("") }}>{t("Cancel edit")}</button>}</div>
                       </form>
-                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
+                      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">{t("The cash history starts from the first recorded ledger movement. Use the External capital flows section above for owner-level Dinheiro Novo and Saída Definitiva events that are not assigned to a portfolio. If the portfolio already had cash before this ledger was introduced, record an opening contribution or signed adjustment to establish that balance.")}</p>
                     </section>
                   </div>
                 </>

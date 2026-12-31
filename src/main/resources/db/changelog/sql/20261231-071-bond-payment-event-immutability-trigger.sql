@@ -1,0 +1,34 @@
+CREATE TRIGGER trg_bond_payment_events_immutable
+BEFORE UPDATE OR DELETE ON public.bond_payment_events
+FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+CREATE TRIGGER trg_bond_payment_events_no_truncate
+BEFORE TRUNCATE ON public.bond_payment_events
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+
+CREATE TRIGGER trg_bond_payment_event_lots_immutable
+BEFORE UPDATE OR DELETE ON public.bond_payment_event_lot_allocations
+FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+CREATE TRIGGER trg_bond_payment_event_lots_no_truncate
+BEFORE TRUNCATE ON public.bond_payment_event_lot_allocations
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+
+CREATE TRIGGER trg_bond_payment_event_audit_immutable
+BEFORE UPDATE OR DELETE ON public.bond_payment_event_audit_history
+FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+CREATE TRIGGER trg_bond_payment_event_audit_no_truncate
+BEFORE TRUNCATE ON public.bond_payment_event_audit_history
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+
+CREATE TRIGGER trg_bond_payment_event_tax_audit_immutable
+BEFORE UPDATE OR DELETE ON public.bond_payment_event_tax_audit_history
+FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+CREATE TRIGGER trg_bond_payment_event_tax_audit_no_truncate
+BEFORE TRUNCATE ON public.bond_payment_event_tax_audit_history
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();
+
+CREATE TRIGGER trg_bond_payment_event_portfolios_tax_only
+BEFORE UPDATE OR DELETE ON public.bond_payment_event_portfolios
+FOR EACH ROW EXECUTE FUNCTION public.prevent_bond_payment_portfolio_allocation_mutation();
+CREATE TRIGGER trg_bond_payment_event_portfolios_no_truncate
+BEFORE TRUNCATE ON public.bond_payment_event_portfolios
+FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_bond_payment_event_mutation();

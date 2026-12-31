@@ -77,7 +77,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_cash_ledger_entries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM instrument_price_audit_logs "
                 + "WHERE actor = 'SYSTEM_MIGRATION' AND action = 'CREATED'", Integer.class));
-        assertEquals(62, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(
@@ -148,7 +148,23 @@ class LiquibaseBootstrapIntegrationTest {
             "20261231-057-fund-tax-rate-brackets",
             "20261231-058-manual-transaction-tax-entries",
             "20261231-059-iof-calculation-and-tax-assessments",
-            "20261231-060-fixed-income-tax-regime-granularity");
+            "20261231-060-fixed-income-tax-regime-granularity",
+            "20261231-061-owner-capital-flow-events",
+            "20261231-061a-capital-flow-immutability-function",
+            "20261231-061b-capital-flow-immutability-triggers",
+            "20261231-062-portfolio-transfer-operations",
+            "20261231-063-fund-income-events",
+            "20261231-064-fund-income-audit-function",
+            "20261231-065-fund-income-audit-trigger",
+            "20261231-066-listed-asset-corporate-actions",
+            "20261231-067-listed-asset-corporate-action-immutability-function",
+            "20261231-068-listed-asset-corporate-action-immutability-trigger",
+            "20261231-069-bond-payment-events",
+            "20261231-070-bond-payment-event-immutability-function",
+            "20261231-071-bond-payment-event-portfolio-function",
+            "20261231-072-bond-payment-event-immutability-trigger",
+            "20261231-075-fund-income-interest-percent-source",
+            "20261231-076-listed-asset-corporate-action-interest-percent");
 
     @Test
     void shouldReapplyLiquibaseWithoutChangingSchemaOrMigrationHistory() throws Exception {
@@ -438,7 +454,7 @@ class LiquibaseBootstrapIntegrationTest {
         assertThrows(DataAccessException.class, () -> jdbc.update(
                 "DELETE FROM portfolio_cash_ledger_entries WHERE id = ?",
                 originalBuyEntryId));
-        assertEquals(62, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
+        assertEquals(78, jdbc.queryForObject("SELECT COUNT(*) FROM databasechangelog", Integer.class));
         assertEquals(new java.util.HashSet<>(EXPECTED_CHANGESET_IDS),
                 new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class)));
         assertEquals(1, jdbc.queryForObject(

@@ -701,3 +701,183 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             stripComments: false
+
+  - changeSet:
+      id: 20261231-061-owner-capital-flow-events
+      author: ledgerflow
+      comment: Record external capital contributions and definitive withdrawals without assigning them to a portfolio or bank account.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061-owner-capital-flow-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-061a-capital-flow-immutability-function
+      author: ledgerflow
+      comment: Install the append-only guard function for owner-level capital flow events.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061a-capital-flow-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-061b-capital-flow-immutability-triggers
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of owner-level capital flow events.
+      changes:
+        - sqlFile:
+            path: sql/20261231-061b-capital-flow-immutability-triggers.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-062-portfolio-transfer-operations
+      author: ledgerflow
+      comment: Persist idempotent owner-scoped transfers between portfolios and link both cash ledger impacts.
+      changes:
+        - sqlFile:
+            path: sql/20261231-062-portfolio-transfer-operations.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-063-fund-income-events
+      author: ledgerflow
+      comment: Record fund income and amortization events with PU components, portfolio and lot allocations, tax evidence and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-063-fund-income-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-064-fund-income-audit-function
+      author: ledgerflow
+      comment: Install the append-only guard for fund income event audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-064-fund-income-audit-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-065-fund-income-audit-trigger
+      author: ledgerflow
+      comment: Prevent updates, deletes and truncation of fund income event audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-065-fund-income-audit-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-066-listed-asset-corporate-actions
+      author: ledgerflow
+      comment: Record listed asset corporate actions, per-portfolio entitlements, lot allocations, subscription exercises and audit history.
+      changes:
+        - sqlFile:
+            path: sql/20261231-066-listed-asset-corporate-actions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-067-listed-asset-corporate-action-immutability-function
+      author: ledgerflow
+      comment: Install append-only protection for listed asset corporate action source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-067-listed-asset-corporate-action-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-068-listed-asset-corporate-action-immutability-trigger
+      author: ledgerflow
+      comment: Prevent mutation and truncation of listed asset corporate action source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-068-listed-asset-corporate-action-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-069-bond-payment-events
+      author: ledgerflow
+      comment: Record bond coupon, principal amortization and maturity payments with lot-level tax and cash allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-069-bond-payment-events.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-070-bond-payment-event-immutability-function
+      author: ledgerflow
+      comment: Install append-only protection for bond payment event source and audit records.
+      changes:
+        - sqlFile:
+            path: sql/20261231-070-bond-payment-event-immutability-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-071-bond-payment-event-portfolio-function
+      author: ledgerflow
+      comment: Permit only audited actual-tax metadata updates on bond payment portfolio allocations.
+      changes:
+        - sqlFile:
+            path: sql/20261231-071-bond-payment-event-portfolio-function.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-072-bond-payment-event-immutability-trigger
+      author: ledgerflow
+      comment: Protect bond payment events, lot allocations and audit history from mutation.
+      changes:
+        - sqlFile:
+            path: sql/20261231-071-bond-payment-event-immutability-trigger.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+
+  - changeSet:
+      id: 20261231-075-fund-income-interest-percent-source
+      author: ledgerflow
+      comment: Persist whether fund income interest composition came from a manual percentage or a confirmed effective-dated fund rule.
+      changes:
+        - sqlFile:
+            path: sql/20261231-075-fund-income-interest-percent-source.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: 20261231-076-listed-asset-corporate-action-interest-percent
+      author: ledgerflow
+      comment: Store the optional interest component percentage for cash listed-asset corporate actions.
+      changes:
+        - sqlFile:
+            path: sql/20261231-076-listed-asset-corporate-action-interest-percent.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: false
