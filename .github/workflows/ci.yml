@@ -3,18 +3,10 @@ name: CI
 on:
   push:
     branches:
-      - main
-      - dev
+      - "**"
     paths-ignore:
       - "market-data-service/**"
   pull_request:
-    branches:
-      - main
-      - dev
-      - feat/price-audit-liquibase
-      - feat/investment-lot-accounting
-      - feat/fixed-income-purchase-workflow
-      - feat/smart-import-core-ui
     paths-ignore:
       - "market-data-service/**"
   workflow_dispatch:
