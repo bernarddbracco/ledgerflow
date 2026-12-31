@@ -258,6 +258,7 @@ export default function FundIncomeEvents({
 
   function changeInterestPercentMode(mode: 'MANUAL' | 'FUND_RULE') {
     setInterestPercentMode(mode)
+    if (mode === 'FUND_RULE') setSplitMode('PERCENT')
     const rate = mode === 'FUND_RULE' ? fundRuleInterestPercent : 15
     if (rate === null || rate === undefined) return
     const total = decimalValue(totalPu) ?? 0
@@ -458,7 +459,7 @@ export default function FundIncomeEvents({
                   {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Split input mode')}</span>
-                      <select className={inputClass} value={splitMode} onChange={event => changeSplitMode(event.target.value as 'PU' | 'PERCENT')}>
+                      <select disabled={interestPercentMode === 'FUND_RULE'} className={inputClass} value={splitMode} onChange={event => changeSplitMode(event.target.value as 'PU' | 'PERCENT')}>
                         <option value="PU">{t('Enter by PU')}</option>
                         <option value="PERCENT">{t('Enter by percentage')}</option>
                       </select>
@@ -467,7 +468,7 @@ export default function FundIncomeEvents({
                   {eventType !== 'INTEREST' && (
                     <label className="block min-w-0">
                       <span className="mb-1.5 block text-xs font-semibold text-slate-700">{t('Component to enter')}</span>
-                      <select className={inputClass} value={splitComponent}
+                      <select disabled={interestPercentMode === 'FUND_RULE'} className={inputClass} value={splitComponent}
                         onChange={event => changeSplitComponent(event.target.value as 'INTEREST' | 'AMORTIZATION')}>
                         <option value="INTEREST">{t('Interest component')}</option>
                         <option value="AMORTIZATION">{t('Amortization component')}</option>
