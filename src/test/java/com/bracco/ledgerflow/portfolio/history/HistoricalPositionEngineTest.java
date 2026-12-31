@@ -119,10 +119,6 @@ class HistoricalPositionEngineTest {
         return snapshots;
     }
 
-    private HistoricalPositionObservationPlaceholder unused() {
-        return null;
-    }
-
     private HistoricalPriceObservation price(LocalDate date, String value) {
         return new HistoricalPriceObservation(
                 UUID.nameUUIDFromBytes(("price-" + date + "-" + value).getBytes()),
