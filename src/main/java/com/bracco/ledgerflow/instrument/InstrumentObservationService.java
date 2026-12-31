@@ -75,8 +75,10 @@ public class InstrumentObservationService {
                 });
         UserInstrumentPrice saved = prices.saveAndFlush(observation);
         if (snapshotInvalidations != null) {
+            String invalidationReason = "Personal historical price changed: " + reason.trim();
+            if (invalidationReason.length() > 500) invalidationReason = invalidationReason.substring(0, 500);
             snapshotInvalidations.markPriceChanged(instrumentId, referenceDate, saved.getId(), "PERSONAL",
-                    "Personal historical price changed: " + reason.trim(), userId);
+                    invalidationReason, userId);
         }
         return saved;
     }
