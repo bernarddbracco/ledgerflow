@@ -554,6 +554,7 @@ public class BondPaymentEventService {
         LocalDate paymentDate = asLocalDate(event.get("payment_date"));
         List<Map<String, Object>> allocations = jdbc.queryForList("""
                 SELECT id, calculated_ir, calculated_iof, actual_ir, actual_iof,
+                       tax_source, tax_reason, tax_evidence_reference,
                        gross_cash_amount, tax_cash_entry_id
                   FROM public.bond_payment_event_portfolios
                  WHERE event_id = ? AND owner_id = ? AND portfolio_id = ?
