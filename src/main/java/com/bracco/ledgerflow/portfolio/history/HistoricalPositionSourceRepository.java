@@ -2,6 +2,8 @@ package com.bracco.ledgerflow.portfolio.history;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -117,4 +119,162 @@ public class HistoricalPositionSourceRepository {
                             rs.getTimestamp("created_at").toInstant());
                 }, ownerId, portfolioId, ownerId, portfolioId, throughDate));
     }
+    /**
+     * Fund distributions are recognized in the position history on payment date.
+     * Record date determines the persisted entitlement allocation; payment date
+     * determines when principal is returned and interest is received.
+     */
+    public List<HistoricalPositionMovement> loadFundIncomeMovements(
+            UUID ownerId, UUID portfolioId, LocalDate throughDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(throughDate, "Through date is required");
+        return List.copyOf(jdbcTemplate.query("""
+                SELECT ep.id AS portfolio_event_id, e.id AS event_id, e.instrument_id,
+                       e.currency, e.event_type, e.payment_date, e.created_at,
+                       ep.interest_amount, ep.amortization_amount,
+                       COALESCE(SUM(la.cost_basis_after - la.cost_basis_before), 0) AS cost_basis_delta
+                  FROM public.fund_income_event_portfolios ep
+                  JOIN public.fund_income_events e ON e.id = ep.event_id
+                  LEFT JOIN public.fund_income_event_lot_allocations la
+                    ON la.event_portfolio_id = ep.id
+                 WHERE ep.owner_id = ? AND ep.portfolio_id = ?
+                   AND e.payment_date <= ?
+                 GROUP BY ep.id, e.id, e.instrument_id, e.currency, e.event_type,
+                          e.payment_date, e.created_at, ep.interest_amount, ep.amortization_amount
+                 ORDER BY e.payment_date, e.created_at, ep.id
+                """, (rs, rowNumber) -> {
+                    BigDecimal interest = rs.getBigDecimal("interest_amount");
+                    BigDecimal principal = rs.getBigDecimal("amortization_amount");
+                    BigDecimal costDelta = rs.getBigDecimal("cost_basis_delta");
+                    HistoricalPositionMovement.MovementKind kind = principal.signum() > 0
+                            ? HistoricalPositionMovement.MovementKind.FUND_AMORTIZATION
+                            : HistoricalPositionMovement.MovementKind.FUND_INTEREST;
+                    return new HistoricalPositionMovement(
+                            rs.getObject("portfolio_event_id", UUID.class),
+                            rs.getObject("instrument_id", UUID.class),
+                            rs.getObject("payment_date", LocalDate.class),
+                            30, 1, rs.getString("currency"), kind,
+                            ZERO, costDelta, ZERO, ZERO, interest, principal, ZERO, ZERO,
+                            rs.getTimestamp("created_at").toInstant());
+                }, ownerId, portfolioId, throughDate));
+    }
+
+    /**
+     * Bond events use their payment date for both income and principal/quantity
+     * recognition. Coupon PU is never interpreted as a market quote.
+     */
+    public List<HistoricalPositionMovement> loadBondPaymentMovements(
+            UUID ownerId, UUID portfolioId, LocalDate throughDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(throughDate, "Through date is required");
+        return List.copyOf(jdbcTemplate.query("""
+                SELECT ep.id AS portfolio_event_id, e.instrument_id, e.currency,
+                       e.event_type, e.interest_reincorporated, e.payment_date, e.created_at,
+                       ep.interest_amount, ep.principal_amortized_amount,
+                       ep.principal_redeemed_amount, ep.realized_loss,
+                       ep.quantity_after - ep.quantity_before AS quantity_delta,
+                       ep.cost_basis_after - ep.cost_basis_before AS cost_basis_delta
+                  FROM public.bond_payment_event_portfolios ep
+                  JOIN public.bond_payment_events e ON e.id = ep.event_id
+                 WHERE ep.owner_id = ? AND ep.portfolio_id = ?
+                   AND e.payment_date <= ?
+                 ORDER BY e.payment_date, e.created_at, ep.id
+                """, (rs, rowNumber) -> {
+                    BigDecimal interest = rs.getBigDecimal("interest_amount");
+                    boolean reincorporated = rs.getBoolean("interest_reincorporated");
+                    BigDecimal principal = rs.getBigDecimal("principal_amortized_amount")
+                            .add(rs.getBigDecimal("principal_redeemed_amount"));
+                    BigDecimal cashInterest = reincorporated ? ZERO : interest;
+                    return new HistoricalPositionMovement(
+                            rs.getObject("portfolio_event_id", UUID.class),
+                            rs.getObject("instrument_id", UUID.class),
+                            rs.getObject("payment_date", LocalDate.class),
+                            20, 1, rs.getString("currency"),
+                            HistoricalPositionMovement.MovementKind.BOND_PAYMENT,
+                            rs.getBigDecimal("quantity_delta"),
+                            rs.getBigDecimal("cost_basis_delta"),
+                            ZERO, ZERO, cashInterest, principal, ZERO,
+                            rs.getBigDecimal("realized_loss").negate(),
+                            rs.getTimestamp("created_at").toInstant());
+                }, ownerId, portfolioId, throughDate));
+    }
+
+    /**
+     * Listed-asset corporate actions can have two distinct recognition dates:
+     * ex-date for entitlement/position changes and payment date for cash.
+     * Subscription rights are excluded from the underlying position until
+     * actually exercised, when the resulting investment transaction is replayed.
+     */
+    public List<HistoricalPositionMovement> loadListedAssetCorporateActionMovements(
+            UUID ownerId, UUID portfolioId, LocalDate throughDate) {
+        Objects.requireNonNull(ownerId, "Owner id is required");
+        Objects.requireNonNull(portfolioId, "Portfolio id is required");
+        Objects.requireNonNull(throughDate, "Through date is required");
+        List<HistoricalPositionMovement> result = new java.util.ArrayList<>();
+        jdbcTemplate.query("""
+                SELECT ep.id AS portfolio_event_id, e.id AS event_id, e.instrument_id,
+                       e.event_type, e.ex_date, e.payment_date, e.currency,
+                       e.interest_amount_per_unit, ep.eligible_quantity,
+                       ep.gross_amount, ep.tax_amount,
+                       ep.quantity_after - ep.quantity_before AS quantity_delta,
+                       ep.cost_basis_after - ep.cost_basis_before AS cost_basis_delta,
+                       e.created_at
+                  FROM public.listed_asset_corporate_action_portfolios ep
+                  JOIN public.listed_asset_corporate_actions e ON e.id = ep.event_id
+                 WHERE ep.owner_id = ? AND ep.portfolio_id = ?
+                   AND e.ex_date <= ?
+                 ORDER BY e.ex_date, e.created_at, ep.id
+                """, rs -> {
+            UUID portfolioEventId = rs.getObject("portfolio_event_id", UUID.class);
+            UUID eventId = rs.getObject("event_id", UUID.class);
+            UUID instrumentId = rs.getObject("instrument_id", UUID.class);
+            String eventType = rs.getString("event_type");
+            String currency = rs.getString("currency");
+            Instant recordedAt = rs.getTimestamp("created_at").toInstant();
+            LocalDate exDate = rs.getObject("ex_date", LocalDate.class);
+            LocalDate paymentDate = rs.getObject("payment_date", LocalDate.class);
+            BigDecimal eligibleQuantity = rs.getBigDecimal("eligible_quantity");
+            BigDecimal gross = rs.getBigDecimal("gross_amount");
+            BigDecimal tax = rs.getBigDecimal("tax_amount");
+            BigDecimal interestPerUnit = rs.getBigDecimal("interest_amount_per_unit");
+            BigDecimal interest = interestPerUnit == null ? ZERO
+                    : interestPerUnit.multiply(eligibleQuantity).setScale(8, java.math.RoundingMode.HALF_UP);
+            boolean changesPosition = List.of("BONUS_SHARES", "SPLIT", "REVERSE_SPLIT", "CAPITAL_REDUCTION")
+                    .contains(eventType);
+            if (changesPosition) {
+                result.add(new HistoricalPositionMovement(
+                        componentId(portfolioEventId, "position"), instrumentId, exDate,
+                        10, 1, currency,
+                        HistoricalPositionMovement.MovementKind.CORPORATE_ACTION,
+                        rs.getBigDecimal("quantity_delta"), rs.getBigDecimal("cost_basis_delta"),
+                        ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, recordedAt));
+            }
+            boolean cashEvent = List.of("DIVIDEND", "JCP", "BONUS_CASH", "CAPITAL_REDUCTION")
+                    .contains(eventType);
+            if (cashEvent && paymentDate != null && !paymentDate.isAfter(throughDate)) {
+                BigDecimal netGross = gross.subtract(tax).max(ZERO);
+                BigDecimal interestCash = "JCP".equals(eventType) ? netGross
+                        : "CAPITAL_REDUCTION".equals(eventType) ? interest.min(netGross) : ZERO;
+                BigDecimal principalCash = "CAPITAL_REDUCTION".equals(eventType)
+                        ? netGross.subtract(interestCash) : ZERO;
+                BigDecimal otherCash = ("DIVIDEND".equals(eventType) || "BONUS_CASH".equals(eventType))
+                        ? netGross : ZERO;
+                result.add(new HistoricalPositionMovement(
+                        componentId(portfolioEventId, "cash"), instrumentId, paymentDate,
+                        40, 1, currency,
+                        "CAPITAL_REDUCTION".equals(eventType)
+                                ? HistoricalPositionMovement.MovementKind.FUND_AMORTIZATION
+                                : HistoricalPositionMovement.MovementKind.CASH_DISTRIBUTION,
+                        ZERO, ZERO, ZERO, ZERO, interestCash, principalCash, otherCash, ZERO, recordedAt));
+            }
+        }, ownerId, portfolioId, throughDate);
+        return List.copyOf(result);
+    }
+
+    private UUID componentId(UUID sourceId, String component) {
+        return UUID.nameUUIDFromBytes((sourceId + ":" + component).getBytes(StandardCharsets.UTF_8));
+    }
+
 }
