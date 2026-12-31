@@ -56,6 +56,7 @@ public class HistoricalPositionReconstructionService {
         }
 
         List<HistoricalPositionEvent> events = new ArrayList<>();
+        events.addAll(eventSources.loadLegacyOpeningMovements(ownerId, portfolioId, toDate));
         events.addAll(eventSources.loadConfirmedTransactions(ownerId, portfolioId, toDate));
         events.addAll(eventSources.loadFundIncomeMovements(ownerId, portfolioId, toDate));
         events.addAll(eventSources.loadBondPaymentMovements(ownerId, portfolioId, toDate));
