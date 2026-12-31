@@ -5,6 +5,7 @@ import java.util.Currency;
 import java.util.Objects;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.Instant;
 import java.time.LocalDate;
 
 /**
@@ -30,7 +31,20 @@ public record HistoricalPositionMovement(
         BigDecimal interestIncome,
         BigDecimal principalReturned,
         BigDecimal otherCashDistribution,
-        BigDecimal realizedPnlDelta) implements HistoricalPositionEvent {
+        BigDecimal realizedPnlDelta,
+        Instant sourceRecordedAt) implements HistoricalPositionEvent {
+
+    public HistoricalPositionMovement(
+            UUID id, UUID instrumentId, LocalDate effectiveDate, int orderingPriority,
+            int sourceRevision, String currency, MovementKind kind,
+            BigDecimal quantityDelta, BigDecimal costBasisDelta,
+            BigDecimal purchaseAmount, BigDecimal saleAmount,
+            BigDecimal interestIncome, BigDecimal principalReturned,
+            BigDecimal otherCashDistribution, BigDecimal realizedPnlDelta) {
+        this(id, instrumentId, effectiveDate, orderingPriority, sourceRevision, currency, kind,
+                quantityDelta, costBasisDelta, purchaseAmount, saleAmount, interestIncome,
+                principalReturned, otherCashDistribution, realizedPnlDelta, Instant.EPOCH);
+    }
 
     public HistoricalPositionMovement {
         Objects.requireNonNull(id, "Movement id is required");
@@ -50,6 +64,7 @@ public record HistoricalPositionMovement(
         principalReturned = nonNegative(principalReturned, "Principal returned");
         otherCashDistribution = nonNegative(otherCashDistribution, "Other cash distribution");
         Objects.requireNonNull(realizedPnlDelta, "Realized P&L delta is required");
+        Objects.requireNonNull(sourceRecordedAt, "Source recorded-at timestamp is required");
         validateScale(quantityDelta, "Quantity delta");
         validateScale(costBasisDelta, "Cost basis delta");
         validateScale(realizedPnlDelta, "Realized P&L delta");
