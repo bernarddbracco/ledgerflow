@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch } from '../api'
 import { useI18n } from '../i18n'
 
@@ -39,24 +39,53 @@ export default function CvmFundOnboarding({
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const searchSequence = useRef(0)
 
-  async function search(event: FormEvent) {
-    event.preventDefault()
-    if (query.trim().length < 2) return
+  const searchCatalog = useCallback(async (searchTerm: string) => {
+    const normalizedQuery = searchTerm.trim()
+    const sequence = ++searchSequence.current
+    if (normalizedQuery.length < 2) {
+      setResults([])
+      setLoading(false)
+      setError('')
+      return
+    }
     setLoading(true)
     setError('')
     setSuccess('')
     setSelected(null)
     try {
-      const params = new URLSearchParams({ q: query.trim(), limit: '50' })
+      const params = new URLSearchParams({ q: normalizedQuery, limit: '50' })
       const response = await apiFetch(`${apiBaseUrl}/api/market-data/cvm/funds?${params}`)
       if (!response.ok) throw new Error(await responseError(response))
-      setResults(await response.json() as CvmRecord[])
+      const records = await response.json() as CvmRecord[]
+      if (sequence === searchSequence.current) setResults(records)
     } catch (cause) {
-      setError(cause instanceof Error ? t(cause.message) : t('Unable to search the CVM catalogue.'))
+      if (sequence === searchSequence.current) {
+        setResults([])
+        setError(cause instanceof Error ? t(cause.message) : t('Unable to search the CVM catalogue.'))
+      }
     } finally {
-      setLoading(false)
+      if (sequence === searchSequence.current) setLoading(false)
     }
+  }, [apiBaseUrl, t])
+
+  useEffect(() => {
+    const normalizedQuery = query.trim()
+    if (normalizedQuery.length < 2) {
+      searchSequence.current += 1
+      setResults([])
+      setLoading(false)
+      setError('')
+      return
+    }
+    const timeout = window.setTimeout(() => { void searchCatalog(normalizedQuery) }, 350)
+    return () => window.clearTimeout(timeout)
+  }, [query, searchCatalog])
+
+  function search(event: FormEvent) {
+    event.preventDefault()
+    void searchCatalog(query)
   }
 
   async function onboard(record: CvmRecord) {
