@@ -11,7 +11,7 @@ class BrazilianInvestmentTaxRatesTest {
         assertEquals(new BigDecimal("0.960000"), BrazilianInvestmentTaxRates.iofRate(1));
         assertEquals(new BigDecimal("0.930000"), BrazilianInvestmentTaxRates.iofRate(2));
         assertEquals(new BigDecimal("0.030000"), BrazilianInvestmentTaxRates.iofRate(29));
-        assertEquals(BigDecimal.ZERO, BrazilianInvestmentTaxRates.iofRate(30));
+        assertEquals(0, BigDecimal.ZERO.compareTo(BrazilianInvestmentTaxRates.iofRate(30)));
         assertEquals(BigDecimal.ZERO, BrazilianInvestmentTaxRates.iofRate(45));
     }
 
@@ -23,7 +23,8 @@ class BrazilianInvestmentTaxRatesTest {
         for (int day = 1; day <= 30; day++) {
             BigDecimal expectedRate = BigDecimal.valueOf(expected[day - 1])
                     .divide(BigDecimal.valueOf(100), 6, java.math.RoundingMode.HALF_UP);
-            assertEquals(expectedRate, BrazilianInvestmentTaxRates.iofRate(day), "day " + day);
+            BigDecimal actualRate = BrazilianInvestmentTaxRates.iofRate(day);
+            assertEquals(0, expectedRate.compareTo(actualRate), "day " + day);
         }
     }
 
