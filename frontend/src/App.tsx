@@ -39,6 +39,7 @@ import {
   FileUp,
   UserRound,
   ReceiptText,
+  LifeBuoy,
 } from 'lucide-react'
 
 import Transfers from './components/Transfers'
@@ -47,6 +48,7 @@ import MarketDataImportCenter from './components/MarketDataImportCenter'
 import Assistant from './components/Assistant'
 import SmartImport from './components/SmartImport'
 import FundTaxSection from './components/FundTaxSection'
+import Support from './components/Support'
 import { apiFetch } from './api'
 import { getIntlLocale, useI18n } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher'
@@ -115,6 +117,7 @@ type Section =
   | 'Market Data'
   | 'Tax & Redemptions'
   | 'Assistant'
+  | 'Support'
   | 'Smart Import'
   | 'Transactions'
   | 'Settings'
@@ -1014,6 +1017,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     { label: 'Market Data', icon: <Database size={19} /> },
     { label: 'Tax & Redemptions', icon: <ReceiptText size={19} /> },
     { label: 'Transactions', icon: <History size={19} /> },
+    { label: 'Support', icon: <LifeBuoy size={19} /> },
   ]
 
   const intelligenceItems: { label: 'Assistant' | 'Smart Import'; icon: ReactNode }[] = [
@@ -1029,6 +1033,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
     'Market Data': 'Import official market data and review provider execution history.',
     'Tax & Redemptions': 'Manage fund tax rules, come-cotas, redemption strategies and tax previews.',
     Assistant: 'Ask questions about your portfolio, market indicators and financial documents.',
+    Support: 'Ask the support assistant or send a reviewed email to the LedgerFlow team.',
     'Smart Import': 'Extract and review financial data from statements and documents.',
     Transactions: 'Review financial activities.',
     Settings: 'Manage your platform preferences.',
@@ -1036,7 +1041,7 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
   const globalSearchSections: Section[] = [
     'Dashboard', 'Accounts', 'Transfers', 'Portfolios', 'Market Data', 'Tax & Redemptions',
-    'Transactions', 'Assistant', 'Smart Import', 'Settings',
+    'Transactions', 'Assistant', 'Support', 'Smart Import', 'Settings',
   ]
   const globalSearchResults = globalSearch.trim()
     ? globalSearchSections.filter(section =>
@@ -1591,6 +1596,9 @@ function LedgerApp({ onLogout }: { onLogout: () => void }) {
 
       case 'Assistant':
         return <Assistant apiBaseUrl={API_BASE_URL} />
+
+      case 'Support':
+        return <Support apiBaseUrl={API_BASE_URL} />
 
       case 'Smart Import':
         return <SmartImport apiBaseUrl={API_BASE_URL} />
