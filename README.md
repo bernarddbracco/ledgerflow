@@ -33,9 +33,10 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 ### Core API and frontend — `.github/workflows/ci.yml`
 
 **Triggers**
-- Pushes to `main` and `dev`.
-- Pull requests targeting `main`, `dev` and the explicitly configured feature branches.
+- Pushes to every branch, including feature branches and `dev`.
+- Pull requests targeting any branch; CI is not restricted to a manually maintained list of base branches.
 - Manual `workflow_dispatch`.
+- Changes limited to `market-data-service/**` are excluded from this Core/frontend workflow and are handled by the dedicated Market Data workflows.
 
 **Continuous integration**
 - Backend job: Git checkout, Java 25 setup and Maven test suite.
@@ -52,8 +53,9 @@ GitHub Actions is the release orchestrator for LedgerFlow Core and the frontend.
 - Production deployment is strictly sequential: CI must pass for both components, Render must report the backend deploy as `live`, and the Core API liveness check must pass before Cloudflare publishes the frontend.
 - Both production deployment jobs use the same `CI_CD_DEPLOY_ENABLED=true` gate. When the flag is disabled, neither production service is deployed.
 - The final validation job runs only when both deployments succeed and checks the Core API and frontend URLs. A failure in the backend stage prevents the frontend deployment; a failure in either stage leaves the workflow unsuccessful and the release unvalidated. This is a coordinated logical release, not an atomic switch of traffic across Render and Cloudflare.
-- Pull requests run verification only; they do not execute the Render or production Cloudflare deployment jobs.
-- Workflow concurrency uses `cancel-in-progress: false` so a newer run does not interrupt an active deployment.
+- Commits pushed to feature branches and pull requests targeting any branch run backend tests and frontend tests/build. They never deploy production.
+- Production deployment is restricted by explicit job conditions to pushes or manual runs on `main`; pull requests and all non-main branches are verification-only.
+- Workflow concurrency uses `cancel-in-progress: false` for every branch, so a newer run does not interrupt an active validation or deployment.
 
 **Repository configuration**
 - Secret: `RENDER_API_KEY`.
