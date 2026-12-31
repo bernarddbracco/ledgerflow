@@ -1248,8 +1248,15 @@ export const messages: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
     "Move cash directly between portfolios without selecting bank accounts. The operation creates a debit and a credit linked by one transfer record; it is not income or an expense.": "Transfira caixa diretamente entre carteiras sem selecionar contas bancárias. A operação cria um débito e um crédito vinculados ao mesmo registro de transferência; não é receita nem despesa.",
     "Processing...": "Processando...",
     "Retry pending portfolio transfer": "Tentar novamente a transferência pendente",
+    "Interest percentage source": "Origem do percentual de juros",
+    "Manual percentage (15% default)": "Percentual manual (15% por padrão)",
+    "Follow confirmed fund rule": "Seguir regra confirmada do fundo",
+    "No confirmed income interest percentage rule is effective on the payment date.": "Não existe regra confirmada de percentual de juros vigente na data do pagamento.",
+    "Following confirmed fund rule": "Seguindo regra confirmada do fundo",
+    "MANUAL": "Manual",
+    "FUND_RULE": "Regra do fundo",
   },
-  "fr-FR": {
+"fr-FR": {
     "Support request - LedgerFlow": "Demande d’assistance - LedgerFlow",
     "Write email manually": "Rédiger l’e-mail manuellement",
     "Support": "Assistance",
