@@ -1,7 +1,7 @@
 CREATE TABLE investment_transaction_tax_entries (
     id UUID PRIMARY KEY,
     investment_transaction_id UUID NOT NULL REFERENCES investment_transactions(id),
-    owner_id UUID NOT NULL REFERENCES users(id),
+    owner_id UUID NOT NULL REFERENCES app_users(id),
     version_number INTEGER NOT NULL CHECK (version_number > 0),
     manual_income_tax_amount NUMERIC(24, 8),
     manual_iof_amount NUMERIC(24, 8),
