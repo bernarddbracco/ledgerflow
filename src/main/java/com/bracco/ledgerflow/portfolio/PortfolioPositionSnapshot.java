@@ -94,10 +94,13 @@ public class PortfolioPositionSnapshot {
                 || !referenceDate.equals(version.getReferenceDate()))) {
             throw new IllegalArgumentException("A snapshot can only publish a version for the same portfolio, instrument and date");
         }
-        if (version.getSnapshotType() == PortfolioPositionSnapshotType.RESTATED
-                && currentVersionId != null
-                && !currentVersionId.equals(version.getSupersedesVersionId())) {
-            throw new IllegalStateException("The restated version must supersede the currently published version");
+        if (currentVersionId == null && version.getSnapshotType() != PortfolioPositionSnapshotType.ORIGINAL) {
+            throw new IllegalStateException("The first published position snapshot version must be ORIGINAL");
+        }
+        if (currentVersionId != null
+                && (version.getSnapshotType() != PortfolioPositionSnapshotType.RESTATED
+                        || !currentVersionId.equals(version.getSupersedesVersionId()))) {
+            throw new IllegalStateException("A new position snapshot version must supersede the currently published version");
         }
         portfolioId = version.getPortfolioId();
         instrumentId = version.getInstrumentId();
