@@ -2,6 +2,7 @@ package com.bracco.ledgerflow.portfolio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -11,6 +12,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class PortfolioSnapshotDomainTest {
+    private final UUID portfolioId = UUID.randomUUID();
+    private final UUID instrumentId = UUID.randomUUID();
+
 
     @Test
     void shouldRequireOriginalVersionForFirstPublishedSnapshot() {
@@ -54,7 +58,7 @@ class PortfolioSnapshotDomainTest {
         assertEquals(PortfolioSnapshotRecalculationStatus.COMPLETED, run.getStatus());
         assertEquals(4, run.getAffectedPositionsCount());
         assertEquals(4, run.getCreatedVersionsCount());
-        assertEquals(null, run.getErrorDetails());
+        assertNull(run.getErrorDetails());
         assertThrows(IllegalStateException.class, run::start);
     }
 
@@ -77,8 +81,8 @@ class PortfolioSnapshotDomainTest {
             PortfolioPositionSnapshotType type, int versionNumber,
             UUID supersedesVersionId, String fingerprint) {
         return new PortfolioPositionSnapshotVersion(
-                UUID.randomUUID(),
-                UUID.randomUUID(),
+                portfolioId,
+                instrumentId,
                 LocalDate.of(2026, 12, 30),
                 versionNumber,
                 type,
