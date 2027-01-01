@@ -123,7 +123,7 @@ public class HistoricalSnapshotBatchPublisher {
                 DailyPositionSnapshot snapshot;
                 try {
                     snapshot = jsonMapper.readValue(row.snapshotData(), DailyPositionSnapshot.class);
-                } catch (JsonProcessingException exception) {
+                } catch (JacksonException exception) {
                     throw new IllegalStateException("Staged historical snapshot could not be read", exception);
                 }
                 boolean createdVersion = publishOne(ownerId, portfolioId, runId,
